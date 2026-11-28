@@ -4,6 +4,7 @@ import type { RouteName } from '#lib/app/routing/routes.ts';
 import { optionScreens } from '#lib/features/questions/routes.ts';
 import { apiKeysFromScene } from '#lib/design/apiKeys.ts';
 import { teamsFromScene } from '#lib/design/assignments.ts';
+import { populateRankings } from '#lib/design/publicRankings.ts';
 import { enhanceScene, nodes } from '#lib/design/behaviors.ts';
 import { textOf, type DesignNode } from '#lib/design/model.ts';
 
@@ -40,6 +41,7 @@ export function prepareScene(
 		)[frame] ??
 		runtime.questions.questionType;
 	const tree = structuredClone(source);
+	if (frame.startsWith('scouting.rankings')) populateRankings(tree, frame);
 	enhanceScene(tree, frame);
 	if (nodes(tree).some((node) => node.formTabValue))
 		runtime.forms.formTab ??= [

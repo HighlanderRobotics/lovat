@@ -31,7 +31,7 @@ test('all Figma states render with local, loaded images and no browser errors', 
     const broken = await page.locator('.design-frame img').evaluateAll(images => images.filter(image => {
       const img = image as HTMLImageElement;
       const rect = img.getBoundingClientRect();
-      return !img.naturalWidth || (!img.closest('[data-layout-role="system"]') && (!rect.width || !rect.height)) || !(img.src.includes('/design-assets/') || img.closest('.mg2-slider') && img.src.startsWith('data:image/svg+xml,'));
+      return !img.naturalWidth || (!img.closest('[data-layout-role="system"]') && (!rect.width || !rect.height)) || !(/\/(design-assets|robot-photos)\//.test(img.src) || img.closest('.mg2-slider') && img.src.startsWith('data:image/svg+xml,'));
     }).length);
     expect(broken, frame.id).toBe(0);
   }

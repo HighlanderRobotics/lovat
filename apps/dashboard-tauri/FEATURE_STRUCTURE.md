@@ -164,8 +164,10 @@ that preference. These UI refinements apply to the Svelte rewrite.
 ## Home search
 
 In the rewrite mock, Home suggests teams by number or name using the Official
-Rank rows from Teams. The overlay keeps the user on Home while they type, and
-selecting a suggestion opens Team Lookup. The Flutter dashboard is unchanged.
+Rank rows from Teams. The local roster contains all 38 teams from the 2026
+San Francisco event and the existing Las Vegas example, team 7426. The overlay
+keeps the user on Home while they type. Selecting a suggestion opens Team Lookup.
+This change applies to the Svelte rewrite.
 
 ## Team Lookup
 
@@ -174,3 +176,21 @@ feature reads a typed data set containing source scopes, season definitions,
 reports, and robot photos keyed by team, season, and build. The local demo data
 can be replaced at the store boundary. Overview and detail pages share the same
 scoped calculations, and report links identify a specific report within that scope.
+
+### Public competition snapshot
+
+The default lookup uses checked-in qualification results, official ranks, and
+qualification records from The Blue Alliance's [2026 San Francisco event](https://www.thebluealliance.com/event/2026casnf)
+and [2026 Las Vegas Regional](https://www.thebluealliance.com/event/2026nvlv).
+The match score CSV and standings export are bundled under
+`src/lib/features/team-lookup/data`. Score tiles average the published alliance
+totals per qualification and rank within the selected event. The Teams list's
+Average Score tab uses the published ranking-table average. Match details link
+back to the original TBA result. Private notes, pit responses, and robot-level
+metrics are unavailable in the public snapshot. The design fixtures remain
+available through the explicit `regional`, `practice`, and `archive` demo scopes.
+
+`static/robot-photos` bundles the 16 photos listed in the San Francisco TBA
+team export. Team 7426's photo comes from the [FUN Robotics Network robot video](https://www.youtube.com/watch?v=Lyaplda9sNw)
+because its TBA profile has no photo for 2026. Other teams with no photo use the
+compact team header. The app reads the data and images locally.

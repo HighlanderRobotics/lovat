@@ -16,7 +16,7 @@ test('Home search suggests the same Teams rows without leaving Home',async({page
  const search=page.getByRole('combobox',{name:'Search teams'});
  await expect(search).toBeFocused();
  await expect(search).toHaveValue('');
- await search.fill('80');
+ await search.fill('803');
  await expect(page).toHaveURL(/\/dashboard\/home$/);
  await expect(hero).toBeVisible();
  await expect(page.getByRole('option')).toHaveCount(1);
@@ -46,8 +46,7 @@ test('Home search suggests the same Teams rows without leaving Home',async({page
 });
 
 test('team lookup keeps scope and form selection while opening scouting reports',async({page})=>{
- await page.goto('/dashboard/scouting/rankings');
- await page.getByRole('button',{name:/8033 - Highlander Robotics/}).click();
+ await page.goto('/dashboard/team-lookup?source=regional');
  const live=page.locator('.design-frame > .design-page');
  const source=page.getByRole('combobox',{name:/^Data source/});
  await expect(page.getByRole('heading',{name:'Team Lookup'})).toBeVisible();
@@ -82,7 +81,7 @@ test('team lookup keeps scope and form selection while opening scouting reports'
 
 test('team lookup restores the overview scroll after a detail visit',async({page})=>{
  await page.setViewportSize({width:393,height:470});
- await page.goto('/dashboard/team-lookup');
+ await page.goto('/dashboard/team-lookup?source=regional');
  await chooseSource(page,/DCMP Pit Scouting/);
  const body=page.locator('.design-frame > .design-page .lookup-body');
  const question=page.getByRole('link',{name:/Which strengths stood out/});
@@ -98,7 +97,7 @@ test('team lookup restores the overview scroll after a detail visit',async({page
 
 test('team identity and tabs stay pinned after the photo scrolls away',async({page})=>{
  await page.setViewportSize({width:393,height:550});
- await page.goto('/dashboard/team-lookup');
+ await page.goto('/dashboard/team-lookup?source=regional');
  const tile=page.getByRole('link',{name:/^Total, /});
  await tile.evaluate(element=>element.setAttribute('data-test-mount','original'));
  const body=page.locator('.design-frame > .design-page .lookup-body');
@@ -111,6 +110,8 @@ test('team identity and tabs stay pinned after the photo scrolls away',async({pa
  const photoBox=(await photo.boundingBox())!;
  expect(pinned.y).toBeCloseTo(bodyBox.y,0);
  expect(photoBox.y+photoBox.height).toBeLessThanOrEqual(bodyBox.y);
+ await expect(tabs).toHaveClass(/pinned/);
+ await expect.poll(()=>tabs.evaluate(element=>getComputedStyle(element,'::after').borderBottomWidth)).toBe('1px');
  const y=(await tabs.boundingBox())!.y;
  expect(y).toBeCloseTo(pinned.y+pinned.height,0);
  const url=page.url();
@@ -124,7 +125,7 @@ test('team identity and tabs stay pinned after the photo scrolls away',async({pa
 });
 
 test('Lovat notes show the event list and short-answer cards page in place',async({page})=>{
- await page.goto('/dashboard/team-lookup');
+ await page.goto('/dashboard/team-lookup?source=regional');
  await page.getByRole('button',{name:'Notes',exact:true}).click();
  const event=page.getByRole('region',{name:'San Francisco District Event'});
  await expect(event.getByRole('link',{name:/Kept cycles steady through traffic/})).toBeVisible();
@@ -157,7 +158,7 @@ test('the two form choices use the selected event scope',async({page})=>{
 });
 
 test('metric tabs change in place and Back returns to the last selected metric',async({page})=>{
- await page.goto('/dashboard/team-lookup');
+ await page.goto('/dashboard/team-lookup?source=regional');
  await page.getByRole('link',{name:/^Total, /}).click();
  const chart=page.locator('.design-frame > .design-page .chart');
  await chart.evaluate(element=>element.setAttribute('data-test-mount','original'));
@@ -168,4 +169,29 @@ test('metric tabs change in place and Back returns to the last selected metric',
  await chart.getByRole('link',{name:/Qualification 1/}).click();
  await page.getByRole('button',{name:'Back',exact:true}).click();
  await expect(page.getByRole('button',{name:'Auto',exact:true})).toHaveAttribute('aria-pressed','true');
+});
+
+test('all San Francisco teams are searchable and lookup shows published match data',async({page})=>{
+ await page.goto('/dashboard/scouting/rankings');
+ await expect(page.locator('[data-figma-node^="team-ranking:"]')).toHaveCount(39);
+ await expect(page.getByRole('button',{name:/1323 - MadTown Robotics.*58 RP.*12 QM.*1/})).toBeVisible();
+ await page.getByRole('button',{name:/8033 - Highlander Robotics/}).click();
+ await expect(page.locator('.team-standing')).toHaveText(/#5\s*8-4-0/);
+ await expect(page.getByRole('img',{name:'Team 8033 robot'})).toHaveAttribute('src','/robot-photos/2026-8033.jpg');
+ await expect(page.getByRole('combobox',{name:/Data source/})).toContainText('12 matches');
+ await page.getByRole('link',{name:/Alliance score, 170.08 pts, Rank .* of 38/}).click();
+ await page.locator('.chart').getByRole('link',{name:/^Qualification 3, 107 pts$/}).click();
+ await expect(page.getByText('CA District San Francisco Event · Blue alliance')).toBeVisible();
+ await expect(page.getByText('Alliance score · 107 pts')).toBeVisible();
+ await expect(page.getByText('Opponent score · 211 pts')).toBeVisible();
+ await expect(page.getByRole('link',{name:'View on The Blue Alliance'})).toHaveAttribute('href','https://www.thebluealliance.com/match/2026casnf_qm3');
+ await page.goto('/dashboard/home');
+ await page.getByRole('button',{name:'search',exact:true}).click();
+ await page.getByRole('combobox',{name:'Search teams'}).fill('Drew Robotics');
+ await page.getByRole('option',{name:/8852 - Drew Robotics/}).click();
+ await expect(page.getByText('Drew Robotics',{exact:true})).toBeVisible();
+ await expect(page.getByRole('img',{name:'Team 8852 robot'})).toHaveCount(0);
+ await page.goto('/dashboard/team-lookup?team=7426');
+ await expect(page.getByRole('combobox',{name:/Data source/})).toContainText('Las Vegas Regional');
+ await expect(page.getByRole('img',{name:'Team 7426 robot'})).toBeVisible();
 });

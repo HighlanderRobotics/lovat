@@ -1,10 +1,10 @@
-import { demoLookup } from '#lib/features/team-lookup/demo.ts';
+import { lookupData } from '#lib/features/team-lookup/public-results.ts';
 import type { LookupData } from '#lib/features/team-lookup/model.ts';
 
 export class TeamLookupStore {
-	constructor(readonly data: LookupData = demoLookup) {}
+	constructor(readonly data: LookupData = lookupData) {}
 	team = $state(8033);
-	source = $state('regional');
+	source = $state<string>();
 	tab = $state('Metrics');
 	form = $state<string>();
 	scrolls: Record<string, number> = {};

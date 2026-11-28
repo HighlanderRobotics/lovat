@@ -47,7 +47,11 @@
 	const source = $derived(
 		data.sources.find(
 			(source) => source.id === (params.get('source') ?? lookup.source),
-		) ?? data.sources[0],
+		) ??
+			data.sources.find(
+				(source) => source.eventUrl && source.teamStandings?.[teamNumber],
+			) ??
+			data.sources[0],
 	);
 	const season = $derived(
 		data.seasons.find((season) => season.id === source.season),
@@ -104,7 +108,7 @@
 	);
 	$effect(() => {
 		const selectedTeam = requestedTeam,
-			selectedSource = params.get('source');
+			selectedSource = overview ? params.get('source') : null;
 		untrack(() => {
 			if (Number.isSafeInteger(selectedTeam) && selectedTeam > 0)
 				lookup.team = selectedTeam;
@@ -120,17 +124,17 @@
 	let bodyHeight = $state(0);
 	let tabsHeight = $state(36);
 	let teamHeaderHeight = $state(0);
+	let scrollTop = $state(0);
+	const tabPinOffset = () =>
+		sourceField
+			? sourceField.offsetTop + sourceField.offsetHeight + 10 - teamHeaderHeight
+			: Infinity;
+	const tabsPinned = $derived(scrollTop > 0 && scrollTop >= tabPinOffset() - 1);
 	function selectTab(tab: string) {
 		if (lookup.tab === tab) return;
-		if (body && sourceField) {
-			// Once the tabs are pinned, keep them pinned while the content below changes.
-			const normalTabTop =
-				sourceField.offsetTop +
-				sourceField.offsetHeight +
-				10 -
-				teamHeaderHeight;
-			if (body.scrollTop > normalTabTop) body.scrollTop = normalTabTop;
-		}
+		// Keep the tabs in place while the content below changes.
+		if (body && body.scrollTop > tabPinOffset())
+			body.scrollTop = tabPinOffset();
 		lookup.tab = tab;
 	}
 
@@ -196,7 +200,12 @@
 	const sourceItems = $derived([
 		{
 			value: 'lovat',
-			label: sourceItem('Lovat Match Scouting', reports.length),
+			label: source.eventUrl
+				? `${source.label} · ${reports.length} matches`
+				: sourceItem(
+						source.displayName ?? 'Demo Match Scouting',
+						reports.length,
+					),
 		},
 		{
 			value: 'custom',
@@ -312,7 +321,7 @@
 		report.id,
 		report.match ?? 'Team report',
 		value,
-		report.scouter,
+		report.scouter ?? report.officialMatch?.color,
 	)}
 {/snippet}
 
@@ -347,8 +356,10 @@
 		style:--lookup-body-height={`${bodyHeight}px`}
 		style:--lookup-tabs-height={`${tabsHeight}px`}
 		style:--lookup-team-height={`${teamHeaderHeight}px`}
-		onscroll={(event) =>
-			(lookup.scrolls[scrollKey] = event.currentTarget.scrollTop)}
+		onscroll={(event) => {
+			scrollTop = event.currentTarget.scrollTop;
+			lookup.scrolls[scrollKey] = scrollTop;
+		}}
 	>
 		{#if overview}
 			{#if photo && brokenPhoto !== photo}
@@ -383,6 +394,7 @@
 			{#if !selectedForm}
 				<div
 					class="lookup-tabs overview-tabs"
+					class:pinned={tabsPinned}
 					aria-label="Team lookup views"
 					bind:clientHeight={tabsHeight}
 				>
@@ -393,7 +405,8 @@
 				</div>
 			{/if}
 			{#if !reports.length}<p>
-					No scouting reports for this team in {source.label}.
+					No {source.eventUrl ? 'published matches' : 'scouting reports'} for this
+					team in {source.label}.
 				</p>
 			{:else}
 				<div
@@ -623,7 +636,7 @@
 					</div>
 				</div>{/if}
 			<section>
-				<h3>Match reports</h3>
+				<h3>{source.eventUrl ? 'Qualification matches' : 'Match reports'}</h3>
 				{#each reports.filter( (report) => isAnswered(report.metrics?.[metric.id]) ) as entry (entry.id)}
 					{@render reportLink(
 						entry,
@@ -664,7 +677,19 @@
 		{:else if report}
 			<section>
 				<h3>{report.match ?? 'Team report'}</h3>
-				<p>Scouted by {report.scouter}</p>
+				{#if report.officialMatch}
+					<p>{report.event} · {report.officialMatch.color} alliance</p>
+					<p>Alliance {report.officialMatch.teams.join(', ')}</p>
+					<p>Opponents {report.officialMatch.opponents.join(', ')}</p>
+					<a
+						class="source-link"
+						href={report.officialMatch.url}
+						target="_blank"
+						rel="noreferrer">View on The Blue Alliance</a
+					>
+				{:else if report.scouter}
+					<p>Scouted by {report.scouter}</p>
+				{/if}
 				{#if lookup.noteEdits[report.id] ?? report.note}<p>
 						{lookup.noteEdits[report.id] ?? report.note}
 					</p>{/if}
@@ -851,6 +876,20 @@
 		z-index: 2;
 		background: #1f1f1f;
 	}
+	.overview-tabs.pinned::after {
+		content: '';
+		position: absolute;
+		inset: 100% -26px auto;
+		height: 9px;
+		background: #1f1f1f;
+		border-bottom: 1px solid #424242;
+		box-shadow: 0 4px 6px #0004;
+		pointer-events: none;
+	}
+	.source-link {
+		color: #b59aff;
+	}
+
 	.lookup-tabs button {
 		flex: 1;
 		background: transparent;

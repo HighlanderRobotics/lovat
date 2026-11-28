@@ -51,7 +51,13 @@ export interface Report {
 	season: string;
 	source: string;
 	match?: string;
-	scouter: string;
+	scouter?: string;
+	officialMatch?: {
+		url: string;
+		color: string;
+		teams: readonly number[];
+		opponents: readonly number[];
+	};
 	event?: string;
 	note?: string;
 	canEditNote?: boolean;
@@ -65,6 +71,7 @@ export interface Source {
 	season: string;
 	reportSources: readonly string[];
 	displayName?: string;
+	eventUrl?: string;
 	build: string;
 	teamStandings?: Readonly<Record<number, { rank: number; record: string }>>;
 }
