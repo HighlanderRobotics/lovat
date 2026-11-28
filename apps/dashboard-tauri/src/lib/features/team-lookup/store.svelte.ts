@@ -8,4 +8,5 @@ export class TeamLookupStore {
 	tab = $state('Metrics');
 	form = $state<string>();
 	scrolls: Record<string, number> = {};
+	noteEdits = $state<Record<string, string>>({});
 }

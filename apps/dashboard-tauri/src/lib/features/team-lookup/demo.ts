@@ -108,6 +108,23 @@ const reports: Report[] = sources.flatMap((source) =>
 				team: team.number,
 				match: `Qualification ${match + 1}`,
 				scouter: ['Jack S', 'Collin C', 'Leo K'][match % 3],
+				event:
+					source.id === 'regional'
+						? match < 3
+							? 'San Francisco District Event'
+							: 'Glendale District Event'
+						: source.label,
+				note:
+					source.season === '2026'
+						? [
+								'Kept cycles steady through traffic.',
+								'Lost time to contact in the neutral zone, then recovered and finished the last scoring cycle.',
+								'Drove through the trench reliably.',
+								'Usually started feeding after the first cycle.',
+								'Maintained control while crossing the bump.',
+							][match]
+						: undefined,
+				canEditNote: match % 3 === 0,
 				metrics:
 					source.season === '2026'
 						? {

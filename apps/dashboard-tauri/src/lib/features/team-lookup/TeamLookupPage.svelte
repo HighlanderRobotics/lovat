@@ -18,6 +18,7 @@
 		type Question,
 		type Report,
 	} from '#lib/features/team-lookup/model.ts';
+	import LovatNotes from '#lib/features/team-lookup/LovatNotes.svelte';
 	import NotePager from '#lib/features/team-lookup/NotePager.svelte';
 	import Segments from '#lib/features/team-lookup/Segments.svelte';
 
@@ -98,7 +99,7 @@
 	);
 	const scrollKey = $derived(
 		overview
-			? `overview:${lookup.form ?? lookup.tab}`
+			? `overview:${lookup.form ?? 'lovat'}`
 			: `${route}:${teamNumber}:${source.id}:${params.toString()}`,
 	);
 	$effect(() => {
@@ -115,6 +116,23 @@
 		});
 	});
 	let body = $state<HTMLElement>();
+	let sourceField = $state<HTMLElement>();
+	let bodyHeight = $state(0);
+	let tabsHeight = $state(36);
+	let teamHeaderHeight = $state(0);
+	function selectTab(tab: string) {
+		if (lookup.tab === tab) return;
+		if (body && sourceField) {
+			// Once the tabs are pinned, keep them pinned while the content below changes.
+			const normalTabTop =
+				sourceField.offsetTop +
+				sourceField.offsetHeight +
+				10 -
+				teamHeaderHeight;
+			if (body.scrollTop > normalTabTop) body.scrollTop = normalTabTop;
+		}
+		lookup.tab = tab;
+	}
 
 	$effect(() => {
 		const element = body,
@@ -169,43 +187,37 @@
 				),
 			),
 	);
+	const scopedForm = $derived(season?.forms[0]);
+	const customLabel = $derived(
+		scopedForm?.label ??
+			data.seasons.find((season) => season.forms.length)?.forms[0].label ??
+			'Custom form',
+	);
 	const sourceItems = $derived([
-		...data.sources.map((item) =>
-			sourceItem(
-				item.id,
-				item.displayName ?? item.label,
-				scopedReports(data, item).filter((report) => report.team === teamNumber)
-					.length,
+		{
+			value: 'lovat',
+			label: sourceItem('Lovat Match Scouting', reports.length),
+		},
+		{
+			value: 'custom',
+			label: sourceItem(
+				customLabel,
+				scopedForm
+					? reports.filter((report) => report.forms?.[scopedForm.id] != null)
+							.length
+					: 0,
 			),
-		),
-		...(season?.forms ?? []).map((form) =>
-			sourceItem(
-				`form:${form.id}`,
-				form.label,
-				reports.filter((report) => report.forms?.[form.id] != null).length,
-			),
-		),
+			disabled: !scopedForm,
+		},
 	]);
-	function sourceItem(value: string, label: string, count: number) {
-		return {
-			value,
-			label: `${label} (${count} ${count === 1 ? 'report' : 'reports'})`,
-		};
+	function sourceItem(label: string, count: number) {
+		return `${label} (${count} ${count === 1 ? 'report' : 'reports'})`;
 	}
-	function setSource(id: string | null) {
-		if (id === null) return;
-		if (id.startsWith('form:')) {
-			lookup.form = id.slice(5);
-			return;
-		}
-		lookup.form = undefined;
-		lookup.source = id;
-		if (params.has('source')) {
-			const url = new URL(currentUrl.href);
-			url.searchParams.set('source', id);
-			replaceState(url, page.state);
-		}
+	function setSource(value: string | null) {
+		if (value === 'lovat') lookup.form = undefined;
+		else if (value === 'custom' && scopedForm) lookup.form = scopedForm.id;
 	}
+
 	function setMetric(id: string) {
 		const url = new URL(currentUrl.href);
 		url.searchParams.set('item', id);
@@ -223,18 +235,6 @@
 			attribution: [entry.scouter, entry.match].filter(Boolean).join(' · '),
 		};
 	}
-	const notes = $derived(
-		(season?.forms ?? []).flatMap((form) =>
-			form.questions
-				.filter((question) => question.kind === 'text')
-				.flatMap((question) =>
-					answers(form, question).map((row) =>
-						noteRow(form, question, row.report, row.answer),
-					),
-				),
-		),
-	);
-
 	function follow(
 		event: MouseEvent,
 		target: RouteName,
@@ -343,6 +343,10 @@
 	<div
 		class="lookup-body"
 		bind:this={body}
+		bind:clientHeight={bodyHeight}
+		style:--lookup-body-height={`${bodyHeight}px`}
+		style:--lookup-tabs-height={`${tabsHeight}px`}
+		style:--lookup-team-height={`${teamHeaderHeight}px`}
 		onscroll={(event) =>
 			(lookup.scrolls[scrollKey] = event.currentTarget.scrollTop)}
 	>
@@ -356,7 +360,7 @@
 					/>
 				</div>
 			{/if}
-			<div class="team-header">
+			<div class="team-header" bind:clientHeight={teamHeaderHeight}>
 				{#if team?.logo}<img src={team.logo} alt="" />{/if}
 				<h2>
 					<strong>{teamNumber}</strong>{#if team}<span>{team.name}</span>{/if}
@@ -369,21 +373,22 @@
 					</div>
 				{/if}
 			</div>
-			<div class="source-field">
+			<div class="source-field" bind:this={sourceField}>
 				<Select
 					label="Data source"
 					items={sourceItems}
-					bind:value={
-						() => (selectedForm ? `form:${selectedForm.id}` : source.id),
-						setSource
-					}
+					bind:value={() => (selectedForm ? 'custom' : 'lovat'), setSource}
 				/>
 			</div>
 			{#if !selectedForm}
-				<div class="lookup-tabs" aria-label="Team lookup views">
+				<div
+					class="lookup-tabs overview-tabs"
+					aria-label="Team lookup views"
+					bind:clientHeight={tabsHeight}
+				>
 					{#each tabs as tab}<button
 							aria-pressed={lookup.tab === tab}
-							onclick={() => (lookup.tab = tab)}>{tab}</button
+							onclick={() => selectTab(tab)}>{tab}</button
 						>{/each}
 				</div>
 			{/if}
@@ -449,15 +454,24 @@
 						</section>
 					{:else}<p>No breakdowns configured for this season.</p>{/each}
 				</div>
-				<section
-					class="notes overview-panel"
+				<div
+					class="overview-panel"
 					hidden={!!selectedForm || lookup.tab !== 'Notes'}
 				>
-					<h3>{source.label}</h3>
 					{#key `${source.id}:${teamNumber}`}
-						<div class="notes-card"><NotePager {notes} /></div>
+						<LovatNotes
+							{reports}
+							sourceLabel={source.label}
+							edits={lookup.noteEdits}
+							onedit={(id, text) => (lookup.noteEdits[id] = text)}
+							reportHref={(id) =>
+								routePath('lookup.report') +
+								'?' +
+								new URLSearchParams(detailParams(id))}
+							onreport={(event, id) => follow(event, 'lookup.report', id)}
+						/>
 					{/key}
-				</section>
+				</div>
 				{#if selectedForm}
 					{@const form = selectedForm}
 					{@const responses = reports.filter(
@@ -651,6 +665,9 @@
 			<section>
 				<h3>{report.match ?? 'Team report'}</h3>
 				<p>Scouted by {report.scouter}</p>
+				{#if lookup.noteEdits[report.id] ?? report.note}<p>
+						{lookup.noteEdits[report.id] ?? report.note}
+					</p>{/if}
 			</section>
 			{#each (season?.categories ?? []).filter((group) => group.metrics.length) as category (category.id)}
 				{@const captured = category.metrics.filter((item) =>
@@ -724,6 +741,8 @@
 			sans-serif;
 	}
 	.lookup-body {
+		position: relative;
+		overflow-anchor: none;
 		overflow: auto;
 		flex: 1;
 		padding: 0 26px 26px;
@@ -748,6 +767,10 @@
 		top: 0.11%;
 	}
 	.team-header {
+		position: sticky;
+		top: 0;
+		z-index: 3;
+		background: #1f1f1f;
 		display: flex;
 		align-items: center;
 		gap: 10px;
@@ -798,15 +821,18 @@
 	}
 	.overview-panel {
 		display: grid;
+		align-content: start;
+		min-height: max(
+			0px,
+			calc(
+				var(--lookup-body-height) - var(--lookup-team-height) -
+					var(--lookup-tabs-height) - 10px
+			)
+		);
 		gap: 10px;
 	}
 	.overview-panel[hidden] {
 		display: none;
-	}
-	.notes-card {
-		background: #262626;
-		border: 1px solid #424242;
-		border-radius: 8px;
 	}
 	.question-heading {
 		display: flex;
@@ -818,6 +844,12 @@
 	.lookup-tabs {
 		display: flex;
 		gap: 4px;
+	}
+	.overview-tabs {
+		position: sticky;
+		top: var(--lookup-team-height);
+		z-index: 2;
+		background: #1f1f1f;
 	}
 	.lookup-tabs button {
 		flex: 1;
@@ -928,7 +960,6 @@
 		overflow: hidden;
 	}
 	.form-answers,
-	.notes,
 	.breakdown-reports {
 		display: grid;
 		gap: 10px;

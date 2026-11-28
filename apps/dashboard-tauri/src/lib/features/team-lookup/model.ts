@@ -52,6 +52,9 @@ export interface Report {
 	source: string;
 	match?: string;
 	scouter: string;
+	event?: string;
+	note?: string;
+	canEditNote?: boolean;
 	metrics?: Readonly<Record<string, number | null | undefined>>;
 	breakdowns?: Readonly<Record<string, string | null>>;
 	forms?: Readonly<Record<string, Readonly<Record<string, Answer | null>>>>;
