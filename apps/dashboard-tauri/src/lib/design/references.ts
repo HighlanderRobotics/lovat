@@ -25,6 +25,7 @@ export function resolveRoute(path: string): RouteName {
 				'/forms': 'forms.list',
 				'/match_schedule': 'scouting.matches',
 				'/tournament_teams': 'scouting.rankings',
+				'/team_lookup': 'lookup.overview',
 				'/settings': 'settings.home',
 				'/my_alliance': 'alliances.home',
 			} as Record<string, RouteName>

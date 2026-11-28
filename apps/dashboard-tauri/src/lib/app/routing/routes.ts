@@ -723,6 +723,41 @@ const definitions = {
 		parent: 'forms.questions',
 		title: 'View question (options) multi',
 	},
+	'lookup.overview': {
+		path: '/dashboard/team-lookup',
+		feature: 'lookup',
+		parent: 'scouting.rankings',
+		title: 'Team Lookup',
+	},
+
+	'lookup.metric': {
+		path: '/dashboard/team-lookup/metric',
+		feature: 'lookup',
+		parent: 'lookup.overview',
+		title: 'Metric details',
+	},
+
+	'lookup.breakdown': {
+		path: '/dashboard/team-lookup/breakdown',
+		feature: 'lookup',
+		parent: 'lookup.overview',
+		title: 'Breakdown details',
+	},
+
+	'lookup.question': {
+		path: '/dashboard/team-lookup/question',
+		feature: 'lookup',
+		parent: 'lookup.overview',
+		title: 'Question answers',
+	},
+
+	'lookup.report': {
+		path: '/dashboard/team-lookup/report',
+		feature: 'lookup',
+		parent: 'lookup.overview',
+		title: 'Scouting report',
+	},
+
 	catalog: {
 		path: '/design',
 		feature: 'catalog',

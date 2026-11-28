@@ -38,13 +38,7 @@ export function enhanceScene(tree: DesignNode, frame: RouteName) {
 		icon.searchTrigger = true;
 		icon.style += ';z-index:12';
 	}
-	if (
-		[
-			'scouting.rankings',
-			'scouting.rankings.record',
-			'scouting.rankings.score',
-		].includes(frame)
-	) {
+	if (frame.startsWith('scouting.rankings')) {
 		const body = all.find((node) => node.name === 'Body');
 		for (const row of body?.children ?? [])
 			if (typeof row !== 'string' && /^\d+\s*[⁃-]/.test(textOf(row)))
@@ -207,11 +201,8 @@ export function enhanceScene(tree: DesignNode, frame: RouteName) {
 		if (container) container.style += ';flex:0 0 auto;height:auto';
 		const action = all.find((node) => node.id === '5775:16166');
 		if (action) {
-			action.leftAction = false;
-			action.control = 'button';
-			action.label = 'Promote Analysts';
-			action.variant = 'secondary';
-			action.style += ';justify-content:center;text-align:center;opacity:1';
+			action.leftAction = true;
+			action.style += ';text-align:left;opacity:1';
 		}
 	}
 	if (frame === 'forms.assignments.team')
@@ -368,11 +359,11 @@ export function enhanceScene(tree: DesignNode, frame: RouteName) {
 			id: 'runtime:members-promote',
 			name: 'Button',
 			control: 'button',
-			variant: 'primary',
+			variant: 'secondary',
 			label: 'Promote Analysts',
-			leftAction: false,
+			leftAction: true,
 			style:
-				'height:44px;width:341px;border-radius:8px;background:#b59aff;color:#171717;font:500 15px/20px Roboto,sans-serif;text-align:center;justify-content:center',
+				'height:44px;width:341px;border-radius:8px;background:#3c3c3c;color:#e6e6e6;font:500 15px/20px Roboto,sans-serif;text-align:left',
 			children: ['Promote Analysts'],
 		});
 
@@ -550,8 +541,8 @@ export function enhanceScene(tree: DesignNode, frame: RouteName) {
 		for (const action of all.filter(
 			(node) => node.label === 'Promote Analysts',
 		)) {
-			action.leftAction = false;
-			action.style += ';justify-content:center;text-align:center';
+			action.leftAction = true;
+			action.style += ';text-align:left';
 		}
 	// Put dialogs above a real backdrop rather than blurring their own ancestors.
 	const dialogs = all.filter((node) => node.name === 'Dialog');

@@ -3,7 +3,7 @@ import type { RouteName } from '#lib/app/routing/routes.ts';
 export type FormKind = 'team' | 'match' | 'alliance';
 export type FormTab = 'Questions' | 'Assignments' | 'Responses';
 export type FormAction =
-	| { type: 'forms.open'; kind: FormKind }
+	| { type: 'forms.open'; kind: FormKind; name?: string }
 	| { type: 'forms.tab'; tab: FormTab }
 	| { type: 'forms.create' }
 	| { type: 'forms.delete' }
@@ -22,6 +22,7 @@ export function handleFormAction(a: AppAction, c: ActionContext): boolean {
 	switch (a.type) {
 		case 'forms.open':
 			f.formKind = a.kind;
+			if (a.name) f.select(a.name);
 			f.formTab = 'Questions';
 			c.open('forms.questions');
 			break;
@@ -37,7 +38,9 @@ export function handleFormAction(a: AppAction, c: ActionContext): boolean {
 			);
 			break;
 		case 'forms.delete':
+			f.deleted[f.formId] = true;
 			c.open('forms.list', false);
+			c.notify('Form deleted');
 			break;
 		case 'forms.copy':
 			c.notify('Copied form');
@@ -49,17 +52,12 @@ export function handleFormAction(a: AppAction, c: ActionContext): boolean {
 			const anchor = document.createElement('a');
 			anchor.href = URL.createObjectURL(
 				new Blob(
-					[
-						JSON.stringify(
-							{ form: 'DCMP Break Scouting', responses: [] },
-							null,
-							2,
-						),
-					],
+					[JSON.stringify({ form: f.settings.name, responses: [] }, null, 2)],
 					{ type: 'application/json' },
 				),
 			);
-			anchor.download = 'DCMP-Break-Scouting.json';
+			anchor.download =
+				f.settings.name.trim().replace(/[^a-z0-9]+/gi, '-') + '.json';
 			anchor.click();
 			URL.revokeObjectURL(anchor.href);
 			break;

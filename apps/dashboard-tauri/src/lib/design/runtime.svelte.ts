@@ -246,15 +246,27 @@ export function prepareScene(
 	}
 	for (const node of nodes(tree))
 		node.action = actionForNode(frame, node, scope);
+	for (const node of nodes(tree)) {
+		const label = textOf(node);
+		const team =
+			(frame.startsWith('scouting.rankings') && node.rankRow) ||
+			(['home', 'home.search'].includes(frame) &&
+				label.includes('RP /') &&
+				node.children.length === 1 &&
+				/^[0-9]+ [0-9]+ RP \/ [0-9]+ QM [0-9]+$/.test(label))
+				? Number(label.match(/^\d+/)?.[0])
+				: undefined;
+		if (team) {
+			node.action = { type: 'lookup.team', team };
+			for (const child of nodes(node).slice(1)) child.passive = true;
+		}
+	}
+
 	for (const group of nodes(tree)) {
 		const items = group.children.filter(
 			(child): child is DesignNode => typeof child !== 'string',
 		);
-		if (group.name === 'TabBar') {
-			group.motionGroup = 'nav';
-			group.motionScope = 'navbar';
-			for (const item of items) item.motionValue = item.navLabel;
-		} else if (items.some((item) => item.formTabValue)) {
+		if (items.some((item) => item.formTabValue)) {
 			group.motionGroup = 'tabs';
 			group.motionScope = 'form';
 			for (const item of items) item.motionValue = item.formTabValue;

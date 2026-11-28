@@ -1,16 +1,15 @@
 import {test,expect} from '@playwright/test';
-const navbar='.design-dock [data-motion-group="nav"]';
-test('navbar focus glides on the persistent bar and follows Back',async({page})=>{
+const navbar='.design-dock [data-layout-role="nav"]';
+test('the bottom bar keeps its original appearance and selection follows Back',async({page})=>{
  await page.goto('/dashboard/home');
- await expect(page.locator(navbar)).toHaveAttribute('data-motion-active','Home');
- await page.locator(navbar).evaluate(element=>{element.dataset.focusMoves='0';element.addEventListener('transitionrun',event=>{if((event as TransitionEvent).propertyName==='transform')element.dataset.focusMoves=String(Number(element.dataset.focusMoves)+1);});});
+ await expect(page.getByRole('button',{name:'Home',exact:true})).toHaveAttribute('aria-current','page');
+ await page.locator(navbar).evaluate(element=>element.setAttribute('data-persistent-test','true'));
  await page.getByRole('button',{name:'Forms',exact:true}).click();
- await expect(page.locator(navbar)).toHaveAttribute('data-motion-active','Forms');
- await expect.poll(()=>page.locator(navbar).getAttribute('data-focus-moves')).not.toBe('0');
  await expect(page.getByRole('button',{name:'Forms',exact:true})).toHaveAttribute('aria-current','page');
+ await expect(page.locator(navbar)).toHaveAttribute('data-persistent-test','true');
+ await expect(page.locator(navbar)).not.toHaveAttribute('data-motion-group','nav');
  await page.goBack();
- await expect(page.locator(navbar)).toHaveAttribute('data-motion-active','Home');
- await page.screenshot({path:'artifacts/motion-navbar.png'});
+ await expect(page.getByRole('button',{name:'Home',exact:true})).toHaveAttribute('aria-current','page');
 });
 test('form and question tab highlights track their selected tab across page remounts',async({page})=>{
  await page.goto('/dashboard/forms/questions');
@@ -41,8 +40,7 @@ test('reduced motion retains tab focus and disables animated highlights and dial
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.goto('/dashboard/home');
  await page.getByRole('button',{name:'Forms',exact:true}).click();
- await expect(page.locator(navbar)).toHaveAttribute('data-motion-active','Forms');
- expect(await page.locator(navbar).evaluate(element=>getComputedStyle(element,'::before').transitionDuration)).toBe('0s');
+ await expect(page.getByRole('button',{name:'Forms',exact:true})).toHaveAttribute('aria-current','page');
  await page.goto('/dashboard/api-keys');
  await page.getByRole('button',{name:'Create a new key',exact:true}).click();
  await expect(page.getByRole('dialog')).toBeVisible();

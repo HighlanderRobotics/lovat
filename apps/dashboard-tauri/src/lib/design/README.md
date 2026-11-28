@@ -200,9 +200,10 @@ The refreshed Figma set uses `5787` IDs. Thirteen new states cover the three
 response lists, their detail views, form settings/deletion, and five interactive
 question previews. Legacy `/design/<frame>` review links remain usable; internal navigation uses
 canonical `/dashboard/...` paths and typed route names. Responses tabs replace the current form
-history entry; response details push an entry. Form settings actions stay docked
-above the bottom safe area. Preview cards use the same blurred modal layer and
-return to the live editor on backdrop click or Back.
+history entry, and response details push an entry. Form Settings uses Magnolia
+fields, switches, and buttons in one scrollable view. Dialogs and success notices
+use Magnolia v2 components. The dialog backdrop is blurred, and dismissing a
+preview returns to the editor.
 
 Promotion updates local member roles and removes promoted users from the
 analyst picker. Add scouter opens an independent picker and creates a drop zone;

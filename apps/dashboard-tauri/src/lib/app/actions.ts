@@ -1,3 +1,7 @@
+import {
+	handleTeamLookupAction,
+	type TeamLookupAction,
+} from '#lib/features/team-lookup/actions.ts';
 import type { RouteName } from '#lib/app/routing/routes.ts';
 import type { DashboardSession } from '#lib/app/session.svelte.ts';
 import type { QuestionAction } from '#lib/features/questions/actions.ts';
@@ -13,6 +17,7 @@ import { handleAssignmentAction } from '#lib/features/assignments/actions.ts';
 import { handleMemberAction } from '#lib/features/members/actions.ts';
 import { handleSettingsAction } from '#lib/features/settings/actions.ts';
 export type AppAction =
+	| TeamLookupAction
 	| QuestionAction
 	| FormAction
 	| ApiKeyAction
@@ -24,6 +29,7 @@ export type AppAction =
 			route: RouteName;
 			replace?: boolean;
 			navbar?: boolean;
+			params?: Record<string, string>;
 	  }
 	| { type: 'navigation.back' }
 	| { type: 'navigation.cancel' }
@@ -42,6 +48,7 @@ export interface ActionContext {
 		remember?: boolean,
 		direction?: 'forward' | 'back',
 		navbar?: boolean,
+		params?: Record<string, string>,
 	) => void;
 	back: () => void;
 	notify: (message: string) => void;
@@ -50,6 +57,7 @@ export interface ActionContext {
 }
 export function dispatch(action: AppAction, ctx: ActionContext): void {
 	if (
+		handleTeamLookupAction(action, ctx) ||
 		handleQuestionAction(action, ctx) ||
 		handleFormAction(action, ctx) ||
 		handleApiKeyAction(action, ctx) ||
@@ -62,7 +70,13 @@ export function dispatch(action: AppAction, ctx: ActionContext): void {
 	switch (action.type) {
 		case 'navigation.open':
 			if (action.route === 'forms.questions') s.forms.formTab = 'Questions';
-			ctx.open(action.route, !action.replace, undefined, action.navbar);
+			ctx.open(
+				action.route,
+				!action.replace,
+				undefined,
+				action.navbar,
+				action.params,
+			);
 			break;
 		case 'navigation.back':
 		case 'navigation.cancel':

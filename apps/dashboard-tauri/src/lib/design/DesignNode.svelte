@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getContext, onMount } from 'svelte';
+	import { getContext } from 'svelte';
 	import { tabFocus } from '#lib/shared/motion/tabFocus.ts';
 	import { collapse } from '#lib/shared/motion/collapse.ts';
 	import { viewBase } from '#lib/app/routing/routes.ts';
@@ -15,7 +15,10 @@
 		Radio,
 		Switch,
 		Slider,
+		Dialog,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
+	import SuccessToast from '#lib/shared/feedback/SuccessToast.svelte';
+	import SubmissionNotice from '#lib/shared/forms/SubmissionNotice.svelte';
 	import ApiKeysTable from '#lib/features/api-keys/ApiKeysTable.svelte';
 	import TeamAssignments from '#lib/features/assignments/TeamAssignments.svelte';
 	import ScouterPicker from '#lib/features/assignments/ScouterPicker.svelte';
@@ -62,13 +65,7 @@
 		extraFilter?: string;
 	} = $props();
 	const runtime = getContext<DashboardSession>(DASHBOARD_SESSION);
-	let expired = $state(false);
-	onMount(() => {
-		if (typeof node !== 'string' && node.name === 'Toast' && !reference) {
-			const timer = setTimeout(() => (expired = true), 1500);
-			return () => clearTimeout(timer);
-		}
-	});
+	let dialogOpen = $state(true);
 	function apiText(node: DesignNode) {
 		return !reference && node.searchScope === 'api-keys'
 			? textOf(node).replace(
@@ -83,6 +80,12 @@
 	}
 	function isHidden(node: DesignNode) {
 		if (reference) return false;
+		if (
+			node.action?.type === 'forms.open' &&
+			node.action.name &&
+			runtime.forms.deleted[node.action.name]
+		)
+			return true;
 		if (node.questionOptionalFor && runtime.required(node.questionOptionalFor))
 			return true;
 		if (
@@ -201,7 +204,7 @@
 	}
 </script>
 
-{#snippet children(items: (DesignNode | string)[])}
+{#snippet renderNodes(items: (DesignNode | string)[])}
 	{#each items as child}<NodeView
 			node={child}
 			{activate}
@@ -241,8 +244,56 @@
 	>
 		Scouting Lead
 	</p>
-{:else if node.name === 'Toast' && expired}
-	<!-- Timed confirmations leave the current screen in place. -->
+{:else if node.name === 'Toast' && !reference}
+	<SuccessToast message={apiText(node)} />
+{:else if node.name === 'DialogBackdrop' && !reference}
+	<!-- The library dialog owns its backdrop. -->
+{:else if node.dialogSurface && !reference}
+	{@const preview = runtime.currentRoute.startsWith('questions.preview.')}
+	{@const heading = node.children[0]}
+	{@const hasHeading = typeof heading !== 'string' && heading?.tag === 'p'}
+	{@const actionRow = node.children.find(
+		(child) => typeof child !== 'string' && child.name === 'Actions',
+	)}
+	<Dialog
+		bind:open={dialogOpen}
+		title={runtime.currentRoute === 'forms.delete-confirm'
+			? `Delete ${runtime.forms.settings.name}?`
+			: hasHeading
+				? textOf(heading).replaceAll('Collin C', runtime.members.activeMember)
+				: preview
+					? 'Preview question'
+					: 'Details'}
+		onclose={() => {
+			if (!dialogOpen)
+				activate({
+					tag: 'div',
+					name: 'Cancel',
+					label: 'Cancel',
+					style: '',
+					children: [],
+				});
+		}}
+	>
+		{#snippet children()}
+			<div class="dashboard-dialog-content">
+				{@render renderNodes(
+					node.children.filter(
+						(child, i) => child !== actionRow && !(hasHeading && i === 0),
+					),
+				)}
+				<SubmissionNotice
+					submission={runtime.submission}
+					onretry={() => runtime.retrySubmission?.()}
+				/>
+			</div>
+		{/snippet}
+		{#snippet actions()}
+			{#if actionRow && typeof actionRow !== 'string'}{@render renderNodes(
+					actionRow.children,
+				)}{/if}
+		{/snippet}
+	</Dialog>
 {:else if node.savedQuestions && !reference}
 	<div class="saved-question-list" {style}>
 		{#each runtime.questions.savedQuestions as question (question.id)}<button
@@ -267,7 +318,7 @@
 	</div>
 {:else if node.name === 'Text' && node.questionHeadingFor && !reference}
 	<div {style} class="design-question-heading">
-		{@render children(node.children)}
+		{@render renderNodes(node.children)}
 		{#if runtime.values[`hint:${node.questionHeadingFor}`]}<p
 				class="design-question-hint"
 			>
@@ -292,7 +343,6 @@
 	</div>
 {:else if node.navIcon && !reference}
 	<span
-		data-nav-icon
 		style={style +
 			`;background-color:${runtime.currentTab === node.navIcon ? '#b59aff' : '#b7b7b7'};mask-image:url('${node.src}');mask-size:100% 100%;mask-repeat:no-repeat`}
 		aria-hidden="true"
@@ -331,8 +381,9 @@
 						.map((file) => file.name)
 						.join(', ');
 			}}
-		/>{@render children(node.children)}{runtime.values[`photos:${node.id}`] ??
-			''}</label
+		/>{@render renderNodes(node.children)}{runtime.values[
+			`photos:${node.id}`
+		] ?? ''}</label
 	>
 {:else if node.teamAssignments && !reference}
 	<div {style}>
@@ -404,7 +455,7 @@
 					runtime.questions.deleted[node.swipeKey] = true;
 					runtime.questions.formDirty = true;
 				}
-			}}>{@render children(node.children)}</SwipeOption
+			}}>{@render renderNodes(node.children)}</SwipeOption
 		>
 	</div>
 {:else if node.filterSelect && !reference}
@@ -510,7 +561,7 @@
 		{#if !reference && buttonLabel(node, runtime) !== node.label}{buttonLabel(
 				node,
 				runtime,
-			)}{:else}{@render children(node.children)}{/if}
+			)}{:else}{@render renderNodes(node.children)}{/if}
 	</Button>
 {:else if node.control === 'input' && node.multiline && editable}
 	<div
@@ -559,6 +610,7 @@
 		!node.disabled &&
 		!node.passive &&
 		(node.name === 'DialogBackdrop' ||
+			node.action?.type === 'lookup.team' ||
 			!!node.formTabValue ||
 			!!node.collapseKey ||
 			!!node.filter ||
@@ -688,7 +740,7 @@
 				textOf(node)}{:else if node.numberKey}{runtime.questions.numbers[
 				node.numberKey
 			]}{:else if node.summaryScope && runtime.settings.summaries[node.summaryScope]}{runtime
-				.settings.summaries[node.summaryScope]}{:else}{@render children(
+				.settings.summaries[node.summaryScope]}{:else}{@render renderNodes(
 				node.children,
 			)}{/if}
 	</svelte:element>

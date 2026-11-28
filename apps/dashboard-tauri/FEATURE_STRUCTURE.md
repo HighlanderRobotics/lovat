@@ -142,9 +142,9 @@ them or change that repository-wide checker.
 
 ## Motion conventions
 
-`shared/motion/tabFocus.ts` owns one highlight per tab group. The bottom navbar
-keeps its DOM identity during page navigation; form, question, and ranking tab
-groups retain their last highlight position when a page remounts. Geometry uses
+`shared/motion/tabFocus.ts` owns one highlight per tab group. The bottom navbar keeps its original appearance and DOM identity during page
+navigation. Form, question, and ranking tab groups retain their last highlight
+position when a page remounts. Geometry uses
 local layout coordinates, so viewport scaling does not shift the highlight.
 Selection, focus, and keyboard outlines remain separate from navigation actions.
 
@@ -160,3 +160,11 @@ transitions, and press feedback. Preserve dock visibility and avoid animating
 whole bottom bars. Reduced-motion preferences disable decorative transitions and
 make section changes immediate; the existing directional page swipe also respects
 that preference. These UI refinements apply to the Svelte rewrite.
+
+## Team Lookup
+
+The rewrite registers Team Lookup under `/dashboard/team-lookup`. The team lookup
+feature reads a typed data set containing source scopes, season definitions,
+reports, and robot photos keyed by team, season, and build. The local demo data
+can be replaced at the store boundary. Overview and detail pages share the same
+scoped calculations, and report links identify a specific report within that scope.

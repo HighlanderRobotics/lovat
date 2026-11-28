@@ -42,8 +42,8 @@
 		revisitDelta,
 	} from '#lib/app/routing/history.ts';
 	import LoadingView from '#lib/shared/loading/LoadingView.svelte';
+	import SuccessToast from '#lib/shared/feedback/SuccessToast.svelte';
 	import { screenFor } from '#lib/app/screens.ts';
-	import SubmissionNotice from '#lib/shared/forms/SubmissionNotice.svelte';
 	import { preloadSceneAssets } from '#lib/shared/loading/sceneAssets.ts';
 	import { submitMock } from '#lib/shared/forms/submission.svelte.ts';
 	import { PageMotion } from '#lib/app/routing/pageMotion.ts';
@@ -58,7 +58,12 @@
 	const id = $derived(resolveRoute(page.url.pathname));
 	const catalog = $derived(page.url.pathname === '/design');
 	const reference = $derived(page.url.searchParams.has('reference'));
-	const nativeScreen = $derived(screenFor(id, runtime));
+	const nativeScreen = $derived(reference ? undefined : screenFor(id, runtime));
+	const BackgroundScreen = $derived(
+		page.state.modalOrigin && !reference
+			? screenFor(page.state.modalOrigin, runtime)?.component
+			: undefined,
+	);
 	const Screen = $derived(nativeScreen?.component);
 	const frame = $derived(
 		referenceFrame(id) ??
@@ -70,7 +75,7 @@
 		loadRevision = $state(0),
 		pendingTarget = $state<RouteName>();
 	let loadFailure = $state<{ target: RouteName; message: string }>();
-	let retrySubmission: (() => void) | undefined;
+
 	const questionEditorIds = ['questions.type', ...Object.values(optionScreens)];
 	const newQuestionPage = $derived(
 		runtime.questions.creatingQuestion && questionEditorIds.includes(id),
@@ -152,7 +157,7 @@
 						{
 							tag: 'div',
 							name: 'ModalBackground',
-							style: 'display:contents',
+							style: BackgroundScreen ? 'display:none' : 'display:contents',
 							inert: true,
 							children: background.page.children,
 						},
@@ -221,7 +226,12 @@
 									},
 								};
 							} else {
-								docks = value.docks;
+								docks =
+									!reference &&
+									(frameId === 'forms.settings' ||
+										page.state.modalOrigin === 'forms.settings')
+										? value.docks.filter((dock) => dock.key.startsWith('nav:'))
+										: value.docks;
 								dockLayout = value.layout;
 							}
 						}
@@ -321,10 +331,11 @@
 		remember = true,
 		direction: 'forward' | 'back' = 'forward',
 		navbar = false,
+		params?: Record<string, string>,
 	) {
-		if (target === id && !catalog) return;
+		if (target === id && !catalog && !params) return;
 		runtime.submission.reset();
-		retrySubmission = undefined;
+		runtime.retrySubmission = undefined;
 		if (isViewChange(id, target)) remember = false;
 		if (routes[id].viewOf && !routes[target].viewOf)
 			runtime.values[`search:${runtime.scope(id)}`] = '';
@@ -384,16 +395,19 @@
 			([, screen]) => screen === target,
 		)?.[0];
 		if (optionType) runtime.questions.questionType = optionType;
-		const delta = remember
-			? revisitDelta(page.state.dashboardHistory ?? [], target)
-			: 0;
+		const delta =
+			remember && !params
+				? revisitDelta(page.state.dashboardHistory ?? [], target)
+				: 0;
 		if (delta) {
 			pendingTarget = undefined;
 			traversalDirection = navbar ? direction : 'back';
 			history.go(delta);
 			return;
 		}
-		const url = routePath(target) + (reference ? '?reference=1' : '');
+		const query = new URLSearchParams(params);
+		if (reference) query.set('reference', '1');
+		const url = routePath(target) + (query.size ? '?' + query : '');
 		await goto(url, {
 			replace: !remember,
 			state: {
@@ -413,7 +427,7 @@
 			pendingTarget = undefined;
 			loadFailure = undefined;
 			runtime.submission.reset();
-			retrySubmission = undefined;
+			runtime.retrySubmission = undefined;
 		}
 		if (navigation.type === 'popstate' && page.state.modalOrigin) {
 			navigation.cancel();
@@ -453,7 +467,8 @@
 		mutation: () => void,
 		target: RouteName,
 	) {
-		retrySubmission = () => void submitAction(fieldKey, mutation, target);
+		runtime.retrySubmission = () =>
+			void submitAction(fieldKey, mutation, target);
 		const saved = await runtime.submission.run(
 			() =>
 				runtime.values[fieldKey]?.trim() ? {} : { [fieldKey]: 'Enter a name.' },
@@ -483,12 +498,13 @@
 			session: runtime,
 			route: id,
 			returnRoute: page.state.modalOrigin,
-			open: (route, remember = true, direction, navbar = false) =>
+			open: (route, remember = true, direction, navbar = false, params) =>
 				void open(
 					route,
 					remember,
 					direction ?? (navbar ? navbarDirection(id, route) : 'forward'),
 					navbar,
+					params,
 				),
 			back,
 			notify,
@@ -519,7 +535,7 @@
 		};
 		screen.orientation?.addEventListener('change', orientation);
 		const keyboard = (event: KeyboardEvent) => {
-			if (event.key === 'Escape') {
+			if (event.key === 'Escape' && !viewport?.querySelector('dialog[open]')) {
 				if (page.state.modalOrigin) void open(page.state.modalOrigin, false);
 				else void open('catalog');
 			}
@@ -596,6 +612,13 @@
 					/>
 				{:then node}{@const view = parts(node, id)}
 					<div class="design-page" bind:this={canvas}>
+						{#if BackgroundScreen && page.state.modalOrigin}<div inert>
+								<BackgroundScreen
+									session={runtime}
+									route={page.state.modalOrigin}
+									onaction={act}
+								/>
+							</div>{/if}
 						{#if Screen}<Screen session={runtime} route={id} onaction={act} />
 						{:else}{#key id}<NodeView
 									node={view.page}
@@ -612,12 +635,9 @@
 						onretry={() => loadRevision++}
 						oncancel={() => void open('catalog')}
 					/>{/await}
-				{#if runtime.members.promotionNotice}<div
-						class="design-notice"
-						role="status"
-					>
-						{runtime.members.promotionNotice}
-					</div>{/if}
+				{#if runtime.members.promotionNotice}{#key runtime.members.promotionNotice}<SuccessToast
+							message={runtime.members.promotionNotice}
+						/>{/key}{/if}
 				<div
 					class="design-motion-host"
 					bind:this={motionHost}
@@ -658,11 +678,3 @@
 		onretry={() => void open(loadFailure!.target)}
 		oncancel={() => (loadFailure = undefined)}
 	/>{/if}
-{#if !newQuestionPage && ['invalid', 'failed'].includes(runtime.submission.status)}<div
-		class="design-submission-layer"
-	>
-		<SubmissionNotice
-			submission={runtime.submission}
-			onretry={() => retrySubmission?.()}
-		/>
-	</div>{/if}

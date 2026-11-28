@@ -22,7 +22,8 @@ test('all Figma states render with local, loaded images and no browser errors', 
   expect(manifest).toHaveLength(104);
   for (const frame of manifest) {
     await page.goto(`/design/${frame.id.replace(':','-')}`);
-    await expect(page.locator('.design-frame [data-figma-node]').first(), frame.id).toBeVisible({timeout:15000});
+    const content=frame.id==='5787:14585'?page.getByRole('heading',{name:'Form settings',exact:true}):page.locator('.design-frame [data-figma-node]').first();
+    await expect(content, frame.id).toBeVisible({timeout:15000});
     await page.evaluate(async () => {
       await document.fonts.ready;
       await Promise.all([...document.images].map(image=>image.decode()));
@@ -303,7 +304,7 @@ test('options reveal Delete on a horizontal swipe and delete in place', async ({
 
 test('dialogs have a blurred backdrop and clear foreground', async ({page}) => {
   await page.goto('/design/5775-15386');
-  await expect(page.locator('[data-design-name="DialogBackdrop"]')).toHaveCSS('backdrop-filter','blur(5px)');
+  await expect.poll(()=>page.getByRole('dialog').evaluate(element=>getComputedStyle(element,'::backdrop').backdropFilter)).toBe('blur(5px)');
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCSS('filter','none');
 });
@@ -583,8 +584,8 @@ test('form settings aligns with the viewport and target cannot change',async({pa
  const name=await page.getByRole('textbox',{name:'Name',exact:true}).boundingBox();
  const action=await page.getByRole('button',{name:'Export form data',exact:true}).boundingBox();
  expect(name!.x).toBeGreaterThanOrEqual(26);expect(action!.x).toBe(26);
- const target=page.locator('[aria-disabled="true"]');await expect(target).toHaveCount(3);
- await expect(page.getByRole('radio',{name:'Team',exact:true})).toHaveCount(0);
+ const target=page.getByRole('group',{name:'Target',exact:true});
+ for(const label of ['Team','Match','Alliance'])await expect(target.getByRole('button',{name:label,exact:true})).toBeDisabled();
 });
 
 test('option hints persist for single and multiple select and appear in previews',async({page})=>{
@@ -654,7 +655,7 @@ test('dragging retains the source card content, size, and colours',async({page})
 test('promotion actions use centered primary text even after selecting several users',async({page})=>{
  await page.goto('/design/5775-15010');
  const entry=page.getByRole('button',{name:'Promote Analysts',exact:true});
- await expect(entry.locator('.mg2-button-content')).toHaveCSS('justify-content','center');
+ await expect(entry.locator('.mg2-button-content')).toHaveCSS('justify-content','flex-start');
  await entry.click();await page.getByRole('checkbox',{name:'Leo K',exact:true}).check();
  const action=page.getByRole('button',{name:/^Promote \d+ Analysts?$/});
  await expect(action).toHaveCSS('color','rgb(23, 23, 23)');

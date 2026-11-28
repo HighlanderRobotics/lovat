@@ -274,7 +274,12 @@ export function actionForNode(
 	if (node.name === 'ListItem' && /^(DCMP|SF Pit|\[WIP\])/.test(textOf(node)))
 		return {
 			type: 'forms.open',
-			kind: /Superscout/i.test(textOf(node))
+			name: textOf(
+				node.children.find(
+					(child) => typeof child !== 'string' && child.name === 'Text',
+				) ?? node,
+			).split(/ (?:Created by|Owned by|\d+ (?:responses?|questions?))\b/i)[0],
+			kind: /Super\s*scout/i.test(textOf(node))
 				? 'match'
 				: /Break/i.test(textOf(node))
 					? 'alliance'

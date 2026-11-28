@@ -1,3 +1,5 @@
+import FormSettingsPage from '#lib/features/forms/FormSettingsPage.svelte';
+import TeamLookupPage from '#lib/features/team-lookup/TeamLookupPage.svelte';
 import type { Component } from 'svelte';
 import type { RouteName } from '#lib/app/routing/routes.ts';
 import type { AppAction } from '#lib/app/actions.ts';
@@ -19,6 +21,12 @@ const question: FeatureScreen = {
 };
 /** Add native feature pages here. A native page needs no Figma frame or scene fixture. */
 export const featureScreens: Partial<Record<RouteName, FeatureScreen>> = {
+	'lookup.overview': { component: TeamLookupPage },
+	'lookup.metric': { component: TeamLookupPage },
+	'lookup.breakdown': { component: TeamLookupPage },
+	'lookup.question': { component: TeamLookupPage },
+	'lookup.report': { component: TeamLookupPage },
+	'forms.settings': { component: FormSettingsPage },
 	'questions.type': question,
 	'questions.options.rating': question,
 	'questions.options.text': question,

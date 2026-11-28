@@ -2,6 +2,7 @@
 	import { tabFocus } from '#lib/shared/motion/tabFocus.ts';
 	import {
 		Button,
+		Dialog,
 		TextField,
 		Switch,
 		Checkbox,
@@ -231,20 +232,8 @@
 	</footer>
 </div>
 {#if preview && draft.kind}
-	<div
-		class="question-preview-backdrop"
-		role="presentation"
-		onclick={(event) => {
-			if (event.target === event.currentTarget) preview = false;
-		}}
-	>
-		<div
-			class="question-preview-card"
-			role="dialog"
-			aria-modal="true"
-			aria-label="Question preview"
-			tabindex="-1"
-		>
+	<Dialog bind:open={preview} title="Question preview">
+		<div class="question-preview-content">
 			<header>
 				<img src={questionIcons[draft.kind]} alt="" />
 				<div>
@@ -282,11 +271,11 @@
 								{option.hint}
 							</p>{/if}
 					</div>{/each}{/if}
-			<Button variant="tertiary" onclick={() => (preview = false)}
-				>Close preview</Button
-			>
 		</div>
-	</div>
+		{#snippet actions(close)}
+			<Button variant="tertiary" onclick={close}>Close preview</Button>
+		{/snippet}
+	</Dialog>
 {/if}
 
 <style>
@@ -405,43 +394,25 @@
 			400 13px/18px Roboto,
 			sans-serif;
 	}
-	.question-preview-backdrop {
-		position: fixed;
-		inset: 0;
-		z-index: 60;
-		background: #0004;
-		backdrop-filter: blur(5px);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		padding: 26px;
-	}
-	.question-preview-card {
-		max-height: calc(100% - var(--keyboard-inset, 0px) - 48px);
-		overflow: auto;
-		width: 341px;
-		padding: 16px;
-		border-radius: 12px;
-		background: #262626;
-		outline: 1px solid #424242;
-		display: flex;
-		flex-direction: column;
+	.question-preview-content {
+		display: grid;
 		gap: 12px;
 	}
-	.question-preview-card header {
+
+	.question-preview-content header {
 		display: flex;
 		gap: 12px;
 	}
-	.question-preview-card header img {
+	.question-preview-content header img {
 		flex: none;
 	}
-	.question-preview-card h2 {
+	.question-preview-content h2 {
 		margin: 0;
 		font:
 			500 15px/22px Roboto,
 			sans-serif;
 	}
-	.question-preview-card p {
+	.question-preview-content p {
 		margin: 2px 0;
 		color: #b7b7b7;
 		font:

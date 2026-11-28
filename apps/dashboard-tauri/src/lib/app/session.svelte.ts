@@ -1,3 +1,4 @@
+import { TeamLookupStore } from '#lib/features/team-lookup/store.svelte.ts';
 import { SettingsStore } from '#lib/features/settings/store.svelte.ts';
 import { Submission } from '#lib/shared/forms/submission.svelte.ts';
 import { selectionScope, type RouteName } from '#lib/app/routing/routes.ts';
@@ -17,6 +18,7 @@ export type Choice = {
 	all?: boolean;
 };
 export class DashboardSession {
+	readonly teamLookup = new TeamLookupStore();
 	readonly questions = new QuestionsStore();
 	readonly forms = new FormsStore();
 	readonly members = new MembersStore();
@@ -26,6 +28,7 @@ export class DashboardSession {
 	readonly settings = new SettingsStore();
 
 	submission = new Submission();
+	retrySubmission?: () => void;
 	promoteAnalysts() {
 		const selected = (this.choices.analysts ?? []).filter(
 			(item) => this.checks[item.key] ?? item.initial,
