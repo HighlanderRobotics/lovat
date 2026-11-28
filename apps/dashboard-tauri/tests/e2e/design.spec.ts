@@ -22,7 +22,7 @@ test('all Figma states render with local, loaded images and no browser errors', 
   expect(manifest).toHaveLength(104);
   for (const frame of manifest) {
     await page.goto(`/design/${frame.id.replace(':','-')}`);
-    const content=frame.id==='5787:14585'?page.getByRole('heading',{name:'Form settings',exact:true}):page.locator('.design-frame [data-figma-node]').first();
+    const content=frame.id==='5787:14585'?page.getByRole('heading',{name:'DCMP Break Scouting',exact:true}):page.locator('.design-frame [data-figma-node]').first();
     await expect(content, frame.id).toBeVisible({timeout:15000});
     await page.evaluate(async () => {
       await document.fonts.ready;

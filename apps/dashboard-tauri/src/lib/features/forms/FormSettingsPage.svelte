@@ -1,6 +1,7 @@
 <script lang="ts">
 	import {
 		Button,
+		IconButton,
 		Switch,
 		TextArea,
 		TextField,
@@ -12,17 +13,21 @@
 
 <section class="form-settings">
 	<header>
-		<Button
+		<IconButton
 			variant="tertiary"
-			aria-label="Back"
-			onclick={() => onaction({ type: 'navigation.back' })}>‹</Button
+			label="Back"
+			onclick={() => onaction({ type: 'navigation.back' })}
 		>
-		<h1>Form settings</h1>
-		<Button
+			{#snippet icon()}<img src="/design-assets/0ccbb.svg" alt="" />{/snippet}
+		</IconButton>
+		<h1>{form.name || 'Form settings'}</h1>
+		<IconButton
 			variant="tertiary"
-			aria-label="Copy form"
-			onclick={() => onaction({ type: 'forms.copy' })}>▢</Button
+			label="Copy form"
+			onclick={() => onaction({ type: 'forms.copy' })}
 		>
+			{#snippet icon()}<img src="/design-assets/27a90.svg" alt="" />{/snippet}
+		</IconButton>
 	</header>
 	<div class="settings-fields" data-layout-role="body">
 		<TextField label="Name" bind:value={form.name} required />
@@ -30,12 +35,19 @@
 			label="Description"
 			bind:value={form.description}
 			maxlength={280}
+			characterLimit={280}
+			rows={7}
 		/>
 		<fieldset disabled>
 			<legend>Target</legend>
 			{#each ['team', 'match', 'alliance'] as kind}
 				<Button
-					variant={session.forms.formKind === kind ? 'primary' : 'secondary'}
+					variant="tertiary"
+					class={(session.forms.formId === 'DCMP Break Scouting'
+						? 'alliance'
+						: session.forms.formKind) === kind
+						? 'selected-target'
+						: ''}
 					disabled>{kind[0].toUpperCase() + kind.slice(1)}</Button
 				>
 			{/each}
@@ -50,13 +62,13 @@
 			<Button
 				variant="secondary"
 				onclick={() => onaction({ type: 'forms.publish' })}
-				>Publish form as a template</Button
+				><img src="/design-assets/6fef1.svg" alt="" />Publish form as a template</Button
 			>
 			<Button
 				variant="danger"
 				onclick={() =>
 					onaction({ type: 'navigation.open', route: 'forms.delete-confirm' })}
-				>Delete form</Button
+				><img src="/design-assets/534ef.svg" alt="" />Delete form</Button
 			>
 		</div>
 	</div>
@@ -74,25 +86,26 @@
 		display: grid;
 		grid-template-columns: 44px 1fr 44px;
 		align-items: center;
-		padding: 4px;
+		padding: 12px 4px 4px;
 	}
 	h1 {
 		margin: 0;
 		text-align: center;
 		font-size: 17px;
+		font-weight: 500;
 	}
 	.settings-fields {
 		flex: 1;
 		overflow: auto;
 		display: flex;
 		flex-direction: column;
-		gap: 18px;
-		padding: 16px 26px 26px;
+		gap: 10px;
+		padding: 5px 26px 26px;
 	}
 	fieldset {
 		display: flex;
 		gap: 6px;
-		padding: 6px 0 0;
+		padding: 10px 0 0;
 		margin: 0;
 		min-width: 0;
 	}
@@ -100,7 +113,28 @@
 		font-size: 13px;
 		font-weight: 500;
 	}
+	fieldset :global(button:disabled) {
+		flex: 1;
+		min-height: 36px;
+		height: 36px;
+		color: #b7b7b7;
+		opacity: 1;
+	}
+	fieldset :global(button.selected-target:disabled) {
+		background: #292929;
+		color: #848484;
+	}
+	.settings-fields :global(.mg2-textarea textarea) {
+		max-height: 174px;
+		resize: none;
+	}
+	.settings-fields :global(.mg2-switch) {
+		background: transparent;
+		padding-inline: 10px;
+	}
 	.actions {
+		margin-top: auto;
+		padding-top: 18px;
 		display: flex;
 		flex-direction: column;
 		gap: 10px;

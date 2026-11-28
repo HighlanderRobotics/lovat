@@ -1,4 +1,6 @@
 const defaultName = 'DCMP Break Scouting';
+const referenceDescription =
+	'Lorem ipsum dolor sit amet consectetur adipiscing elit. Libero lorem est accusamus omnis quas dignissimos. Adipiscing placeat voluptas consequatur illum in ducimus eos deserunt dolores est. Molestias accusamus quo nulla cillum dolorem eu aliqua quas sed nulla maxime.';
 export class FormsStore {
 	formId = $state(defaultName);
 	deleted = $state<Record<string, boolean>>({});
@@ -10,8 +12,8 @@ export class FormsStore {
 	>({
 		[defaultName]: {
 			name: defaultName,
-			description: '',
-			acceptResponses: true,
+			description: referenceDescription,
+			acceptResponses: false,
 		},
 	});
 	get settings() {

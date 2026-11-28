@@ -4,6 +4,7 @@ export interface Metric {
 	label: string;
 	units?: string;
 	direction: 'higher' | 'lower';
+	showRank?: boolean;
 	aggregation?: 'sum' | 'mean';
 }
 export interface Option {
@@ -20,6 +21,7 @@ export interface Question {
 	label: string;
 	kind: 'text' | 'rating' | 'single' | 'multiple' | 'photo' | 'boolean';
 	options?: readonly Option[];
+	max?: number;
 }
 export interface Form {
 	id: string;
@@ -40,6 +42,7 @@ export interface Season {
 export interface Team {
 	number: number;
 	name: string;
+	logo?: string;
 	builds?: Readonly<Record<string, string>>;
 }
 export interface Report {
@@ -58,7 +61,9 @@ export interface Source {
 	label: string;
 	season: string;
 	reportSources: readonly string[];
+	displayName?: string;
 	build: string;
+	teamStandings?: Readonly<Record<number, { rank: number; record: string }>>;
 }
 export interface RobotPhoto {
 	team: number;
@@ -153,7 +158,8 @@ export function answerText(question: Question, answer: Answer): string {
 	const label = (id: string) =>
 		question.options?.find((option) => option.id === id)?.label ?? id;
 	if (typeof answer === 'boolean') return answer ? 'Yes' : 'No';
-	if (typeof answer === 'number') return String(answer);
+	if (typeof answer === 'number')
+		return question.max ? `${answer}/${question.max}` : String(answer);
 	if (typeof answer === 'string') return label(answer);
 	return answer.map(label).join(', ') || 'None selected';
 }

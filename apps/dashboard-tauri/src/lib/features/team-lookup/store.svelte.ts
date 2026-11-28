@@ -6,5 +6,6 @@ export class TeamLookupStore {
 	team = $state(8033);
 	source = $state('regional');
 	tab = $state('Metrics');
+	form = $state<string>();
 	scrolls: Record<string, number> = {};
 }

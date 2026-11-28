@@ -10,7 +10,9 @@ import {
 
 it('excludes missing values and ranks lower-is-better metrics across the source', () => {
 	const source = demoLookup.sources[0];
-	const metric = demoLookup.seasons[0].categories[0].metrics[1];
+	const metric = demoLookup.seasons[0].categories
+		.flatMap((group) => group.metrics)
+		.find((metric) => metric.id === 'recovery')!;
 	const reports = scopedReports(demoLookup, source);
 	expect(metricStanding(metric, reports, 8033)).toMatchObject({
 		value: 4,
@@ -70,5 +72,5 @@ it('uses photos only for the requested team, season, and build', () => {
 		],
 	};
 	expect(robotPhoto(data, team, source)).toBe('/regional.png');
-	expect(robotPhoto(demoLookup, team, source)).toBeUndefined();
+	expect(robotPhoto(demoLookup, team, demoLookup.sources[1])).toBeUndefined();
 });
