@@ -741,9 +741,19 @@ test('cold navigation uses a skeleton instead of showing a partly loaded page',a
  await expect(page.getByRole('status',{name:'Loading Forms',exact:true})).toHaveCount(0);
 });
 
-test('favicon fallback is present and served as an icon',async({page,request})=>{
- await page.goto('/');expect(await page.locator('link[rel="shortcut icon"]').evaluate(element=>new URL((element as HTMLLinkElement).href).pathname)).toBe('/favicon.ico');
- const response=await request.get('/favicon.ico');expect(response.ok()).toBe(true);expect(response.headers()['content-type']).toContain('image/x-icon');expect((await response.body()).length).toBeGreaterThan(100);
+test('the browser and Apple touch icons are served in their declared formats', async ({page,request})=>{
+ await page.goto('/');
+ for(const [selector,path,type] of [
+  ['link[rel="icon"][type="image/x-icon"]','/favicon.ico','image/x-icon'],
+  ['link[rel="icon"][type="image/png"]','/favicon.png','image/png'],
+  ['link[rel="apple-touch-icon"][sizes="180x180"]','/apple-touch-icon.png','image/png'],
+ ]){
+  expect(await page.locator(selector).evaluate(element=>new URL((element as HTMLLinkElement).href).pathname)).toBe(path);
+  const response=await request.get(path);
+  expect(response.ok()).toBe(true);
+  expect(response.headers()['content-type']).toContain(type);
+  expect((await response.body()).length).toBeGreaterThan(100);
+ }
 });
 
 test('asset loading failures offer retry without revealing incomplete content',async({page})=>{
