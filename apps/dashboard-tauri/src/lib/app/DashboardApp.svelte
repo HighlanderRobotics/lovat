@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { goto, beforeNavigate, afterNavigate } from '$app/navigation';
-	import { onMount, untrack, tick, setContext } from 'svelte';
+	import { onMount, untrack, tick, setContext, flushSync } from 'svelte';
 	import { Button, TextField } from '@highlanderrobotics/magnolia-svelte/v2';
 	import {
 		referenceCatalog as manifest,
@@ -25,6 +25,7 @@
 		DashboardSession,
 		DASHBOARD_SESSION,
 	} from '#lib/app/session.svelte.ts';
+	import { nodes } from '#lib/design/behaviors.ts';
 	import { prepareScene } from '#lib/design/runtime.svelte.ts';
 	import { optionScreens } from '#lib/features/questions/routes.ts';
 	import { actionForNode } from '#lib/design/actions.ts';
@@ -116,6 +117,24 @@
 				const node = isReference
 					? source
 					: prepareScene(source, target, runtime);
+				if (!isReference && (target === 'home' || target === 'home.search')) {
+					const searchBar = nodes(node).find((item) => item.searchBar);
+					if (searchBar) {
+						const rankings = await load('scouting.rankings');
+						searchBar.homeSearchRows = nodes(rankings).flatMap((row) => {
+							if (!row.rankRow || row.action?.type !== 'lookup.team') return [];
+							const name =
+								nodes(row)
+									.map((item) => item.children[0])
+									.find(
+										(item): item is string =>
+											typeof item === 'string' && /^\d+\s+[⁃-]\s+/.test(item),
+									)
+									?.replace(/^\d+\s+[⁃-]\s+/, '') ?? '';
+							return [{ number: String(row.action.team), name, node: row }];
+						});
+					}
+				}
 				await Promise.all([
 					preloadSceneAssets(node),
 					screenFor(target, runtime)?.preload?.(runtime),
@@ -518,7 +537,12 @@
 			? ({ type: 'navigation.back' } as const)
 			: (node.action ?? actionForNode(id, node, runtime.scope(id)));
 		if (!action) return false;
-		act(action);
+		if (
+			action.type === 'search.open' &&
+			(id === 'home' || id === 'home.search')
+		)
+			flushSync(() => act(action));
+		else act(action);
 		return true;
 	}
 

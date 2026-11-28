@@ -5,15 +5,44 @@ async function chooseSource(page:Page,name:RegExp){
  await page.getByRole('option',{name}).click();
 }
 
-test('Home search opens the Teams search and filters the same team rows',async({page})=>{
+test('Home search suggests the same Teams rows without leaving Home',async({page})=>{
+ await page.setViewportSize({width:393,height:550});
+ await page.goto('/dashboard/scouting/rankings');
+ const team=page.getByRole('button',{name:/8033 - Highlander Robotics/});
+ const rowText=await team.innerText();
  await page.goto('/dashboard/home');
+ const hero=page.getByText('San Francisco Regional',{exact:true});
  await page.getByRole('button',{name:'search',exact:true}).click();
- await expect(page).toHaveURL(/\/scouting\/rankings\/search$/);
- await page.getByRole('textbox',{name:'Search teams',exact:true}).fill('8033');
- await expect(page.getByRole('button',{name:/8033 - Highlander Robotics/})).toBeVisible();
- await expect(page.getByRole('button',{name:/114.*Eaglestrike/})).toBeHidden();
+ const search=page.getByRole('combobox',{name:'Search teams'});
+ await expect(search).toBeFocused();
+ await expect(search).toHaveValue('');
+ await search.fill('80');
+ await expect(page).toHaveURL(/\/dashboard\/home$/);
+ await expect(hero).toBeVisible();
+ await expect(page.getByRole('option')).toHaveCount(1);
+ const result=page.getByRole('option',{name:/8033 - Highlander Robotics/});
+ await expect(result).toHaveText(rowText,{useInnerText:true});
+ await search.fill('bread');
+ await expect(page.getByRole('option',{name:/5940 - BREAD/})).toBeVisible();
+ await search.fill('no such team');
+ await expect(page.getByRole('status')).toHaveText('No matching teams');
+ await search.press('Escape');
+ await expect(page).toHaveURL(/\/dashboard\/home$/);
+ await expect(search).toHaveCount(0);
+ await page.getByRole('button',{name:'search',exact:true}).click();
+ await search.fill('highlander');
+ await search.press('ArrowDown');
+ await expect(result).toHaveAttribute('aria-selected','true');
+ await search.press('Enter');
+ await expect(page.getByRole('heading',{name:'Team Lookup'})).toBeVisible();
  await page.getByRole('button',{name:'Back',exact:true}).click();
  await expect(page).toHaveURL(/\/dashboard\/home$/);
+ await expect(search).toHaveCount(0);
+ await page.getByRole('button',{name:'search',exact:true}).click();
+ await search.fill('eaglestrike');
+ await page.getByRole('option',{name:/114.*Eaglestrike/}).click();
+ await expect(page.getByRole('heading',{name:'Team Lookup'})).toBeVisible();
+ await expect(page.getByText('Eaglestrike',{exact:true})).toBeVisible();
 });
 
 test('team lookup keeps scope and form selection while opening scouting reports',async({page})=>{

@@ -38,6 +38,7 @@ export interface DesignNode {
 	searchTrigger?: boolean;
 	rankRow?: boolean;
 	searchBar?: boolean;
+	homeSearchRows?: { number: string; name: string; node: DesignNode }[];
 	searchPlaceholder?: string;
 	profileEditIcon?: string;
 	leftAction?: boolean;

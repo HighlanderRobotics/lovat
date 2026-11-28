@@ -213,8 +213,6 @@ export function actionForNode(
 	if (node.backAction || node.name === 'lucide/arrow-left')
 		return { type: 'navigation.back' };
 	if (node.step) return { type: 'questions.step', ...node.step };
-	if (node.name === 'lucide/search' && ['home', 'home.search'].includes(route))
-		return { type: 'navigation.open', route: 'scouting.rankings.search' };
 	if (node.name === 'lucide/search') return { type: 'search.open', scope };
 	if (/^Promote \d+ Analysts?$/.test(label))
 		return { type: 'members.promoteSelected' };

@@ -22,6 +22,7 @@
 	import ApiKeysTable from '#lib/features/api-keys/ApiKeysTable.svelte';
 	import TeamAssignments from '#lib/features/assignments/TeamAssignments.svelte';
 	import ScouterPicker from '#lib/features/assignments/ScouterPicker.svelte';
+	import HomeTeamSearch from '#lib/features/home/HomeTeamSearch.svelte';
 	import SearchBar from '#lib/shared/components/SearchBar.svelte';
 	import SwipeOption from '#lib/features/questions/SwipeOption.svelte';
 	import FilterPills from '#lib/features/scouting/FilterPills.svelte';
@@ -405,6 +406,29 @@
 		selected={runtime.assignments.selectedScouters}
 		onchange={(selected) => (runtime.assignments.selectedScouters = selected)}
 	/>
+{:else if node.homeSearchRows && runtime.searchOpen[node.searchScope ?? ''] && !reference}
+	{@const scope = node.searchScope ?? ''}
+	<div
+		style={style + ';overflow:visible'}
+		data-layout-role="header"
+		data-design-name="TopBar"
+	>
+		<HomeTeamSearch
+			rows={node.homeSearchRows}
+			onclose={() => (runtime.searchOpen[scope] = false)}
+			onselect={(row) => activate(row.node)}
+		>
+			{#snippet rowContent(row)}
+				<NodeView
+					node={{ ...row.node, passive: true, searchable: false }}
+					{activate}
+					{choices}
+					{choose}
+					root={false}
+				/>
+			{/snippet}
+		</HomeTeamSearch>
+	</div>
 {:else if node.searchBar && runtime.searchOpen[node.searchScope ?? ''] && !reference}
 	<div {style} data-layout-role="header" data-design-name="TopBar">
 		<SearchBar

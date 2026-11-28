@@ -161,6 +161,12 @@ whole bottom bars. Reduced-motion preferences disable decorative transitions and
 make section changes immediate; the existing directional page swipe also respects
 that preference. These UI refinements apply to the Svelte rewrite.
 
+## Home search
+
+In the rewrite mock, Home suggests teams by number or name using the Official
+Rank rows from Teams. The overlay keeps the user on Home while they type, and
+selecting a suggestion opens Team Lookup. The Flutter dashboard is unchanged.
+
 ## Team Lookup
 
 The rewrite registers Team Lookup under `/dashboard/team-lookup`. The team lookup
