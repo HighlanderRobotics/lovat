@@ -11,11 +11,6 @@ const teams = [
 	{ number: 5940, name: 'BREAD' },
 	{ number: 7426, name: 'Pair of Dice Robotics' },
 ];
-const observations = [
-	{ id: 'steady', label: 'Consistent' },
-	{ id: 'adjusted', label: 'Adjusted during match' },
-	{ id: 'stopped', label: 'Stopped early' },
-];
 const categories = metricCategories.map((category, index) => ({
 	id: `category-${index}`,
 	label:
@@ -135,8 +130,6 @@ const reports: Report[] = sources.flatMap((source) =>
 								null,
 						]),
 					),
-					consistency:
-						match === 4 ? null : observations[(match + index) % 3].id,
 				},
 				forms: {
 					observations: {
@@ -191,14 +184,7 @@ export const demoLookup: LookupData = {
 					],
 				},
 			],
-			breakdowns: [
-				...configuredBreakdowns,
-				{
-					id: 'consistency',
-					label: 'Match consistency',
-					options: observations,
-				},
-			],
+			breakdowns: configuredBreakdowns,
 			forms: [
 				{
 					id: 'observations',
