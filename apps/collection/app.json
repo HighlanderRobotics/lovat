@@ -3,7 +3,7 @@
     "name": "Collection",
     "slug": "lovat-collection",
     "platforms": ["ios", "android"],
-    "version": "26.1.0",
+    "version": "26.1.1",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "assetBundlePatterns": ["**/*"],
@@ -14,7 +14,7 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       },
-      "buildNumber": "19"
+      "buildNumber": "20"
     },
     "android": {
       "adaptiveIcon": {
