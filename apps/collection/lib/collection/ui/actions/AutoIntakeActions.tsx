@@ -1,3 +1,4 @@
+import { palette } from "../../../colors";
 import { MatchEventPosition } from "../../MatchEventPosition";
 import { MatchEventType } from "../../MatchEventType";
 import { useReportStateStore } from "../../reportStateStore";
@@ -25,7 +26,7 @@ export function DepotIntakeAction() {
             position: MatchEventPosition.Depot,
           })
         }
-        color="#C1C337"
+        color={palette["color/zone/amber"]}
         icon="upload"
         iconSize={48}
       />
@@ -53,7 +54,7 @@ export function NeutralZoneAutoIntakeAction() {
             position: MatchEventPosition.NeutralZone,
           })
         }
-        color="#C1C337"
+        color={palette["color/zone/amber"]}
         icon="upload"
         iconSize={48}
       />

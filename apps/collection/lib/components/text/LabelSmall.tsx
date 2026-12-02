@@ -1,5 +1,5 @@
 import { Text } from "react-native";
-import { colors } from "../../colors";
+import { colors, sizes } from "../../colors";
 
 const LabelSmall = ({
   children,
@@ -11,8 +11,9 @@ const LabelSmall = ({
   return (
     <Text
       style={{
-        fontFamily: "Heebo_400Regular",
-        fontSize: 14,
+        fontFamily: "Roboto_500Medium",
+        fontSize: sizes["type/label/sm/size"],
+        lineHeight: sizes["type/label/sm/line"],
         color: color ?? colors.onBackground.default,
       }}
     >

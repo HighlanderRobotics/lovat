@@ -13,7 +13,7 @@ import Button from "../lib/components/Button";
 import Heading1Small from "../lib/components/text/Heading1Small";
 
 import { LinearGradient } from "expo-linear-gradient";
-import { colors } from "../lib/colors";
+import { colors, palette } from "../lib/colors";
 import BodyMedium from "../lib/components/text/BodyMedium";
 import { IconButton } from "../lib/components/IconButton";
 import {
@@ -615,8 +615,6 @@ const ManualMatchSelection = (props: ManualMatchSelectionProps) => {
         <Heading1Small>--</Heading1Small>
       )}
       <View style={{ height: 7 }} />
-      <LabelSmall>Match number</LabelSmall>
-      <View style={{ height: 7 }} />
       <TextField
         placeholder="Match number"
         value={matchNumber}
@@ -660,6 +658,7 @@ const ManualMatchSelection = (props: ManualMatchSelectionProps) => {
         />
       ) : (
         <TextField
+          label="Team number"
           placeholder="8033"
           value={teamNumber}
           onChangeText={(text) => setTeamNumber(text)}
@@ -773,8 +772,8 @@ const ServiceStatus = () => {
             height: 7,
             borderRadius: 3.5,
             backgroundColor: {
-              [ServicesStatus.Connected]: "#44ca6c",
-              [ServicesStatus.Cached]: "#f5c518",
+              [ServicesStatus.Connected]: palette["color/fg/success"],
+              [ServicesStatus.Cached]: palette["color/fg/warning"],
               [ServicesStatus.Unavailable]: colors.danger.default,
             }[status],
           }}

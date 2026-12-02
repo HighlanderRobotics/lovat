@@ -1,7 +1,6 @@
-import { Platform, View } from "react-native";
-import { colors } from "../colors";
+import { Platform, Pressable, View } from "react-native";
+import { colors, palette, sizes } from "../colors";
 import { Key } from "react";
-import Button from "./Button";
 import * as Haptics from "expo-haptics";
 import BodyMedium from "./text/BodyMedium";
 import LabelSmall from "./text/LabelSmall";
@@ -52,20 +51,14 @@ export function Picker<T = string>(props: PickerProps<T>) {
     return (
       <View
         style={{
-          borderRadius: 7,
+          borderRadius: sizes["radius/control"],
           overflow: "hidden",
         }}
       >
         {options.map((option, i) => {
           return (
-            <Button
+            <Pressable
               key={option.key ?? option.value}
-              backgroundColorSet={{
-                default: colors.secondaryContainer.default,
-                hover: colors.gray.default,
-                faded: colors.secondaryContainer.default,
-              }}
-              borderRadius={0}
               disabled={option.disabled}
               onPress={() => {
                 if (option.disabled) return;
@@ -74,11 +67,26 @@ export function Picker<T = string>(props: PickerProps<T>) {
                 }
                 onChange(option.value);
               }}
-              style={{
-                paddingHorizontal: 14,
-                paddingTop: i === 0 ? 14 : 8,
-                paddingBottom: i === options.length - 1 ? 14 : 8,
+              accessibilityRole={multiSelect ? "checkbox" : "radio"}
+              accessibilityLabel={option.label}
+              accessibilityState={{
+                checked: isSelected(option.value),
+                disabled: !!option.disabled,
               }}
+              style={({ pressed }) => ({
+                minHeight: 44,
+                paddingHorizontal: 16,
+                paddingTop: i === 0 ? 16 : 8,
+                paddingBottom: i === options.length - 1 ? 16 : 8,
+                backgroundColor:
+                  palette[
+                    pressed
+                      ? "color/bg/list-pressed"
+                      : isSelected(option.value)
+                        ? "color/bg/list-selected"
+                        : "color/bg/raised"
+                  ],
+              })}
             >
               <View
                 style={{
@@ -114,7 +122,7 @@ export function Picker<T = string>(props: PickerProps<T>) {
                   </BodyMedium>
                 </View>
               </View>
-            </Button>
+            </Pressable>
           );
         })}
       </View>
@@ -125,25 +133,43 @@ export function Picker<T = string>(props: PickerProps<T>) {
         style={{
           flexDirection: style === "horizontal-group" ? "row" : "column",
           gap: 2,
-          backgroundColor: colors.gray.hover,
-          borderRadius: 7,
+          padding: 3,
+          backgroundColor: palette["color/bg/field"],
+          borderRadius: sizes["radius/control"],
           overflow: "hidden",
         }}
       >
         {options.map((option) => {
           return (
-            <Button
+            <Pressable
               key={option.key ?? option.value}
-              flex={1}
-              borderRadius={0}
-              variant={isSelected(option.value) ? "primary" : "secondary"}
+              accessibilityRole={multiSelect ? "checkbox" : "radio"}
+              accessibilityLabel={option.label}
+              accessibilityState={{ checked: isSelected(option.value) }}
+              style={({ pressed }) => ({
+                flex: 1,
+                minHeight: 44,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                alignItems: "center",
+                justifyContent: "center",
+                borderRadius: sizes["radius/control-inner"],
+                backgroundColor:
+                  palette[
+                    pressed
+                      ? "color/bg/control-press"
+                      : isSelected(option.value)
+                        ? "color/bg/control-selected"
+                        : "color/bg/field"
+                  ],
+              })}
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 onChange(option.value);
               }}
             >
-              {option.label}
-            </Button>
+              <LabelSmall>{option.label}</LabelSmall>
+            </Pressable>
           );
         })}
       </View>

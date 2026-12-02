@@ -27,7 +27,7 @@ import Heading1Small from "../../lib/components/text/Heading1Small";
 import { Suspense } from "react";
 import { NavBar } from "../../lib/components/NavBar";
 import { useTournamentStore } from "../../lib/storage/userStores";
-import { Switch } from "react-native-gesture-handler";
+import { Switch } from "@highlanderrobotics/magnolia-react-native/v2";
 import LabelSmall from "../../lib/components/text/LabelSmall";
 import { useQrCodeSizeStore } from "../../lib/storage/userStores";
 import { Icon } from "../../lib/components/Icon";
@@ -114,20 +114,15 @@ const TrainingModeSelector = () => {
           justifyContent: "space-between",
           marginTop: 7,
           padding: 14,
-          borderRadius: 10,
+          borderRadius: 12,
           backgroundColor: colors.secondaryContainer.default,
           gap: 7,
         }}
       >
-        <LabelSmall>Training mode</LabelSmall>
         <Switch
-          trackColor={{
-            true: colors.victoryPurple.default,
-            false: colors.gray.default,
-          }}
-          thumbColor={colors.background.default}
-          value={trainingModeEnabled}
-          onChange={() => setTrainingModeEnabled(!trainingModeEnabled)}
+          label="Training mode"
+          checked={trainingModeEnabled}
+          onCheckedChange={() => setTrainingModeEnabled(!trainingModeEnabled)}
         />
       </View>
       <BodyMedium>
@@ -149,7 +144,7 @@ const QRCodeSizeLink = () => {
           justifyContent: "space-between",
           marginTop: 7,
           padding: 14,
-          borderRadius: 10,
+          borderRadius: 12,
           backgroundColor: colors.secondaryContainer.default,
           gap: 7,
         }}
@@ -187,7 +182,7 @@ const FieldOrientationEditor = () => {
         style={{
           marginTop: 7,
           padding: 7,
-          borderRadius: 10,
+          borderRadius: 12,
           backgroundColor: colors.secondaryContainer.default,
           gap: 7,
         }}
@@ -228,7 +223,7 @@ const HubMode = () => {
         style={{
           marginTop: 7,
           padding: 7,
-          borderRadius: 10,
+          borderRadius: 12,
           backgroundColor: colors.secondaryContainer.default,
           gap: 7,
         }}
@@ -262,7 +257,7 @@ const TournamentSelector = () => {
         style={{
           marginTop: 7,
           padding: 7,
-          borderRadius: 10,
+          borderRadius: 12,
           backgroundColor: colors.secondaryContainer.default,
           gap: 7,
         }}
@@ -315,7 +310,7 @@ const CustomAPIUrlEditor = () => {
         style={{
           marginTop: 7,
           padding: 7,
-          borderRadius: 10,
+          borderRadius: 12,
           backgroundColor: colors.secondaryContainer.default,
           gap: 7,
         }}

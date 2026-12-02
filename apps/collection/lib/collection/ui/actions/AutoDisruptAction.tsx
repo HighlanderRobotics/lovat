@@ -1,3 +1,4 @@
+import { palette } from "../../../colors";
 import { MatchEventPosition } from "../../MatchEventPosition";
 import { MatchEventType } from "../../MatchEventType";
 import { useReportStateStore } from "../../reportStateStore";
@@ -29,7 +30,7 @@ export function AutoDisruptAction() {
             position: MatchEventPosition.NeutralZone,
           })
         }
-        color="#1DA3F6"
+        color={palette["color/zone/blue"]}
         icon="bomb"
         iconSize={48}
       />

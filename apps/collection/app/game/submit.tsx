@@ -1,6 +1,6 @@
 import { ActivityIndicator, LayoutAnimation, View } from "react-native";
 import { NavBar } from "../../lib/components/NavBar";
-import { colors } from "../../lib/colors";
+import { colors, palette } from "../../lib/colors";
 import { SafeAreaView } from "react-native-safe-area-context";
 import BodyMedium from "../../lib/components/text/BodyMedium";
 import Button from "../../lib/components/Button";
@@ -268,7 +268,7 @@ const UploadIndicator = ({ state }: { state: UploadState }) => {
             ))}
           {(effectiveState === UploadState.Uploaded ||
             effectiveState == UploadState.AlreadyUploaded) && (
-            <Icon name="check" color="#44ca6c" size={16} />
+            <Icon name="check" color={palette["color/fg/success"]} size={16} />
           )}
           {(effectiveState === UploadState.Error ||
             effectiveState === UploadState.WrongMatchMeta) && (

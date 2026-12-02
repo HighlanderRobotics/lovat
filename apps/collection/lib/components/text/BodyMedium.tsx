@@ -1,5 +1,5 @@
 import { Text } from "react-native";
-import { colors } from "../../colors";
+import { colors, sizes } from "../../colors";
 import React from "react";
 
 const BodyMedium = ({
@@ -16,8 +16,9 @@ const BodyMedium = ({
     <Text
       style={[
         {
-          fontFamily: "Heebo_400Regular",
-          fontSize: 14,
+          fontFamily: "Roboto_400Regular",
+          fontSize: sizes["type/body/sm/size"],
+          lineHeight: sizes["type/body/sm/line"],
           color: color ?? colors.body.default,
         },
         style,

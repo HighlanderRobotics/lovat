@@ -76,7 +76,7 @@ export default function Name() {
         }}
       >
         <TitleMedium>Enter your name</TitleMedium>
-        <TextField onChangeText={(text) => setFieldText(text)} />
+        <TextField label="Name" onChangeText={(text) => setFieldText(text)} />
 
         <LoadingView loading={loading} />
         <ErrorView error={error} />
@@ -176,7 +176,7 @@ const ScoutersView = ({
             style={{
               paddingVertical: 10,
               paddingHorizontal: 10,
-              borderRadius: 7,
+              borderRadius: 12,
               backgroundColor: colors.secondaryContainer.default,
               marginBottom: 10,
             }}

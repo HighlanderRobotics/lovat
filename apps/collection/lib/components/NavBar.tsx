@@ -3,7 +3,7 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import { colors } from "../colors";
+import { palette, sizes } from "../colors";
 import Heading1Small from "./text/Heading1Small";
 
 export const NavBar = (props: NavBarProps) => {
@@ -15,7 +15,7 @@ export const NavBar = (props: NavBarProps) => {
     <View
       style={{
         flexDirection: "row",
-        backgroundColor: colors.secondaryContainer.default,
+        backgroundColor: palette["color/bg/base"],
       }}
     >
       <SafeAreaView
@@ -29,11 +29,11 @@ export const NavBar = (props: NavBarProps) => {
           style={{
             flex: 1,
             paddingTop: 16 - insets.top / 4,
-            paddingBottom: 16,
+            paddingBottom: sizes["pad/card"],
             paddingHorizontal: 14,
             position: "relative",
-            borderBottomColor: colors.gray.default,
-            borderBottomWidth: 2,
+            borderBottomColor: palette["color/border/subtle"],
+            borderBottomWidth: 1,
           }}
         >
           <View

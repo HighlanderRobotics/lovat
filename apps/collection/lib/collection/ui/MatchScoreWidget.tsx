@@ -1,5 +1,5 @@
 import { Text, View } from "react-native";
-import { colors } from "../../colors";
+import { colors, radii } from "../../colors";
 import { useReportStateStore } from "../reportStateStore";
 import { totalScoredPoints } from "../matchScore";
 
@@ -20,7 +20,7 @@ export function MatchScoreWidget() {
         alignItems: "baseline",
         gap: 4,
         backgroundColor: colors.gray.default,
-        borderRadius: 7,
+        borderRadius: radii["radius/md"],
         paddingHorizontal: 10,
         paddingVertical: 4,
       }}
@@ -28,7 +28,7 @@ export function MatchScoreWidget() {
       <Text
         style={{
           color: colors.onBackground.default,
-          fontFamily: "Heebo_500Medium",
+          fontFamily: "Roboto_500Medium",
           fontSize: 18,
           lineHeight: 22,
         }}
@@ -38,7 +38,7 @@ export function MatchScoreWidget() {
       <Text
         style={{
           color: colors.body.default,
-          fontFamily: "Heebo_500Medium",
+          fontFamily: "Roboto_500Medium",
           fontSize: 10,
         }}
       >

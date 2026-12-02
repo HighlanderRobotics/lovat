@@ -123,7 +123,7 @@ const TournamentItem = ({ tournament }: { tournament: Tournament }) => {
       style={{
         paddingVertical: 10,
         paddingHorizontal: 14,
-        borderRadius: 7,
+        borderRadius: 12,
         backgroundColor: colors.secondaryContainer.default,
       }}
     >

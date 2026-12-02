@@ -323,8 +323,8 @@ export default function PostMatch() {
           </View>
 
           <View style={{ gap: 7, marginBottom: 18 }}>
-            <LabelSmall>Notes</LabelSmall>
             <TextField
+              label="Notes"
               value={reportState!.notes}
               onChangeText={reportState.setNotes}
               multiline={true}

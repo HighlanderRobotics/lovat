@@ -115,3 +115,9 @@ Before a release, the release owner must run the candidate checks and record the
 The owner-assigned acceptance matrix and candidate evidence template are in
 [manual release checks](docs/manual-release-checks.md). Unexecuted physical-device
 and iOS simulator checks remain pending.
+
+## Magnolia UI v2
+
+Collection uses the published Magnolia React Native and token packages at version 2.0.0. The root provider selects the dark, comfortable appearance and loads bundled Roboto fonts without a runtime font download. Shared buttons retain Collection's async loading labels, duplicate-submission protection, and inline retry errors. Text fields forward their native refs and keyboard props, and multiline notes continue growing within the form.
+
+Field controls use Magnolia zone colors and radii while preserving their field positions, hit areas, press/hold timing, haptics, and event callbacks. Scouting, offline storage, QR generation, API payloads, and training behavior remain application-owned.

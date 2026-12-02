@@ -5,6 +5,10 @@ module.exports = {
     "<rootDir>/test/jest/**/*.test.tsx",
   ],
   setupFilesAfterEnv: ["<rootDir>/test/jest/setup.ts"],
+  moduleNameMapper: {
+    "^@highlanderrobotics/magnolia-tokens/v2$":
+      "<rootDir>/node_modules/@highlanderrobotics/magnolia-tokens/dist/v2.js",
+  },
   clearMocks: true,
   restoreMocks: true,
   coverageDirectory: "test-report/coverage",
@@ -27,6 +31,6 @@ module.exports = {
     ["jest-junit", { outputDirectory: "test-report", outputName: "junit.xml" }],
   ],
   transformIgnorePatterns: [
-    "node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|expo-router|@react-navigation/.*|react-native-svg|react-native-safe-area-context|uuid|jotai|zustand))",
+    "node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|expo-router|@react-navigation/.*|react-native-svg|react-native-safe-area-context|uuid|jotai|zustand|@highlanderrobotics/magnolia-[^/]+))",
   ],
 };

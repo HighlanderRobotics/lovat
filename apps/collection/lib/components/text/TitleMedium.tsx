@@ -1,5 +1,5 @@
 import { Text } from "react-native";
-import { colors } from "../../colors";
+import { colors, sizes } from "../../colors";
 
 const TitleMedium = ({
   children,
@@ -11,8 +11,9 @@ const TitleMedium = ({
   return (
     <Text
       style={{
-        fontFamily: "Heebo_500Medium",
-        fontSize: 30,
+        fontFamily: "Roboto_500Medium",
+        fontSize: sizes["type/title/md/size"],
+        lineHeight: sizes["type/title/md/line"],
         fontWeight: "500",
         color: color ?? colors.onBackground.default,
       }}
