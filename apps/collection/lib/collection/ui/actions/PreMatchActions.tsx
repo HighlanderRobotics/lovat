@@ -1,3 +1,4 @@
+import { palette, radii } from "../../../colors";
 import { useReportStateStore } from "../../reportStateStore";
 import { TouchableOpacity } from "react-native";
 import { MatchEventPosition } from "../../MatchEventPosition";
@@ -81,9 +82,9 @@ export const PreMatchActions = () => {
             style={{
               width: "100%",
               height: "100%",
-              backgroundColor: "#e0e0e0",
+              backgroundColor: palette["color/zone/neutral"],
               opacity: reportState.startPosition === position ? 0.8 : 0.3,
-              borderRadius: 7,
+              borderRadius: radii["radius/md"],
             }}
             activeOpacity={0.2}
             onPress={() => {

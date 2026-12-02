@@ -1,31 +1,19 @@
-import { Pressable, StyleProp, View, ViewStyle } from "react-native";
-import { colors } from "../colors";
-import LabelSmall from "./text/LabelSmall";
-import Svg, { Path } from "react-native-svg";
+import { StyleProp, View, ViewStyle } from "react-native";
+import { colors, palette, sizes } from "../colors";
+import { Checkbox as MagnoliaCheckbox } from "@highlanderrobotics/magnolia-react-native/v2";
+import { Check } from "lucide-react-native";
 
 export const Checkbox = (props: {
   label: string;
   checked?: boolean;
   onChange?: (checked: boolean) => void;
-}) => {
-  const { label, checked, onChange } = props;
-
-  return (
-    <Pressable
-      style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
-      onPress={() => {
-        onChange?.(!checked);
-      }}
-      role="checkbox"
-      aria-checked={checked}
-    >
-      <SelectionIndicator type="checkbox" selected={checked ?? false} />
-      <View style={{ flexShrink: 1 }}>
-        <LabelSmall color={colors.body.default}>{label}</LabelSmall>
-      </View>
-    </Pressable>
-  );
-};
+}) => (
+  <MagnoliaCheckbox
+    label={props.label}
+    checked={props.checked}
+    onCheckedChange={props.onChange}
+  />
+);
 
 type SelectionIndicatorProps = {
   type: "checkbox" | "radio";
@@ -36,8 +24,9 @@ type SelectionIndicatorProps = {
 export const SelectionIndicator = (props: SelectionIndicatorProps) => {
   const unCheckedStyle: StyleProp<ViewStyle> = {
     backgroundColor: colors.secondaryContainer.default,
-    borderColor: props.disabled ? colors.gray.faded : colors.gray.default,
-    borderWidth: 2,
+    borderColor:
+      palette[props.disabled ? "color/border/subtle" : "color/border/default"],
+    borderWidth: 1,
   };
 
   const checkedStyle: StyleProp<ViewStyle> = {
@@ -51,26 +40,22 @@ export const SelectionIndicator = (props: SelectionIndicatorProps) => {
       style={[
         props.selected ? checkedStyle : unCheckedStyle,
         {
-          width: 24,
-          height: 24,
+          width: sizes["size/checkbox"],
+          height: sizes["size/checkbox"],
           flexShrink: 0,
-          borderRadius: props.type === "checkbox" ? 5 : 12,
+          borderRadius: props.type === "checkbox" ? 4 : 999,
           alignItems: "center",
           justifyContent: "center",
         },
       ]}
     >
       {props.selected && props.type === "checkbox" && (
-        <Svg width={20} height={20} viewBox="0 0 24 24">
-          <Path
-            d="M5 12l4 4L19 6"
-            fill="none"
-            stroke={colors.background.default}
-            strokeWidth={3}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </Svg>
+        <Check
+          size={16}
+          color={colors.background.default}
+          strokeWidth={2.5}
+          accessible={false}
+        />
       )}
       {props.selected && props.type === "radio" && (
         <View

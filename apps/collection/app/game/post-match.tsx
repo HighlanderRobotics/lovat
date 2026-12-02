@@ -84,14 +84,14 @@ export default function PostMatch() {
           // Keep the keyboard spacer below the form so it adds scrollable height.
           alignItems: "center",
           paddingVertical: 16,
-          paddingHorizontal: 26,
+          paddingHorizontal: 24,
         }}
         bottomOffset={48}
         keyboardDismissMode="interactive"
       >
         <SafeAreaView
           edges={["bottom", "left", "right"]}
-          style={{ width: "100%", gap: 14, maxWidth: 550 }}
+          style={{ width: "100%", gap: 16, maxWidth: 520 }}
         >
           <PostMatchSelector
             title="Robot roles"
@@ -311,7 +311,7 @@ export default function PostMatch() {
               }}
             />
             {reportState.robotBrokeDescription != null && (
-              <View style={{ gap: 7, marginTop: 7 }}>
+              <View style={{ gap: 8, marginTop: 8 }}>
                 <TextField
                   value={reportState.robotBrokeDescription}
                   onChangeText={reportState.setRobotBrokeDescription}
@@ -322,9 +322,9 @@ export default function PostMatch() {
             )}
           </View>
 
-          <View style={{ gap: 7, marginBottom: 18 }}>
-            <LabelSmall>Notes</LabelSmall>
+          <View style={{ gap: 8, marginBottom: 18 }}>
             <TextField
+              label="Notes"
               value={reportState!.notes}
               onChangeText={reportState.setNotes}
               multiline={true}
@@ -339,7 +339,7 @@ export default function PostMatch() {
               </BodyMedium>
             </View>
           </View>
-          <View style={{ gap: 10 }}>
+          <View style={{ gap: 12 }}>
             <Button
               disabled={
                 interrupted ||
@@ -471,7 +471,7 @@ function PostMatchSelector<TItem, TOutput = TItem>(
   };
 
   return (
-    <View style={{ gap: 7 }}>
+    <View style={{ gap: 8 }}>
       <LabelSmall>{title}</LabelSmall>
       <Picker
         style="inset-picker"

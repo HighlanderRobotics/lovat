@@ -1,6 +1,6 @@
 import { ActivityIndicator, LayoutAnimation, View } from "react-native";
 import { NavBar } from "../../lib/components/NavBar";
-import { colors } from "../../lib/colors";
+import { colors, palette } from "../../lib/colors";
 import { SafeAreaView } from "react-native-safe-area-context";
 import BodyMedium from "../../lib/components/text/BodyMedium";
 import Button from "../../lib/components/Button";
@@ -86,12 +86,12 @@ export default function Submit() {
         edges={["bottom", "left", "right"]}
         style={{
           flex: 1,
-          gap: 7,
+          gap: 8,
           flexDirection: "row",
           justifyContent: "center",
         }}
       >
-        <View style={{ flex: 1, paddingVertical: 16, maxWidth: 450 }}>
+        <View style={{ flex: 1, paddingVertical: 16, maxWidth: 520 }}>
           {scoutReport &&
             !reportState.meta?.collection?.trainingAttemptUuid && (
               <ScoutReportCode scoutReport={scoutReport!} />
@@ -106,7 +106,7 @@ export default function Submit() {
             </View>
           )}
 
-          <View style={{ paddingHorizontal: 26, flex: 1 }}>
+          <View style={{ paddingHorizontal: 24, flex: 1 }}>
             <UploadIndicator state={uploadState} />
             <View
               style={{
@@ -268,7 +268,7 @@ const UploadIndicator = ({ state }: { state: UploadState }) => {
             ))}
           {(effectiveState === UploadState.Uploaded ||
             effectiveState == UploadState.AlreadyUploaded) && (
-            <Icon name="check" color="#44ca6c" size={16} />
+            <Icon name="check" color={palette["color/fg/success"]} size={16} />
           )}
           {(effectiveState === UploadState.Error ||
             effectiveState === UploadState.WrongMatchMeta) && (

@@ -1,3 +1,5 @@
+import { MagnoliaProvider } from "@highlanderrobotics/magnolia-react-native/v2";
+import { Roboto_400Regular, Roboto_500Medium } from "@expo-google-fonts/roboto";
 import { TrainingConnection } from "../lib/training/TrainingConnection";
 import { SplashScreen, Stack } from "expo-router";
 import { NativeModules } from "react-native";
@@ -76,13 +78,8 @@ export default function Layout() {
   });
 
   const [fontsLoaded, fontError] = useFonts({
-    Heebo_400Regular: require("../assets/fonts/Heebo-Regular.ttf"),
-    Heebo_500Medium: require("../assets/fonts/Heebo-Medium.ttf"),
-    Heebo_600SemiBold: require("../assets/fonts/Heebo-SemiBold.ttf"),
-    Heebo_700Bold: require("../assets/fonts/Heebo-Bold.ttf"),
-    MaterialSymbols_500Rounded: require("../assets/fonts/Material-Symbols-Rounded.ttf"),
-    MaterialSymbols_500Rounded40px: require("../assets/fonts/Material-Symbols-Rounded-40px.ttf"),
-    MaterialSymbols_500Rounded48px: require("../assets/fonts/Material-Symbols-Rounded-48px.ttf"),
+    Roboto_400Regular,
+    Roboto_500Medium,
   });
 
   useEffect(() => {
@@ -130,20 +127,26 @@ export default function Layout() {
   }
 
   return (
-    <KeyboardProvider>
-      <TrainingConnection />
-      <GestureHandlerRootView
-        style={{ backgroundColor: colors.background.default, flex: 1 }}
-      >
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: {
-              backgroundColor: colors.background.default,
-            },
-          }}
-        />
-      </GestureHandlerRootView>
-    </KeyboardProvider>
+    <MagnoliaProvider
+      mode="dark"
+      density="comfortable"
+      fontFamily="Roboto_400Regular"
+    >
+      <KeyboardProvider>
+        <TrainingConnection />
+        <GestureHandlerRootView
+          style={{ backgroundColor: colors.background.default, flex: 1 }}
+        >
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: {
+                backgroundColor: colors.background.default,
+              },
+            }}
+          />
+        </GestureHandlerRootView>
+      </KeyboardProvider>
+    </MagnoliaProvider>
   );
 }

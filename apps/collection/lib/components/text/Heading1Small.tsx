@@ -1,5 +1,5 @@
 import { StyleProp, Text, TextStyle } from "react-native";
-import { colors } from "../../colors";
+import { colors, sizes } from "../../colors";
 
 const Heading1Small = ({
   children,
@@ -17,10 +17,11 @@ const Heading1Small = ({
       numberOfLines={numberOfLines}
       style={[
         {
-          fontFamily: "Heebo_500Medium",
-          fontSize: 20,
-          fontWeight: "500",
-          lineHeight: 32,
+          includeFontPadding: false,
+          textAlign: "left",
+          fontFamily: "Roboto_500Medium",
+          fontSize: sizes["type/title/sm/size"],
+          lineHeight: sizes["type/title/sm/line"],
           color: color ?? colors.onBackground.default,
         },
         style,

@@ -1,0 +1,21 @@
+diff --git a/node_modules/expo-dev-launcher/ios/SwiftUI/Navigation/DevLauncherToolbar.swift b/node_modules/expo-dev-launcher/ios/SwiftUI/Navigation/DevLauncherToolbar.swift
+--- a/node_modules/expo-dev-launcher/ios/SwiftUI/Navigation/DevLauncherToolbar.swift
++++ b/node_modules/expo-dev-launcher/ios/SwiftUI/Navigation/DevLauncherToolbar.swift
+@@ -16,15 +16,9 @@
+ extension ToolbarContent {
+   @ToolbarContentBuilder
+   func verticalBarPreferred() -> some ToolbarContent {
+-#if os(iOS) && compiler(>=6.4)
+-    if #available(iOS 27.1, *) {
+-      axisBehavior(.verticalPreferred)
+-    } else {
+-      self
+-    }
+-#else
++    // The pinned Xcode 27.0 SDK has no ToolbarContent.axisBehavior API.
++    // Keep the existing pre-iOS-27.1 fallback for this development-only toolbar.
+     self
+-#endif
+   }
+ 
+   @ToolbarContentBuilder

@@ -24,8 +24,8 @@ export default function OnboardingWelcome() {
         style={{
           flex: 1,
           paddingVertical: 16,
-          paddingHorizontal: 26,
-          maxWidth: 550,
+          paddingHorizontal: 24,
+          maxWidth: 520,
         }}
       >
         <TitleMedium>Welcome to Lovat&nbsp;Collection</TitleMedium>

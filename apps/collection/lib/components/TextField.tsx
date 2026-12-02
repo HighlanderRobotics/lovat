@@ -1,14 +1,18 @@
-import { KeyboardTypeOptions } from "react-native";
-import { colors } from "../colors";
-import { TextInput } from "react-native";
+import { KeyboardTypeOptions, TextInput } from "react-native";
 import {
+  ComponentProps,
   ComponentRef,
   forwardRef,
   ForwardRefRenderFunction,
-  useState,
 } from "react";
+import {
+  MagnoliaProvider,
+  TextField as MagnoliaTextField,
+} from "@highlanderrobotics/magnolia-react-native/v2";
+import { palette } from "../colors";
 
 type TextInputProps = {
+  label?: string;
   density?: "comfortable" | "compact";
   placeholder?: string;
   autoFocus?: boolean;
@@ -31,6 +35,7 @@ const TextField: ForwardRefRenderFunction<
   TextInputProps
 > = (
   {
+    label,
     density = "comfortable",
     placeholder = "",
     autoFocus,
@@ -49,58 +54,39 @@ const TextField: ForwardRefRenderFunction<
   },
   ref,
 ) => {
-  const [isFocused, setIsFocused] = useState(false);
-
   return (
-    <TextInput
-      style={{
-        minHeight: multiline ? 48 : undefined,
-        textAlignVertical: multiline ? "top" : "auto",
-        fontFamily: "Heebo_400Regular",
-        fontSize: density === "comfortable" ? 16 : 14,
-        lineHeight: density === "comfortable" ? 23.5 : 20.56,
-        color: editable ? colors.onBackground.default : "#535353",
-        backgroundColor: editable
-          ? colors.secondaryContainer.default
-          : "#252525",
-        borderRadius: 7,
-        paddingTop: density === "comfortable" ? 10 : 6,
-        paddingBottom: density === "comfortable" ? 10 : 6,
-        paddingHorizontal: density === "comfortable" ? 14 : 10,
-        borderWidth: 2,
-        borderColor: error
-          ? colors.danger.default
-          : editable
-            ? isFocused
-              ? colors.gray.hover
-              : colors.gray.default
-            : "#2F2F2F",
-      }}
-      placeholder={placeholder}
-      placeholderTextColor={editable ? "#626262" : "#3D3D3D"}
-      autoFocus={autoFocus}
-      autoCapitalize={autoCapitalize}
-      autoCorrect={autoCorrect}
-      returnKeyType={returnKeyType}
-      keyboardType={keyboardType}
-      onChangeText={onChangeText}
-      onSubmitEditing={onSubmitEditing}
-      editable={editable}
-      ref={ref}
-      onFocus={() => {
-        setIsFocused(true);
-        if (onFocus) onFocus();
-      }}
-      onBlur={() => {
-        setIsFocused(false);
-        if (onBlur) onBlur();
-      }}
-      submitBehavior={multiline ? "newline" : "blurAndSubmit"}
-      value={value}
-      multiline={multiline}
-      // Let the form own scrolling while multiline fields grow with their text.
-      scrollEnabled={multiline ? false : undefined}
-    />
+    <MagnoliaProvider density={density} fontFamily="Roboto_400Regular">
+      <MagnoliaTextField
+        label={label ?? placeholder}
+        style={{
+          textAlign: "left",
+          textAlignVertical: multiline ? "top" : "center",
+          includeFontPadding: false,
+          // A stable border keeps the text inset fixed when focus changes.
+          borderWidth: 1,
+          ...(error ? { borderColor: palette["color/border/danger"] } : {}),
+        }}
+        placeholder={placeholder}
+        autoFocus={autoFocus}
+        autoCapitalize={autoCapitalize}
+        autoCorrect={autoCorrect}
+        returnKeyType={returnKeyType}
+        keyboardType={keyboardType}
+        onChangeText={onChangeText}
+        onSubmitEditing={onSubmitEditing}
+        editable={editable}
+        // Magnolia 2.0 types predate RN 0.88's host-instance ref types.
+        // The library forwards this ref unchanged to its editable TextInput.
+        ref={ref as unknown as ComponentProps<typeof MagnoliaTextField>["ref"]}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        submitBehavior={multiline ? "newline" : "blurAndSubmit"}
+        value={value}
+        multiline={multiline}
+        // Let the form own scrolling while multiline fields grow with their text.
+        scrollEnabled={multiline ? false : undefined}
+      />
+    </MagnoliaProvider>
   );
 };
 

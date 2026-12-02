@@ -1,6 +1,6 @@
 import { TrainingReadyButton } from "../../training/TrainingReadyButton";
 import { Pressable, View, TouchableOpacity } from "react-native";
-import { colors } from "../../colors";
+import { colors, palette, radii } from "../../colors";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   FieldImage,
@@ -103,14 +103,19 @@ export const GameViewTemplate = (props: {
                   color: getAllianceColorDescription(
                     reportState?.meta.allianceColor ?? AllianceColor.Red,
                   ).foregroundColor,
-                  fontFamily: "Heebo_500Medium",
+                  fontFamily: "Roboto_500Medium",
                   fontSize: 12,
+                  lineHeight: 16,
+                  includeFontPadding: false,
                 }}
               >
                 {reportState?.meta.teamNumber}
               </Text>
             </View>
-            <LabelSmall color={colors.body.default}>
+            <LabelSmall
+              color={colors.body.default}
+              style={{ textAlign: "right" }}
+            >
               {gamePhaseMessage} •{" "}
               <GameTimer startTime={reportState?.startTimestamp} />
             </LabelSmall>
@@ -200,7 +205,7 @@ function GameViewOverlay({
     <Pressable
       accessible={false}
       style={{
-        backgroundColor: "#45454540",
+        backgroundColor: palette["color/bg/scrim"],
         position: "absolute",
         zIndex: 50,
         width: "100%",
@@ -275,8 +280,8 @@ function OutpostOverlay({
         accessibilityRole="button"
         accessibilityLabel="Outtake to outpost"
         style={{
-          backgroundColor: "#3EE6794d",
-          borderRadius: 7,
+          backgroundColor: `${palette["color/zone/green"]}4d`,
+          borderRadius: radii["radius/md"],
           flexGrow: 1,
           alignItems: "center",
           justifyContent: "center",
@@ -290,14 +295,14 @@ function OutpostOverlay({
           setOverlay(false);
         }}
       >
-        <Icon name="download" size={100} color="#3EE679" />
+        <Icon name="download" size={100} color={palette["color/zone/green"]} />
       </TouchableOpacity>
       <TouchableOpacity
         accessibilityRole="button"
         accessibilityLabel="Intake from outpost"
         style={{
-          backgroundColor: "#c1c3374d",
-          borderRadius: 7,
+          backgroundColor: `${palette["color/zone/amber"]}4d`,
+          borderRadius: radii["radius/md"],
           flexGrow: 1,
           alignItems: "center",
           justifyContent: "center",
@@ -311,7 +316,7 @@ function OutpostOverlay({
           setOverlay(false);
         }}
       >
-        <Icon name="upload" size={100} color="#c1c337" />
+        <Icon name="upload" size={100} color={palette["color/zone/amber"]} />
       </TouchableOpacity>
     </View>
   );

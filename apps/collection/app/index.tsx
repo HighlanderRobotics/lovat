@@ -1,6 +1,6 @@
 import { Redirect, Stack } from "expo-router";
 import React, { useEffect, useState } from "react";
-import { Text } from "react-native";
+import { Text } from "@highlanderrobotics/magnolia-react-native/v2";
 import { resolveStartupRoute } from "../lib/collection/startup";
 import {
   startupStores,

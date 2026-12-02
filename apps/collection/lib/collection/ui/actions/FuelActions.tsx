@@ -27,7 +27,7 @@ import {
   TextStyle,
   View,
 } from "react-native";
-import { colors } from "../../../colors";
+import { colors, palette, radii } from "../../../colors";
 import { Icon } from "../../../components/Icon";
 import { GamePhase } from "../../ReportState";
 import { AllianceColor } from "../../../models/AllianceColor";
@@ -55,7 +55,10 @@ const CountDisplay = forwardRef<
       showSoftInputOnFocus={false}
       selectTextOnFocus={false}
       value={text}
-      style={style}
+      style={[
+        style,
+        { textAlignVertical: "center", padding: 0, includeFontPadding: false },
+      ]}
     />
   );
 });
@@ -165,10 +168,9 @@ export function ScoreFuelInHubAction() {
           top: 0,
           bottom: 0,
           textAlign: "center",
-          fontFamily: "Heebo_500Medium",
+          fontFamily: "Roboto_500Medium",
           fontSize: 36,
-          fontWeight: "500",
-          color: "#3EE679",
+          color: palette["color/zone/green"],
           opacity: 0.8,
         }}
       />
@@ -184,7 +186,7 @@ export function ScoreFuelInHubAction() {
             justifyContent: "center",
           }}
         >
-          <Icon name="check" color="#3EE679" size={48} />
+          <Icon name="check" color={palette["color/zone/green"]} size={48} />
         </View>
       )}
     </DraggableContainer>
@@ -258,7 +260,7 @@ function GeneralisedFeedAction({
         style={{
           height: "100%",
           width: "100%",
-          borderRadius: 7,
+          borderRadius: radii["radius/md"],
           alignItems: "center",
           justifyContent: "center",
           backgroundColor: colors.secondaryContainer.default,
@@ -273,9 +275,8 @@ function GeneralisedFeedAction({
             top: 0,
             bottom: 0,
             textAlign: "center",
-            fontFamily: "Heebo_500Medium",
+            fontFamily: "Roboto_500Medium",
             fontSize: 36,
-            fontWeight: "500",
             color: colors.onBackground.default,
           }}
         />
