@@ -16,6 +16,8 @@ const BodyMedium = ({
     <Text
       style={[
         {
+          includeFontPadding: false,
+          textAlign: "left",
           fontFamily: "Roboto_400Regular",
           fontSize: sizes["type/body/size"],
           lineHeight: sizes["type/body/line"],

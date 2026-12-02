@@ -6,6 +6,8 @@ module.exports = {
   ],
   setupFilesAfterEnv: ["<rootDir>/test/jest/setup.ts"],
   moduleNameMapper: {
+    "^lucide-react-native$":
+      "<rootDir>/node_modules/lucide-react-native/dist/cjs/lucide-react-native.js",
     "^@highlanderrobotics/magnolia-tokens/v2$":
       "<rootDir>/node_modules/@highlanderrobotics/magnolia-tokens/dist/v2.js",
   },

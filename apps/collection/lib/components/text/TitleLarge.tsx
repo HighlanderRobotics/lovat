@@ -1,22 +1,28 @@
-import { Text } from "react-native";
+import { StyleProp, Text, TextStyle } from "react-native";
 import { colors, sizes } from "../../colors";
 
 const TitleLarge = ({
   children,
   color,
+  style,
 }: {
   children: React.ReactNode;
   color?: string;
+  style?: StyleProp<TextStyle>;
 }) => {
   return (
     <Text
-      style={{
-        fontFamily: "Roboto_500Medium",
-        fontSize: sizes["type/title/lg/size"],
-        lineHeight: sizes["type/title/lg/line"],
-        fontWeight: "500",
-        color: color ?? colors.onBackground.default,
-      }}
+      style={[
+        {
+          includeFontPadding: false,
+          textAlign: "left",
+          fontFamily: "Roboto_500Medium",
+          fontSize: sizes["type/title/lg/size"],
+          lineHeight: sizes["type/title/lg/line"],
+          color: color ?? colors.onBackground.default,
+        },
+        style,
+      ]}
     >
       {children}
     </Text>

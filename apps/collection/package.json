@@ -56,6 +56,7 @@
     "expo-status-bar": "~58.0.5",
     "javascript-time-ago": "^2.6.4",
     "jotai": "^3.0.1",
+    "lucide-react-native": "1.86.0",
     "qrcode": "^1.5.4",
     "react": "19.3.0",
     "react-native": "0.88.1",

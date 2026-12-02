@@ -17,7 +17,7 @@ export function MatchScoreWidget() {
       accessibilityLabel={`${points} points scored`}
       style={{
         flexDirection: "row",
-        alignItems: "baseline",
+        alignItems: "center",
         gap: 4,
         backgroundColor: colors.gray.default,
         borderRadius: radii["radius/md"],
@@ -29,6 +29,8 @@ export function MatchScoreWidget() {
         style={{
           color: colors.onBackground.default,
           fontFamily: "Roboto_500Medium",
+          includeFontPadding: false,
+          fontVariant: ["tabular-nums"],
           fontSize: 18,
           lineHeight: 22,
         }}
@@ -39,7 +41,10 @@ export function MatchScoreWidget() {
         style={{
           color: colors.body.default,
           fontFamily: "Roboto_500Medium",
+          includeFontPadding: false,
+          fontVariant: ["tabular-nums"],
           fontSize: 10,
+          lineHeight: 22,
         }}
       >
         PTS

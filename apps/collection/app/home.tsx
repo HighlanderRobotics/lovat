@@ -450,7 +450,9 @@ const AutomaticMatchSelection = ({
       )}
 
       {selectedMatch && selectedScouterMatch && (
-        <TitleMedium>Scouting {selectedScouterMatch.teamNumber}</TitleMedium>
+        <TitleMedium style={{ textAlign: "center" }}>
+          Scouting {selectedScouterMatch.teamNumber}
+        </TitleMedium>
       )}
 
       <View
@@ -498,7 +500,9 @@ const AutomaticMatchSelection = ({
           </NativePicker>
         ) : (
           <View style={{ width: 250, alignItems: "center" }}>
-            <Heading1Small>No matches found</Heading1Small>
+            <Heading1Small style={{ textAlign: "center" }}>
+              No matches found
+            </Heading1Small>
             <BodyMedium style={{ textAlign: "center" }}>
               You haven&apos;t been assigned a scouter schedule by a scouting
               lead. Tap below to enter a match&apos;s details manually.

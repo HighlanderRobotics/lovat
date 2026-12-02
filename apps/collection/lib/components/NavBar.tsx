@@ -47,7 +47,12 @@ export const NavBar = (props: NavBarProps) => {
                 alignItems: "center",
               }}
             >
-              <Heading1Small numberOfLines={1}>{title}</Heading1Small>
+              <Heading1Small
+                numberOfLines={1}
+                style={{ textAlign: "center", alignSelf: "stretch" }}
+              >
+                {title}
+              </Heading1Small>
             </View>
             <View style={{ width: 44, alignItems: "flex-end" }}>{right}</View>
           </View>

@@ -1,7 +1,7 @@
 import { StyleProp, View, ViewStyle } from "react-native";
 import { colors, palette, sizes } from "../colors";
 import { Checkbox as MagnoliaCheckbox } from "@highlanderrobotics/magnolia-react-native/v2";
-import Svg, { Path } from "react-native-svg";
+import { Check } from "lucide-react-native";
 
 export const Checkbox = (props: {
   label: string;
@@ -50,16 +50,12 @@ export const SelectionIndicator = (props: SelectionIndicatorProps) => {
       ]}
     >
       {props.selected && props.type === "checkbox" && (
-        <Svg width={20} height={20} viewBox="0 0 24 24">
-          <Path
-            d="M5 12l4 4L19 6"
-            fill="none"
-            stroke={colors.background.default}
-            strokeWidth={3}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </Svg>
+        <Check
+          size={16}
+          color={colors.background.default}
+          strokeWidth={2.5}
+          accessible={false}
+        />
       )}
       {props.selected && props.type === "radio" && (
         <View

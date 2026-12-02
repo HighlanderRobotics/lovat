@@ -70,9 +70,7 @@ const Button: React.FC<ButtonProps> = ({
       {error && (
         <View
           style={{
-            justifyContent: "center",
-            alignItems: "center",
-            flexDirection: "row",
+            alignItems: "stretch",
             marginBottom: 8,
           }}
         >
@@ -104,6 +102,7 @@ const Button: React.FC<ButtonProps> = ({
               gap: 8,
               paddingHorizontal: sizes["pad/control-x"],
               maxWidth: "100%",
+              flexShrink: 1,
               minHeight: 28,
             }}
           >
@@ -114,6 +113,7 @@ const Button: React.FC<ButtonProps> = ({
                 <Text
                   key={key}
                   style={{
+                    includeFontPadding: false,
                     fontFamily: "Roboto_500Medium",
                     fontSize:
                       sizes[

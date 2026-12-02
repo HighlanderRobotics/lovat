@@ -14,6 +14,8 @@ const LabelSmall = ({
     <Text
       style={[
         {
+          includeFontPadding: false,
+          textAlign: "left",
           fontFamily: "Roboto_500Medium",
           fontSize: sizes["type/label/sm/size"],
           lineHeight: sizes["type/label/sm/line"],

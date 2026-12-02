@@ -1,42 +1,86 @@
 import React from "react";
-import { Text } from "react-native";
+import { View } from "react-native";
+import {
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Bomb,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  CircleAlert,
+  CircleHelp,
+  ArrowRight,
+  Flag,
+  History,
+  Play,
+  Settings,
+  Shield,
+  Square,
+  Tent,
+  Undo2,
+  X,
+} from "lucide-react-native";
+import { palette } from "../colors";
 import FrcCoral from "../../assets/frc_coral";
 import FrcAlgae from "../../assets/frc_algae";
 import FeedAlgae from "../../assets/feed_algae";
 
-type IconProps = {
+// Keep existing call-site names so only the artwork changes.
+const standardIcons = {
+  arrow_back_ios: ChevronLeft,
+  arrow_forward_ios: ChevronRight,
+  chevron_right: ChevronRight,
+  bomb: Bomb,
+  camping: Tent,
+  check: Check,
+  close: X,
+  conveyor_belt: ArrowRight,
+  download: ArrowDownToLine,
+  error: CircleAlert,
+  flag: Flag,
+  history: History,
+  play_arrow: Play,
+  settings: Settings,
+  shield: Shield,
+  stop: Square,
+  undo: Undo2,
+  upload: ArrowUpFromLine,
+} as const;
+
+export const Icon = ({
+  name,
+  color = palette["color/fg/primary"],
+  size = 24,
+}: {
   name: string;
   color?: string;
   size?: number;
-};
-
-export const Icon: React.FC<IconProps> = ({ name, color, size = 24 }) => {
-  if (name === "frc_coral") {
-    return <FrcCoral color={color} width={size} height={size} />;
-  }
-
-  if (name === "frc_algae") {
-    return <FrcAlgae color={color} width={size} height={size} />;
-  }
-
-  if (name === "feeder") {
-    return <FeedAlgae color={color} width={size} height={size} />;
-  }
-
+}) => {
+  if (!name) return null;
+  const artwork =
+    name === "frc_coral" ? (
+      <FrcCoral color={color} width={size} height={size} />
+    ) : name === "frc_algae" ? (
+      <FrcAlgae color={color} width={size} height={size} />
+    ) : name === "feeder" ? (
+      <FeedAlgae color={color} width={size} height={size} />
+    ) : null;
+  const Glyph = standardIcons[name as keyof typeof standardIcons] ?? CircleHelp;
   return (
-    <Text
+    <View
+      accessible={false}
+      pointerEvents="none"
       style={{
-        fontFamily:
-          {
-            24: "MaterialSymbols_500Rounded",
-            40: "MaterialSymbols_500Rounded40px",
-            48: "MaterialSymbols_500Rounded48px",
-          }[size] ?? "MaterialSymbols_500Rounded",
-        fontSize: size,
-        color,
+        width: size,
+        height: size,
+        flexShrink: 0,
+        alignItems: "center",
+        justifyContent: "center",
       }}
     >
-      {name}
-    </Text>
+      {artwork ?? (
+        <Glyph size={size} color={color} strokeWidth={2} accessible={false} />
+      )}
+    </View>
   );
 };

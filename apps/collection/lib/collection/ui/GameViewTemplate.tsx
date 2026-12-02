@@ -105,12 +105,17 @@ export const GameViewTemplate = (props: {
                   ).foregroundColor,
                   fontFamily: "Roboto_500Medium",
                   fontSize: 12,
+                  lineHeight: 16,
+                  includeFontPadding: false,
                 }}
               >
                 {reportState?.meta.teamNumber}
               </Text>
             </View>
-            <LabelSmall color={colors.body.default}>
+            <LabelSmall
+              color={colors.body.default}
+              style={{ textAlign: "right" }}
+            >
               {gamePhaseMessage} •{" "}
               <GameTimer startTime={reportState?.startTimestamp} />
             </LabelSmall>

@@ -59,7 +59,11 @@ const TextField: ForwardRefRenderFunction<
       <MagnoliaTextField
         label={label ?? placeholder}
         style={{
-          textAlignVertical: multiline ? "top" : "auto",
+          textAlign: "left",
+          textAlignVertical: multiline ? "top" : "center",
+          includeFontPadding: false,
+          // A stable border keeps the text inset fixed when focus changes.
+          borderWidth: 1,
           ...(error ? { borderColor: palette["color/border/danger"] } : {}),
         }}
         placeholder={placeholder}

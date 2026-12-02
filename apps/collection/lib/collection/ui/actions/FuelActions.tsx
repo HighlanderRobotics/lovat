@@ -55,7 +55,10 @@ const CountDisplay = forwardRef<
       showSoftInputOnFocus={false}
       selectTextOnFocus={false}
       value={text}
-      style={style}
+      style={[
+        style,
+        { textAlignVertical: "center", padding: 0, includeFontPadding: false },
+      ]}
     />
   );
 });
@@ -167,7 +170,6 @@ export function ScoreFuelInHubAction() {
           textAlign: "center",
           fontFamily: "Roboto_500Medium",
           fontSize: 36,
-          fontWeight: "500",
           color: palette["color/zone/green"],
           opacity: 0.8,
         }}
@@ -275,7 +277,6 @@ function GeneralisedFeedAction({
             textAlign: "center",
             fontFamily: "Roboto_500Medium",
             fontSize: 36,
-            fontWeight: "500",
             color: colors.onBackground.default,
           }}
         />

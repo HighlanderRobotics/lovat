@@ -224,7 +224,7 @@ const Match = ({ match }: { match: HistoryEntry }) => {
             borderRadius: 12,
           }}
         >
-          <View>
+          <View style={{ flex: 1, minWidth: 0, marginRight: 12 }}>
             <Heading1Small>
               {localizeMatchIdentity(
                 match.meta.matchIdentity,
@@ -236,7 +236,14 @@ const Match = ({ match }: { match: HistoryEntry }) => {
               {localizeDate(new Date(match.scoutReport.startTime))}
             </BodyMedium>
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 8,
+              flexShrink: 0,
+            }}
+          >
             {!match.uploaded && (
               <Icon
                 name="error"

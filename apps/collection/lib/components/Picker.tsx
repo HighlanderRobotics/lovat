@@ -95,7 +95,7 @@ export function Picker<T = string>(props: PickerProps<T>) {
                 style={{
                   flex: 1,
                   flexDirection: "row",
-                  alignItems: "center",
+                  alignItems: "flex-start",
                   gap: 12,
                 }}
               >
@@ -106,6 +106,7 @@ export function Picker<T = string>(props: PickerProps<T>) {
                 />
                 <View style={{ flex: 1 }}>
                   <LabelSmall
+                    style={{ lineHeight: sizes["size/checkbox"] }}
                     color={
                       option.disabled
                         ? palette["color/fg/disabled"]

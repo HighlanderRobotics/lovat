@@ -17,10 +17,11 @@ const Heading1Small = ({
       numberOfLines={numberOfLines}
       style={[
         {
+          includeFontPadding: false,
+          textAlign: "left",
           fontFamily: "Roboto_500Medium",
           fontSize: sizes["type/title/sm/size"],
           lineHeight: sizes["type/title/sm/line"],
-          fontWeight: "500",
           color: color ?? colors.onBackground.default,
         },
         style,
