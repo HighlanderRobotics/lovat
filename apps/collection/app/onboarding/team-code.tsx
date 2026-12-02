@@ -52,9 +52,9 @@ export default function TeamCode() {
         style={{
           flex: 1,
           paddingVertical: 16,
-          paddingHorizontal: 26,
-          gap: 7,
-          maxWidth: 550,
+          paddingHorizontal: 24,
+          gap: 16,
+          maxWidth: 520,
         }}
       >
         <TitleMedium>Enter your team&apos;s code</TitleMedium>
@@ -78,7 +78,7 @@ export default function TeamCode() {
           No code? Download Lovat Dashboard to register your team.
         </BodyMedium>
 
-        <View style={{ paddingTop: 50, alignItems: "flex-end" }}>
+        <View style={{ paddingTop: 24, alignItems: "flex-end" }}>
           <Button variant="primary" disabled={loading} onPress={onSubmit}>
             Next
           </Button>

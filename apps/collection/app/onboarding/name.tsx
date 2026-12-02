@@ -71,11 +71,13 @@ export default function Name() {
         style={{
           flex: 1,
           paddingVertical: 16,
-          paddingHorizontal: 26,
-          maxWidth: 550,
+          paddingHorizontal: 24,
+          maxWidth: 520,
         }}
       >
-        <TitleMedium>Enter your name</TitleMedium>
+        <View style={{ marginBottom: 16 }}>
+          <TitleMedium>Enter your name</TitleMedium>
+        </View>
         <TextField label="Name" onChangeText={(text) => setFieldText(text)} />
 
         <LoadingView loading={loading} />

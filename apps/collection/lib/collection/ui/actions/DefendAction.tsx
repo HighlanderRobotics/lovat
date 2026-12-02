@@ -1,7 +1,7 @@
 import { TouchableOpacity } from "react-native";
 import { figmaDimensionsToFieldInsets } from "../../util";
 import { FieldElement } from "../FieldElement";
-import { colors, radii } from "../../../colors";
+import { colors, palette, radii } from "../../../colors";
 import { Icon } from "../../../components/Icon";
 import { MatchEventType } from "../../MatchEventType";
 import { useReportStateStore } from "../../reportStateStore";
@@ -49,7 +49,7 @@ export function DefendAction() {
           alignItems: "center",
           borderRadius: radii["radius/md"],
           backgroundColor: isDefending
-            ? colors.danger.default
+            ? palette["color/bg/danger-strong"]
             : colors.secondaryContainer.default,
         }}
         activeOpacity={1}

@@ -86,12 +86,12 @@ export default function Submit() {
         edges={["bottom", "left", "right"]}
         style={{
           flex: 1,
-          gap: 7,
+          gap: 8,
           flexDirection: "row",
           justifyContent: "center",
         }}
       >
-        <View style={{ flex: 1, paddingVertical: 16, maxWidth: 450 }}>
+        <View style={{ flex: 1, paddingVertical: 16, maxWidth: 520 }}>
           {scoutReport &&
             !reportState.meta?.collection?.trainingAttemptUuid && (
               <ScoutReportCode scoutReport={scoutReport!} />
@@ -106,7 +106,7 @@ export default function Submit() {
             </View>
           )}
 
-          <View style={{ paddingHorizontal: 26, flex: 1 }}>
+          <View style={{ paddingHorizontal: 24, flex: 1 }}>
             <UploadIndicator state={uploadState} />
             <View
               style={{

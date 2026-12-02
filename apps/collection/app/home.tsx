@@ -154,7 +154,7 @@ export default function Home() {
       <ScheduleColorGradient />
 
       <SafeAreaView style={{ flex: 1 }}>
-        <View style={{ flex: 1, paddingVertical: 16, paddingHorizontal: 26 }}>
+        <View style={{ flex: 1, paddingVertical: 16, paddingHorizontal: 24 }}>
           <View
             style={{
               flexDirection: "row",
@@ -182,7 +182,7 @@ export default function Home() {
           <View
             style={{ flex: 1, flexDirection: "row", justifyContent: "center" }}
           >
-            <View style={{ alignItems: "stretch", flex: 1, maxWidth: 450 }}>
+            <View style={{ alignItems: "stretch", flex: 1, maxWidth: 520 }}>
               <View
                 // Checking changes pointerEvents as Home is replaced. Keep the
                 // native parent stable so Fabric cannot flatten/reparent its
@@ -196,7 +196,7 @@ export default function Home() {
                   onMetaChanged={onMetaChanged}
                 />
               </View>
-              <View style={{ gap: 10 }}>
+              <View style={{ gap: 8, paddingTop: 16 }}>
                 <Button
                   variant="primary"
                   disabled={!meta || !startMatchEnabled || checkingMatch}
@@ -614,14 +614,14 @@ const ManualMatchSelection = (props: ManualMatchSelectionProps) => {
       ) : (
         <Heading1Small>--</Heading1Small>
       )}
-      <View style={{ height: 7 }} />
+      <View style={{ height: 8 }} />
       <TextField
         placeholder="Match number"
         value={matchNumber}
         onChangeText={(text) => setMatchNumber(text)}
         keyboardType="number-pad"
       />
-      <View style={{ height: 14 }} />
+      <View style={{ height: 16 }} />
 
       <Picker
         options={matchTypes.map((type) => ({
@@ -632,9 +632,9 @@ const ManualMatchSelection = (props: ManualMatchSelectionProps) => {
         onChange={(val) => setMatchType(val)}
       />
 
-      <View style={{ height: 14 }} />
+      <View style={{ height: 16 }} />
       <LabelSmall>Alliance</LabelSmall>
-      <View style={{ height: 7 }} />
+      <View style={{ height: 8 }} />
       <Picker
         options={allianceColors.map((color) => ({
           label: color.localizedDescription,
@@ -644,9 +644,13 @@ const ManualMatchSelection = (props: ManualMatchSelectionProps) => {
         onChange={(val) => setAllianceColor(val)}
       />
 
-      <View style={{ height: 14 }} />
-      <LabelSmall>Team number</LabelSmall>
-      <View style={{ height: 7 }} />
+      <View style={{ height: 16 }} />
+      {scheduledAllianceTeams.length > 0 && (
+        <>
+          <LabelSmall>Team number</LabelSmall>
+          <View style={{ height: 8 }} />
+        </>
+      )}
       {scheduledAllianceTeams.length > 0 ? (
         <Picker
           options={scheduledAllianceTeams.map((number) => ({
@@ -666,7 +670,7 @@ const ManualMatchSelection = (props: ManualMatchSelectionProps) => {
         />
       )}
       {scheduledMatch && scheduledAllianceTeams.length === 0 && (
-        <BodyMedium style={{ marginTop: 7 }}>
+        <BodyMedium style={{ marginTop: 8 }}>
           Match teams:{" "}
           {scheduledMatch.teams
             .map((team) =>
@@ -758,8 +762,8 @@ const ServiceStatus = () => {
         paddingLeft: servicesLoading ? 8 : 14,
         paddingVertical: 6,
         borderRadius: 50,
-        borderColor: colors.gray.default,
-        borderWidth: 2,
+        borderColor: palette["color/border/subtle"],
+        borderWidth: 1,
         overflow: "hidden",
       }}
     >
@@ -768,9 +772,9 @@ const ServiceStatus = () => {
       ) : (
         <View
           style={{
-            width: 7,
-            height: 7,
-            borderRadius: 3.5,
+            width: 8,
+            height: 8,
+            borderRadius: 4,
             backgroundColor: {
               [ServicesStatus.Connected]: palette["color/fg/success"],
               [ServicesStatus.Cached]: palette["color/fg/warning"],

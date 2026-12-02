@@ -53,6 +53,8 @@ export function Picker<T = string>(props: PickerProps<T>) {
         style={{
           borderRadius: sizes["radius/control"],
           overflow: "hidden",
+          borderWidth: 1,
+          borderColor: palette["color/border/subtle"],
         }}
       >
         {options.map((option, i) => {
@@ -76,14 +78,15 @@ export function Picker<T = string>(props: PickerProps<T>) {
               style={({ pressed }) => ({
                 minHeight: 44,
                 paddingHorizontal: 16,
-                paddingTop: i === 0 ? 16 : 8,
-                paddingBottom: i === options.length - 1 ? 16 : 8,
+                paddingVertical: 12,
+                borderTopWidth: i === 0 ? 0 : 1,
+                borderTopColor: palette["color/border/subtle"],
                 backgroundColor:
                   palette[
                     pressed
                       ? "color/bg/list-pressed"
                       : isSelected(option.value)
-                        ? "color/bg/list-selected"
+                        ? "color/bg/accent-subtle"
                         : "color/bg/raised"
                   ],
               })}
@@ -92,7 +95,7 @@ export function Picker<T = string>(props: PickerProps<T>) {
                 style={{
                   flex: 1,
                   flexDirection: "row",
-                  alignItems: "flex-start",
+                  alignItems: "center",
                   gap: 12,
                 }}
               >
@@ -105,21 +108,23 @@ export function Picker<T = string>(props: PickerProps<T>) {
                   <LabelSmall
                     color={
                       option.disabled
-                        ? colors.gray.hover
+                        ? palette["color/fg/disabled"]
                         : colors.onBackground.default
                     }
                   >
                     {option.label}
                   </LabelSmall>
-                  <BodyMedium
-                    style={{
-                      color: option.disabled
-                        ? colors.gray.hover
-                        : colors.body.default,
-                    }}
-                  >
-                    {option.description}
-                  </BodyMedium>
+                  {!!option.description && (
+                    <BodyMedium
+                      style={{
+                        color: option.disabled
+                          ? palette["color/fg/disabled"]
+                          : colors.body.default,
+                      }}
+                    >
+                      {option.description}
+                    </BodyMedium>
+                  )}
                 </View>
               </View>
             </Pressable>
@@ -132,8 +137,10 @@ export function Picker<T = string>(props: PickerProps<T>) {
       <View
         style={{
           flexDirection: style === "horizontal-group" ? "row" : "column",
-          gap: 2,
-          padding: 3,
+          gap: 4,
+          padding: 4,
+          borderWidth: 1,
+          borderColor: palette["color/border/subtle"],
           backgroundColor: palette["color/bg/field"],
           borderRadius: sizes["radius/control"],
           overflow: "hidden",
@@ -157,9 +164,11 @@ export function Picker<T = string>(props: PickerProps<T>) {
                 backgroundColor:
                   palette[
                     pressed
-                      ? "color/bg/control-press"
+                      ? isSelected(option.value)
+                        ? "color/bg/primary-press"
+                        : "color/bg/control-press"
                       : isSelected(option.value)
-                        ? "color/bg/control-selected"
+                        ? "color/bg/accent-strong"
                         : "color/bg/field"
                   ],
               })}
@@ -168,7 +177,21 @@ export function Picker<T = string>(props: PickerProps<T>) {
                 onChange(option.value);
               }}
             >
-              <LabelSmall>{option.label}</LabelSmall>
+              <LabelSmall
+                color={
+                  isSelected(option.value)
+                    ? palette["color/fg/on-accent"]
+                    : palette["color/fg/secondary"]
+                }
+                style={{
+                  fontSize: sizes["type/label/size"],
+                  lineHeight: sizes["type/label/line"],
+                  textAlign: "center",
+                  flexShrink: 1,
+                }}
+              >
+                {option.label}
+              </LabelSmall>
             </Pressable>
           );
         })}

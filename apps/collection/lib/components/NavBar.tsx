@@ -1,15 +1,10 @@
 import { View } from "react-native";
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from "react-native-safe-area-context";
-import { palette, sizes } from "../colors";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { palette } from "../colors";
 import Heading1Small from "./text/Heading1Small";
 
 export const NavBar = (props: NavBarProps) => {
   const { title, left, right, bottom } = props;
-
-  const insets = useSafeAreaInsets();
 
   return (
     <View
@@ -28,9 +23,9 @@ export const NavBar = (props: NavBarProps) => {
         <View
           style={{
             flex: 1,
-            paddingTop: 16 - insets.top / 4,
-            paddingBottom: sizes["pad/card"],
-            paddingHorizontal: 14,
+            paddingTop: 8,
+            paddingBottom: 8,
+            paddingHorizontal: 24,
             position: "relative",
             borderBottomColor: palette["color/border/subtle"],
             borderBottomWidth: 1,
@@ -43,16 +38,18 @@ export const NavBar = (props: NavBarProps) => {
               justifyContent: "space-between",
             }}
           >
-            <View style={{ flex: 1 }}>{left}</View>
+            <View style={{ width: 44, alignItems: "flex-start" }}>{left}</View>
             <View
               style={{
-                flex: 4,
+                flex: 1,
+                minWidth: 0,
+                paddingHorizontal: 12,
                 alignItems: "center",
               }}
             >
               <Heading1Small numberOfLines={1}>{title}</Heading1Small>
             </View>
-            <View style={{ flex: 1 }}>{right}</View>
+            <View style={{ width: 44, alignItems: "flex-end" }}>{right}</View>
           </View>
           {bottom}
         </View>

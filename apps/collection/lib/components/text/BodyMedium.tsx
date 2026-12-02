@@ -17,8 +17,8 @@ const BodyMedium = ({
       style={[
         {
           fontFamily: "Roboto_400Regular",
-          fontSize: sizes["type/body/sm/size"],
-          lineHeight: sizes["type/body/sm/line"],
+          fontSize: sizes["type/body/size"],
+          lineHeight: sizes["type/body/line"],
           color: color ?? colors.body.default,
         },
         style,

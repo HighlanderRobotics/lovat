@@ -58,13 +58,13 @@ export default function OnboardingTournaments() {
       />
       <Suspense fallback={<ActivityIndicator style={{ flex: 1 }} />}>
         <KeyboardAwareScrollView
-          style={{ flex: 1, paddingVertical: 16, paddingHorizontal: 26 }}
+          style={{ flex: 1, paddingVertical: 16, paddingHorizontal: 24 }}
         >
           <SafeAreaView
             edges={["bottom", "left", "right"]}
             style={{
               flex: 1,
-              gap: 14,
+              gap: 16,
               flexDirection: "row",
               justifyContent: "center",
             }}
@@ -94,7 +94,7 @@ const TournamentSelector = ({ filter }: { filter: string }) => {
     <View
       style={{
         flex: 1,
-        gap: 14,
+        gap: 16,
         maxWidth: 800,
       }}
     >

@@ -104,7 +104,7 @@ const Matches = ({ filter }: { filter: string }) => {
         edges={["bottom", "left", "right"]}
         style={{
           flex: 1,
-          gap: 14,
+          gap: 16,
           marginVertical: 16,
           marginHorizontal: 26,
           maxWidth: 800,
@@ -236,7 +236,7 @@ const Match = ({ match }: { match: HistoryEntry }) => {
               {localizeDate(new Date(match.scoutReport.startTime))}
             </BodyMedium>
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             {!match.uploaded && (
               <Icon
                 name="error"

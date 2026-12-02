@@ -61,12 +61,12 @@ const Details = () => {
         edges={["bottom", "left", "right"]}
         style={{
           flex: 1,
-          gap: 7,
+          gap: 8,
           flexDirection: "row",
           justifyContent: "center",
         }}
       >
-        <View style={{ flex: 1, paddingVertical: 16, maxWidth: 450 }}>
+        <View style={{ flex: 1, paddingVertical: 16, maxWidth: 520 }}>
           {match!.meta.collection?.trainingAttemptUuid ? (
             <View style={{ padding: 26 }}>
               <BodyMedium>
@@ -79,7 +79,7 @@ const Details = () => {
           )}
           <View
             style={{
-              paddingHorizontal: 26,
+              paddingHorizontal: 24,
               flex: 1,
               justifyContent: "flex-end",
             }}

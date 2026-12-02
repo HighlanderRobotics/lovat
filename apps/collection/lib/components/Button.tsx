@@ -61,7 +61,9 @@ const Button: React.FC<ButtonProps> = ({
       ? palette["color/fg/on-accent"]
       : filled && variant === "danger"
         ? palette["color/fg/on-danger"]
-        : palette["color/fg/primary"];
+        : !filled && variant === "primary"
+          ? palette["color/fg/accent"]
+          : palette["color/fg/primary"];
 
   return (
     <>
@@ -101,6 +103,8 @@ const Button: React.FC<ButtonProps> = ({
               justifyContent: "center",
               gap: 8,
               paddingHorizontal: sizes["pad/control-x"],
+              maxWidth: "100%",
+              minHeight: 28,
             }}
           >
             {loading && <ActivityIndicator color={foreground} />}
@@ -124,6 +128,8 @@ const Button: React.FC<ButtonProps> = ({
                           : "type/label/sm/line"
                       ],
                     color: foreground,
+                    flexShrink: 1,
+                    textAlign: "center",
                   }}
                 >
                   {label}
