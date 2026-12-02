@@ -19,10 +19,10 @@ test('all Figma states render with local, loaded images and no browser errors', 
     if (/^https?:/.test(request.url()) && !request.url().startsWith('http://127.0.0.1:1430/')) remoteRequests.push(request.url());
   });
   page.on('pageerror', error => errors.push(error.message));
-  expect(manifest).toHaveLength(104);
+  expect(manifest).toHaveLength(143);
   for (const frame of manifest) {
     await page.goto(`/design/${frame.id.replace(':','-')}`);
-    const content=frame.id==='5787:14585'?page.getByRole('heading',{name:'DCMP Break Scouting',exact:true}):page.locator('.design-frame [data-figma-node]').first();
+    const content=frame.id==='5787:14585'?page.getByRole('heading',{name:'DCMP Break Scouting',exact:true}):['5857:18428','5857:18814'].includes(frame.id)?page.getByRole('heading',{name:'Team Lookup',exact:true}):page.locator('.design-frame [data-figma-node]').first();
     await expect(content, frame.id).toBeVisible({timeout:15000});
     await page.evaluate(async () => {
       await document.fonts.ready;
@@ -31,7 +31,7 @@ test('all Figma states render with local, loaded images and no browser errors', 
     const broken = await page.locator('.design-frame img').evaluateAll(images => images.filter(image => {
       const img = image as HTMLImageElement;
       const rect = img.getBoundingClientRect();
-      return !img.naturalWidth || (!img.closest('[data-layout-role="system"]') && (!rect.width || !rect.height)) || !(/\/(design-assets|robot-photos)\//.test(img.src) || img.closest('.mg2-slider') && img.src.startsWith('data:image/svg+xml,'));
+      return !img.naturalWidth || (!img.closest('[data-layout-role="system"]') && (!rect.width || !rect.height)) || !(/\/(design-assets|robot-photos|team-logos)\//.test(img.src) || img.closest('.mg2-slider') && img.src.startsWith('data:image/svg+xml,'));
     }).length);
     expect(broken, frame.id).toBe(0);
   }
@@ -78,7 +78,7 @@ test('API key create, rename, and delete confirmations navigate to their success
   await page.getByRole('button',{name:'Create a new key',exact:true}).click();
   await page.getByRole('textbox',{name:'Name',exact:true}).fill('Local preview');
   await page.getByRole('button',{name:'Create',exact:true}).click();
-  await expect(page.locator('.design-frame')).toHaveAttribute('data-frame','5775:15445');
+  await expect(page.locator('.design-frame')).toHaveAttribute('data-frame','5857:15975');
   await page.getByRole('button',{name:'Done',exact:true}).click();
   await expect(page.locator('.design-frame')).toHaveAttribute('data-frame','5775:15653');
   await page.goto('/design/5775-15503');

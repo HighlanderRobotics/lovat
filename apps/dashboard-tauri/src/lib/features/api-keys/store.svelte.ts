@@ -4,6 +4,7 @@ export class ApiKeysStore {
 	apiRecords = $state<ApiKeyRecord[]>();
 	apiSelected = $state<Record<string, boolean>>({});
 	apiLastAffected = $state(0);
+	createdKey = $state('');
 	private apiSequence = 0;
 	selectKey(id: string, checked: boolean) {
 		this.apiSelected[id] = checked;
@@ -20,6 +21,7 @@ export class ApiKeysStore {
 		);
 	}
 	createKey(name: string) {
+		this.createdKey = `lvt-demo-${crypto.randomUUID()}`;
 		this.apiRecords = [
 			...(this.apiRecords ?? []),
 			{

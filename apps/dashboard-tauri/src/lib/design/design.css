@@ -238,3 +238,13 @@ body { touch-action:pan-x pan-y; }
 .design-frame [data-design-name="Field"]:has(input[aria-invalid="true"]) {outline:1px solid #d69089 !important;}
 
 .design-viewport.keyboard-open .question-editor footer {display:none;}
+
+.design-frame .review-message > label { display:none }
+.design-frame .review-message textarea { min-height:66px; padding:0; border:0; background:transparent }
+.design-frame .review-no-results { padding:12px; color:var(--mg-fg-secondary,#b7b7b7) }
+.design-frame [data-review-team] [data-design-name="lucide/grip-vertical"] { cursor:grab; touch-action:none }
+.design-frame .review-empty-state { padding:40px 10px; text-align:center }
+.design-frame .review-empty-state h2 { font-size:20px; margin:0 0 6px }
+.design-frame .review-empty-state p { color:var(--mg-fg-secondary,#b7b7b7) }
+.design-frame .review-weight .mg2-slider { width:100%; gap:10px }
+.design-frame .review-weight .mg2-slider-head output { color:var(--mg-fg-accent,#b59aff) }

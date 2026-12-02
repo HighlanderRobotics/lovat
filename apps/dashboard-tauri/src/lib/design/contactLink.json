@@ -1,0 +1,56 @@
+{
+  "tag": "div",
+  "id": "5857:15255",
+  "name": "ListItem",
+  "style": "background-color:#2d2d2d;align-content:stretch;display:flex;gap:var(--space-3,12px);align-items:center;min-height:48px;overflow:clip;padding-left:var(--space-3,12px);padding-right:var(--space-3,12px);padding-top:var(--mg-gap-inline,8px);padding-bottom:var(--mg-gap-inline,8px);position:relative;border-radius:var(--mg-radius-control,8px);flex-shrink:0;width:100%",
+  "children": [
+    {
+      "tag": "div",
+      "id": "I5857:15255;50:235",
+      "name": "Text",
+      "style": "align-content:stretch;display:flex;flex:1 0 0;flex-direction:column;align-items:flex-start;min-width:1px;position:relative",
+      "children": [
+        {
+          "tag": "div",
+          "id": "I5857:15255;50:236",
+          "name": "Title row",
+          "style": "align-content:stretch;display:flex;gap:6px;align-items:center;position:relative;flex-shrink:0;width:100%",
+          "children": [
+            {
+              "tag": "p",
+              "id": "I5857:15255;50:238",
+              "name": "",
+              "style": "word-break:break-word;flex:1 0 0;font-family:Roboto;font-weight:400;line-height:var(--mg-text-body-lh,22px);min-width:1px;overflow:hidden;position:relative;font-size:15px;color:var(--mg-fg-primary,#e6e6e6);text-overflow:ellipsis;white-space:nowrap;font-variation-settings:\"wdth\" 100",
+              "children": [
+                "Contact us"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tag": "div",
+      "id": "I5857:15255;124:2052",
+      "name": "Icon slot",
+      "style": "height:16px;position:relative;flex-shrink:0;width:6px",
+      "children": [
+        {
+          "tag": "div",
+          "id": "I5857:15255;50:241",
+          "name": "Chevron",
+          "style": "position:absolute;left:-4px;width:16px;height:16px;top:0",
+          "children": [
+            {
+              "tag": "img",
+              "name": "",
+              "style": "position:absolute;display:block;inset:0;max-width:none;width:100%;height:100%",
+              "children": [],
+              "src": "/design-assets/111c6.svg"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

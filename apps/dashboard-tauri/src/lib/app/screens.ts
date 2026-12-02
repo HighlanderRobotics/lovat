@@ -22,6 +22,8 @@ const question: FeatureScreen = {
 /** Add native feature pages here. A native page needs no Figma frame or scene fixture. */
 export const featureScreens: Partial<Record<RouteName, FeatureScreen>> = {
 	'lookup.overview': { component: TeamLookupPage },
+	'lookup.summary': { component: TeamLookupPage },
+	'lookup.matches-reference': { component: TeamLookupPage },
 	'lookup.metric': { component: TeamLookupPage },
 	'lookup.breakdown': { component: TeamLookupPage },
 	'lookup.question': { component: TeamLookupPage },

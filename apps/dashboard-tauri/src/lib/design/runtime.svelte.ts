@@ -1,3 +1,4 @@
+import { enhanceReviewScene } from '#lib/design/reviewScenes.ts';
 import { actionForNode } from '#lib/design/actions.ts';
 import { DashboardSession } from '#lib/app/session.svelte.ts';
 import type { RouteName } from '#lib/app/routing/routes.ts';
@@ -43,6 +44,7 @@ export function prepareScene(
 	const tree = structuredClone(source);
 	if (frame.startsWith('scouting.rankings')) populateRankings(tree, frame);
 	enhanceScene(tree, frame);
+	enhanceReviewScene(tree, frame);
 	if (nodes(tree).some((node) => node.formTabValue))
 		runtime.forms.formTab ??= [
 			'forms.questions',
@@ -112,7 +114,7 @@ export function prepareScene(
 				/^(Search\b|Filter by\b|Enter new\b|Add scout$)/i.test(
 					node.label ?? '',
 				);
-			node.inputKey =
+			node.inputKey ??=
 				scope === 'api-keys' &&
 				!/^(Search\b|Filter by\b)/i.test(node.label ?? '')
 					? 'apiKeys.name'
@@ -247,7 +249,7 @@ export function prepareScene(
 		for (const item of choices) runtime.checks[item.key] ??= item.initial;
 	}
 	for (const node of nodes(tree))
-		node.action = actionForNode(frame, node, scope);
+		node.action ??= actionForNode(frame, node, scope);
 	for (const node of nodes(tree)) {
 		const label = textOf(node);
 		const team =

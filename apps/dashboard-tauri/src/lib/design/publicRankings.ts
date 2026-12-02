@@ -1,6 +1,6 @@
 import type { RouteName } from '#lib/app/routing/routes.ts';
 import {
-	publicRobotPhoto,
+	publicTeamLogo,
 	publicTeams,
 } from '#lib/features/team-lookup/public-results.ts';
 import { nodes } from '#lib/design/behaviors.ts';
@@ -64,16 +64,16 @@ export function populateRankings(tree: DesignNode, route: RouteName) {
 		value.style = value.style.replace('text-box-trim:trim-both;', '');
 		const valueContainer = parts.find((item) => item.children.includes(value));
 		if (valueContainer) valueContainer.style += ';width:auto;min-width:39px';
-		if (!matching) {
-			const url = publicRobotPhoto(team.number);
-			if (icon) {
-				const image = icon.children[0];
-				if (url && typeof image !== 'string') image.src = url;
-				else {
-					icon.children = [];
-					icon.style += ';background:#404040;border-radius:4px';
-				}
+		const url = publicTeamLogo(team.number);
+		if (icon) {
+			const image = icon.children[0];
+			if (url && image && typeof image !== 'string') image.src = url;
+			else if (!matching) {
+				icon.children = [];
+				icon.style += ';background:#404040;border-radius:4px';
 			}
+		}
+		if (!matching) {
 			row.style += ';background-image:none;background-color:#292929';
 			const accent = parts[1]?.children[0];
 			if (accent && typeof accent !== 'string')

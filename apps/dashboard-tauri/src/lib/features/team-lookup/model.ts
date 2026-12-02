@@ -173,12 +173,18 @@ export function answerText(question: Question, answer: Answer): string {
 	if (typeof answer === 'string') return label(answer);
 	return answer.map(label).join(', ') || 'None selected';
 }
-export function robotPhoto(data: LookupData, team: Team, source: Source) {
+export function robotPhotos(data: LookupData, team: Team, source: Source) {
 	const build = team.builds?.[source.id] ?? source.build;
-	return data.photos.find(
-		(photo) =>
-			photo.team === team.number &&
-			photo.season === source.season &&
-			photo.build === build,
-	)?.url;
+	return data.photos
+		.filter(
+			(photo) =>
+				photo.team === team.number &&
+				photo.season === source.season &&
+				photo.build === build,
+		)
+		.map((photo) => photo.url);
+}
+
+export function robotPhoto(data: LookupData, team: Team, source: Source) {
+	return robotPhotos(data, team, source)[0];
 }

@@ -23,7 +23,7 @@ describe('route registry and feature boundaries', () => {
 		}
 	});
 	it('retains all reference deep links at the adapter boundary', () => {
-		expect(referenceCatalog).toHaveLength(104);
+		expect(referenceCatalog).toHaveLength(143);
 		for (const frame of referenceCatalog) {
 			expect(referenceId(frame.route)).toBe(frame.id);
 			expect(resolveRoute(`/design/${frame.id.replace(':', '-')}`)).toBe(
@@ -41,7 +41,7 @@ describe('route registry and feature boundaries', () => {
 				if (entry.isDirectory()) visit(file);
 				else if (/\.(ts|svelte)$/.test(file) && !file.endsWith('.test.ts')) {
 					const source = readFileSync(file, 'utf8');
-					expect(source, file).not.toMatch(/(?:5775|5787):\d+/);
+					expect(source, file).not.toMatch(/(?:5775|5787|5857):\d+/);
 					if (path.includes('/features/') || path.includes('/shared/'))
 						expect(source, file).not.toMatch(/from ['"]#lib\/design\//);
 				}

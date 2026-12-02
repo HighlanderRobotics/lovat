@@ -10,6 +10,7 @@ const globals: Record<string, RouteName> = {
 	'Tournament Source': 'settings.tournament-source',
 	'Lovat API': 'apiKeys.list',
 	'Export data': 'settings.export',
+	'Contact us': 'settings.contact',
 	'Manage my Team': 'settings.team',
 	'View all members': 'members.list',
 	'Promote Analysts': 'members.promote',
@@ -61,8 +62,8 @@ export function destination(
 					Home: 'home',
 					Scouting: 'scouting.rankings',
 					Forms: 'forms.list',
-					Picklists: 'alliances.home',
-					Strategy: 'alliances.bracket',
+					Picklists: 'picklists.list',
+					Strategy: 'strategy.home',
 				} as Record<string, RouteName>
 			)[label] ?? 'home'
 		);

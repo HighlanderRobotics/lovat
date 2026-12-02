@@ -159,7 +159,7 @@ export function enhanceScene(tree: DesignNode, frame: RouteName) {
 		const chips = parent.children.find(
 			(child) => typeof child !== 'string' && child.name === 'Chips',
 		) as DesignNode | undefined;
-		if (chips) {
+		if (chips && frame !== 'lookup.match-detail') {
 			const group = `schedule:${frame}`;
 			for (const chip of chips.children)
 				if (typeof chip !== 'string' && chip.name === 'Chip') {
