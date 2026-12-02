@@ -94,6 +94,8 @@ verify the first build after this upgrade still launches on an iOS 27 device.
 - If EAS Submit reports that an App Store Connect API key is required, upload a
   local archive with Xcode Organizer, or a cloud-built `.ipa` with Transporter.
 
+The pinned `expo-dev-launcher` 58.0.21 includes a development-toolbar call to `ToolbarContent.axisBehavior`, which the Xcode 27.0 SDK does not provide. `patches/expo-dev-launcher+58.0.21.patch` retains that helper's existing fallback (`self`) so the pinned release toolchain can compile it. `patch-package` applies this patch during `npm ci`; it changes only an optional development-toolbar layout preference.
+
 ## Testing framework
 
 Use Node 24.6.0 and `npm ci`. `npm test` runs the retained Node regression suite (including match validation) and Jest 30.5 / jest-expo 58 / React Native Testing Library 14 suites. `npm run test:ci` also typechecks tests; `npm run test:unit` and `npm run test:watch` are the focused Jest commands. These versions match Expo SDK 58 and React 19.3; the older SDK 54 proposal in LVT-259 is no longer compatible.
