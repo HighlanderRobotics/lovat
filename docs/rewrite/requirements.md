@@ -2,7 +2,7 @@
 
 ## Product outcome
 
-An analyst can open the mobile Dashboard at an event, find a team or match, understand the provenance and completeness of its data, build a picklist, and maintain a match plan. A scouting lead can manage the designed form and team-administration workflows. Reading cached data and editing an allowed local draft must remain useful when connectivity drops. The interface must make the difference between local persistence and server acknowledgement clear.
+A member can open the mobile Dashboard at an event, find a team or match, understand the provenance and completeness of its data, and read authorized custom forms, picklists and match plans. An admin has full access to designed resources owned by their workspace, including creating and editing forms, picklists and strategy, and managing team settings. Members have read access or no access to shared features, with only the explicitly documented personal self-service exceptions. Reading cached data and editing an allowed admin draft must remain useful when connectivity drops. The interface must make the difference between local persistence and server acknowledgement clear.
 
 The API is an application backend, not a mirror of database tables. Small page-oriented read models can aggregate several resources, while writes remain owned by resource modules. All operations in this phase use `/v2/app`; the public developer API remains a separate contract. Performance is measured on complete representative operations including authentication, authorization, validation and serialization.
 
@@ -30,6 +30,9 @@ The API is an application backend, not a mirror of database tables. Small page-o
 | CORE-008 | App and server share framework-independent contracts and deterministic domain functions. Database clients and server secrets never enter the client bundle. |
 | CORE-009 | PostHog records intentional actions and outcomes using stable user identity with a strict payload allowlist. Private report text, notes, keys, drawings and contact content are excluded. |
 | CORE-010 | Every specified behavior maps to meaningful automated or manual verification; coverage percentages alone are insufficient. |
+| CORE-011 | Roles are `admin` (formerly Scouting Lead) and `member` (formerly Analyst). Admins manage all designed workspace-owned resources; members never mutate shared data. Forms/Picklists/Match Strategy expose authorized reader states to members. Enforce the same matrix in the API, UI, caches and offline replay. |
+| CORE-012 | Preserve legacy `teamSourceRule` and `tournamentSourceRule` mode/items semantics: EXCLUDE-empty selects all authorized eligible sources; INCLUDE-empty selects none. Keep numeric team numbers/tournament keys separate from resolved workspace/event IDs, and never infer authorization from a selector. |
+| CORE-013 | Reference the existing repository before replacing a behavior or data shape. Record preserved behavior, explicit policy changes and migration/compatibility tests in the legacy compatibility guide; do not copy incidental legacy security or concurrency defects. |
 
 ## Performance, resilience and size
 

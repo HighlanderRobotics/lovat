@@ -81,7 +81,7 @@ Render notes grouped by event as designed, with author/scouter attribution, matc
 
 Selecting a note opens the original raw report, or the Forms response when the note originated in a form. Preserve every report's provenance; identical text from two independently submitted reports is not automatically a duplicate. Empty notes are omitted, while whitespace-only validation happens when content is written. Keep text selectable and accessible, and do not render note text as executable HTML.
 
-Corrections, if entered through an existing supported editor, use the report's explicit `canEditNotes` capability. By default only a lead in the owning workspace may correct that report. The original submission and revision history remain retained. This page does not introduce a new note-composer design.
+Corrections, if entered through an existing supported editor, use the report's explicit `canEditNotes` capability. By default only an admin in the owning workspace may correct that report. The original submission and revision history remain retained. This page does not introduce a new note-composer design.
 
 **API:** `team.notes`; conditional report mutation uses `reports.notes.update`. Note contents and scouter identities must never appear in PostHog properties, logs, crash breadcrumbs, or traces.
 

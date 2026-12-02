@@ -19,13 +19,17 @@ Page title, app header and section heading are different semantic levels. Long n
 | Strategy | Match overview, Whiteboards, Notes; Quick Whiteboard editor | Event/match, alliance, selected phase, prior scroll |
 | Settings | Current event/sources, member management/profile, keys, export, contact | Settings selection and draft state |
 
+This map lists designed destinations, not universal permissions. Apply the [admin/member policy](../architecture/auth-and-permissions.md#roles-and-capability-policy) at both navigation and resource boundaries. Members retain the read paths for authorized Forms, Picklists and Match Strategy; creation, editing, publishing, sharing, reordering, assignments, drawing and note-save actions are admin-only. Hide prohibited action launchers and keep readable information interactive for inspection. Features with no member access, including workspace administration and API keys, are absent from their navigation and denied on direct entry. A member's own profile, preferences, favorites, private report flags, sessions and contact flow remain explicitly permitted self-service.
+
+Reusable Magnolia controls receive explicit read-only/disabled/action capabilities rather than embedding role-name comparisons. Read-only text remains selectable and charts/boards retain accessible inspection, pan/zoom and navigation. A disabled explanatory action must have an accessible reason; do not make an entire readable page inert or show an editor with a permanently failing Save button. Route mounting, editor initialization and autosave subscriptions must not create or alter a shared resource for a member.
+
 The Scouting dock destination and undesigned Strategy tools remain feature-gated. Preserve the visual review reference, but production navigation cannot expose dead active buttons. Prefer an unavailable disabled control with an accessible explanation until the destination is in scope; do not silently route it to an unrelated page. This is a temporary release treatment to resolve with the product/design owner before enabling the complete dock.
 
 ## Back, close and selection
 
-Back from a detail page restores the exact originating list. Opening the same team from a picklist and from Home must not share an incorrect stale return path. Deep links without history go to the registered parent. Dismissing a dialog returns focus to its trigger. Back while editing either preserves an explicit draft or asks to discard; each page defines which. Closing the whiteboard saves locally before returning, and shows pending network status on the parent.
+Back from a detail page restores the exact originating list. Opening the same team from a picklist and from Home must not share an incorrect stale return path. Deep links without history go to the registered parent. Dismissing a dialog returns focus to its trigger. Back while an authorized admin is editing either preserves an explicit draft or asks to discard; each page defines which. Closing an edited whiteboard saves the admin's draft locally before returning and shows pending network status on the parent. Closing or leaving a member's read-only board creates no draft, save request or pending-sync indicator.
 
-Tabs change a resource view, not the underlying resource identity. Source/event selections are applied only by the designed Apply action; Cancel leaves saved scope untouched. Select all means all eligible choices in the documented scope, not all private records the application knows about. List search and selection do not use row positions as identifiers.
+Tabs change a resource view, not the underlying resource identity. Source/event selections are applied only by the designed Apply action; Cancel leaves saved scope untouched. Select all stores `{mode:"EXCLUDE",items:[]}` for the relevant source rule, evaluated only against eligible authorized choices. An empty `{mode:"INCLUDE",items:[]}` is a valid no-sources selection, not a request to widen access. Preserve the rule mode while toggling staged selections; follow the canonical [source contract](../api/conventions.md) rather than replacing rules with nullable arrays. List search and selection do not use row positions as identifiers.
 
 ## Forms and validation
 
@@ -46,6 +50,8 @@ Explicit Save pages do not submit on every keystroke. Autosaving pages show loca
 | Permission lost | Remove inaccessible content and editing controls, retain only authorized context |
 | Failed save | Keep draft, inline error and Retry; no success toast |
 | Conflict | Existing page banner/dialog; preserve draft and offer latest version |
+
+An admin-to-member change can preserve an authorized read-only view while removing edit controls; it need not erase still-readable content. Block pending editor commands and isolate their unsent drafts. An old response, cached capability or restored route cannot reactivate editing. Features with no remaining read access lock their content according to the shared revocation policy. These are states of existing pages, not additional permission-management screens.
 
 ## Larger surfaces
 

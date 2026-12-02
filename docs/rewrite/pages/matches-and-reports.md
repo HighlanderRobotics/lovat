@@ -59,7 +59,7 @@ Render the designed grouped values: report score and roles, scoring/feeding metr
 
 The raw report is read only except for explicitly permitted user annotations or note corrections exposed through existing supported controls. The flag action is **the current user's annotation on a visible report**. It does not mutate the report owner's global reliability state. A global reliability status, if supplied, remains separate from `isFlaggedByMe`. This distinction is required by the existing user/report flag relation in [the Prisma schema](../../../packages/db/prisma/schema.prisma).
 
-`canFlag` derives from visibility and `reports:flag`. `canEditNotes` derives from `reports:manage` plus ownership and role; the default is a lead in the owning workspace. The server checks those permissions on each mutation even if the client already hid the control. The original report submission remains immutable; authorized note corrections are revisioned annotations.
+`canFlag` derives from visibility and `reports:flag`. `canEditNotes` derives from `reports:manage` plus ownership and role; the default is an admin in the owning workspace. The server checks those permissions on each mutation even if the client already hid the control. Members read report content and may manage only their own private flag; all shared corrections remain admin-only. A private flag must not affect shared reliability through the legacy threshold side effect. The original report submission remains immutable; authorized note corrections are revisioned annotations.
 
 **APIs:** `reports.detail`, `reports.flag.set`, and `reports.notes.update` when an existing note editor is available. This specification does not add a new notes-editor page.
 
@@ -96,7 +96,7 @@ PostHog events: `match_viewed`, `match_alliance_changed`, `match_prediction_scen
 | `MATCH-05` | Match → team/report → back preserves alliance, scope, expansion, and position; an incoming official result updates atomically. |
 | `REPORT-01` | Historical metric schemas, ratings, missing values, and distinct unknown/not-attempted/zero states render correctly. |
 | `REPORT-02` | Timeline preserves duplicate timestamps, sequence, unknown events, anomalous clocks, and missing start references. |
-| `REPORT-03` | Own flags and global reliability remain distinct; analyst/lead ownership permissions are enforced server-side and in offline replay. |
+| `REPORT-03` | Own flags and global reliability remain distinct; member/admin ownership permissions are enforced server-side and in offline replay. |
 | `REPORT-04` | Retried commands do not duplicate effects; stale note revisions preserve drafts; shared-source report corrections are denied. |
 | `REPORT-05` | Error copy includes a safe correlation ID; offline cache, large text, screen reader, reduced motion, and navigation restoration pass. |
 

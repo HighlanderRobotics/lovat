@@ -36,26 +36,63 @@ Operations marked recent-auth require `authenticatedAt` within five minutes unle
 
 ## Roles and capability policy
 
-The database currently defines `ANALYST` and `SCOUTING_LEAD` ([schema](../../../packages/db/prisma/schema.prisma)). Wire labels are `analyst` and `lead`; no broad new administrator role is implied. Introduce `WorkspaceMembership` explicitly instead of treating a competition team number as a sufficient authorization boundary.
+**Confirmed product policy:** the two product roles are **Admin** and **Member**, serialized as `admin` and `member`. Admin replaces Scouting Lead; Member replaces Analyst. This is a rename plus a stricter member permission policy, not an additional role. Older Figma role labels identify the existing design variants; new UI copy, API schemas, fixtures and analytics must use the new names.
 
-| Capability | Default analyst | Default lead | Additional restriction |
+The current database stores `SCOUTING_LEAD` and `ANALYST` ([legacy schema](../../../packages/db/prisma/schema.prisma)). During coexistence, a single boundary mapper translates `SCOUTING_LEAD → admin` and `ANALYST → member`; reverse mapping exists only for an explicitly supported legacy write adapter. `/v2/app` accepts and emits only `admin|member`, never mixed old/new aliases. An unknown persisted role fails closed. New memberships default to `member`; creating the initial workspace establishes its first `admin` atomically. Introduce `WorkspaceMembership` explicitly instead of treating a competition team number as sufficient authorization. See [legacy compatibility](legacy-compatibility.md) for the evidence and migration boundary.
+
+**Admins have full access to the designed features and resources owned by their active workspace. Members either read an authorized resource or have no access; they never edit shared workspace data.** A creator or `private` label cannot hide workspace-owned Forms, Picklists or Strategy resources from that workspace's admins. Private visibility can hide those resources from members. Admin status does not grant another workspace's private data, edit rights over externally shared reports, another person's login credentials, or control of another person's global account.
+
+### Feature access matrix
+
+| Feature or resource | Member | Admin |
+| --- | --- | --- |
+| Home, events, Team Lookup, match results and visible scouting reports | Read within authorized source scope | Read within authorized scope; manage owned report corrections where designed |
+| Custom Forms: definitions, questions, settings, responses and designed assignment/shift views | Read authorized forms and their existing views; no editing, creation, duplication, publishing, correction or assignment changes | Full workspace form, assignment, shift, response and template management |
+| Picklists | Read workspace-visible lists, rankings, weights and team contributions; no access to creator-private lists | Create/read/edit/delete/duplicate/reorder/share all workspace lists, including another creator's private list |
+| Match Strategy | Read existing workspace match plans, phase boards and partner notes; no planning mutations | Full workspace plan, board and note management through the designed actions |
+| Private Quick Whiteboards | No access | Full access to server-persisted boards owned by the workspace; a never-uploaded local draft remains only on its device |
+| Manage Team, contact email, member directory/promotion/removal and API keys | No access to administration destinations or management routes | Full current-workspace management, subject to recent authentication and last-admin protection |
+| Limited member profile reached from an authorized reference | Read safe same-workspace display fields only | Read and manage workspace display-name override; global profile remains self-service |
+| General workspace data export | No access | Export authorized workspace data |
+| Existing Forms/Picklists resource export | Download/export only the same data the member can already read | Export any authorized workspace resource |
+| Own account, preferences, favorites, private report flags, sessions and Contact us | Personal self-service only, as defined below | Same personal boundary; admin role does not expose others' credentials or personal settings |
+
+"Full access" applies to the features already designed and their authorized ownership boundaries; it does not add undesigned administrative screens or permit bypassing source grants, immutable originals, audit history, validation or concurrency controls. The role matrix is fixed for this phase: there is no member editor sub-role or per-user grant that silently enables shared writes.
+
+### Server capabilities
+
+| Capability | Member | Admin | Additional restriction |
 | --- | --- | --- | --- |
 | `teams:read`, `events:read`, `matches:read`, `reports:read` | Yes | Yes | Effective workspace/source visibility. |
-| `forms:read` | Yes | Yes | Authorized form and response scopes. |
-| `forms:manage`, `responses:manage` | No | Yes | Owning workspace; correction/void preserves audit provenance. |
-| `reports:flag` | Yes | Yes | User-owned annotation on a visible report. |
-| `reports:manage` | No | Yes | Own-workspace note corrections; no editing another source's report. |
-| Personal favorites/preferences | Own only | Own only | Principal identity; role does not grant another user's preferences. |
-| Session list/revoke | Own only | Own only | Lead status does not reveal other people's devices. |
-| `picklists:create`, `picklists:share` | Own resources | Own resources | Sharing additionally requires source-sharing eligibility; private resources remain owner-only. |
-| `picklists:manage` | Own resources | Own or authorized workspace-shared resources | A lead cannot read/edit another user's private list merely through role. |
-| `strategy:read`, `strategy:write` | Workspace plans; own quick boards | Workspace plans; own quick boards | Private quick boards remain creator-only; plan writes verify current participant revision. |
-| `exports:create` | Authorized Forms/Picklist resource export | Same plus general workspace data export | The generic export operation separately requires lead; capability never broadens source access. |
-| `workspace:manage`, `members:manage`, `api_keys:manage` | No | Current workspace | Recent-auth and restrictive-change protocol where specified; never global identity administration. |
+| `forms:read` | Yes | Yes | Authorized form, response and designed read scopes. |
+| `forms:manage`, `responses:manage` | No | Yes | Owning workspace; corrections/voids preserve provenance. |
+| `reports:flag` | Own private flag only | Own private flag only | Does not change shared report content or reliability. |
+| `reports:manage` | No | Yes | Own-workspace corrections, never another source's report. |
+| `picklists:read` | Workspace-visible resources | All workspace resources | Source authorization still applies to ranking inputs and export. |
+| `picklists:create`, `picklists:manage`, `picklists:share` | No | Yes | Workspace ownership, not creator identity; sharing checks eligible source grants. |
+| `strategy:read` | Workspace match plans, boards and notes | All workspace strategy resources | Members cannot access private quick boards. |
+| `strategy:write` | No | Yes | Current participant revision and owning workspace. |
+| `exports:create` | Authorized existing Forms/Picklist resource export only | Same plus general workspace export | A read-derived job is not authority to alter its input resource; recheck visibility at creation, execution and download. |
+| `workspace:manage`, `members:manage`, `api_keys:manage` | No | Current workspace | Recent authentication where specified; never global identity administration. |
+| Personal preferences/favorites, own profile/session operations | Own only | Own only | Explicit self-service exceptions, never shared edits. |
 
-Capabilities are derived from current membership, resource ownership, sharing, and source grants. JWT claims are identity evidence, not the latest workspace policy. A source filter is an intersection with authorized grants, never a permission request. Team history/public results can be public-origin data while private annotations remain scoped. Build projections and cache keys accordingly; do not fetch unrestricted rows then filter after serialization.
+Capabilities describe the permitted operation on the requested resource. Derive them server-side from the current fixed role, membership, resource visibility and source grants; never trust client-provided capability arrays, an old JWT role claim or a resource's creator as a substitute for current role. A mutation to shared Forms/Picklists/Strategy data always requires both current `admin` membership and its named capability. A side-effect-free preview of candidate editor values is also admin-only because it belongs to that editing workflow; POST export of an existing readable snapshot is explicitly a read-derived exception. Deny any unlisted shared mutation to a member by default.
 
-Member-name management is also scoped: a lead may set or clear `workspaceDisplayNameOverride` for an authorized membership through the member contract, while a user's profile rename affects the global profile and only inheriting workspace projections. A name or alias is never an authorization identifier.
+A known, visible resource with a prohibited action returns `403 permission_denied`; hidden, foreign or private-to-member objects return `404 resource_not_found` without disclosing existence. Check current authorization before an idempotency receipt, cached response or `304` can be returned. GET handlers never create a plan, board, form or picklist as an incidental consequence of a member viewing the page.
+
+### Read-only UI and personal self-service
+
+Members reuse the existing designed reader layouts. Show definitions, saved weights, rankings, boards and notes without editable controls; hide create, duplicate, edit, delete, drag handles, assignment management, publish and share-to-workspace actions. Expose only read-derived exports specifically allowed by the resource contract. A deep link to an editor resolves to the permitted reader or existing denied state. Entering or leaving a reader cannot autosave, create a draft, change list mode or instantiate a missing strategy plan. There is no new member-specific page family.
+
+Personal self-service is a narrow exception to shared-resource read-only access: a user can change their own display name, source/current-event preferences and favorites; set/clear their own private report flag; manage their own sessions, sign out or request their own account deletion; and explicitly submit Contact us. These actions never modify shared forms, rankings, strategy, report reliability, another member's profile or workspace policy. A resource export may create a temporary job but cannot broaden readable data. The new private-flag implementation must not reuse the legacy flag-count path that can change shared reliability; this intentional difference is recorded in [legacy compatibility](legacy-compatibility.md).
+
+Member-name management is scoped: an admin may set or clear `workspaceDisplayNameOverride` through the member contract, while a user's profile rename affects their global profile and only inheriting workspace projections. A name or alias is never an authorization identifier.
+
+On an observed `admin → member` downgrade, immediately remove editor capabilities, stop autosave, and block queued shared mutations, including retries with old idempotency keys. Preserve an unsent draft in a blocked state for deliberate recovery only while its read scope remains valid; do not upload or silently discard it. Loss of read permission locks the affected local content under the offline policy. Merely reopening a previously edited resource as a member does not restart the queue. Future role-management entry points, even those outside this page scope, must use the same policy-revision and revocation protocol.
+
+The last active workspace admin cannot be removed, downgraded or delete their own account unless another admin remains. Check and mutate this invariant in one transaction under the same workspace membership lock; a count-then-delete sequence is insufficient. Promotion/removal routes remain limited to the current designed actions; this invariant does not add a new demotion or succession page.
+
+A source filter is an intersection with authorized grants, never a permission request. Team history/public results can be public-origin data while private annotations remain scoped. Build projections and cache keys accordingly; do not fetch unrestricted rows then filter after serialization. Persist source selection as the legacy-compatible mode/items rules described in [API conventions](../api/conventions.md), not as role-derived access grants.
 
 ## Coherent authorization and revocation
 
@@ -77,4 +114,4 @@ Offline devices cannot receive instantaneous revocation. The [offline policy](of
 
 ## Security acceptance
 
-Test token substitution across issuer/client/subject, unknown keys, expiry/clock skew, ID-token misuse, nonce replay, refresh races, duplicate registration, missing secure-storage binding, revoked bindings with fresh JWTs, source withdrawal, role removal, Redis loss, and crash at every fence/transaction boundary. Prove no private response or `304` is served from an uncertain authorization state. Redact both credential headers at ingress, application logging, tracing, and error collection. Keep security audit metadata minimal and separate from product analytics.
+Exercise every shared mutation with a member against both an owned and workspace-visible resource: deny it before side effects or receipt replay. Prove admin access to same-workspace resources created by another admin, including private picklists/quick boards; preserve cross-workspace denial and external-source read-only boundaries. Test member reader navigation/close with zero writes, admin-to-member downgrade during autosave, blocked queued replay, old/new role mapping, and concurrent last-admin removal. Test token substitution across issuer/client/subject, unknown keys, expiry/clock skew, ID-token misuse, nonce replay, refresh races, duplicate registration, missing secure-storage binding, revoked bindings with fresh JWTs, source withdrawal, role removal, Redis loss, and crash at every fence/transaction boundary. Prove no private response or `304` is served from an uncertain authorization state. Redact both credential headers at ingress, application logging, tracing, and error collection. Keep security audit metadata minimal and separate from product analytics.

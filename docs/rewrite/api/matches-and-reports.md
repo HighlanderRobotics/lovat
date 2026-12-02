@@ -31,7 +31,7 @@ type NotesState = {
 
 Attribution contains only permitted display identity. It does not expose user email, authentication subject, or private membership records. Global source reliability and the viewer's personal flag are different fields; mapping legacy reliability enum values to the new display enum is explicit in migration code. A personal flag does not rewrite that mapping or globally exclude a report from metrics.
 
-All private reads require `reports:read` and visibility under the current session's workspace/source grants. Report IDs cannot bypass that policy. A foreign or hidden report returns `404 resource_not_found`, including its timeline and annotations. An explicitly unauthorized `sourceWorkspaceIds` selection returns `403 source_scope_denied`. Cache identity includes viewer for personal flags, owning/active workspace, effective visibility revision, selected sources, and projection version. Recheck authorization before `304` and idempotent replay.
+All private reads require `reports:read` and visibility under the current session’s workspace/source grants. Analytical match/report lists resolve omitted source filters using the saved mode/items rules from [conventions](conventions.md#source-rule-contracts); explicit arrays replace only the source axis. The fixed match event/season bounds the selected observations by intersecting the saved tournament rule; opening a match does not override or rewrite that rule. INCLUDE-empty yields no sourced reports/metrics; it does not suppress independent official results or widen to all sources. An analytical read that needs a corrupt stored rule fails with `503 source_preferences_unavailable`. Report IDs cannot bypass that policy. A foreign or hidden report returns `404 resource_not_found`, including its timeline and annotations. An explicitly unauthorized `sourceWorkspaceIds` selection returns `403 source_scope_denied`. Cache identity includes viewer for personal flags, owning/active workspace, effective visibility revision, selected sources, and projection version. Recheck authorization before `304` and idempotent replay.
 
 All GETs return the standard stable success envelope, `X-Request-Id`, strong ETag, and `Cache-Control: private, no-cache`. Per-request identifiers do not appear in successful cached JSON. Missing metric values are null with availability information, never fabricated zeros. Definition labels and values are derived from the report/match's recorded season, not the app's current default season.
 
@@ -115,11 +115,11 @@ Report summary notes retain complete text up to the notes contract limit. Cap th
 
 - Method/path: `GET /v2/app/reports/{reportId}`.
 - Consumer: Raw Report Overview and report entry from a note/categorical observation.
-- Request: report ID only. Source ownership is derived from the resource and must already be visible; query parameters cannot select an unauthorized copy.
+- Request: report ID only. Source ownership is derived from the resource and must already be authorized; query parameters cannot select an unauthorized copy. This is direct inspection: saved analytical preference rules do not revoke access to an otherwise authorized report. It may be opened by ID even when excluded from current analytical selection, without modifying those rules. The same boundary applies to its timeline and permitted personal annotations/corrections; authorization remains mandatory on every request.
 - Success: `data:ReportDetail` below. Metric groups use recorded schema and definition versions. The response includes validators for the canonical annotation resources, enabling a permitted control without a redundant first read.
 - Errors: hidden/missing report `404`; unsupported captured schema produces a readable identity plus `metricsStatus=unsupported` rather than invented metrics. Irrecoverably invalid stored content yields `503 report_projection_unavailable` and a safe trace ID.
 - Cache: capture revision, metric registry version, source policy, notes revision, viewer flag revision. No write side effects.
-- Acceptance: `REPORT-01`, correct team/match/source identity, historical schema, user-private flags, authorized validator exposure, and read-only external reports.
+- Acceptance: `REPORT-01`, correct team/match/source identity, historical schema, user-private flags, authorized validator exposure, read-only external reports, and direct inspection of an authorized but preference-excluded report without changing analytical scope.
 
 ```ts
 type ReportDetail = {
@@ -178,10 +178,10 @@ Use signed finite elapsed milliseconds when a reference exists; anomalous negati
 
 - Method/path: `PUT /v2/app/reports/{reportId}/flag`.
 - Consumer: existing report flag control and durable offline replay.
-- Authorization: `reports:flag` for an analyst or lead viewing the report. External-source reports may be personally flagged; their source-owned content/reliability is not changed.
+- Authorization: `reports:flag` for a member or admin viewing the report. External-source reports may be personally flagged; their source-owned content/reliability is not changed. This is the documented personal self-service exception, not a shared edit permission. Do not call the legacy flag-count handler, which can change shared reliability; see [migration evidence](../architecture/legacy-compatibility.md#verified-existing-code).
 - Request: exact JSON `{"isFlagged":true}` or false; required canonical `If-Match` and `Idempotency-Key`.
 - Success: `200`, `FlagState` and new ETag; already-desired state is a no-op preserving revision. Transactionally persist annotation, revision, receipt, and outbox. No source report fields change.
-- Errors: `403 action_denied`, `404 resource_not_found`, `428 precondition_required`, `412 revision_conflict`, `409 idempotency_mismatch|operation_in_progress`.
+- Errors: `403 permission_denied`, `404 resource_not_found`, `428 precondition_required`, `412 revision_conflict`, `409 idempotency_mismatch|operation_in_progress`.
 - Cache: invalidate this viewer's flag and report/list projections containing personal flags. Global shared metrics are unaffected unless a separately explicit personal-filter policy requests that exclusion.
 - Acceptance: `REPORT-03`, `REPORT-04`; concurrent devices, absent false state, same-key concurrent retries, stale offline write, failed transaction, and revoked source during replay.
 
@@ -206,7 +206,7 @@ Repeated delivery of this exact action returns its receipt after current authori
 
 - Method/path: `GET /v2/app/reports/{reportId}/notes`.
 - Consumer: existing note correction control, canonical validator retrieval, and conflict recovery.
-- Authorization: report-read visibility. `canEdit` is true only for authorized management in the report's owning workspace; a lead in a recipient workspace does not acquire it.
+- Authorization: report-read visibility. `canEdit` is true only for authorized management in the report's owning workspace; an admin in a recipient workspace does not acquire it.
 - Request: ID only.
 - Success: `200`, `data:NotesState`, canonical ETag. Empty original text is an empty string, not null; the resource exists logically even when no correction has been made.
 - Errors/cache: standard missing/visibility errors; note revision, source policy, and role-derived capability are cache dependencies.
@@ -216,10 +216,10 @@ Repeated delivery of this exact action returns its receipt after current authori
 
 - Method/path: `PATCH /v2/app/reports/{reportId}/notes`.
 - Consumer: save from an existing authorized report-note editor; no new standalone editor page is specified. Corrections are online-only; offline edits remain a durable local draft and require an explicit online Save, never automatic queued submission.
-- Authorization: `reports:manage`, owning workspace, and lead role by default. Deny corrections to a shared external report even when visible. The server derives actor and owner; body actor/workspace fields are rejected.
+- Authorization: `reports:manage`, owning workspace, and admin role by default. Deny corrections to a shared external report even when visible. The server derives actor and owner; body actor/workspace fields are rejected. Members always receive `403 permission_denied` on a visible report correction, including valid-ETag and idempotent-replay requests. The legacy own-source role boundary is retained, while the [old in-place note update](../architecture/legacy-compatibility.md#verified-existing-code) is replaced with the revisioned correction model.
 - Request: `{"text":"Corrected note text"}` only. Maximum 10,000 Unicode code points, preserve intentional newlines, reject NUL/control characters other than line/tab separators, normalize CRLF to LF. Empty string intentionally clears the displayed correction value. Required `If-Match` from `reports.notes.get` or its embedded `resourceEtag`, and `Idempotency-Key`.
 - Success: `200`, updated `NotesState`, ETag. In one transaction append an immutable correction record linking original, actor, base revision, timestamp, and new text; advance current note revision; write receipt and outbox. Original captured note remains retained. Equal normalized text is a no-op with no duplicate correction.
-- Errors: `422 invalid_note`, `403 action_denied`, `404 resource_not_found`, `428 precondition_required`, `412 revision_conflict`, and idempotency conflicts. No partial correction on any failure.
+- Errors: `422 invalid_note`, `403 permission_denied`, `404 resource_not_found`, `428 precondition_required`, `412 revision_conflict`, and idempotency conflicts. No partial correction on any failure.
 - Cache: invalidate report detail, canonical notes, match notes, Team Notes, and any explicitly note-dependent projection. Captured timeline stays unchanged. Do not invalidate every metric if none depends on notes.
 - Acceptance: `REPORT-04`; permission matrix across own/shared workspaces, concurrent editors, Unicode/size bounds, intentional clear, rollback, duplicate delivery, and local draft retained after conflict.
 
@@ -238,4 +238,4 @@ The error frame uses that correlation value for support, without displaying inte
 
 ## Required integration evidence
 
-Contract tests cover every operation, shared score DTO compatibility, nullable values, known/unknown timeline events, request limits, and stable serialized responses. Database integration tests run the complete permission matrix with own reports, two shared sources, revoked sources, analyst/lead roles, personal flags, and concurrent note corrections. Mutation tests prove receipt/outbox atomicity and rollback rather than only mocking a successful handler. Client tests cover cached/offline inspection, pending flag persistence, conflict recovery, and revalidation of a corrected official result. The server latency benchmark uses actual source-filtered read models and excludes provider/model calls by architecture, not by disabling authorization. See [testing](../quality/testing.md) and [performance](../architecture/caching-and-performance.md).
+Contract tests cover every operation, shared score DTO compatibility, nullable values, known/unknown timeline events, request limits, and stable serialized responses. Database integration tests run the complete permission matrix with own reports, two shared sources, revoked sources, member/admin roles, personal flags, and concurrent note corrections. Mutation tests prove receipt/outbox atomicity and rollback rather than only mocking a successful handler. Client tests cover cached/offline inspection, pending flag persistence, conflict recovery, and revalidation of a corrected official result. The server latency benchmark uses actual source-filtered read models and excludes provider/model calls by architecture, not by disabling authorization. See [testing](../quality/testing.md) and [performance](../architecture/caching-and-performance.md).

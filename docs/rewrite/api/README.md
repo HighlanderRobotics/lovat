@@ -18,6 +18,8 @@ Read [API conventions](conventions.md) before implementing any operation: authen
 | [Picklists](picklists.md) | 14 | Library, weights, ranking, contribution and actions |
 | [Strategy](strategy.md) | 11 | Home, match plan, boards and notes |
 
+All operations apply the [admin/member permission matrix](../architecture/auth-and-permissions.md#roles-and-capability-policy). Members read shared Forms, Picklists and Match Strategy; shared writes require an admin. Source preferences preserve the [legacy mode/items contracts](conventions.md#source-rule-contracts), independently from authorization and resolved snapshot IDs.
+
 Use resource operation IDs for generated clients, telemetry and test traceability. A page composes these methods through its feature repository; it does not construct URLs ad hoc. Canonical app navigation uses `/dashboard/...` and is separate from this API namespace. Public developer API endpoints and internal health/service routes are separate contracts.
 
 Infrastructure operations such as session listing/revocation, authorized media resolution, export status and schedule acknowledgement do not create additional product pages. There is no Collection ingestion, generic database-sync, MDEF or Analysis Studio router in this phase.

@@ -1,10 +1,10 @@
 # Lovat Server and Dashboard Rewrite
 
-**Status:** implementation specification, draft 1. **Scope:** current mobile Dashboard designs and the API needed to support them. **Source snapshot:** 2026-12-01; repository baseline `e4c51be205d0c307df366ec0bbc98f406f3d17cc`.
+**Status:** implementation specification, draft 1 with confirmed role/source revisions (2026-12-02). **Scope:** current mobile Dashboard designs and the API needed to support them. **Source snapshot:** 2026-12-01; repository baseline `e4c51be205d0c307df366ec0bbc98f406f3d17cc`.
 
 This specification turns the current Lovat 2027 mobile designs into implementable behavior, data contracts, and acceptance criteria. The target Dashboard uses Svelte 5, TypeScript, Magnolia UI v2, and Tauri 2. The proposed application API uses Bun, Elysia, PostgreSQL, and Redis at `https://api.lovat.app/v2/app`. The runtime choice is subject to the representative workload gate in the [runtime decision](decisions/api-runtime.md).
 
-The work described here is a new integration milestone. It does not claim that the current interactive mock is connected to production, that the new API exists, or that the performance targets have been achieved. This branch changes documentation only.
+The work described here is a new integration milestone. It does not claim that the current interactive mock is connected to production, that the new API exists, or that the performance targets have been achieved. This branch changes documentation only. The confirmed permission model uses **admin** and **member**: admins manage workspace resources, while members have read-only or no access to shared features. Saved source preferences preserve the existing repository’s `{mode,items}` rules.
 
 ## Read this in order
 
@@ -16,6 +16,7 @@ The work described here is a new integration milestone. It does not claim that t
 | [Dashboard architecture](architecture/dashboard.md) | Routing, state, platform adapters, local persistence, rendering |
 | [Server architecture](architecture/server.md) | Modules, request execution, workers, deployment boundaries |
 | [Data model](architecture/data-model.md) | Identity, tenancy, entities, revisions, derived data |
+| [Legacy compatibility](architecture/legacy-compatibility.md) | Existing-code evidence, preserved source-rule semantics, explicit differences, role/identity migration |
 | [Authentication and permissions](architecture/auth-and-permissions.md) | Auth0, sessions, role checks, source authorization |
 | [Offline and synchronization](architecture/offline-and-sync.md) | Durable drafts, outbox, reconnect, conflicts and account isolation |
 | [Source adapters and jobs](architecture/integrations.md) | Provider provenance, fixed season metrics, refresh and background work |
@@ -47,7 +48,7 @@ The work described here is a new integration milestone. It does not claim that t
 
 **Must** is a release requirement. **Should** is the default unless a documented accessibility, platform, or performance reason requires a change. **Proposed detail** identifies a necessary behavior that a static Figma frame cannot establish; it is a concrete default for review, not a claim that the design already shows it. **Deferred** means outside this implementation phase.
 
-Use this precedence: explicit scope in this document; canonical resource contract and shared architecture; page behavior; current Figma visual intent; legacy references. If a page and API disagree, correct the specification before coding. Never resolve a conflict by silently changing a data meaning or tenant boundary. Figma sample values are illustrative and must not become production truth.
+Use this precedence: explicit scope in this document; canonical resource contract and shared architecture; page behavior; current Figma visual intent; legacy references. If a page and API disagree, correct the specification before coding. Never resolve a conflict by silently changing a data meaning or tenant boundary. Figma sample values are illustrative and must not become production truth. The confirmed admin/member policy supersedes older Scouting Lead/Analyst labels and any editor controls shown in a member context. Preserve source frame identities; reuse their layouts with permitted controls. Consult the [legacy compatibility guide](architecture/legacy-compatibility.md) before changing existing contracts or behavior, and document an intentional difference instead of assuming a rewrite starts from a blank slate.
 
 The [design index](scope-and-design-index.md) is the page allowlist. Collection, MDEF, Analysis Studio, newly invented screens, and dedicated tablet/desktop compositions are excluded. Server foundations supporting the designed screens are included even where there is no separate settings screen for that capability, such as session revocation. Existing authenticated app functionality may remain behind compatibility boundaries during rollout.
 

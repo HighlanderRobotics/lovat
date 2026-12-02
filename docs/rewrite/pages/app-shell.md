@@ -18,6 +18,10 @@ Home, Forms, Picklists and Strategy use the persistent bottom dock. The Scouting
 
 Foreground resume revalidates authorization and visible data after a freshness threshold; it does not replay the splash. API `401` triggers one serialized provider refresh, then retries the original safe/idempotent operation. Revoked session errors bypass refresh loops. Deep links are parsed before navigation and cannot inject arbitrary web content into a privileged native window.
 
+The shell consumes canonical `admin`/`member` roles and server-derived capabilities from bootstrap. Older Figma role names remain historical design references, not additional application roles. Members keep authorized read-only Forms, Picklists and Match Strategy destinations. Workspace administration and other no-access destinations are not restored or exposed for a member; own profile, preferences, favorites, private flags, session controls and contact remain self-service under the [permission policy](../architecture/auth-and-permissions.md#roles-and-capability-policy).
+
+When a refreshed policy changes an admin to a member, immediately cancel edit affordances and autosave subscriptions, invalidate stale capability-dependent projections, and block pending shared-resource commands. Restore the authorized reader variant or nearest readable parent without mounting a create/edit flow. If read access remains, isolate unsent admin drafts in an explicit permission-blocked state; do not silently discard them, replay them under the member role, or call them synced. If read access is lost, immediately lock and purge the affected private snapshot/draft under the offline policy and show the existing access-change notice; preserving an unsent draft cannot bypass revocation. A late response from an earlier navigation or session cannot re-enable editing. Current server policy is checked before receipt replay, so retaining an old idempotency key is not a bypass. Permission restoration later requires fresh validation and conflict review before an isolated draft can be submitted.
+
 ## API mapping
 
 | Operation | Use |
@@ -41,5 +45,7 @@ Session exit uses `auth.logout`; backend session controls are `auth.listSessions
 | SHELL-006 | No double splash, white flash, fake OS status bar or required startup animation. |
 | SHELL-007 | Text scaling, safe areas, keyboard and reduced motion pass real iOS/Android checks. |
 | SHELL-008 | Initial route, app resume and screen-view analytics each emit once per defined lifecycle transition. |
+
+Role acceptance extends SHELL-003–005: test a member opening each readable feature without mutation calls; a deep link to an admin-only destination; downgrade during an unsent form/picklist/board draft; process restart with stale admin capabilities; and a delayed old response. Verify private data that is no longer readable is locked, still-authorized data remains usable, and no blocked command is marked synced. Bootstrap source rules retain their `mode`/`items` semantics through startup and account switching; `INCLUDE` with an empty array must not fall back to all sources.
 
 Use MOT-001–006, MOT-008 and MOT-017. Emit `app_started`, `app_ready`, `app_resumed`, `screen_viewed` and `session_restore_failed` through the central analytics wrapper with durations/codes, never credentials. Record cold/warm startup separately.

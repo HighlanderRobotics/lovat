@@ -31,11 +31,11 @@ One page may have many frames for selection, dialogs, empty results and success 
 | Forms | Shifts, edit/delete; alliance shift variants | `5763:11608`, `5763:11979`, `5763:12472`, `5766:12707`, `5766:12874` |
 | Forms | Responses and details | `5781:6647`, `5781:6734`, `5781:7329`, `5782:7862`, `5782:8220`, `5782:8286` |
 | Forms | Settings and delete confirmation | `5782:8400`, `5782:11283` |
-| Settings | Lead and analyst variants | `5494:9502`, `5534:9982` |
+| Settings | Admin and member variants (legacy frame labels: Lead and Analyst) | `5494:9502`, `5534:9982` |
 | Settings | Current event, source workspaces, source events; unchanged/saved | `5495:3368`, `5495:3266`, `5494:10731`, `5510:6211`, `5510:6325`, `5510:6280`, `5512:6444`, `5512:6558`, `5512:6513` |
 | Administration | Manage team and email verification | `5495:3686`, `5514:6677`, `5514:6779`, `5514:7236`, `5514:6886` |
 | Administration | Member list, selection and promotion | `5495:3897`, `5516:7577`, `5495:4999`, `5510:5520`, `5495:3582`, `5516:7750`, `5510:6133` |
-| Administration | Viewer, lead and own member detail; confirmation/rename | `5495:4302`, `5495:4628`, `5495:4659`, `5495:4973`, `5510:5323`, `5495:5287`, `5510:6046`, `5510:6096`, `5510:5896`, `5510:5968` |
+| Administration | Viewer, admin and own member detail; confirmation/rename (legacy lead label) | `5495:4302`, `5495:4628`, `5495:4659`, `5495:4973`, `5510:5323`, `5495:5287`, `5510:6046`, `5510:6096`, `5510:5896`, `5510:5968` |
 | API keys | List, create, secret display, single/multiple selection, revoke and rename | `5516:8088`, `5518:8536`, `5518:8620`, `5517:8371`, `5518:8452`, `5519:8819`, `5519:8913`, `5519:9172`, `5519:9221`, `5519:9271`, `5519:9453`, `5519:9504` |
 | Export/contact | Export granularity; contact form and sent notice | `5534:9744`, `5787:23667`, `5787:23755` |
 | Picklists | Library and empty | `5842:27276`, `5842:27327` |
@@ -68,3 +68,7 @@ One page may have many frames for selection, dialogs, empty results and success 
 The specification adds behavior for validation, saving, expired sessions, screen reader labels, keyboard avoidance, offline drafts and conflicts. These are required states within a designed page. Prefer existing Magnolia banners/dialogs rather than adding new navigation destinations. New tool destinations, analytics workspaces and new capture flows require design work and a separate scope decision.
 
 Known design gaps are recorded with concrete defaults in [open decisions](decisions/open-questions.md), including export completion, whiteboard phase/save context, source-scope meaning, and picklist scoring. The mock's sample numbers and repeated placeholder labels must never be used to infer hidden algorithms.
+
+## Role labels and read-only variants
+
+Use Admin and Member throughout the implemented UI. Existing frames may say Scouting Lead, Lead or Analyst; those source labels map to the new product roles without changing frame IDs. The [role policy](architecture/auth-and-permissions.md#roles-and-capability-policy) takes precedence over editing controls shown in a member context. Members reuse the designed form, picklist and strategy reader compositions; removing unauthorized controls and adding existing read-only/denied states does not authorize a new page family.

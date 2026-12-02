@@ -11,18 +11,18 @@ This is a delivery plan for the specification, not a record of completed impleme
 | 2. Shared contracts and shell | Contracts/client generation, typed routes, bootstrap/preferences, local cache/outbox, Magnolia patterns, telemetry wrapper and splash | One real end-to-end scoped page, response validation, no secret/content capture, device startup measurements |
 | 3. Home and read analysis | Event roster/schedule/rankings/alliances, Team Lookup, Match/report detail and reused form response views | Source/season/build invariants, official/predicted separation, cache/revalidation and complete drilldown journeys |
 | 4. Forms management | Definitions/templates, coverage, assignments/shifts, response review and designed settings | Immutable versions, deterministic assignment, concurrent/offline saves, original-response preservation |
-| 5. Settings and administration | Sources, profile/member management, verified email, key lifecycle, export and contact | Authorization fences, last-lead protection, one-time credentials, background export/delivery correctness |
+| 5. Settings and administration | Sources, profile/member management, verified email, key lifecycle, export and contact | Authorization fences, last-admin protection, one-time credentials, background export/delivery correctness |
 | 6. Picklists | Catalog, scoring, explanation, manual order, sharing/duplicate/export | Reviewed algorithm fixtures, incomplete-data handling, same client/server outputs and conflict recovery |
 | 7. Strategy | Home, shared prediction projection, phase boards and partner notes | Field coordinate tests, real-device drawing/keyboard, draft crash recovery, no lost concurrent changes |
 | 8. Release candidate | All in-scope mobile journeys, migration rehearsal, size/performance/accessibility gates and staged deployment | Complete traceability evidence and reversible cutover decision |
 
-Stages may overlap after their contracts are stable. Do not have several agents independently invent the same shared component, endpoint schema or local transaction adapter. Every slice includes its real API, UI states, tests and observability before it is called integrated.
+Stages may overlap after their contracts are stable. Do not have several agents independently invent the same shared component, endpoint schema or local transaction adapter. Every slice includes its real API, UI states, tests and observability before it is called integrated. Every shared feature must demonstrate an admin editing journey and a member read-only journey, plus API mutation denial, before rollout. No flag may grant shared-write capability to members.
 
 ## Database and API migration
 
 Use expand/migrate/contract sequencing. First add backward-compatible structures and indexes, then backfill with resumable checkpoints and compare invariants, then enable new readers/writers by controlled cohorts. Remove old fields/routes only after old-client compatibility windows and observed usage justify it. Schema migrations run as release work, not each API process boot.
 
-Map legacy IDs explicitly and retain original report/form versions. Compare representative output semantics: match counts, duplicate reconciliation, null handling, source restrictions, question versions and derived scores. Do not assume matching row counts prove a migration is correct. Never bulk-delete or rewrite existing Collection records to simplify the Dashboard schema.
+Use the [legacy compatibility evidence matrix](../architecture/legacy-compatibility.md) before replacing a resource path. Map `SCOUTING_LEAD → admin` and `ANALYST → member` at the v2 boundary while legacy callers retain their original enum format. Treat the member write restriction as an explicit policy change: test old resources and creator identities without preserving legacy editing privileges. Preserve valid stored `teamSourceRule`/`tournamentSourceRule` mode/items objects, including empty INCLUDE, instead of round-tripping through expanded legacy API arrays. Map numeric source-team selectors and string tournament keys separately from opaque workspace/event IDs. Map other legacy IDs explicitly and retain original report/form versions. Compare representative output semantics: match counts, duplicate reconciliation, null handling, source restrictions, question versions and derived scores. Do not assume matching row counts prove a migration is correct. Never bulk-delete or rewrite existing Collection records to simplify the Dashboard schema.
 
 Prefer one authoritative writer for a resource during each migration phase. If dual writes are unavoidable, specify outbox-backed replication, conflict ownership, reconciliation and failure visibility; do not perform two unrelated writes and call them atomic. Read shadowing may compare old/new outputs with scrubbed logs while serving only one user response.
 
@@ -44,7 +44,7 @@ If a write feature is disabled, preserve local drafts and show the specific pend
 
 ## Review packet per implementation PR
 
-Each PR links requirement IDs, frame groups and API operation IDs; explains behavior changes and data consequences; includes exact relevant checks with results and baseline failures; includes mobile screenshots/device evidence for changed UI; and identifies migration/rollback implications. Generated OpenAPI/client/fixtures update together. No prose claim of “full coverage” without the verification manifest and artifacts.
+Each PR links requirement IDs, frame groups, API operation IDs and relevant existing-code evidence; explains behavior changes and data consequences; includes exact relevant checks with results and baseline failures; includes mobile screenshots/device evidence for changed UI; and identifies migration/rollback implications. Generated OpenAPI/client/fixtures update together. No prose claim of “full coverage” without the verification manifest and artifacts.
 
 ## Specification validation
 

@@ -68,28 +68,31 @@ No DTO contains a refresh token, token hash, raw IP address, Auth0 Management AP
   accountState: "ready" | "membershipRequired" | "verificationRequired";
   session: SessionSummary;
   workspace: null | { id: string; name: string; teamNumber: number | null };
-  role: "analyst" | "lead" | null;
+  role: "member" | "admin" | null;
   capabilities: string[];
   authorizationRevision: string;
-  preferences: {
+  preferences: null | {
+    season: number;
     currentEventId: string | null;
-    sourceWorkspaceIds: string[] | null;
-    sourceEventIds: string[] | null;
+    teamSourceRule: { mode: "INCLUDE" | "EXCLUDE"; items: number[] };
+    tournamentSourceRule: { mode: "INCLUDE" | "EXCLUDE"; items: string[] };
+    revision: string;
+    updatedAt: string;
   };
   serverTime: string;
 }
 ```
 
-- Errors: `401 session_revoked|session_expired`, `409 client_update_required`, `503 authorization_state_unavailable`.
-- Consistency: preferences are the canonical raw subset from `/preferences`: `null` means all currently authorized sources/events, a nonempty array is an explicit subset, and an empty preference array is invalid. Resolved scope arrays in analytical responses contain the actual authorized IDs and are separate from these saved preference values. No second independent preference store. Session last-seen is coalesced, not a SQL write per request. No routine Auth0 `/userinfo` or user upsert.
+- Errors: `401 session_revoked|session_expired`, `409 client_update_required`, `503 authorization_state_unavailable|source_preferences_unavailable`.
+- Consistency: preferences use the canonical `/preferences` representation: both saved rules retain `{mode,items}`. `EXCLUDE` with `[]` means all authorized sources in scope; `INCLUDE` with `[]` means none. Null is never an all-mode rule. The entire preferences value is null only when there is no active workspace; it never loads the prior workspace’s settings. Resolve numeric source team numbers and tournament keys to authorized workspace/event IDs using the [legacy mapping](../architecture/legacy-compatibility.md). Resolved analytical arrays are separate from saved rules, not an alternative preference store. Emit only `admin|member` roles, with the existing legacy enums mapped at the boundary; derive current capabilities server-side from the [fixed role policy](../architecture/auth-and-permissions.md#roles-and-capability-policy). Session last-seen is coalesced, not a SQL write per request. No routine Auth0 `/userinfo` or user upsert.
 - Cache: HTTP no-store. Internal authorized user/policy/preference projections may be cached under current revisions; serverTime is generated for this uncached response.
-- Acceptance: missing membership, role change between launches, source withdrawal, stale local preferences, and zero-SQL warm bootstrap when all projections are coherent.
+- Acceptance: missing membership, exact old-to-new role mapping, admin-to-member changes between launches, immediate read-only capability restoration, unknown role denial, source withdrawal, all four mode/empty-populated rule cases, stale local preferences, corrupt rules failing closed, and zero-SQL warm bootstrap when all projections are coherent.
 
 ### auth.listSessions
 
 - Method/path: `GET /v2/app/auth/sessions`.
 - Consumer/purpose: backend session-management capability; no dedicated page is in this design scope.
-- Authorization: own user only, independent of lead/analyst role.
+- Authorization: own user only, independent of admin/member role.
 - Request: common cursor/limit, maximum 50; `status?: "active" | "all"`, default active.
 - Success: `200`, `{items: SessionSummary[], nextCursor: string|null}` ordered by lastSeenAt descending, ID as tiebreaker. No precise location or browsing history.
 - Errors: common auth/pagination problems.
