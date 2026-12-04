@@ -1,0 +1,2640 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Lovat app API — implemented operations",
+    "version": "2.0.0"
+  },
+  "paths": {
+    "/v2/app/auth/challenges": {
+      "post": {
+        "operationId": "auth.createChallenge",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "clientId",
+                  "installationId"
+                ],
+                "properties": {
+                  "clientId": {
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "type": "string"
+                  },
+                  "installationId": {
+                    "minLength": 16,
+                    "maxLength": 128,
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "challengeId",
+                        "nonce",
+                        "expiresAt"
+                      ],
+                      "properties": {
+                        "challengeId": {
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "type": "string"
+                        },
+                        "nonce": {
+                          "type": "string"
+                        },
+                        "expiresAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "schemaVersion",
+                        "generatedAt"
+                      ],
+                      "properties": {
+                        "schemaVersion": {
+                          "const": 2,
+                          "type": "number"
+                        },
+                        "generatedAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "dataRevision": {
+                          "minLength": 1,
+                          "maxLength": 1024,
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code",
+                    "detail",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "fieldErrors": {
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "path",
+                          "code",
+                          "message"
+                        ],
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/app/auth/sessions": {
+      "post": {
+        "operationId": "auth.registerSession",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "challengeId",
+                  "idToken",
+                  "installation"
+                ],
+                "properties": {
+                  "challengeId": {
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "type": "string"
+                  },
+                  "idToken": {
+                    "minLength": 1,
+                    "maxLength": 24576,
+                    "type": "string"
+                  },
+                  "installation": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "platform",
+                      "appVersion"
+                    ],
+                    "properties": {
+                      "id": {
+                        "minLength": 16,
+                        "maxLength": 128,
+                        "type": "string"
+                      },
+                      "platform": {
+                        "anyOf": [
+                          {
+                            "const": "ios",
+                            "type": "string"
+                          },
+                          {
+                            "const": "android",
+                            "type": "string"
+                          },
+                          {
+                            "const": "web",
+                            "type": "string"
+                          },
+                          {
+                            "const": "windows",
+                            "type": "string"
+                          },
+                          {
+                            "const": "macos",
+                            "type": "string"
+                          },
+                          {
+                            "const": "linux",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "appVersion": {
+                        "minLength": 1,
+                        "maxLength": 40,
+                        "type": "string"
+                      },
+                      "label": {
+                        "minLength": 1,
+                        "maxLength": 80,
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "session",
+                        "sessionToken",
+                        "credentialDelivery",
+                        "next"
+                      ],
+                      "properties": {
+                        "session": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "id",
+                            "installation",
+                            "createdAt",
+                            "authenticatedAt",
+                            "lastSeenAt",
+                            "idleExpiresAt",
+                            "absoluteExpiresAt",
+                            "current",
+                            "status"
+                          ],
+                          "properties": {
+                            "id": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "installation": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "id",
+                                "platform",
+                                "appVersion"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "minLength": 16,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                "platform": {
+                                  "anyOf": [
+                                    {
+                                      "const": "ios",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "android",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "web",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "windows",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "macos",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "linux",
+                                      "type": "string"
+                                    }
+                                  ]
+                                },
+                                "appVersion": {
+                                  "minLength": 1,
+                                  "maxLength": 40,
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "minLength": 1,
+                                  "maxLength": 80,
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "createdAt": {
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                              "type": "string"
+                            },
+                            "authenticatedAt": {
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                              "type": "string"
+                            },
+                            "lastSeenAt": {
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                              "type": "string"
+                            },
+                            "idleExpiresAt": {
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                              "type": "string"
+                            },
+                            "absoluteExpiresAt": {
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                              "type": "string"
+                            },
+                            "current": {
+                              "type": "boolean"
+                            },
+                            "status": {
+                              "anyOf": [
+                                {
+                                  "const": "active",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "revoked",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "expired",
+                                  "type": "string"
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "sessionToken": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "credentialDelivery": {
+                          "anyOf": [
+                            {
+                              "const": "issued",
+                              "type": "string"
+                            },
+                            {
+                              "const": "unavailable_on_replay",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "next": {
+                          "anyOf": [
+                            {
+                              "const": "ready",
+                              "type": "string"
+                            },
+                            {
+                              "const": "membershipRequired",
+                              "type": "string"
+                            },
+                            {
+                              "const": "verificationRequired",
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "meta": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "schemaVersion",
+                        "generatedAt"
+                      ],
+                      "properties": {
+                        "schemaVersion": {
+                          "const": 2,
+                          "type": "number"
+                        },
+                        "generatedAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "dataRevision": {
+                          "minLength": 1,
+                          "maxLength": 1024,
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "session",
+                        "sessionToken",
+                        "credentialDelivery",
+                        "next"
+                      ],
+                      "properties": {
+                        "session": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "id",
+                            "installation",
+                            "createdAt",
+                            "authenticatedAt",
+                            "lastSeenAt",
+                            "idleExpiresAt",
+                            "absoluteExpiresAt",
+                            "current",
+                            "status"
+                          ],
+                          "properties": {
+                            "id": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "installation": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "id",
+                                "platform",
+                                "appVersion"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "minLength": 16,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                "platform": {
+                                  "anyOf": [
+                                    {
+                                      "const": "ios",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "android",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "web",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "windows",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "macos",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "linux",
+                                      "type": "string"
+                                    }
+                                  ]
+                                },
+                                "appVersion": {
+                                  "minLength": 1,
+                                  "maxLength": 40,
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "minLength": 1,
+                                  "maxLength": 80,
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "createdAt": {
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                              "type": "string"
+                            },
+                            "authenticatedAt": {
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                              "type": "string"
+                            },
+                            "lastSeenAt": {
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                              "type": "string"
+                            },
+                            "idleExpiresAt": {
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                              "type": "string"
+                            },
+                            "absoluteExpiresAt": {
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                              "type": "string"
+                            },
+                            "current": {
+                              "type": "boolean"
+                            },
+                            "status": {
+                              "anyOf": [
+                                {
+                                  "const": "active",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "revoked",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "expired",
+                                  "type": "string"
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "sessionToken": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "credentialDelivery": {
+                          "anyOf": [
+                            {
+                              "const": "issued",
+                              "type": "string"
+                            },
+                            {
+                              "const": "unavailable_on_replay",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "next": {
+                          "anyOf": [
+                            {
+                              "const": "ready",
+                              "type": "string"
+                            },
+                            {
+                              "const": "membershipRequired",
+                              "type": "string"
+                            },
+                            {
+                              "const": "verificationRequired",
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "meta": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "schemaVersion",
+                        "generatedAt"
+                      ],
+                      "properties": {
+                        "schemaVersion": {
+                          "const": 2,
+                          "type": "number"
+                        },
+                        "generatedAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "dataRevision": {
+                          "minLength": 1,
+                          "maxLength": 1024,
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code",
+                    "detail",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "fieldErrors": {
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "path",
+                          "code",
+                          "message"
+                        ],
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "auth.listSessions",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Lovat-Session",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 50
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "all"
+              ],
+              "default": "active"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "items",
+                        "nextCursor"
+                      ],
+                      "properties": {
+                        "items": {
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "installation",
+                              "createdAt",
+                              "authenticatedAt",
+                              "lastSeenAt",
+                              "idleExpiresAt",
+                              "absoluteExpiresAt",
+                              "current",
+                              "status"
+                            ],
+                            "properties": {
+                              "id": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              },
+                              "installation": {
+                                "additionalProperties": false,
+                                "type": "object",
+                                "required": [
+                                  "id",
+                                  "platform",
+                                  "appVersion"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "minLength": 16,
+                                    "maxLength": 128,
+                                    "type": "string"
+                                  },
+                                  "platform": {
+                                    "anyOf": [
+                                      {
+                                        "const": "ios",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "android",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "web",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "windows",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "macos",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "linux",
+                                        "type": "string"
+                                      }
+                                    ]
+                                  },
+                                  "appVersion": {
+                                    "minLength": 1,
+                                    "maxLength": 40,
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "minLength": 1,
+                                    "maxLength": 80,
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "createdAt": {
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                                "type": "string"
+                              },
+                              "authenticatedAt": {
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                                "type": "string"
+                              },
+                              "lastSeenAt": {
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                                "type": "string"
+                              },
+                              "idleExpiresAt": {
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                                "type": "string"
+                              },
+                              "absoluteExpiresAt": {
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                                "type": "string"
+                              },
+                              "current": {
+                                "type": "boolean"
+                              },
+                              "status": {
+                                "anyOf": [
+                                  {
+                                    "const": "active",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "revoked",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "expired",
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "nextCursor": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "meta": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "schemaVersion",
+                        "generatedAt"
+                      ],
+                      "properties": {
+                        "schemaVersion": {
+                          "const": 2,
+                          "type": "number"
+                        },
+                        "generatedAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "dataRevision": {
+                          "minLength": 1,
+                          "maxLength": 1024,
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code",
+                    "detail",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "fieldErrors": {
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "path",
+                          "code",
+                          "message"
+                        ],
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/app/auth/bootstrap": {
+      "get": {
+        "operationId": "auth.getBootstrap",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Lovat-Session",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "clientSchemaVersion",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                2
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "user",
+                        "accountState",
+                        "session",
+                        "workspace",
+                        "role",
+                        "capabilities",
+                        "authorizationRevision",
+                        "preferences",
+                        "serverTime"
+                      ],
+                      "properties": {
+                        "user": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "id",
+                            "displayName",
+                            "emailVerified"
+                          ],
+                          "properties": {
+                            "id": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "displayName": {
+                              "type": "string"
+                            },
+                            "emailVerified": {
+                              "type": "boolean"
+                            }
+                          }
+                        },
+                        "accountState": {
+                          "anyOf": [
+                            {
+                              "const": "ready",
+                              "type": "string"
+                            },
+                            {
+                              "const": "membershipRequired",
+                              "type": "string"
+                            },
+                            {
+                              "const": "verificationRequired",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "session": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "id",
+                            "installation",
+                            "createdAt",
+                            "authenticatedAt",
+                            "lastSeenAt",
+                            "idleExpiresAt",
+                            "absoluteExpiresAt",
+                            "current",
+                            "status"
+                          ],
+                          "properties": {
+                            "id": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "installation": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "id",
+                                "platform",
+                                "appVersion"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "minLength": 16,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                "platform": {
+                                  "anyOf": [
+                                    {
+                                      "const": "ios",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "android",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "web",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "windows",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "macos",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "linux",
+                                      "type": "string"
+                                    }
+                                  ]
+                                },
+                                "appVersion": {
+                                  "minLength": 1,
+                                  "maxLength": 40,
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "minLength": 1,
+                                  "maxLength": 80,
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "createdAt": {
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                              "type": "string"
+                            },
+                            "authenticatedAt": {
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                              "type": "string"
+                            },
+                            "lastSeenAt": {
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                              "type": "string"
+                            },
+                            "idleExpiresAt": {
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                              "type": "string"
+                            },
+                            "absoluteExpiresAt": {
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                              "type": "string"
+                            },
+                            "current": {
+                              "type": "boolean"
+                            },
+                            "status": {
+                              "anyOf": [
+                                {
+                                  "const": "active",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "revoked",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "expired",
+                                  "type": "string"
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "workspace": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "id",
+                                "name",
+                                "teamNumber"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "teamNumber": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "role": {
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "const": "admin",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "member",
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "capabilities": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "authorizationRevision": {
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "type": "string"
+                        },
+                        "preferences": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "season",
+                                "currentEventId",
+                                "teamSourceRule",
+                                "tournamentSourceRule",
+                                "revision",
+                                "updatedAt"
+                              ],
+                              "properties": {
+                                "season": {
+                                  "minimum": 1992,
+                                  "maximum": 9999,
+                                  "type": "integer"
+                                },
+                                "currentEventId": {
+                                  "anyOf": [
+                                    {
+                                      "minLength": 1,
+                                      "maxLength": 128,
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "teamSourceRule": {
+                                  "additionalProperties": false,
+                                  "type": "object",
+                                  "required": [
+                                    "mode",
+                                    "items"
+                                  ],
+                                  "properties": {
+                                    "mode": {
+                                      "anyOf": [
+                                        {
+                                          "const": "INCLUDE",
+                                          "type": "string"
+                                        },
+                                        {
+                                          "const": "EXCLUDE",
+                                          "type": "string"
+                                        }
+                                      ]
+                                    },
+                                    "items": {
+                                      "maxItems": 1000,
+                                      "type": "array",
+                                      "items": {
+                                        "minimum": 1,
+                                        "maximum": 9007199254740991,
+                                        "type": "integer"
+                                      }
+                                    }
+                                  }
+                                },
+                                "tournamentSourceRule": {
+                                  "additionalProperties": false,
+                                  "type": "object",
+                                  "required": [
+                                    "mode",
+                                    "items"
+                                  ],
+                                  "properties": {
+                                    "mode": {
+                                      "anyOf": [
+                                        {
+                                          "const": "INCLUDE",
+                                          "type": "string"
+                                        },
+                                        {
+                                          "const": "EXCLUDE",
+                                          "type": "string"
+                                        }
+                                      ]
+                                    },
+                                    "items": {
+                                      "maxItems": 1000,
+                                      "type": "array",
+                                      "items": {
+                                        "minLength": 1,
+                                        "maxLength": 128,
+                                        "type": "string"
+                                      }
+                                    }
+                                  }
+                                },
+                                "revision": {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                "updatedAt": {
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "serverTime": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "schemaVersion",
+                        "generatedAt"
+                      ],
+                      "properties": {
+                        "schemaVersion": {
+                          "const": 2,
+                          "type": "number"
+                        },
+                        "generatedAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "dataRevision": {
+                          "minLength": 1,
+                          "maxLength": 1024,
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code",
+                    "detail",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "fieldErrors": {
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "path",
+                          "code",
+                          "message"
+                        ],
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/app/auth/sessions/{sessionId}": {
+      "delete": {
+        "operationId": "auth.revokeSession",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Lovat-Session",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "localRevoked",
+                        "providerRevocation"
+                      ],
+                      "properties": {
+                        "localRevoked": {
+                          "const": true,
+                          "type": "boolean"
+                        },
+                        "providerRevocation": {
+                          "anyOf": [
+                            {
+                              "const": "complete",
+                              "type": "string"
+                            },
+                            {
+                              "const": "pending",
+                              "type": "string"
+                            },
+                            {
+                              "const": "unsupported",
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "meta": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "schemaVersion",
+                        "generatedAt"
+                      ],
+                      "properties": {
+                        "schemaVersion": {
+                          "const": 2,
+                          "type": "number"
+                        },
+                        "generatedAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "dataRevision": {
+                          "minLength": 1,
+                          "maxLength": 1024,
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code",
+                    "detail",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "fieldErrors": {
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "path",
+                          "code",
+                          "message"
+                        ],
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/app/auth/sessions/revoke-others": {
+      "post": {
+        "operationId": "auth.revokeOtherSessions",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Lovat-Session",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "revokedCount",
+                        "providerRevocation"
+                      ],
+                      "properties": {
+                        "revokedCount": {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "providerRevocation": {
+                          "const": "unsupported",
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "schemaVersion",
+                        "generatedAt"
+                      ],
+                      "properties": {
+                        "schemaVersion": {
+                          "const": 2,
+                          "type": "number"
+                        },
+                        "generatedAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "dataRevision": {
+                          "minLength": 1,
+                          "maxLength": 1024,
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code",
+                    "detail",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "fieldErrors": {
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "path",
+                          "code",
+                          "message"
+                        ],
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/app/auth/logout": {
+      "post": {
+        "operationId": "auth.logout",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Lovat-Session",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "type": "object",
+                "properties": {
+                  "providerLogout": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "localRevoked",
+                        "providerRevocation"
+                      ],
+                      "properties": {
+                        "localRevoked": {
+                          "const": true,
+                          "type": "boolean"
+                        },
+                        "providerRevocation": {
+                          "anyOf": [
+                            {
+                              "const": "complete",
+                              "type": "string"
+                            },
+                            {
+                              "const": "pending",
+                              "type": "string"
+                            },
+                            {
+                              "const": "unsupported",
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "meta": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "schemaVersion",
+                        "generatedAt"
+                      ],
+                      "properties": {
+                        "schemaVersion": {
+                          "const": 2,
+                          "type": "number"
+                        },
+                        "generatedAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "dataRevision": {
+                          "minLength": 1,
+                          "maxLength": 1024,
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code",
+                    "detail",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "fieldErrors": {
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "path",
+                          "code",
+                          "message"
+                        ],
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/app/preferences": {
+      "get": {
+        "operationId": "preferences.get",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Lovat-Session",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Lovat-Min-Revision",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "season",
+                        "currentEventId",
+                        "teamSourceRule",
+                        "tournamentSourceRule",
+                        "revision",
+                        "updatedAt"
+                      ],
+                      "properties": {
+                        "season": {
+                          "minimum": 1992,
+                          "maximum": 9999,
+                          "type": "integer"
+                        },
+                        "currentEventId": {
+                          "anyOf": [
+                            {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "teamSourceRule": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "mode",
+                            "items"
+                          ],
+                          "properties": {
+                            "mode": {
+                              "anyOf": [
+                                {
+                                  "const": "INCLUDE",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "EXCLUDE",
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "items": {
+                              "maxItems": 1000,
+                              "type": "array",
+                              "items": {
+                                "minimum": 1,
+                                "maximum": 9007199254740991,
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        },
+                        "tournamentSourceRule": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "mode",
+                            "items"
+                          ],
+                          "properties": {
+                            "mode": {
+                              "anyOf": [
+                                {
+                                  "const": "INCLUDE",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "EXCLUDE",
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "items": {
+                              "maxItems": 1000,
+                              "type": "array",
+                              "items": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "revision": {
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "schemaVersion",
+                        "generatedAt"
+                      ],
+                      "properties": {
+                        "schemaVersion": {
+                          "const": 2,
+                          "type": "number"
+                        },
+                        "generatedAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "dataRevision": {
+                          "minLength": 1,
+                          "maxLength": 1024,
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Authorized unchanged representation"
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code",
+                    "detail",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "fieldErrors": {
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "path",
+                          "code",
+                          "message"
+                        ],
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "preferences.update",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Lovat-Session",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "type": "object",
+                "properties": {
+                  "season": {
+                    "minimum": 1992,
+                    "maximum": 9999,
+                    "type": "integer"
+                  },
+                  "currentEventId": {
+                    "anyOf": [
+                      {
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "teamSourceRule": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "mode",
+                      "items"
+                    ],
+                    "properties": {
+                      "mode": {
+                        "anyOf": [
+                          {
+                            "const": "INCLUDE",
+                            "type": "string"
+                          },
+                          {
+                            "const": "EXCLUDE",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "items": {
+                        "maxItems": 1000,
+                        "type": "array",
+                        "items": {
+                          "minimum": 1,
+                          "maximum": 9007199254740991,
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  },
+                  "tournamentSourceRule": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "mode",
+                      "items"
+                    ],
+                    "properties": {
+                      "mode": {
+                        "anyOf": [
+                          {
+                            "const": "INCLUDE",
+                            "type": "string"
+                          },
+                          {
+                            "const": "EXCLUDE",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "items": {
+                        "maxItems": 1000,
+                        "type": "array",
+                        "items": {
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "minProperties": 1
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "season",
+                        "currentEventId",
+                        "teamSourceRule",
+                        "tournamentSourceRule",
+                        "revision",
+                        "updatedAt"
+                      ],
+                      "properties": {
+                        "season": {
+                          "minimum": 1992,
+                          "maximum": 9999,
+                          "type": "integer"
+                        },
+                        "currentEventId": {
+                          "anyOf": [
+                            {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "teamSourceRule": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "mode",
+                            "items"
+                          ],
+                          "properties": {
+                            "mode": {
+                              "anyOf": [
+                                {
+                                  "const": "INCLUDE",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "EXCLUDE",
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "items": {
+                              "maxItems": 1000,
+                              "type": "array",
+                              "items": {
+                                "minimum": 1,
+                                "maximum": 9007199254740991,
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        },
+                        "tournamentSourceRule": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "mode",
+                            "items"
+                          ],
+                          "properties": {
+                            "mode": {
+                              "anyOf": [
+                                {
+                                  "const": "INCLUDE",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "EXCLUDE",
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "items": {
+                              "maxItems": 1000,
+                              "type": "array",
+                              "items": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "revision": {
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "schemaVersion",
+                        "generatedAt"
+                      ],
+                      "properties": {
+                        "schemaVersion": {
+                          "const": 2,
+                          "type": "number"
+                        },
+                        "generatedAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "dataRevision": {
+                          "minLength": 1,
+                          "maxLength": 1024,
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code",
+                    "detail",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "fieldErrors": {
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "path",
+                          "code",
+                          "message"
+                        ],
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

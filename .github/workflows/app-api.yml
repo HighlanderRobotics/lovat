@@ -1,0 +1,57 @@
+name: Specification app API
+on:
+  pull_request:
+    paths:
+      - "apps/api/**"
+      - "packages/contracts/**"
+      - "packages/api-client/**"
+      - "packages/db/**"
+      - "docs/rewrite/api/**"
+      - "docs/rewrite/implementation-status.json"
+      - ".github/workflows/app-api.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/api/**"
+      - "packages/contracts/**"
+      - "packages/api-client/**"
+      - "packages/db/**"
+      - ".github/workflows/app-api.yml"
+permissions:
+  contents: read
+jobs:
+  contracts-and-runtime:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: lovat_test
+          POSTGRES_PASSWORD: lovat_test
+          POSTGRES_DB: lovat_test
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U lovat_test" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7.4
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://lovat_test:lovat_test@127.0.0.1:5432/lovat_test
+      REDIS_URL: redis://127.0.0.1:6379
+      LOVAT_DB_TEST: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.20.0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: npm ci && npm run build && npm test && npm run generate:check && npm run spec:check
+        working-directory: packages/contracts
+      - run: npm ci && npm run build && npm test && npm run generate:check
+        working-directory: packages/api-client
+      - run: npm ci && npm run build && npm run db:deploy
+        working-directory: packages/db
+      - run: bun install --frozen-lockfile && bun run typecheck && bun run format:check && bun test tests integration
+        working-directory: apps/api

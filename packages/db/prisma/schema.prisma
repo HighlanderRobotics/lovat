@@ -9,6 +9,150 @@ datasource db {
   provider = "postgresql"
 }
 
+// App API identities are issuer/subject pairs; email is never an identity key.
+model AppIdentity {
+  id            String           @id @default(uuid())
+  issuer        String
+  subject       String
+  legacyUserId  String?          @unique
+  displayName   String
+  providerName  String?
+  email         String?
+  emailVerified Boolean          @default(false)
+  revision      Int              @default(1)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  sessions      AppSession[]
+  memberships   AppMembership[]
+  preferences   AppPreferences[]
+
+  @@unique([issuer, subject])
+}
+
+model AppResourceMapping {
+  id        String @id @default(uuid())
+  kind      String
+  legacyKey String
+
+  @@unique([kind, legacyKey])
+}
+
+model AppWorkspace {
+  id                    String           @id @default(uuid())
+  legacyTeamNumber      Int              @unique
+  name                  String
+  authorizationRevision Int              @default(1)
+  createdAt             DateTime         @default(now())
+  memberships           AppMembership[]
+  preferences           AppPreferences[]
+}
+
+model AppMembership {
+  id                           String       @id @default(uuid())
+  identityId                   String
+  workspaceId                  String
+  role                         String       @default("member")
+  state                        String       @default("active")
+  workspaceDisplayNameOverride String?
+  revision                     Int          @default(1)
+  joinedAt                     DateTime     @default(now())
+  updatedAt                    DateTime     @updatedAt
+  identity                     AppIdentity  @relation(fields: [identityId], references: [id])
+  workspace                    AppWorkspace @relation(fields: [workspaceId], references: [id])
+
+  @@unique([identityId, workspaceId])
+  @@index([workspaceId, state, role])
+}
+
+model AppPreferences {
+  identityId           String
+  workspaceId          String
+  season               Int
+  currentEventId       String?
+  teamSourceRule       Json         @default("{\"mode\":\"EXCLUDE\",\"items\":[]}")
+  tournamentSourceRule Json         @default("{\"mode\":\"EXCLUDE\",\"items\":[]}")
+  revision             Int          @default(1)
+  updatedAt            DateTime     @updatedAt
+  identity             AppIdentity  @relation(fields: [identityId], references: [id])
+  workspace            AppWorkspace @relation(fields: [workspaceId], references: [id])
+
+  @@id([identityId, workspaceId])
+}
+
+model AppAuthChallenge {
+  id             String    @id @default(uuid())
+  clientId       String
+  installationId String
+  nonceDigest    String
+  createdAt      DateTime  @default(now())
+  expiresAt      DateTime
+  consumedAt     DateTime?
+
+  @@index([expiresAt])
+}
+
+model AppSession {
+  id                String      @id @default(uuid())
+  identityId        String
+  clientId          String
+  bindingDigest     String      @unique
+  digestKeyVersion  String
+  installation      Json
+  activeWorkspaceId String?
+  revision          Int         @default(1)
+  createdAt         DateTime    @default(now())
+  authenticatedAt   DateTime
+  lastSeenAt        DateTime    @default(now())
+  idleExpiresAt     DateTime
+  absoluteExpiresAt DateTime
+  revokedAt         DateTime?
+  identity          AppIdentity @relation(fields: [identityId], references: [id])
+
+  @@index([identityId, lastSeenAt, id])
+}
+
+model AppAuthorizationIntent {
+  id          String    @id @default(uuid())
+  principalId String
+  sessionIds  String[]
+  state       String    @default("pending")
+  createdAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  @@index([state, createdAt])
+}
+
+model AppReceipt {
+  principalId String
+  workspaceId String
+  operationId String
+  key         String
+  inputHash   String
+  result      Json
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime
+
+  @@id([principalId, workspaceId, operationId, key])
+  @@index([expiresAt])
+}
+
+model AppOutbox {
+  id             String    @id @default(uuid())
+  aggregateId    String
+  revision       Int
+  eventType      String
+  payloadVersion Int       @default(1)
+  payload        Json
+  createdAt      DateTime  @default(now())
+  availableAt    DateTime  @default(now())
+  attempts       Int       @default(0)
+  leaseToken     String?
+  leaseExpiresAt DateTime?
+  deliveredAt    DateTime?
+
+  @@index([deliveredAt, availableAt])
+}
+
 model Event {
   eventUuid       String      @id @default(uuid())
   time            Float
@@ -604,8 +748,6 @@ model CachedAnalysis {
   teamDependencies       Int[]    @default([])
   tournamentDependencies String[] @default([])
 }
-
-
 
 enum Position {
   LEFT_TRENCH
