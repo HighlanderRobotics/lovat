@@ -12,11 +12,13 @@ export function scoutFromJson(json: { name: string; uuid: string }): Scout {
 	return { name: json.name, id: json.uuid };
 }
 
+/** Legacy `/v1` wire role. Map through `#lib/contracts/roles.ts` before use. */
 export type UserRole = 'ANALYST' | 'SCOUTING_LEAD';
 
+/** Product labels: Scouting Lead is now Admin and Analyst is now Member. */
 export const userRoleNames: Record<UserRole, string> = {
-	ANALYST: 'Analyst',
-	SCOUTING_LEAD: 'Scouting Lead'
+	ANALYST: 'Member',
+	SCOUTING_LEAD: 'Admin',
 };
 
 export interface LovatUserProfile {
@@ -31,8 +33,10 @@ export function userProfileFromJson(json: any): LovatUserProfile {
 	return {
 		email: json.email,
 		username: json.username,
-		team: json.team ? { name: json.team.team.name, number: json.team.team.number } : null,
-		role: json.role ?? null
+		team: json.team
+			? { name: json.team.team.name, number: json.team.team.number }
+			: null,
+		role: json.role ?? null,
 	};
 }
 
@@ -41,11 +45,23 @@ export enum RobotRole {
 	scoring,
 	feeding,
 	defending,
-	immobile
+	immobile,
 }
 
-export const robotRoleNames = ['Cycling', 'Scoring', 'Feeding', 'Defending', 'Immobile'];
-export const robotRoleIcons = ['loop', 'sports_score', 'conveyor_belt', 'shield', 'dangerous'];
+export const robotRoleNames = [
+	'Cycling',
+	'Scoring',
+	'Feeding',
+	'Defending',
+	'Immobile',
+];
+export const robotRoleIcons = [
+	'loop',
+	'sports_score',
+	'conveyor_belt',
+	'shield',
+	'dangerous',
+];
 
 export type RegistrationStatus =
 	| 'NOT_STARTED'
@@ -57,10 +73,19 @@ export type RegistrationStatus =
 	| 'REGISTERED_ON_TEAM';
 
 export const registrationIsPending = (s: RegistrationStatus) =>
-	['PENDING', 'PENDING_EMAIL_VERIFICATION', 'PENDING_TEAM_VERIFICATION'].includes(s);
+	[
+		'PENDING',
+		'PENDING_EMAIL_VERIFICATION',
+		'PENDING_TEAM_VERIFICATION',
+	].includes(s);
 
 export const registrationIsOnTeam = (s: RegistrationStatus) =>
-	['PENDING_EMAIL_VERIFICATION', 'PENDING_WEBSITE', 'PENDING_TEAM_VERIFICATION', 'REGISTERED_ON_TEAM'].includes(s);
+	[
+		'PENDING_EMAIL_VERIFICATION',
+		'PENDING_WEBSITE',
+		'PENDING_TEAM_VERIFICATION',
+		'REGISTERED_ON_TEAM',
+	].includes(s);
 
 export interface RegistrationStatusResponse {
 	status: RegistrationStatus;

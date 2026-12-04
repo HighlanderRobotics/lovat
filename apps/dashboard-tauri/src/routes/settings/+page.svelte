@@ -155,7 +155,7 @@
 	});
 
 	const thisTeam = $derived(session.profile?.team?.number ?? null);
-	const isLead = $derived(session.isScoutingLead);
+	const isLead = $derived(session.isAdmin);
 </script>
 
 <AppBar title="Settings">
@@ -218,9 +218,9 @@
 
 	{#if analysts}
 		<section class="stack">
-			<span class="label-large">Promote analysts</span>
+			<span class="label-large">Promote members</span>
 			<div class="box">
-				<span class="grow ellipsis">{analysts.length === 0 ? 'Nobody to promote' : analysts.length === 1 ? analysts[0].name : `${analysts.length} analysts`}</span>
+				<span class="grow ellipsis">{analysts.length === 0 ? 'Nobody to promote' : analysts.length === 1 ? analysts[0].name : `${analysts.length} members`}</span>
 				<a class="btn btn-text" href="/settings/analysts">Change</a>
 			</div>
 		</section>

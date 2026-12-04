@@ -34,14 +34,14 @@
 	}
 </script>
 
-<AppBar title="Promote analysts" back backFallback="/settings" loading={submitting} />
+<AppBar title="Promote members" back backFallback="/settings" loading={submitting} />
 
 {#if error && !analysts}
 	<ErrorView message={error} onRetry={load} />
 {:else if !analysts}
 	<div class="page-body stack">{#each [0, 1, 2] as i (i)}<div class="skeleton" style="height: 56px"></div>{/each}</div>
 {:else if analysts.length === 0}
-	<div class="page-body">There are no analysts on your team to promote.</div>
+	<div class="page-body">There are no members on your team to promote.</div>
 {:else}
 	{#if error}<p class="page-body" style="color: var(--error)">{error}</p>{/if}
 	<div class="list">

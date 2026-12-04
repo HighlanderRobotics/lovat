@@ -83,6 +83,20 @@ prevents duplicate saves, retains drafts on failure, and supports retry.
    and loading when they apply. Run the checks below, fetch the shared branch,
    and merge other contributors' changes before pushing without force.
 
+## `/v2/app` foundations
+
+`contracts/` holds framework-neutral shared rules from the rewrite specification
+(`docs/rewrite` on `jackshim415/server-dashboard-rewrite-spec`): admin/member
+roles and the capability matrix (`roles.ts`), legacy-compatible
+`teamSourceRule`/`tournamentSourceRule` parsing and resolution
+(`sourceRules.ts`), success envelopes and problem documents (`http.ts`),
+discriminated page state (`viewState.ts`), and the 108-operation registry
+(`operations.ts`). `api/v2/client.ts` implements the shared HTTP conventions, and
+`api/v2/outbox.ts` implements offline replay. Neither imports Svelte, Tauri or
+storage; inject `fetch`, credentials and stores at startup. The `/v2/app` server
+does not exist yet, so no page uses these modules. Existing pages still use the
+`/v1` client in `api/client.ts`.
+
 ## Figma adapter boundary
 
 `design/frame-map.json` is the only route-to-frame map. `references.ts` resolves

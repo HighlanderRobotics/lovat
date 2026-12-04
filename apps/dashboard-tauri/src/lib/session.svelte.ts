@@ -1,4 +1,10 @@
 import { getCachedUserProfile, getUserProfile } from '#lib/api/endpoints.ts';
+import {
+	can,
+	roleFromLegacy,
+	type Capability,
+	type Role,
+} from '#lib/contracts/roles.ts';
 import type { LovatUserProfile } from '#lib/models/types.ts';
 
 /** The signed-in user's profile, shown from cache and refreshed on demand. */
@@ -7,8 +13,18 @@ class Session {
 	error = $state<string | null>(null);
 	private inflight: Promise<LovatUserProfile | null> | null = null;
 
-	get isScoutingLead() {
-		return this.profile?.role === 'SCOUTING_LEAD';
+	/** Product role; an unknown legacy value fails closed to no role. */
+	get role(): Role | null {
+		return roleFromLegacy(this.profile?.role);
+	}
+
+	get isAdmin() {
+		return this.role === 'admin';
+	}
+
+	/** Presentation hint only; the server remains authoritative. */
+	can(capability: Capability) {
+		return can(this.role, capability);
 	}
 
 	loadCached() {

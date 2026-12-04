@@ -100,7 +100,7 @@
 
 <AppBar title="Match Schedule" loading={fetching && matches !== null}>
 	{#snippet actions()}
-		{#if session.isScoutingLead && currentTournament.value}
+		{#if session.isAdmin && currentTournament.value}
 			<button class="icon-btn" aria-label="Edit scouter schedule" title="Edit scouter schedule" onclick={() => goto('/edit_scout_schedule')}>
 				<Icon name="edit" />
 			</button>

@@ -15,8 +15,8 @@
 		"postinstall": "node scripts/patch-magnolia.mjs",
 		"build:mock": "node scripts/build-mock.mjs",
 		"test:e2e": "npm run build:mock && playwright test",
-		"format:rewrite": "prettier --write \"src/lib/{app,features,shared}/**/*.{ts,svelte,css}\" \"src/lib/design/*.{ts,svelte}\" \"src/routes/dashboard/**/*.svelte\" FEATURE_STRUCTURE.md",
-		"format:rewrite:check": "prettier --check \"src/lib/{app,features,shared}/**/*.{ts,svelte,css}\" \"src/lib/design/*.{ts,svelte}\" \"src/routes/dashboard/**/*.svelte\" FEATURE_STRUCTURE.md"
+		"format:rewrite": "prettier --write \"src/lib/{app,features,shared,contracts}/**/*.{ts,svelte,css}\" \"src/lib/api/v2/*.ts\" \"src/lib/design/*.{ts,svelte}\" \"src/routes/dashboard/**/*.svelte\" FEATURE_STRUCTURE.md",
+		"format:rewrite:check": "prettier --check \"src/lib/{app,features,shared,contracts}/**/*.{ts,svelte,css}\" \"src/lib/api/v2/*.ts\" \"src/lib/design/*.{ts,svelte}\" \"src/routes/dashboard/**/*.svelte\" FEATURE_STRUCTURE.md"
 	},
 	"dependencies": {
 		"@auth0/auth0-spa-js": "^2.30.0",

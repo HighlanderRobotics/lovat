@@ -7,7 +7,7 @@
 	import Icon from './Icon.svelte';
 
 	const tournament = $derived(currentTournament.value);
-	const isLead = $derived(session.isScoutingLead && !!session.profile?.team);
+	const isLead = $derived(session.isAdmin && !!session.profile?.team);
 
 	interface Destination {
 		label: string;
