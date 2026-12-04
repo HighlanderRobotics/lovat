@@ -1,0 +1,14 @@
+[package]
+name = "tauri-plugin-live-activity"
+version = "0.1.0"
+description = "Starts and updates the Lovat Dashboard match tracker Live Activity on iOS"
+edition = "2024"
+rust-version = "1.90"
+publish = false
+links = "tauri-plugin-live-activity"
+
+[dependencies]
+tauri = { version = "2.12.7", features = [] }
+
+[build-dependencies]
+tauri-plugin = { version = "2.7.4", features = ["build"] }

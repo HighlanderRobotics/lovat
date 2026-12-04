@@ -1,0 +1,1296 @@
+<script lang="ts">
+	import { page } from '$app/state';
+	import { replaceState } from '$app/navigation';
+	import { untrack, tick } from 'svelte';
+	import { IconButton, Select } from '@highlanderrobotics/magnolia-svelte/v2';
+	import type { FeaturePageProps } from '#lib/app/screens.ts';
+	import type { RouteName } from '#lib/app/routing/routes.ts';
+	import { routePath } from '#lib/app/routing/routes.ts';
+	import {
+		answerText,
+		distribution,
+		isAnswered,
+		metricStanding,
+		robotPhotos,
+		scopedReports,
+		type Answer,
+		type Form,
+		type Question,
+		type Report,
+	} from '#lib/features/team-lookup/model.ts';
+	import MatchScoreChart from '#lib/features/team-lookup/MatchScoreChart.svelte';
+	import LovatNotes from '#lib/features/team-lookup/LovatNotes.svelte';
+	import NotePager from '#lib/features/team-lookup/NotePager.svelte';
+	import Segments from '#lib/features/team-lookup/Segments.svelte';
+
+	let { session, route, onaction }: FeaturePageProps = $props();
+	const lookup = $derived(session.teamLookup);
+	const data = $derived(lookup.data);
+	const tabs = ['Metrics', 'Breakdowns', 'Notes'];
+	const questionIcon = {
+		text: 'd943f',
+		rating: '525a5',
+		single: '1e9b7',
+		multiple: 'f2888',
+		photo: '9d7f9',
+		boolean: '1e9b7',
+	};
+	// SvelteKit exposes shallow changes separately from the loaded page URL.
+	const currentUrl = $derived(page.shallow?.url ?? page.url);
+	const params = $derived(currentUrl.searchParams);
+	const requestedTeam = $derived(Number(params.get('team')));
+	const teamNumber = $derived(
+		Number.isSafeInteger(requestedTeam) && requestedTeam > 0
+			? requestedTeam
+			: lookup.team,
+	);
+	const team = $derived(data.teams.find((team) => team.number === teamNumber));
+	const source = $derived(
+		data.sources.find(
+			(source) => source.id === (params.get('source') ?? lookup.source),
+		) ??
+			data.sources.find(
+				(source) => source.eventUrl && source.teamStandings?.[teamNumber],
+			) ??
+			data.sources[0],
+	);
+	const season = $derived(
+		data.seasons.find((season) => season.id === source.season),
+	);
+	const scoped = $derived(scopedReports(data, source));
+	const reports = $derived(
+		scoped.filter((report) => report.team === teamNumber),
+	);
+	const photos = $derived(team ? robotPhotos(data, team, source) : []);
+	let photoIndex = $state(0);
+	const photo = $derived(photos[photoIndex] ?? photos[0]);
+	let brokenPhoto = $state<string>();
+	$effect(() => {
+		const scope = `${teamNumber}:${source.id}`;
+		if (scope) photoIndex = 0;
+	});
+	const initialSection = $derived(
+		route === 'lookup.summary'
+			? 'Overview'
+			: route === 'lookup.matches-reference' || params.get('tab') === 'matches'
+				? 'Matches'
+				: undefined,
+	);
+	const section = $derived(lookup.section);
+	$effect(() => {
+		const requested = initialSection;
+		if (requested) lookup.section = requested;
+	});
+	const metric = $derived(
+		route === 'lookup.metric'
+			? season?.categories
+					.flatMap((category) => category.metrics)
+					.find((metric) => metric.id === params.get('item'))
+			: undefined,
+	);
+	const breakdown = $derived(
+		route === 'lookup.breakdown'
+			? season?.breakdowns.find((item) => item.id === params.get('item'))
+			: undefined,
+	);
+	const form = $derived(
+		route === 'lookup.question'
+			? season?.forms.find((form) => form.id === params.get('form'))
+			: undefined,
+	);
+	const question = $derived(
+		form?.questions.find((question) => question.id === params.get('item')),
+	);
+	const report = $derived(
+		route === 'lookup.report'
+			? reports.find((report) => report.id === params.get('item'))
+			: undefined,
+	);
+	const overview = $derived(
+		['lookup.overview', 'lookup.summary', 'lookup.matches-reference'].includes(
+			route,
+		),
+	);
+	const category = $derived(
+		season?.categories.find((group) =>
+			group.metrics.some((item) => item.id === metric?.id),
+		),
+	);
+	const title = $derived(
+		overview
+			? 'Team Lookup'
+			: ((metric ? (category?.label ?? metric.label) : undefined) ??
+					breakdown?.label ??
+					question?.label ??
+					(report ? (report.match ?? 'Scouting report') : 'Details')),
+	);
+	const scrollKey = $derived(
+		overview
+			? section === 'Data'
+				? `overview:${lookup.form ?? 'lovat'}`
+				: `overview:${section}`
+			: `${route}:${teamNumber}:${source.id}:${params.toString()}`,
+	);
+	$effect(() => {
+		const selectedTeam = requestedTeam,
+			selectedSource = overview ? params.get('source') : null;
+		untrack(() => {
+			if (Number.isSafeInteger(selectedTeam) && selectedTeam > 0)
+				lookup.team = selectedTeam;
+			if (
+				selectedSource &&
+				data.sources.some((option) => option.id === selectedSource)
+			)
+				lookup.source = selectedSource;
+		});
+	});
+	let body = $state<HTMLElement>();
+	let sourceField = $state<HTMLElement>();
+	let bodyHeight = $state(0);
+	let tabsHeight = $state(36);
+	let teamHeaderHeight = $state(0);
+	let scrollTop = $state(0);
+	const tabPinOffset = () =>
+		sourceField
+			? sourceField.offsetTop + sourceField.offsetHeight + 10 - teamHeaderHeight
+			: Infinity;
+	const tabsPinned = $derived(scrollTop > 0 && scrollTop >= tabPinOffset() - 1);
+	function selectTab(tab: string) {
+		if (lookup.tab === tab) return;
+		// Keep the tabs in place while the content below changes.
+		if (body && body.scrollTop > tabPinOffset())
+			body.scrollTop = tabPinOffset();
+		lookup.tab = tab;
+	}
+
+	$effect(() => {
+		const element = body,
+			key = scrollKey;
+		if (element)
+			untrack(() => {
+				const top = lookup.scrolls[key] ?? 0;
+				void tick().then(() => {
+					if (body === element && scrollKey === key) element.scrollTop = top;
+				});
+			});
+	});
+	const selectedForm = $derived(
+		season?.forms.find((form) => form.id === lookup.form),
+	);
+	const detailMatches = $derived(
+		metric
+			? reports.filter((report) => isAnswered(report.metrics?.[metric.id]))
+			: [],
+	);
+	const chartScale = $derived.by(() => {
+		const values = metric
+			? detailMatches.map((report) => report.metrics?.[metric.id] ?? 0)
+			: [];
+		const min = Math.min(0, ...values),
+			max = Math.max(0, ...values);
+		const step = 10 ** Math.floor(Math.log10(Math.max(1, (max - min) / 5)));
+		const interval = Math.ceil(Math.max(1, (max - min) / 5) / step) * step;
+		const lower = Math.floor(min / interval) * interval,
+			upper = Math.max(interval, Math.ceil(max / interval) * interval);
+		return {
+			lower,
+			upper,
+			ticks: Array.from(
+				{ length: 1 + (upper - lower) / interval },
+				(_, index) => upper - index * interval,
+			),
+		};
+	});
+	function chartPercent(value: number) {
+		return (
+			(100 * (value - chartScale.lower)) / (chartScale.upper - chartScale.lower)
+		);
+	}
+
+	let breakdownFilter = $state('');
+	const segment = $derived(
+		breakdown?.options.find((option) => option.id === breakdownFilter) ??
+			breakdown?.options.find((option) =>
+				reports.some(
+					(report) => report.breakdowns?.[breakdown?.id ?? ''] === option.id,
+				),
+			),
+	);
+	const scopedForm = $derived(season?.forms[0]);
+	const customLabel = $derived(
+		scopedForm?.label ??
+			data.seasons.find((season) => season.forms.length)?.forms[0].label ??
+			'Custom form',
+	);
+	const sourceItems = $derived([
+		{
+			value: 'lovat',
+			label: source.eventUrl
+				? `${source.label} · ${reports.length} matches`
+				: sourceItem(
+						source.displayName ?? 'Demo Match Scouting',
+						reports.length,
+					),
+		},
+		{
+			value: 'custom',
+			label: sourceItem(
+				customLabel,
+				scopedForm
+					? reports.filter((report) => report.forms?.[scopedForm.id] != null)
+							.length
+					: 0,
+			),
+			disabled: !scopedForm,
+		},
+	]);
+	function sourceItem(label: string, count: number) {
+		return `${label} (${count} ${count === 1 ? 'report' : 'reports'})`;
+	}
+	function setSource(value: string | null) {
+		if (value === 'lovat') lookup.form = undefined;
+		else if (value === 'custom' && scopedForm) lookup.form = scopedForm.id;
+	}
+
+	function setMetric(id: string) {
+		const url = new URL(currentUrl.href);
+		url.searchParams.set('item', id);
+		replaceState(url, page.state);
+	}
+	function noteRow(
+		form: Form,
+		question: Question,
+		entry: Report,
+		answer: Answer,
+	) {
+		return {
+			id: `${form.id}:${question.id}:${entry.id}`,
+			text: answerText(question, answer),
+			attribution: [entry.scouter, entry.match].filter(Boolean).join(' · '),
+		};
+	}
+	function follow(
+		event: MouseEvent,
+		target: RouteName,
+		item: string,
+		formId?: string,
+	) {
+		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+			return;
+		event.preventDefault();
+		onaction({
+			type: 'navigation.open',
+			route: target,
+			params: detailParams(item, formId),
+		});
+	}
+
+	const format = (value: number | undefined, unit?: string) =>
+		value === undefined
+			? '—'
+			: `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value)}${unit ? (/^[s%/]/.test(unit) ? unit : ' ' + unit) : ''}`;
+	function detailParams(item: string, form?: string) {
+		return {
+			team: String(teamNumber),
+			source: source.id,
+			item,
+			...(form ? { form } : {}),
+		};
+	}
+	function answers(form: Form, question: Question) {
+		return reports.flatMap((report) => {
+			const answer = report.forms?.[form.id]?.[question.id];
+			return isAnswered(answer) ? [{ report, answer }] : [];
+		});
+	}
+</script>
+
+{#snippet link(
+	target: RouteName,
+	item: string,
+	label: string,
+	value: string,
+	subtitle?: string,
+	formId?: string,
+	icon?: string,
+)}
+	{@const search = detailParams(item, formId)}
+	<a
+		class="result"
+		href={routePath(target) + '?' + new URLSearchParams(search)}
+		onclick={(event) => {
+			if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+				return;
+			event.preventDefault();
+			onaction({ type: 'navigation.open', route: target, params: search });
+		}}
+	>
+		{#if icon}<img
+				class="question-icon"
+				src={`/design-assets/${icon}.svg`}
+				alt=""
+			/>{/if}
+		<span class="result-label"
+			><strong>{label}</strong>{#if subtitle}<small>{subtitle}</small
+				>{/if}</span
+		>
+		<span class="detail-value"
+			>{value} <img src="/design-assets/ee233.svg" alt="" /></span
+		>
+	</a>
+{/snippet}
+
+{#snippet reportLink(report: Report, value: string)}
+	{@render link(
+		'lookup.report',
+		report.id,
+		report.match ?? 'Team report',
+		value,
+		report.scouter ?? report.officialMatch?.color,
+	)}
+{/snippet}
+
+{#snippet original(question: Question, answer: Answer)}
+	{#if question.kind === 'photo' && typeof answer === 'string' && /^\/(?!\/)/.test(answer)}
+		<img class="answer-photo" src={answer} alt={question.label} />
+	{:else if Array.isArray(answer) && answer.length}
+		<ul class="answer-chips">
+			{#each answer as selection}<li>
+					{answerText(question, selection)}
+				</li>{/each}
+		</ul>
+	{:else}<p class="original-answer">{answerText(question, answer)}</p>{/if}
+{/snippet}
+
+<section class="lookup">
+	<header>
+		<IconButton
+			variant="tertiary"
+			label="Back"
+			onclick={() => onaction({ type: 'navigation.back' })}
+		>
+			{#snippet icon()}<img src="/design-assets/0ccbb.svg" alt="" />{/snippet}
+		</IconButton>
+		<h1>{title}{metric || breakdown ? ` - ${teamNumber}` : ''}</h1>
+		<span></span>
+	</header>
+	<div
+		class="lookup-body"
+		bind:this={body}
+		bind:clientHeight={bodyHeight}
+		style:--lookup-body-height={`${bodyHeight}px`}
+		style:--lookup-tabs-height={`${tabsHeight}px`}
+		style:--lookup-team-height={`${teamHeaderHeight}px`}
+		onscroll={(event) => {
+			scrollTop = event.currentTarget.scrollTop;
+			lookup.scrolls[scrollKey] = scrollTop;
+		}}
+	>
+		{#if overview}
+			{#if photo && brokenPhoto !== photo}
+				<div class="robot-photo">
+					<img
+						src={photo}
+						alt={`Team ${teamNumber} robot`}
+						onerror={() => (brokenPhoto = photo)}
+					/>
+					{#if photos.length > 1}
+						<div class="photo-navigation">
+							<button
+								type="button"
+								aria-label="Previous robot photo"
+								onclick={() =>
+									(photoIndex =
+										(photoIndex + photos.length - 1) % photos.length)}>‹</button
+							>
+							<span>{photoIndex + 1} / {photos.length}</span>
+							<button
+								type="button"
+								aria-label="Next robot photo"
+								onclick={() => (photoIndex = (photoIndex + 1) % photos.length)}
+								>›</button
+							>
+						</div>
+					{/if}
+				</div>
+			{/if}
+			<div class="team-header" bind:clientHeight={teamHeaderHeight}>
+				{#if team?.logo}<img src={team.logo} alt="" />{/if}
+				<h2>
+					<strong>{teamNumber}</strong>{#if team}<span>{team.name}</span>{/if}
+				</h2>
+				{#if source.teamStandings?.[teamNumber]}
+					<div class="team-standing">
+						<strong>#{source.teamStandings[teamNumber].rank}</strong><small
+							>{source.teamStandings[teamNumber].record}</small
+						>
+					</div>
+				{/if}
+			</div>
+			<div
+				class="lookup-tabs lookup-sections"
+				aria-label="Team Lookup sections"
+			>
+				{#each ['Overview', 'Data', 'Matches'] as name}
+					<button
+						type="button"
+						aria-pressed={section === name}
+						onclick={() => (lookup.section = name)}>{name}</button
+					>
+				{/each}
+			</div>
+			{#if section === 'Overview'}
+				<div class="overview-panel">
+					{#if reports.length}
+						{#each (season?.categories[0]?.metrics ?? []).slice(0, 3) as item (item.id)}
+							{@const standing = metricStanding(item, scoped, teamNumber)}
+							{@render link(
+								'lookup.metric',
+								item.id,
+								item.label,
+								format(standing.value, item.units),
+							)}
+						{/each}
+						{#if source.eventUrl}
+							<section class="event-overview">
+								<h3>Event</h3>
+								<a
+									class="source-link"
+									href={source.eventUrl}
+									target="_blank"
+									rel="noreferrer">{source.label}</a
+								>
+							</section>
+							<MatchScoreChart {reports} />
+						{/if}
+					{:else}<p>No info for this team in {source.label}.</p>{/if}
+				</div>
+			{:else if section === 'Matches'}
+				<div class="overview-panel">
+					{#each reports.filter((report) => report.match) as entry (entry.id)}
+						{@render reportLink(
+							entry,
+							entry.officialMatch
+								? `${entry.metrics?.scoreFor} – ${entry.metrics?.scoreAgainst}`
+								: '',
+						)}
+					{:else}<p>No matches for this team.</p>{/each}
+				</div>
+			{:else}
+				<div class="source-field" bind:this={sourceField}>
+					<Select
+						label="Data source"
+						items={sourceItems}
+						bind:value={() => (selectedForm ? 'custom' : 'lovat'), setSource}
+					/>
+				</div>
+				{#if !selectedForm}
+					<div
+						class="lookup-tabs overview-tabs"
+						class:pinned={tabsPinned}
+						aria-label="Team lookup views"
+						bind:clientHeight={tabsHeight}
+					>
+						{#each tabs as tab}<button
+								aria-pressed={lookup.tab === tab}
+								onclick={() => selectTab(tab)}>{tab}</button
+							>{/each}
+					</div>
+				{/if}
+				{#if !reports.length}<p>
+						No {source.eventUrl ? 'published matches' : 'scouting reports'} for this
+						team in {source.label}.
+					</p>
+				{:else}
+					<div
+						class="overview-panel"
+						hidden={!!selectedForm || lookup.tab !== 'Metrics'}
+					>
+						{#each season?.categories ?? [] as category (category.id)}
+							<section class="metric-group">
+								<a
+									class="category"
+									href={routePath('lookup.metric') +
+										'?' +
+										new URLSearchParams(detailParams(category.metrics[0].id))}
+									onclick={(event) =>
+										follow(event, 'lookup.metric', category.metrics[0].id)}
+									>{category.label}<img
+										src="/design-assets/ee233.svg"
+										alt=""
+									/></a
+								>
+								<div class="metric-tiles">
+									{#each category.metrics as item (item.id)}
+										{@const standing = metricStanding(item, scoped, teamNumber)}
+										<a
+											class="metric-tile"
+											aria-label={`${item.label}, ${format(standing.value, item.units)}, ${standing.rank ? `Rank ${standing.rank} of ${standing.total}` : 'Unranked'}`}
+											href={routePath('lookup.metric') +
+												'?' +
+												new URLSearchParams(detailParams(item.id))}
+											onclick={(event) =>
+												follow(event, 'lookup.metric', item.id)}
+										>
+											<span
+												>{format(standing.value, item.units)}
+												{#if standing.rank && item.showRank !== false}<small
+														>#{standing.rank}</small
+													>{/if}</span
+											>
+											<span>{item.label}</span>
+										</a>
+									{/each}
+								</div>
+							</section>
+						{/each}
+					</div>
+					<div
+						class="overview-panel"
+						hidden={!!selectedForm || lookup.tab !== 'Breakdowns'}
+					>
+						{#each season?.breakdowns ?? [] as item (item.id)}
+							{@const values = reports
+								.map((report) => report.breakdowns?.[item.id])
+								.filter(isAnswered)}
+							<section class="breakdown-card">
+								{@render link('lookup.breakdown', item.id, item.label, '')}
+								{#if values.length}<Segments
+										segments={distribution(item.options, values)}
+									/>{/if}
+							</section>
+						{:else}<p>No breakdowns configured for this season.</p>{/each}
+					</div>
+					<div
+						class="overview-panel"
+						hidden={!!selectedForm || lookup.tab !== 'Notes'}
+					>
+						{#key `${source.id}:${teamNumber}`}
+							<LovatNotes
+								{reports}
+								sourceLabel={source.label}
+								edits={lookup.noteEdits}
+								onedit={(id, text) => (lookup.noteEdits[id] = text)}
+								reportHref={(id) =>
+									routePath('lookup.report') +
+									'?' +
+									new URLSearchParams(detailParams(id))}
+								onreport={(event, id) => follow(event, 'lookup.report', id)}
+							/>
+						{/key}
+					</div>
+					{#if selectedForm}
+						{@const form = selectedForm}
+						{@const responses = reports.filter(
+							(report) => report.forms?.[form.id] != null,
+						)}
+						<section class="form-answers">
+							{#each form.questions as question (question.id)}
+								{@const rows = answers(form, question)}
+								<div class="answer-summary">
+									{#if question.kind === 'text'}
+										<div class="question-heading">
+											<img src="/design-assets/d943f.svg" alt="" /><strong
+												>{question.label}</strong
+											>
+										</div>
+										{#key `${source.id}:${teamNumber}:${question.id}`}
+											<NotePager
+												label={question.label}
+												notes={rows.map((row) =>
+													noteRow(form, question, row.report, row.answer),
+												)}
+											/>
+										{/key}
+									{:else}
+										{@render link(
+											'lookup.question',
+											question.id,
+											question.label,
+											question.kind === 'rating' && rows.length
+												? `${format(rows.reduce((total, row) => total + Number(row.answer), 0) / rows.length)}${question.max ? '/' + question.max : ''}`
+												: rows.length === 1 &&
+													  ['single', 'boolean'].includes(question.kind)
+													? answerText(question, rows[0].answer)
+													: '',
+											undefined,
+											form.id,
+											questionIcon[question.kind],
+										)}
+										{#if !rows.length}<p>No answer</p>
+										{:else if responses.length === 1}{#if !['rating', 'single', 'boolean'].includes(question.kind)}{@render original(
+													question,
+													rows[0].answer,
+												)}{/if}
+										{:else if question.options}
+											{#each distribution( question.options, rows.map((row) => row.answer) ) as item (item.id)}
+												<div class="option">
+													<label
+														>{item.label}
+														<strong>{Math.round(item.percent)}%</strong
+														><progress max="100" value={item.percent}
+														></progress></label
+													>
+												</div>
+											{/each}
+										{:else if question.kind === 'boolean'}
+											{@const yes =
+												(100 *
+													rows.filter((row) => row.answer === true).length) /
+												rows.length}
+											<Segments
+												segments={[
+													{ id: 'yes', label: 'Yes', percent: yes },
+													{ id: 'no', label: 'No', percent: 100 - yes },
+												]}
+											/>
+										{:else if question.kind === 'photo'}
+											{@render original(question, rows[0].answer)}
+										{/if}
+									{/if}
+								</div>
+							{/each}
+						</section>
+					{/if}
+				{/if}
+			{/if}
+		{:else if metric}
+			{@const standing = metricStanding(metric, scoped, teamNumber)}
+			{@const difference =
+				standing.value !== undefined && standing.average !== undefined
+					? standing.value - standing.average
+					: undefined}
+			{#if category}<div class="lookup-tabs" aria-label="Category metrics">
+					{#each category.metrics as item (item.id)}
+						<button
+							type="button"
+							aria-pressed={item.id === metric.id}
+							onclick={() => setMetric(item.id)}>{item.label}</button
+						>
+					{/each}
+				</div>{/if}
+			<div class="summary">
+				<div>
+					<strong
+						>{format(standing.value, metric.units)}
+						{#if standing.rank}<small
+								aria-label={`Rank ${standing.rank} of ${standing.total}`}
+								>#{standing.rank}</small
+							>{/if}</strong
+					><span>This team</span>
+				</div>
+				<div>
+					<strong>{format(standing.average, metric.units)}</strong><span
+						>All teams</span
+					>
+				</div>
+				<div>
+					<strong
+						>{difference !== undefined && difference > 0 ? '+' : ''}{format(
+							difference,
+							metric.units,
+						)}</strong
+					><span>Difference</span>
+				</div>
+			</div>
+			{#if detailMatches.length}<div
+					class="chart"
+					aria-label={`${metric.label} by match`}
+				>
+					<span class="chart-axis">{metric.label}</span>
+					<div class="chart-ticks" aria-hidden="true">
+						{#each chartScale.ticks as value}<span>{format(value)}</span>{/each}
+					</div>
+					<div
+						class="chart-bars"
+						style:--tick-spacing={`${225 / (chartScale.ticks.length - 1)}px`}
+					>
+						{#each detailMatches as entry (entry.id)}
+							{@const value = entry.metrics?.[metric.id] ?? 0}
+							<a
+								href={routePath('lookup.report') +
+									'?' +
+									new URLSearchParams(detailParams(entry.id))}
+								onclick={(event) => follow(event, 'lookup.report', entry.id)}
+								aria-label={`${entry.match ?? 'Team report'}, ${format(value, metric.units)}`}
+							>
+								<span class="chart-plot"
+									><span
+										class="chart-column"
+										style:--bar-height={`${Math.abs(chartPercent(value) - chartPercent(0))}%`}
+										style:--bar-baseline={`${chartPercent(Math.min(value, 0))}%`}
+										><span>{format(value)}</span></span
+									></span
+								>
+								<small
+									>{entry.match?.replace('Qualification ', 'Q') ??
+										'Report'}</small
+								>
+							</a>
+						{/each}
+					</div>
+				</div>{/if}
+			<section>
+				<h3>{source.eventUrl ? 'Qualification matches' : 'Match reports'}</h3>
+				{#each reports.filter( (report) => isAnswered(report.metrics?.[metric.id]) ) as entry (entry.id)}
+					{@render reportLink(
+						entry,
+						format(entry.metrics?.[metric.id] ?? undefined, metric.units),
+					)}
+				{:else}<p>No recorded values.</p>{/each}
+			</section>
+		{:else if breakdown}
+			<div class="breakdown-tabs" aria-label="Breakdown segments">
+				{#each breakdown.options as option (option.id)}
+					<button
+						aria-pressed={segment?.id === option.id}
+						onclick={() => (breakdownFilter = option.id)}
+						>{#if segment?.id === option.id}<img
+								src="/design-assets/e1d2e.svg"
+								alt=""
+							/>{/if}{option.label}</button
+					>
+				{/each}
+			</div>
+			<section class="breakdown-reports">
+				<h3>{source.label}</h3>
+				{#each reports.filter((report) => report.breakdowns?.[breakdown.id] === segment?.id && segment) as entry (entry.id)}
+					{@render reportLink(entry, '')}
+				{:else}<p>No recorded matches for this segment.</p>{/each}
+			</section>
+		{:else if form && question}
+			<section>
+				{#each answers(form, question) as row (row.report.id)}
+					<div class="answer">
+						{@render reportLink(row.report, '')}{@render original(
+							question,
+							row.answer,
+						)}
+					</div>
+				{:else}<p>No recorded answers.</p>{/each}
+			</section>
+		{:else if report}
+			<section>
+				<h3>{report.match ?? 'Team report'}</h3>
+				{#if report.officialMatch}
+					<p>{report.event} · {report.officialMatch.color} alliance</p>
+					<p>Alliance {report.officialMatch.teams.join(', ')}</p>
+					<p>Opponents {report.officialMatch.opponents.join(', ')}</p>
+					<a
+						class="source-link"
+						href={report.officialMatch.url}
+						target="_blank"
+						rel="noreferrer">View on The Blue Alliance</a
+					>
+				{:else if report.scouter}
+					<p>Scouted by {report.scouter}</p>
+				{/if}
+				{#if lookup.noteEdits[report.id] ?? report.note}<p>
+						{lookup.noteEdits[report.id] ?? report.note}
+					</p>{/if}
+			</section>
+			{#each (season?.categories ?? []).filter((group) => group.metrics.length) as category (category.id)}
+				{@const captured = category.metrics.filter((item) =>
+					isAnswered(report.metrics?.[item.id]),
+				)}
+				{#if captured.length}<section>
+						<h3>{category.label}</h3>
+						{#each captured as item (item.id)}<p>
+								{item.label} · {format(
+									report.metrics?.[item.id] ?? undefined,
+									item.units,
+								)}
+							</p>{/each}
+					</section>{/if}
+			{/each}
+			{#each season?.breakdowns ?? [] as item (item.id)}
+				{@const value = report.breakdowns?.[item.id]}{#if value}<section>
+						<h3>{item.label}</h3>
+						<p>
+							{item.options.find((option) => option.id === value)?.label ??
+								value}
+						</p>
+					</section>{/if}
+			{/each}
+			{#each season?.forms ?? [] as item (item.id)}
+				{#if report.forms?.[item.id]}<section>
+						<h3>{item.label}</h3>
+						{#each item.questions as question (question.id)}
+							{@const answer =
+								report.forms?.[item.id]?.[
+									question.id
+								]}{#if isAnswered(answer)}<p>{question.label}</p>
+								{@render original(question, answer)}{/if}
+						{/each}
+					</section>{/if}
+			{/each}
+		{:else}<p>Details are unavailable for this data source.</p>{/if}
+	</div>
+</section>
+
+<style>
+	.lookup {
+		position: absolute;
+		inset: 0 0 var(--keyboard-inset, 0px);
+		display: flex;
+		flex-direction: column;
+		background: #1f1f1f;
+	}
+	header {
+		display: grid;
+		grid-template-columns: 44px 1fr 44px;
+		align-items: center;
+		padding: 12px 4px 8px;
+	}
+	h1 {
+		font-size: 17px;
+		font-weight: 500;
+		text-align: center;
+		line-height: 24px;
+		margin: 0;
+	}
+	h2,
+	h3 {
+		margin: 0;
+		font-weight: 500;
+	}
+	h3,
+	.category {
+		font:
+			500 20px/26px Heebo,
+			sans-serif;
+	}
+	.lookup-body {
+		position: relative;
+		overflow-anchor: none;
+		overflow: auto;
+		flex: 1;
+		padding: 0 26px 26px;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+	.lookup-body > * {
+		flex-shrink: 0;
+	}
+	.robot-photo {
+		height: 212px;
+		border-radius: 10px;
+		overflow: hidden;
+		position: relative;
+	}
+	.robot-photo img {
+		position: absolute;
+		width: 100%;
+		height: 107.21%;
+		object-fit: cover;
+		top: 0.11%;
+	}
+	.photo-navigation {
+		position: absolute;
+		inset: auto 8px 8px auto;
+		display: flex;
+		gap: 4px;
+		align-items: center;
+		background: #171717db;
+		border-radius: 8px;
+		font-size: 12px;
+	}
+	.photo-navigation button {
+		width: 34px;
+		height: 36px;
+		background: none;
+		color: inherit;
+		font-size: 23px;
+		cursor: pointer;
+	}
+	.event-overview {
+		padding: 12px;
+		border: 1px solid #424242;
+		background: #262626;
+		border-radius: 8px;
+	}
+	.team-header {
+		position: sticky;
+		top: 0;
+		z-index: 3;
+		background: #1f1f1f;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-height: 57px;
+	}
+	.team-header img {
+		width: 38px;
+		height: 38px;
+		border-radius: 4px;
+	}
+	.team-header h2 {
+		display: grid;
+		font-size: 18px;
+		line-height: 24px;
+		font-weight: 400;
+	}
+	.team-header h2 strong {
+		font-size: 28px;
+		line-height: 34px;
+		font-weight: 500;
+		letter-spacing: -1px;
+	}
+	.team-standing {
+		margin-left: auto;
+		display: grid;
+		min-width: 48px;
+	}
+	.team-standing strong {
+		font-size: 18px;
+		font-weight: 500;
+	}
+	.team-standing small {
+		font-size: 13px;
+	}
+	.source-field :global(.mg2-select > label) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	.source-field :global(.mg2-select-button) {
+		min-height: 44px;
+	}
+	.source-field :global(.mg2-listbox) {
+		top: calc(100% + 4px);
+	}
+	.overview-panel {
+		display: grid;
+		align-content: start;
+		min-height: max(
+			0px,
+			calc(
+				var(--lookup-body-height) - var(--lookup-team-height) -
+					var(--lookup-tabs-height) - 10px
+			)
+		);
+		gap: 10px;
+	}
+	.overview-panel[hidden] {
+		display: none;
+	}
+	.question-heading {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 10px;
+	}
+
+	.lookup-tabs {
+		display: flex;
+		gap: 4px;
+	}
+	.overview-tabs {
+		position: sticky;
+		top: var(--lookup-team-height);
+		z-index: 2;
+		background: #1f1f1f;
+	}
+	.overview-tabs.pinned::after {
+		content: '';
+		position: absolute;
+		inset: 100% -26px auto;
+		height: 9px;
+		background: #1f1f1f;
+		border-bottom: 1px solid #424242;
+		box-shadow: 0 4px 6px #0004;
+		pointer-events: none;
+	}
+	.source-link {
+		color: #b59aff;
+	}
+
+	.lookup-tabs button {
+		flex: 1;
+		background: transparent;
+		color: #b7b7b7;
+		padding: 8px 4px;
+		border-radius: 8px;
+		font:
+			400 15px/20px Roboto,
+			sans-serif;
+		cursor: pointer;
+		text-decoration: none;
+		text-align: center;
+	}
+	.lookup-tabs button[aria-pressed='true'] {
+		background: #424242;
+		color: #e6e6e6;
+		font-weight: 500;
+	}
+	.metric-group {
+		display: grid;
+		gap: 6px;
+	}
+	.category {
+		display: flex;
+		gap: 6px;
+		align-items: center;
+		color: inherit;
+		text-decoration: none;
+	}
+	.metric-tiles {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	.metric-tile,
+	.summary > div {
+		background: #262626;
+		border: 1px solid #424242;
+		border-radius: 8px;
+		min-width: 84px;
+		padding: 10px 9px;
+		text-align: center;
+		display: grid;
+		gap: 2px;
+		color: inherit;
+		text-decoration: none;
+	}
+	.metric-tile span:first-child,
+	.summary strong {
+		font:
+			500 18px/24px Roboto,
+			sans-serif;
+	}
+	.metric-tile span:last-child,
+	.summary span {
+		font:
+			400 14px/20px Roboto,
+			sans-serif;
+		color: #b7b7b7;
+	}
+	.metric-tile small,
+	.summary small {
+		color: #b59aff;
+		font:
+			500 13px/18px Roboto,
+			sans-serif;
+		margin-left: 4px;
+	}
+	.result {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 10px;
+		color: inherit;
+		text-decoration: none;
+		min-height: 42px;
+	}
+	.result-label {
+		flex: 1;
+		min-width: 0;
+	}
+	.result strong,
+	.result small {
+		display: block;
+	}
+	.result strong {
+		font-weight: 500;
+	}
+	.result small,
+	.original-answer {
+		color: #b7b7b7;
+	}
+	.detail-value {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		text-align: right;
+	}
+	.breakdown-card,
+	.answer-summary,
+	.breakdown-reports .result,
+	.answer .result,
+	.chart {
+		background: #262626;
+		border: 1px solid #424242;
+		border-radius: 8px;
+		overflow: hidden;
+	}
+	.form-answers,
+	.breakdown-reports {
+		display: grid;
+		gap: 10px;
+	}
+	.answer-summary {
+		padding: 4px 6px;
+	}
+	.answer-summary .original-answer,
+	.answer-summary .option {
+		margin: 0 10px 8px;
+	}
+	.answer-photo {
+		display: block;
+		width: 100%;
+		border-radius: 7px;
+		object-fit: cover;
+	}
+	.option label {
+		display: grid;
+		grid-template-columns: 75px 1fr auto;
+		align-items: center;
+		gap: 8px;
+		font-size: 12px;
+	}
+	.option strong {
+		grid-column: 3;
+		grid-row: 1;
+		font-weight: 400;
+		color: #b7b7b7;
+	}
+	progress {
+		grid-column: 2;
+		grid-row: 1;
+		width: 100%;
+		height: 5px;
+		appearance: none;
+	}
+	progress::-webkit-progress-bar {
+		background: #424242;
+		border-radius: 4px;
+	}
+	progress::-webkit-progress-value {
+		background: #b59aff;
+		border-radius: 4px;
+	}
+	.summary {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 8px;
+	}
+	.summary > div {
+		padding: 10px 3px;
+		min-width: 0;
+	}
+	.chart {
+		position: relative;
+		display: flex;
+		align-items: center;
+		padding: 30px 10px 14px;
+	}
+	.chart-axis {
+		writing-mode: vertical-rl;
+		transform: rotate(180deg);
+		font-size: 13px;
+	}
+	.chart-bars {
+		display: flex;
+		justify-content: space-around;
+		flex: 1;
+		min-width: 0;
+		overflow: auto;
+		padding: 16px 4px 0;
+		background: repeating-linear-gradient(
+				to bottom,
+				#424242 0,
+				transparent 1px calc(var(--tick-spacing) - 1px),
+				#424242 var(--tick-spacing)
+			)
+			no-repeat 0 16px / 100% 225px;
+	}
+	.chart-bars a {
+		flex: 1;
+		min-width: 40px;
+		display: grid;
+		grid-template-rows: 225px auto;
+		justify-items: center;
+		align-items: end;
+		gap: 4px;
+		color: inherit;
+		text-decoration: none;
+	}
+	.chart-column {
+		width: 24px;
+		height: var(--bar-height);
+		min-height: 2px;
+		max-height: 100%;
+		background: #b59aff;
+		border-radius: 4px 4px 0 0;
+		position: absolute;
+		bottom: var(--bar-baseline);
+		left: 50%;
+		translate: -50% 0;
+	}
+	.chart-ticks {
+		align-self: start;
+		height: 247px;
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		color: #b7b7b7;
+		padding-right: 8px;
+		font-size: 13px;
+		transform: translateY(5px);
+	}
+	.chart-plot {
+		position: relative;
+		display: block;
+		width: 100%;
+		height: 225px;
+	}
+	.chart-column span {
+		position: absolute;
+		left: 50%;
+		bottom: 100%;
+		transform: translateX(-50%);
+		color: #b7b7b7;
+		font-size: 13px;
+	}
+	.chart-bars small {
+		background: #262626;
+		color: #b7b7b7;
+	}
+	.breakdown-tabs {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	.breakdown-tabs button {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		border: 1px solid #424242;
+		background: #2d2d2d;
+		color: inherit;
+		border-radius: 8px;
+		padding: 8px 12px;
+		font:
+			400 15px/20px Roboto,
+			sans-serif;
+	}
+	.breakdown-tabs button[aria-pressed='true'] {
+		background: #40356a;
+		color: #dfd2ff;
+	}
+	.answer-chips {
+		list-style: none;
+		display: flex;
+		gap: 6px;
+		flex-wrap: wrap;
+		padding: 0;
+		margin: 0 10px 8px;
+	}
+	.answer-chips li {
+		border: 1px solid #424242;
+		border-radius: 7px;
+		padding: 5px 10px;
+		background: #373737;
+		font-size: 13px;
+	}
+
+	a:focus-visible,
+	button:focus-visible {
+		outline: 2px solid #b59aff;
+		outline-offset: -2px;
+	}
+</style>
