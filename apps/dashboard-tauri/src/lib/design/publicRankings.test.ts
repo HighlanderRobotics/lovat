@@ -75,3 +75,35 @@ describe('populateHomeMatches', () => {
 		expect(hidden).toHaveLength(2);
 	});
 });
+
+describe('populateHomeEvent', () => {
+	it('titles the banner with the event and keeps artwork only for its own event', async () => {
+		const { populateHomeEvent } = await import('#lib/design/publicRankings.ts');
+		const sf = home();
+		populateHomeEvent(sf, {
+			id: '2026casnf',
+			name: 'CA District San Francisco Event',
+		});
+		expect(
+			nodes(sf).some((n) => textOf(n) === 'CA District San Francisco Event'),
+		).toBe(true);
+		expect(
+			nodes(sf).find((n) => n.id === '5775:9819')!.children.length,
+		).toBeGreaterThan(0);
+
+		const other = home();
+		populateHomeEvent(other, {
+			id: '2026caoak',
+			name: 'CA District Oakland Event',
+		});
+		expect(
+			nodes(other).some((n) => textOf(n) === 'CA District Oakland Event'),
+		).toBe(true);
+		expect(nodes(other).find((n) => n.id === '5775:9819')!.children).toEqual(
+			[],
+		);
+		expect(
+			nodes(other).some((n) => textOf(n) === 'San Francisco Regional'),
+		).toBe(false);
+	});
+});

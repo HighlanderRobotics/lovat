@@ -5,6 +5,10 @@ import type { RouteName } from '#lib/app/routing/routes.ts';
 import type { AppAction } from '#lib/app/actions.ts';
 import type { DashboardSession } from '#lib/app/session.svelte.ts';
 import QuestionPage from '#lib/features/questions/QuestionPage.svelte';
+import SettingsHomePage from '#lib/features/settings/SettingsHomePage.svelte';
+import TournamentPickerPage from '#lib/features/settings/TournamentPickerPage.svelte';
+import UnavailablePage from '#lib/shared/components/UnavailablePage.svelte';
+import { routes } from '#lib/app/routing/routes.ts';
 import TeamCoveragePage from '#lib/features/assignments/TeamCoveragePage.svelte';
 import MatchSchedulePage from '#lib/features/scouting/MatchSchedulePage.svelte';
 export interface FeaturePageProps {
@@ -31,6 +35,15 @@ export const featureScreens: Partial<Record<RouteName, FeatureScreen>> = {
 	'lookup.question': { component: TeamLookupPage },
 	'lookup.report': { component: TeamLookupPage },
 	'forms.settings': { component: FormSettingsPage },
+	'settings.home': {
+		component: SettingsHomePage,
+		preload: (session) => session.loadSettings(),
+	},
+	'settings.analyst': {
+		component: SettingsHomePage,
+		preload: (session) => session.loadSettings(),
+	},
+	'settings.tournament': { component: TournamentPickerPage },
 	'scouting.matches': {
 		component: MatchSchedulePage,
 		preload: (session) => session.loadSchedule(),
@@ -50,10 +63,24 @@ export const featureScreens: Partial<Record<RouteName, FeatureScreen>> = {
 	'questions.options.single': question,
 	'questions.options.multiple': question,
 };
+/** Features with no Lovat API yet; the real build shows an honest empty state instead of sample data. */
+const unavailableFeatures = new Set([
+	'forms',
+	'questions',
+	'assignments',
+	'strategy',
+]);
+const unavailable: FeatureScreen = { component: UnavailablePage };
+
 export function screenFor(
 	route: RouteName,
 	session: DashboardSession,
 ): FeatureScreen | undefined {
+	if (
+		session.data.kind === 'api' &&
+		unavailableFeatures.has(routes[route].feature)
+	)
+		return unavailable;
 	const screen = featureScreens[route];
 	return screen && (!screen.when || screen.when(session)) ? screen : undefined;
 }

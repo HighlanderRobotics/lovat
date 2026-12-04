@@ -1,5 +1,9 @@
 import type {
+	ApiKeySummary,
 	AssignmentChange,
+	DataSources,
+	TournamentSummary,
+	UserSummary,
 	EventSchedule,
 	EventSummary,
 	FormSummary,
@@ -16,7 +20,14 @@ import type {
  */
 export interface DashboardDataSource {
 	readonly kind: 'mock' | 'api';
+	currentUser(): Promise<UserSummary>;
 	currentEvent(): Promise<EventSummary>;
+	/** Tournaments matching `query`, the signed-in team's events first. */
+	listTournaments(query?: string): Promise<TournamentSummary[]>;
+	/** Switches the event every screen reads; null clears it. Local to this device. */
+	selectTournament(tournament: TournamentSummary | null): Promise<void>;
+	dataSources(): Promise<DataSources>;
+	listApiKeys(): Promise<ApiKeySummary[]>;
 	/** Standings for one event, ordered by official rank. */
 	listStandings(eventId: string): Promise<TeamStanding[]>;
 	/** The match on the field and the event team's next match. */

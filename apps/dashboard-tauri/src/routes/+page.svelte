@@ -17,7 +17,8 @@
 		const onboardingVersion = prefs.getInt('onboardingVersion');
 		if (onboardingVersion === null || onboardingVersion < 1) void goto('/onboarding', { replace: true });
 		else if (!currentTournament.value) void goto('/team_lookup', { replace: true });
-		else void goto('/home', { replace: true });
+		// Signed-in users land on the Magnolia v2 dashboard, which reads live Lovat data.
+		else void goto('/dashboard/home', { replace: true });
 	}
 
 	$effect(() => {

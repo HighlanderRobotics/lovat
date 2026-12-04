@@ -219,7 +219,7 @@
 		<div class="welcome fill">
 			<div class="brand">
 				<span class="welcome-to">Welcome to</span>
-				<span class="lovat">Lovat</span>
+				<span class="lovat lovat-wordmark">Lovat</span>
 			</div>
 			<button class="btn btn-filled btn-block" onclick={login}>Sign in</button>
 		</div>

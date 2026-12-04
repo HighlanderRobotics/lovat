@@ -5,6 +5,10 @@ import {
 	publicTeams,
 } from '#lib/features/team-lookup/public-results.ts';
 import type {
+	ApiKeySummary,
+	DataSources,
+	TournamentSummary,
+	UserSummary,
 	EventSummary,
 	FormSummary,
 	MatchSummary,
@@ -29,6 +33,36 @@ export interface MockFixtures {
 	/** Number of the qualification match on the field. */
 	nowMatch: number;
 	breaks: ScheduleBreak[];
+	user: UserSummary;
+	tournaments: TournamentSummary[];
+	sources: DataSources;
+	apiKeys: ApiKeySummary[];
+}
+
+/** Clearly fictional identity for the demo session. */
+const DEMO_USER: UserSummary = {
+	name: 'Demo Lead',
+	email: 'demo.lead@example.com',
+	team: 8033,
+	teamName: 'Highlander Robotics',
+	role: 'admin',
+};
+
+function demoTournaments(clock: number): TournamentSummary[] {
+	const day = 86_400;
+	return [
+		{ key: '2026casnf', name: 'CA District San Francisco Event', location: 'San Francisco', startDate: clock - 2 * day, participant: true },
+		{ key: '2026cadcmp', name: 'FIRST California State Championship', location: 'Daly City', startDate: clock + 30 * day, participant: true },
+		{ key: '2026caoak', name: 'CA District Oakland Event', location: 'Oakland', startDate: clock - 20 * day, participant: false },
+		{ key: '2026nvlv', name: 'Las Vegas Regional', location: 'Las Vegas', startDate: clock - 40 * day, participant: false },
+	];
+}
+
+function demoApiKeys(clock: number): ApiKeySummary[] {
+	return [
+		{ id: 'demo-key-1', name: 'Demo scoreboard', owner: 'Demo Lead', createdAt: clock - 30 * 86_400, lastUsed: clock - 3_600, requests: 1_204 },
+		{ id: 'demo-key-2', name: 'Demo spreadsheet sync', owner: 'Demo Lead', createdAt: clock - 10 * 86_400, lastUsed: null, requests: 0 },
+	];
 }
 
 const EVENT: EventSummary = {
@@ -237,7 +271,7 @@ export function createFixtures(
 			played: team.played,
 			averageScore: team.average,
 		}))
-		.sort((a, b) => a.rank - b.rank);
+		.sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
 	return {
 		event: { ...EVENT },
 		standings,
@@ -251,5 +285,9 @@ export function createFixtures(
 		),
 		...qualificationSchedule(clock),
 		nowMatch: NOW_MATCH,
+		user: { ...DEMO_USER },
+		tournaments: demoTournaments(clock),
+		sources: { teams: 'all-teams', tournaments: ['2026casnf'] },
+		apiKeys: demoApiKeys(clock),
 	};
 }

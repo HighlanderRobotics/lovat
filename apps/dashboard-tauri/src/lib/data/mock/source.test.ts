@@ -10,7 +10,7 @@ describe('mock data source', () => {
 		const standings = await data.listStandings(event.id);
 		expect(standings.length).toBeGreaterThan(4);
 		expect(standings.map((s) => s.rank)).toEqual(
-			[...standings.map((s) => s.rank)].sort((a, b) => a - b),
+			[...standings.map((s) => s.rank)].sort((a, b) => (a ?? 0) - (b ?? 0)),
 		);
 		const forms = await data.listForms();
 		const pit = forms.find((f) => f.name === 'DCMP Pit Scouting')!;

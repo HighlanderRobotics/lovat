@@ -12,6 +12,9 @@ import { AssignmentsStore } from '#lib/features/assignments/store.svelte.ts';
 import { ScoutingStore } from '#lib/features/scouting/store.svelte.ts';
 import type { DashboardDataSource } from '#lib/data/source.ts';
 import type {
+	DataSources,
+	TournamentSummary,
+	UserSummary,
 	EventSchedule,
 	EventSummary,
 	MatchStatus,
@@ -46,10 +49,12 @@ export class DashboardSession {
 	ensureLoaded(): Promise<void> {
 		this.#loading ??= (async () => {
 			const event = await this.data.currentEvent();
-			const [standings, matchStatus] = await Promise.all([
+			const [standings, matchStatus, user] = await Promise.all([
 				this.data.listStandings(event.id),
 				this.data.matchStatus(event.id),
+				this.data.currentUser().catch(() => this.user),
 			]);
+			this.user = user;
 			this.event = event;
 			this.standings = standings;
 			this.matchStatus = matchStatus;
@@ -70,6 +75,34 @@ export class DashboardSession {
 	async syncLiveActivity() {
 		if (this.event && this.matchStatus)
 			await syncLiveActivity(this.event, this.matchStatus);
+	}
+	/** Bumped whenever the selected event changes, so cached screens rebuild. */
+	dataRevision = $state(0);
+	user = $state<UserSummary>();
+	sources = $state<DataSources>();
+	apiKeyCount = $state<number>();
+	/** Everything Settings summarizes. Sources and keys are optional: a failed read shows as unknown. */
+	async loadSettings() {
+		const [user, sources, keys] = await Promise.all([
+			this.data.currentUser(),
+			this.data.dataSources().catch(() => undefined),
+			this.data.listApiKeys().catch(() => undefined),
+		]);
+		this.user = user;
+		this.sources = sources;
+		this.apiKeyCount = keys?.length;
+		await this.ensureLoaded().catch(() => {});
+	}
+	/** Switches the event every screen reads, then reloads its data. */
+	async selectTournament(tournament: TournamentSummary | null) {
+		await this.data.selectTournament(tournament);
+		this.#loading = undefined;
+		this.event = undefined;
+		this.standings = [];
+		this.matchStatus = undefined;
+		this.schedule = undefined;
+		this.dataRevision++;
+		if (tournament) await this.ensureLoaded();
 	}
 	/** The event's match schedule with scouting state, for the Match Schedule page. */
 	schedule = $state<EventSchedule>();

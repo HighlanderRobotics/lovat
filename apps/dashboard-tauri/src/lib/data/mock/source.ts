@@ -71,7 +71,29 @@ export function createMockDataSource(
 		reset() {
 			state = seed();
 		},
+		currentUser: () => respond(() => state.user),
 		currentEvent: () => respond(() => state.event),
+		listTournaments: (query = '') =>
+			respond(() => {
+				const term = query.trim().toLowerCase();
+				return state.tournaments.filter(
+					(t) =>
+						!term ||
+						t.name.toLowerCase().includes(term) ||
+						t.key.includes(term),
+				);
+			}),
+		selectTournament: (tournament) =>
+			respond(() => {
+				if (tournament)
+					state.event = {
+						id: tournament.key,
+						name: tournament.name,
+						team: state.event.team,
+					};
+			}),
+		dataSources: () => respond(() => state.sources),
+		listApiKeys: () => respond(() => state.apiKeys),
 		listStandings: (eventId) =>
 			respond(() =>
 				state.standings.filter((standing) => standing.eventId === eventId),

@@ -161,6 +161,15 @@
 		pendingScenes.set(key, loading);
 		return loading;
 	}
+	// A different event changes every data-driven scene; rebuild them on next view.
+	let seenRevision = runtime.dataRevision;
+	$effect(() => {
+		const revision = runtime.dataRevision;
+		untrack(() => {
+			if (revision !== seenRevision) cache.clear();
+			seenRevision = revision;
+		});
+	});
 	let navbarTemplate: DesignNode | undefined;
 	$effect(() => {
 		const current = page.state.activeTab ?? id;

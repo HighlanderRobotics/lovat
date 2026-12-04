@@ -7,6 +7,12 @@ import type {
 import { nodes } from '#lib/design/behaviors.ts';
 import { textOf, type DesignNode } from '#lib/design/model.ts';
 
+/** Missing values read as a dash, never as zero. */
+const shown = (value: string | number | null) =>
+	value === null ? '—' : String(value);
+const summaryOf = (standing: TeamStanding) =>
+	`${shown(standing.rankingPoints)} RP / ${shown(standing.played)} QM`;
+
 const neutralRow = ';background-image:none;background-color:#292929';
 
 /** Replace a template row's logo tile with the team's branding, robot photo or a neutral tile. */
@@ -55,14 +61,19 @@ export function populateRankings(
 			? 'record'
 			: 'rank';
 	const winRate = (standing: TeamStanding) =>
-		Number(standing.record.split('-')[0]) / Math.max(1, standing.played);
+		standing.record === null
+			? -1
+			: Number(standing.record.split('-')[0]) /
+				Math.max(1, standing.played ?? 0);
+	// Unknown values sort after every known one.
+	const last = Number.POSITIVE_INFINITY;
 	const sorted = [...standings].sort(
 		(a, b) =>
 			(mode === 'record'
 				? winRate(b) - winRate(a)
 				: mode === 'score'
-					? b.averageScore - a.averageScore
-					: 0) || a.rank - b.rank,
+					? (b.averageScore ?? -last) - (a.averageScore ?? -last)
+					: 0) || (a.rank ?? last) - (b.rank ?? last),
 	);
 	const rows = sorted.map((standing) => {
 		const { number, name: teamName } = standing.team;
@@ -77,17 +88,17 @@ export function populateRankings(
 		name.style +=
 			';flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis';
 		summary.children = [
-			`${mode === 'rank' ? '' : `#${standing.rank} / `}${standing.rankingPoints} RP / ${standing.played} QM`,
+			`${mode === 'rank' ? '' : `#${shown(standing.rank)} / `}${summaryOf(standing)}`,
 		];
 		// Reference rows were sized for shorter summaries; keep each on one line.
 		summary.style += ';white-space:nowrap';
 		value.children = [
 			String(
 				mode === 'record'
-					? standing.record
+					? shown(standing.record)
 					: mode === 'score'
-						? standing.averageScore
-						: standing.rank,
+						? shown(standing.averageScore)
+						: shown(standing.rank),
 			),
 		];
 		value.style += ';font-size:18px';
@@ -122,7 +133,11 @@ export function populateHomeTeams(
 		for (const child of node.children)
 			if (typeof child !== 'string') visit(child);
 	})(tree);
-	const top = [...standings].sort((a, b) => a.rank - b.rank);
+	const top = [...standings].sort(
+		(a, b) =>
+			(a.rank ?? Number.POSITIVE_INFINITY) -
+			(b.rank ?? Number.POSITIVE_INFINITY),
+	);
 	cards.forEach((card, index) => {
 		const standing = top[index];
 		if (!standing) {
@@ -133,8 +148,8 @@ export function populateHomeTeams(
 			(item) => item.tag === 'p',
 		);
 		number.children = [String(standing.team.number)];
-		summary.children = [`${standing.rankingPoints} RP / ${standing.played} QM`];
-		rank.children = [String(standing.rank)];
+		summary.children = [summaryOf(standing)];
+		rank.children = [shown(standing.rank)];
 		card.id = `home-team:${standing.team.number}`;
 		brandTile(card, standing);
 	});
@@ -169,4 +184,32 @@ export function populateHomeMatches(
 		});
 		card.id = `home-match:${match.key}`;
 	});
+}
+
+/** Local banner artwork for events that have it; other events get a neutral banner. */
+const eventArtwork = new Set(['2026casnf']);
+
+/** Title Home's event banner with the selected event; show the photo only where it depicts that event. */
+export function populateHomeEvent(
+	tree: DesignNode,
+	event: { id: string; name: string } | undefined,
+) {
+	const all = nodes(tree);
+	const title = all.find(
+		(node) => node.tag === 'p' && textOf(node) === 'San Francisco Regional',
+	);
+	if (title) {
+		title.children = [event?.name ?? 'No tournament selected'];
+		// Long event names wrap upward from the banner's bottom edge instead of overflowing.
+		title.style = title.style
+			.replace(/top:\d+px;?/, '')
+			.replace('white-space:nowrap', 'white-space:normal');
+		title.style += ';bottom:7px;right:13px;line-height:26px';
+	}
+	const photo = all.find((node) => node.id === '5775:9819');
+	if (photo && (!event || !eventArtwork.has(event.id))) {
+		photo.children = [];
+		photo.style +=
+			';background:linear-gradient(135deg, #3a2f5c 0%, #292929 70%)';
+	}
 }

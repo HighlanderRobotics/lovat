@@ -32,12 +32,13 @@ export interface TeamSummary {
 export interface TeamStanding {
 	team: TeamSummary;
 	eventId: string;
-	rank: number;
-	/** Wins-losses-ties, e.g. `8-4-0`. */
-	record: string;
-	rankingPoints: number;
-	played: number;
-	averageScore: number;
+	/** Official rank; null before the event publishes rankings. */
+	rank: number | null;
+	/** Wins-losses-ties, e.g. `8-4-0`, when known. */
+	record: string | null;
+	rankingPoints: number | null;
+	played: number | null;
+	averageScore: number | null;
 }
 
 export interface FormSummary {
@@ -125,4 +126,41 @@ export interface EventSchedule {
 	eventId: string;
 	matches: ScheduledMatch[];
 	breaks: ScheduleBreak[];
+}
+
+export type UserRole = 'admin' | 'member';
+
+/** The signed-in person. */
+export interface UserSummary {
+	name: string;
+	email: string;
+	team: TeamNumber | null;
+	teamName: string | null;
+	role: UserRole | null;
+}
+
+export interface TournamentSummary {
+	key: string;
+	name: string;
+	location: string | null;
+	/** Seconds since 1970, when known. */
+	startDate: number | null;
+	/** The signed-in team is registered for this event. */
+	participant: boolean;
+}
+
+/** Whose scouting data analysis uses. */
+export interface DataSources {
+	teams: 'this-team' | 'all-teams' | TeamNumber[];
+	tournaments: string[];
+}
+
+export interface ApiKeySummary {
+	id: string;
+	name: string;
+	owner: string | null;
+	/** Seconds since 1970. */
+	createdAt: number;
+	lastUsed: number | null;
+	requests: number;
 }

@@ -7,6 +7,19 @@
 	font-display: swap;
 }
 
+/* The Lovat wordmark. SIL Open Font License: static/fonts/RethinkSans-OFL.txt. */
+@font-face {
+	font-family: 'Rethink Sans';
+	src: url('/fonts/RethinkSans.ttf') format('truetype');
+	font-weight: 400 800;
+	font-display: block;
+}
+
+/* Every "Lovat" wordmark, in native pages and reference scenes alike. */
+.lovat-wordmark {
+	font-family: 'Rethink Sans', Heebo, sans-serif !important;
+}
+
 @font-face {
 	font-family: 'Roboto Mono';
 	src: url('/fonts/RobotoMono-Regular.ttf') format('truetype');

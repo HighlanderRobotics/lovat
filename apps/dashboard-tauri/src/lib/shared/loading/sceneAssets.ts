@@ -27,6 +27,7 @@ export async function preloadSceneAssets(node: AssetNode): Promise<void> {
 		document.fonts.load('400 15px Roboto'),
 		document.fonts.load('500 15px Roboto'),
 		document.fonts.load('500 20px Heebo'),
+		document.fonts.load("500 20px 'Rethink Sans'"),
 	]).catch((error) => {
 		fonts = undefined;
 		throw error;
@@ -48,12 +49,16 @@ export async function preloadSceneAssets(node: AssetNode): Promise<void> {
 									: reject(new Error('An image could not be decoded.')),
 							);
 					};
+					// Bundled assets must load; remote team avatars are best-effort,
+					// since many teams have none and a missing one only leaves its tile empty.
 					image.onerror = () =>
-						reject(
-							new Error(
-								'An image could not be loaded. Check your connection and try again.',
-							),
-						);
+						/^https?:/.test(path)
+							? resolve()
+							: reject(
+									new Error(
+										'An image could not be loaded. Check your connection and try again.',
+									),
+								);
 					image.src = path;
 				}).catch((error) => {
 					assets.delete(path);

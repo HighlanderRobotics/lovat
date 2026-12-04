@@ -5,12 +5,21 @@ import type { RouteName } from '#lib/app/routing/routes.ts';
 import { optionScreens } from '#lib/features/questions/routes.ts';
 import { apiKeysFromScene } from '#lib/design/apiKeys.ts';
 import {
+	populateHomeEvent,
 	populateHomeMatches,
 	populateHomeTeams,
 	populateRankings,
 } from '#lib/design/publicRankings.ts';
 import { enhanceScene, nodes } from '#lib/design/behaviors.ts';
 import { textOf, type DesignNode } from '#lib/design/model.ts';
+
+const initials = (name: string) =>
+	name
+		.split(/\s+/)
+		.filter(Boolean)
+		.slice(0, 2)
+		.map((part) => part[0]!.toUpperCase())
+		.join('');
 
 /** Add behavior to translated design data without modifying reference geometry. */
 export function prepareScene(
@@ -45,6 +54,7 @@ export function prepareScene(
 	if (frame === 'home' || frame === 'home.search') {
 		populateHomeTeams(tree, runtime.standings);
 		populateHomeMatches(tree, runtime.matchStatus);
+		populateHomeEvent(tree, runtime.event);
 	}
 	enhanceScene(tree, frame);
 	enhanceReviewScene(tree, frame);
@@ -251,8 +261,15 @@ export function prepareScene(
 		runtime.choices[scope] = choices;
 		for (const item of choices) runtime.checks[item.key] ??= item.initial;
 	}
-	for (const node of nodes(tree))
+	for (const node of nodes(tree)) {
 		node.action ??= actionForNode(frame, node, scope);
+		// The Lovat wordmark is set in Rethink Sans wherever a design shows it.
+		if (node.tag === 'p' && textOf(node).trim() === 'Lovat')
+			node.style += ";font-family:'Rethink Sans',Heebo,sans-serif";
+		// Avatars in the reference scenes carry the designer's initials; show the user's.
+		if (node.tag === 'p' && textOf(node) === 'CC')
+			node.children = [initials(runtime.user?.name ?? '')];
+	}
 	for (const node of nodes(tree)) {
 		const label = textOf(node);
 		const team =

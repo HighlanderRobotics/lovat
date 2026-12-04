@@ -193,6 +193,23 @@ export async function setSourceTournamentKeys(tournaments: string[]) {
 	if (r.status !== 200) throw new Error('Failed to set source tournaments');
 }
 
+// ── API keys ─────────────────────────────────────────────────────────────
+
+export interface ApiKeyRecord {
+	uuid: string;
+	name: string;
+	createdAt: string;
+	lastUsed: string | null;
+	requests: number;
+	user?: { username: string | null } | null;
+}
+
+export async function getApiKeys(): Promise<ApiKeyRecord[]> {
+	const r = await api.get('/v1/manager/apikey');
+	if (r.status !== 200) throw new Error('Failed to get API keys');
+	return r.json<{ apiKeys: ApiKeyRecord[] }>().apiKeys;
+}
+
 // ── Tournaments & teams ──────────────────────────────────────────────────
 
 export async function getTournaments(opts: { take?: number; skip?: number; filter?: string } = {}) {

@@ -1,7 +1,8 @@
+import type { DashboardDataSource } from '#lib/data/source.ts';
+import { createApiDataSource } from '#lib/data/api/source.ts';
 import {
 	createMockDataSource,
 	mockScenarios,
-	type MockDataSource,
 	type MockOptions,
 	type MockScenario,
 } from '#lib/data/mock/source.ts';
@@ -22,7 +23,13 @@ export function mockOptionsFromSearch(search: string): MockOptions {
 	};
 }
 
-export function defaultDataSource(): MockDataSource {
+/**
+ * The mock build (`build:mock`) uses the offline mock; every other build reads
+ * the signed-in team's data from Lovat.
+ */
+export function defaultDataSource(): DashboardDataSource {
+	if (import.meta.env.VITE_DASHBOARD_MOCK !== 'true' && typeof location !== 'undefined')
+		return createApiDataSource();
 	return createMockDataSource(
 		typeof location === 'undefined'
 			? {}

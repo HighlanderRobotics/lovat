@@ -55,6 +55,9 @@
 		});
 	});
 
+	const matchTitle = (match: ScheduledMatch) =>
+		`${match.level === 'qualification' ? 'Qualification' : 'Elimination'} ${match.number}`;
+
 	function open(match: ScheduledMatch) {
 		const destination = matchDestination(match);
 		if (!destination) return;
@@ -194,10 +197,10 @@
 						<button
 							class="match-header"
 							disabled={!destination}
-							aria-label={`Qualification ${match.number}, ${matchBadge(match, now).toLowerCase()}`}
+							aria-label={`${matchTitle(match)}, ${matchBadge(match, now).toLowerCase()}`}
 							onclick={() => open(match)}
 						>
-							<span class="title">Qualification {match.number}</span>
+							<span class="title">{matchTitle(match)}</span>
 							<span class="badge">{matchBadge(match, now)}</span>
 							{#if destination === 'results'}<img
 									class="trailing"

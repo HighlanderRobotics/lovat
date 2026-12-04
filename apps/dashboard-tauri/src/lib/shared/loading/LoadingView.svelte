@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button } from '@highlanderrobotics/magnolia-svelte/v2';
+	import MagnifierLoader from './MagnifierLoader.svelte';
 	let {
 		splash = false,
 		label = 'Loading page',
@@ -42,16 +43,11 @@
 			class="design-splash-art"
 			style={`transform:scale(${Math.min(width / 408, 1)})`}
 		>
-			<img src="/design-assets/166a7.svg" alt="Lovat" />
+			<MagnifierLoader size={88} />
+			<span class="lovat-wordmark">Lovat</span>
 		</div>
 	{:else}
-		<div class="design-skeleton" aria-hidden="true">
-			<div class="skeleton-heading"></div>
-			<div class="skeleton-tabs"></div>
-			{#each [0, 1, 2, 3] as row}<div class="skeleton-card">
-					<span></span><span></span>
-				</div>{/each}
-		</div>
+		<MagnifierLoader />
 	{/if}
 </div>
 
@@ -76,49 +72,19 @@
 		flex: none;
 		transform-origin: center;
 	}
-	.design-splash-art img {
-		max-width: none;
-		display: block;
-	}
-	.design-skeleton {
-		align-self: stretch;
-		width: 100%;
-		max-width: 393px;
-		padding: calc(env(safe-area-inset-top, 0px) + 24px) 26px 26px;
+	.design-splash-art {
 		display: flex;
 		flex-direction: column;
+		align-items: center;
+		justify-content: center;
 		gap: 16px;
 	}
-	.skeleton-heading,
-	.skeleton-tabs,
-	.skeleton-card {
-		border-radius: 10px;
-		background: #292929;
-		animation: pulse 1.2s ease-in-out infinite alternate;
-	}
-	.skeleton-heading {
-		height: 32px;
-		width: 65%;
-	}
-	.skeleton-tabs {
-		height: 36px;
-		margin: 12px 0;
-	}
-	.skeleton-card {
-		height: 94px;
-		padding: 18px;
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-	}
-	.skeleton-card span {
-		height: 12px;
-		width: 75%;
-		border-radius: 4px;
-		background: #3c3c3c;
-	}
-	.skeleton-card span + span {
-		width: 45%;
+	.design-splash-art span {
+		color: #b59aff;
+		font-size: 100px;
+		font-weight: 500;
+		line-height: 1;
+		letter-spacing: -0.01em;
 	}
 	.design-load-error {
 		max-width: 360px;
@@ -134,17 +100,5 @@
 	}
 	.design-load-error p {
 		margin: 0;
-	}
-	@keyframes pulse {
-		to {
-			opacity: 0.55;
-		}
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.skeleton-heading,
-		.skeleton-tabs,
-		.skeleton-card {
-			animation: none;
-		}
 	}
 </style>
