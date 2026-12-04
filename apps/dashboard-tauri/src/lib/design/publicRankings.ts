@@ -22,11 +22,11 @@ function brandTile(row: DesignNode, standing: TeamStanding) {
 		icon.children = [];
 		icon.style += ';background:#404040;border-radius:4px';
 	}
+	// Logos (reference tiles or FRC avatars) sit padded on their colour; photos fill the tile.
 	if (tile)
-		tile.style +=
-			logo && color
-				? `;background-image:none;background-color:${color}`
-				: ';background-image:none;background-color:#404040;padding:0;overflow:clip';
+		tile.style += logo
+			? `;background-image:none;background-color:${color ?? '#404040'}`
+			: ';background-image:none;background-color:#404040;padding:0;overflow:clip';
 	if (tile && !logo && photo && icon) icon.style += ';width:38px;height:38px';
 	row.style +=
 		logo && tint
@@ -79,6 +79,8 @@ export function populateRankings(
 		summary.children = [
 			`${mode === 'rank' ? '' : `#${standing.rank} / `}${standing.rankingPoints} RP / ${standing.played} QM`,
 		];
+		// Reference rows were sized for shorter summaries; keep each on one line.
+		summary.style += ';white-space:nowrap';
 		value.children = [
 			String(
 				mode === 'record'

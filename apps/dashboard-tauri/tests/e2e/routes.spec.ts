@@ -12,7 +12,7 @@ test('named API key routes preserve selection across dialog actions',async({page
  await expect(page).toHaveURL(/\/dashboard\/api-keys\/create$/);
  await page.getByRole('textbox',{name:'Name',exact:true}).fill('Named route key');
  await page.getByRole('button',{name:'Create',exact:true}).click();
- await expect(page).toHaveURL(/\/dashboard\/api-keys\/created$/);
+ await expect(page).toHaveURL(/\/dashboard\/settings\/api-keys\/copy-confirmation$/);
  await page.getByRole('button',{name:'Done',exact:true}).click();
  await expect(page.getByText('Named route key',{exact:true})).toBeVisible();
 });

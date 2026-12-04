@@ -1,6 +1,6 @@
 # Figma preview screens
 
-These 104 screen states reproduce the visible 393px Dashboard frames on the
+These 143 screen states cover the 393px Dashboard frames on the
 `For Implementation` page in [Lovat 2027](https://www.figma.com/design/aFsGTC9XlSZIO6HEQA1Zyz/Lovat-2027?node-id=5775-3878).
 
 `manifest.json` connects each screen to its Figma node ID. `scenes/` holds the
@@ -60,8 +60,7 @@ The implementation lives on `theodoreei/dashboard-tauri-svelte` in
 `apps/dashboard-tauri`; it uses Svelte 5, TypeScript, SvelteKit/Vite, Magnolia UI
 v2, and Tauri 2/Rust. The earlier `apps/dashboard-next` experiment belongs to a
 separate worktree and is not the app being built here. The Figma file supplies
-104 reference states, including dialogs and success messages rather than 104
-independent destinations.
+143 reference states, including dialogs and success messages.
 
 `runtime.svelte.ts` adapts the reference data into interactive controls:
 
@@ -271,3 +270,21 @@ fields when offline. These are mock-session mutations, not new server APIs.
 
 See [feature structure](../../../FEATURE_STRUCTURE.md) for ownership, extension
 patterns, named routes/actions, native-page registration, and the reference adapter boundary.
+
+
+## New match, strategy, and picklist screens
+
+The dashboard catalog includes the 39 additional frames from the current
+For Implementation page. The mock connects match schedule cards to the
+pre-match and post-match views, alliance tabs, expanded reports, and the raw
+report timeline. The Team Lookup Overview and Matches sections use the local
+public qualification results. The original Figma data states remain
+available in the catalog for visual review.
+
+Picklists support searching, creating, editing weights, unlocking, reordering,
+duplicating, deleting, and CSV export in the mock session. Strategy match
+plans provide local notes and a drawable whiteboard. Contact validates the
+subject and message before displaying the local confirmation. Private
+scouting reports, shared picklists, and contact delivery still need backend
+integration in the rewrite. These mock screens are separate from the existing
+authenticated Svelte and Flutter views.

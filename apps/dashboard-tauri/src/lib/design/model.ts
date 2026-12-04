@@ -3,6 +3,17 @@ import type { RouteName } from '#lib/app/routing/routes.ts';
 import type { Choice } from '#lib/app/session.svelte.ts';
 
 export interface DesignNode {
+	reviewText?: string;
+	reviewTab?: 'strategy' | 'prediction';
+	reviewPicklistList?: boolean;
+	reviewPicklistTeam?: number;
+	reviewContact?: boolean;
+	reviewWeight?: string;
+	reviewStrategy?: boolean;
+	reviewSheet?: boolean;
+	reviewMatchEmpty?: boolean;
+	reviewRoles?: string[];
+	reviewLookupSource?: 'lovat' | 'custom';
 	motionGroup?: 'nav' | 'tabs';
 	motionScope?: 'navbar' | 'form' | 'route' | 'question';
 	motionValue?: string;

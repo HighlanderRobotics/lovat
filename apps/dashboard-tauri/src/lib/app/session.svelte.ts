@@ -1,3 +1,5 @@
+import { PicklistsStore } from '#lib/features/picklists/store.svelte.ts';
+import { StrategyStore } from '#lib/features/strategy/store.svelte.ts';
 import { TeamLookupStore } from '#lib/features/team-lookup/store.svelte.ts';
 import { SettingsStore } from '#lib/features/settings/store.svelte.ts';
 import { Submission } from '#lib/shared/forms/submission.svelte.ts';
@@ -26,6 +28,8 @@ export type Choice = {
 	all?: boolean;
 };
 export class DashboardSession {
+	readonly picklists = new PicklistsStore();
+	readonly strategy = new StrategyStore();
 	/** Every feature reads and writes through this boundary. */
 	readonly data: DashboardDataSource;
 	constructor(data: DashboardDataSource = defaultDataSource()) {

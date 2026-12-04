@@ -1,4 +1,17 @@
 import {
+	handlePicklistAction,
+	type PicklistAction,
+} from '#lib/features/picklists/actions.ts';
+import {
+	handleScoutingAction,
+	type ScoutingAction,
+} from '#lib/features/scouting/actions.ts';
+import {
+	handleContactAction,
+	type ContactAction,
+} from '#lib/features/settings/contactActions.ts';
+
+import {
 	handleTeamLookupAction,
 	type TeamLookupAction,
 } from '#lib/features/team-lookup/actions.ts';
@@ -17,6 +30,10 @@ import { handleAssignmentAction } from '#lib/features/assignments/actions.ts';
 import { handleMemberAction } from '#lib/features/members/actions.ts';
 import { handleSettingsAction } from '#lib/features/settings/actions.ts';
 export type AppAction =
+	| PicklistAction
+	| ScoutingAction
+	| ContactAction
+	| { type: 'strategy.tab'; tab: string }
 	| TeamLookupAction
 	| QuestionAction
 	| FormAction
@@ -57,6 +74,9 @@ export interface ActionContext {
 }
 export function dispatch(action: AppAction, ctx: ActionContext): void {
 	if (
+		handlePicklistAction(action, ctx) ||
+		handleScoutingAction(action, ctx) ||
+		handleContactAction(action, ctx) ||
 		handleTeamLookupAction(action, ctx) ||
 		handleQuestionAction(action, ctx) ||
 		handleFormAction(action, ctx) ||
@@ -84,6 +104,9 @@ export function dispatch(action: AppAction, ctx: ActionContext): void {
 			break;
 		case 'ui.collapse':
 			s.collapsed[action.key] = !s.collapsed[action.key];
+			break;
+		case 'strategy.tab':
+			s.strategy.tab = action.tab;
 			break;
 		case 'scouting.filter':
 			s.scouting.filters[action.group] = action.value;

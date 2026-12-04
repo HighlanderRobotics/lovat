@@ -168,6 +168,21 @@
 		untrack(() => {
 			runtime.currentTab = navbarLabel(current) ?? runtime.currentTab;
 			runtime.currentRoute = route;
+			const list = page.url.searchParams.get('list');
+			if (
+				route.startsWith('picklists.') &&
+				list &&
+				runtime.picklists.picklists.some((item) => item.id === list)
+			)
+				runtime.picklists.picklistId = list;
+			if (route === 'strategy.match')
+				runtime.strategy.tab =
+					page.url.searchParams.get('tab') === 'whiteboards'
+						? 'Whiteboards'
+						: 'Overview';
+			const team = Number(page.url.searchParams.get('team'));
+			if (route === 'picklists.team' && team > 0)
+				runtime.picklists.picklistTeam = team;
 		});
 	});
 	const presentations = new WeakMap<DesignNode, Presentation>();
@@ -180,7 +195,9 @@
 			base &&
 			base !== node &&
 			node.children.some(
-				(child) => typeof child !== 'string' && child.dialogSurface,
+				(child) =>
+					typeof child !== 'string' &&
+					(child.dialogSurface || child.reviewSheet),
 			)
 		) {
 			const background = parts(base, origin!);
@@ -198,7 +215,9 @@
 						...node.children.filter(
 							(child) =>
 								typeof child !== 'string' &&
-								(child.dialogSurface || child.name === 'DialogBackdrop'),
+								(child.dialogSurface ||
+									child.reviewSheet ||
+									child.name === 'DialogBackdrop'),
 						),
 					],
 				},
@@ -415,7 +434,8 @@
 				'';
 		}
 		const modal = !!targetNode?.children.some(
-			(child) => typeof child !== 'string' && child.dialogSurface,
+			(child) =>
+				typeof child !== 'string' && (child.dialogSurface || child.reviewSheet),
 		);
 		const origin = page.state.modalOrigin;
 		if (modal || origin) remember = false;
@@ -424,7 +444,9 @@
 			(remember || direction === 'back') &&
 			target !== 'catalog' &&
 			!targetNode?.children.some(
-				(child) => typeof child !== 'string' && child.dialogSurface,
+				(child) =>
+					typeof child !== 'string' &&
+					(child.dialogSurface || child.reviewSheet),
 			);
 		if (request !== navigationRequest) return;
 		const optionType = Object.entries(optionScreens).find(
@@ -441,7 +463,15 @@
 			history.go(delta);
 			return;
 		}
-		const query = new URLSearchParams(params);
+		const matchParams =
+			(id.startsWith('match.') &&
+				(target.startsWith('match.') || target.startsWith('raw.'))) ||
+			(id.startsWith('raw.') && target.startsWith('raw.'));
+		const query = matchParams
+			? new URLSearchParams(page.url.searchParams.toString())
+			: new URLSearchParams();
+		for (const [key, value] of Object.entries(params ?? {}))
+			query.set(key, value);
 		if (reference) query.set('reference', '1');
 		const url = routePath(target) + (query.size ? '?' + query : '');
 		await goto(url, {

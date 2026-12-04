@@ -1,3 +1,5 @@
+import logoSeasons from '#lib/features/team-lookup/data/logo-seasons.json';
+import seasonMedia from '#lib/features/team-lookup/data/season-media.json';
 import sanFrancisco from '#lib/features/team-lookup/data/2026casnf.json';
 import lasVegas from '#lib/features/team-lookup/data/2026nvlv.json';
 import { demoLookup } from '#lib/features/team-lookup/demo.ts';
@@ -34,8 +36,27 @@ export const publicTeams = events.flatMap((event) =>
 		.sort((a, b) => a.rank - b.rank),
 );
 
-export function publicRobotPhoto(team: number) {
-	return photoTeams.has(team) ? `/robot-photos/2026-${team}.jpg` : undefined;
+const existingLogos: Record<number, string> = {
+	114: '/design-assets/c77fc.png',
+	8033: '/design-assets/3249a.png',
+};
+export function publicTeamLogo(team: number) {
+	return Object.hasOwn(logoSeasons, team)
+		? `/team-logos/${team}.png`
+		: existingLogos[team];
+}
+
+/** The team's primary 2026 robot photo, if one is bundled. */
+export function publicRobotPhoto(team: number): string | undefined {
+	return publicRobotPhotos(team)[0];
+}
+
+function publicRobotPhotos(team: number) {
+	const extra = (seasonMedia as Record<string, string[][]>)[team] ?? [];
+	return [
+		...(photoTeams.has(team) ? [`/robot-photos/2026-${team}.jpg`] : []),
+		...extra.map(([file]) => `/robot-photos/2026-${file}`),
+	];
 }
 
 const season: Season = {
@@ -144,18 +165,20 @@ export const lookupData: LookupData = {
 	teams: publicTeams.map(({ number, name }) => ({
 		number,
 		name,
-		logo: demoLookup.teams.find((team) => team.number === number)?.logo,
+		logo: publicTeamLogo(number),
 	})),
 	seasons: [season, ...demoLookup.seasons],
 	sources: [...sources, ...demoLookup.sources],
 	reports: [...reports, ...demoLookup.reports],
 	photos: [
-		...publicTeams.flatMap(({ number, event }) => {
-			const url = publicRobotPhoto(number);
-			return url
-				? [{ team: number, season: season.id, build: event, url }]
-				: [];
-		}),
+		...publicTeams.flatMap(({ number, event }) =>
+			publicRobotPhotos(number).map((url) => ({
+				team: number,
+				season: season.id,
+				build: event,
+				url,
+			})),
+		),
 		...demoLookup.photos,
 	],
 };

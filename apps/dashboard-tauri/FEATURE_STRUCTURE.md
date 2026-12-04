@@ -204,7 +204,13 @@ back to the original TBA result. Private notes, pit responses, and robot-level
 metrics are unavailable in the public snapshot. The design fixtures remain
 available through the explicit `regional`, `practice`, and `archive` demo scopes.
 
-`static/robot-photos` bundles the 16 photos listed in the San Francisco TBA
-team export. Team 7426's photo comes from the [FUN Robotics Network robot video](https://www.youtube.com/watch?v=Lyaplda9sNw)
-because its TBA profile has no photo for 2026. Other teams with no photo use the
-compact team header. The app reads the data and images locally.
+`static/team-logos` uses The Blue Alliance's team avatars in the Teams list
+and Team Lookup identity row, with older verified avatars where the latest
+season has none. Missing avatars use a neutral slot. `data/logo-seasons.json`
+records the season for each downloaded logo.
+
+`static/robot-photos` bundles the event images and additional 2026 team
+gallery photos. The hero includes previous and next controls when several
+photos are available. `data/season-media.json` records those image sources.
+Team 7426's image comes from the [FUN Robotics Network robot video](https://www.youtube.com/watch?v=Lyaplda9sNw).
+Teams with no photo use the compact header.

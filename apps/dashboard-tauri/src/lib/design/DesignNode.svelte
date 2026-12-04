@@ -1,4 +1,11 @@
 <script lang="ts">
+	import {
+		lookupData,
+		publicTeamLogo,
+	} from '#lib/features/team-lookup/public-results.ts';
+	import { page } from '$app/state';
+	import StrategyPanel from '#lib/features/strategy/StrategyPanel.svelte';
+	import { nodes } from '#lib/design/behaviors.ts';
 	import { getContext } from 'svelte';
 	import { tabFocus } from '#lib/shared/motion/tabFocus.ts';
 	import { collapse } from '#lib/shared/motion/collapse.ts';
@@ -16,6 +23,8 @@
 		Switch,
 		Slider,
 		Dialog,
+		Sheet,
+		Select,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import SuccessToast from '#lib/shared/feedback/SuccessToast.svelte';
 	import SubmissionNotice from '#lib/shared/forms/SubmissionNotice.svelte';
@@ -52,6 +61,7 @@
 		reference = false,
 		root = true,
 		extraFilter,
+		viewTree,
 	}: {
 		node: DesignNode | string;
 		activate: (node: DesignNode) => boolean;
@@ -64,9 +74,127 @@
 		reference?: boolean;
 		root?: boolean;
 		extraFilter?: string;
+		viewTree?: DesignNode;
 	} = $props();
 	const runtime = getContext<DashboardSession>(DASHBOARD_SESSION);
 	let dialogOpen = $state(true);
+	const picklists = runtime.picklists;
+	const viewContext = $derived(
+		viewTree ?? (root && typeof node !== 'string' ? node : undefined),
+	);
+	const reviewTabActive = $derived(
+		typeof node === 'string'
+			? undefined
+			: node.reviewTab === 'strategy'
+				? runtime.strategy.tab
+				: node.reviewTab === 'prediction'
+					? runtime.scouting.matchPrediction
+					: undefined,
+	);
+	function reviewText(current: DesignNode): string | undefined {
+		switch (current.reviewText) {
+			case 'api-key-token':
+				return runtime.apikeys.createdKey || undefined;
+			case 'contact-length':
+				return `${runtime.values['contact.message']?.length ?? 0} / 280`;
+			case 'picklist-title':
+				return picklists.picklist?.name;
+			case 'picklist-team-number':
+				return String(picklists.picklistTeam);
+			case 'picklist-team-name':
+				return lookupData.teams.find(
+					(team) => team.number === picklists.picklistTeam,
+				)?.name;
+			case 'picklist-team-rank': {
+				const standing = lookupData.sources.find(
+					(source) =>
+						source.eventUrl && source.teamStandings?.[picklists.picklistTeam],
+				)?.teamStandings?.[picklists.picklistTeam];
+				return standing ? '#' + standing.rank : '—';
+			}
+			case 'picklist-team-record':
+				return (
+					lookupData.sources.find(
+						(source) =>
+							source.eventUrl && source.teamStandings?.[picklists.picklistTeam],
+					)?.teamStandings?.[picklists.picklistTeam].record ?? '—'
+				);
+			case 'picklist-team-title':
+				return `${picklists.picklist?.name ?? 'Picklist'} - ${picklists.picklistTeam}`;
+			case 'picklist-submit':
+				return picklists.editingPicklist ? 'Save changes' : 'Create Picklist';
+			case 'match-title': {
+				const match = page.url.searchParams.get('match');
+				return match
+					? textOf(current).replace(/QM\d+/, `QM${match}`)
+					: undefined;
+			}
+			default: {
+				if (
+					current.reviewText?.startsWith('picklist-score:') &&
+					picklists.picklist?.scores
+				) {
+					const score =
+						picklists.picklist.scores[Number(current.reviewText.split(':')[1])];
+					return score === undefined ? '—' : String(score);
+				}
+				if (current.reviewText?.startsWith('picklist-rank:')) {
+					const rank = picklists.picklist?.teams.indexOf(
+						Number(current.reviewText.split(':')[1]),
+					);
+					if (rank !== undefined && rank >= 0) return String(rank + 1);
+				}
+			}
+		}
+	}
+	function picklistRow(
+		template: DesignNode,
+		item: (typeof picklists.picklists)[number],
+	) {
+		const row = structuredClone(template);
+		const [name, byline] = nodes(row).filter((part) => part.tag === 'p');
+		name.children = [item.name];
+		byline.children = [item.byline];
+		row.action = { type: 'picklists.open', id: item.id };
+		row.actionLabel = item.name;
+		row.searchable = false;
+		return row;
+	}
+	let activeDrag: number | undefined;
+	let suppressDragClick = false;
+	function startDrag(event: PointerEvent) {
+		if (
+			typeof node === 'string' ||
+			!node.reviewPicklistTeam ||
+			runtime.currentRoute !== 'picklists.unlocked'
+		)
+			return;
+		if (!(
+			event.target instanceof Element &&
+			event.target.closest('[data-design-name="lucide/grip-vertical"]')
+		))
+			return;
+		activeDrag = event.pointerId;
+		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+	}
+	function endDrag(event: PointerEvent) {
+		if (
+			activeDrag !== event.pointerId ||
+			typeof node === 'string' ||
+			!node.reviewPicklistTeam
+		)
+			return;
+		activeDrag = undefined;
+		suppressDragClick = true;
+		setTimeout(() => (suppressDragClick = false), 0);
+		const target = document
+			.elementFromPoint(event.clientX, event.clientY)
+			?.closest('[data-review-team]');
+		const team = Number(target?.getAttribute('data-review-team'));
+		if (team && team !== node.reviewPicklistTeam)
+			picklists.moveTeam(node.reviewPicklistTeam, team);
+	}
+
 	function apiText(node: DesignNode) {
 		return !reference && node.searchScope === 'api-keys'
 			? textOf(node).replace(
@@ -81,6 +209,13 @@
 	}
 	function isHidden(node: DesignNode) {
 		if (reference) return false;
+		if (
+			node.reviewRoles &&
+			!node.reviewRoles.includes(
+				runtime.scouting.filters['lookup.roles'] ?? 'Scoring',
+			)
+		)
+			return true;
 		if (
 			node.action?.type === 'forms.open' &&
 			node.action.name &&
@@ -186,6 +321,10 @@
 	);
 	let selected = $state(false);
 	function click(event: MouseEvent | KeyboardEvent, current: DesignNode) {
+		if (suppressDragClick) {
+			event.stopPropagation();
+			return;
+		}
 		if (current.name === 'DialogBackdrop') {
 			activate({ ...current, label: 'Cancel' });
 			event.stopPropagation();
@@ -208,6 +347,7 @@
 {#snippet renderNodes(items: (DesignNode | string)[])}
 	{#each items as child}<NodeView
 			node={child}
+			viewTree={viewContext}
 			{activate}
 			{editable}
 			{choices}
@@ -232,6 +372,132 @@
 {/snippet}
 
 {#if typeof node === 'string'}{node}
+{:else if !reference && node.reviewText && node.tag === 'p'}<p
+		{style}
+		data-figma-node={node.id}
+	>
+		{reviewText(node) ?? textOf(node)}
+	</p>
+{:else if !reference && node.reviewSheet}
+	{@const options = node.children.find(
+		(part): part is DesignNode =>
+			typeof part !== 'string' && part.name === 'Options',
+	)}
+	<Sheet
+		bind:open={dialogOpen}
+		title={picklists.picklist?.name ?? 'Picklist settings'}
+		onclose={() => {
+			if (!dialogOpen)
+				activate({
+					tag: 'div',
+					name: 'Back',
+					backAction: true,
+					style: '',
+					children: [],
+				});
+		}}
+	>
+		{#if options}{@render renderNodes(options.children)}{/if}
+	</Sheet>
+{:else if !reference && node.reviewLookupSource}
+	<Select
+		label="Data source"
+		items={[
+			{ value: 'lovat', label: 'Lovat Match Scouting' },
+			{ value: 'custom', label: 'DCMP Pit Scouting' },
+		]}
+		bind:value={
+			() =>
+				typeof node === 'string' ? null : (node.reviewLookupSource ?? null),
+			(value) => {
+				if (typeof node !== 'string' && value !== node.reviewLookupSource)
+					activate({
+						tag: 'div',
+						name: 'Data source',
+						style: '',
+						children: [],
+						action: {
+							type: 'navigation.open',
+							route:
+								value === 'custom'
+									? 'lookup.form-multiple'
+									: 'lookup.data-metrics',
+						},
+					});
+			}
+		}
+	/>
+{:else if !reference && node.reviewMatchEmpty}
+	{@const term = (
+		runtime.values[`search:${runtime.scope(runtime.currentRoute)}`] ?? ''
+	).trim()}
+	{@const levels = runtime.scouting.matchLevels}
+	{#if (term || (levels.length && !levels.includes('Quals'))) && !nodes(viewContext ?? { tag: 'div', name: '', style: '', children: [] }).some((part) => part.name.startsWith('Qualification ') && !isHidden(part))}
+		<div class="review-empty-state">
+			<h2>
+				{term ? `No matches with ${term}` : 'No matches with these filters'}
+			</h2>
+			<p>Try searching for another team or refining your filters</p>
+		</div>
+	{/if}
+{:else if !reference && node.reviewStrategy}
+	<StrategyPanel strategy={runtime.strategy} />
+{:else if !reference && node.reviewWeight}
+	<div class="review-weight" {style} data-figma-node={node.id}>
+		<Slider
+			label={node.reviewWeight}
+			min={0}
+			max={6}
+			value={picklists.weights[node.reviewWeight] ?? 3}
+			formatValue={(value) => `${value}x`}
+			onchange={(event) => {
+				if (typeof node !== 'string' && node.reviewWeight)
+					picklists.weights[node.reviewWeight] = Number(
+						event.currentTarget.value,
+					);
+			}}
+			style="width:100%"
+		/>
+	</div>
+{:else if !reference && node.reviewPicklistList}
+	{@const template = node.children.find(
+		(item): item is DesignNode =>
+			typeof item !== 'string' && item.name === 'ListItem',
+	)}
+	<div {style} data-figma-node={node.id}>
+		{#if template}
+			{#each picklists.picklists.filter((item) => item.name
+					.toLowerCase()
+					.includes((runtime.values['search:picklists'] ?? '')
+							.trim()
+							.toLowerCase())) as item (item.id)}
+				<NodeView
+					node={picklistRow(template, item)}
+					{activate}
+					{choices}
+					{choose}
+					root={false}
+				/>
+			{:else}<p class="review-no-results">
+					{picklists.picklists.length
+						? 'No matching picklists'
+						: 'You don’t have any picklists'}
+				</p>{/each}
+		{/if}
+	</div>
+{:else if !reference && node.reviewContact && node.multiline}
+	<div {style} data-figma-node={node.id}>
+		<TextArea
+			class="review-message"
+			label="Message"
+			placeholder="Enter your message"
+			rows={3}
+			maxlength={280}
+			error={runtime.submission.errors['contact.message']}
+			bind:value={runtime.values['contact.message']}
+			oninput={() => runtime.submission.reset()}
+		/>
+	</div>
 {:else if node.profileCopy}<p {style}>
 		{node.profileCopy.replaceAll('Collin C', runtime.members.activeMember)}
 	</p>
@@ -550,12 +816,14 @@
 	</div>
 {:else if node.tag === 'img'}
 	<img
-		src={radioSelected === undefined ||
-		!node.src?.match(/(4a61c|a8497|83187|0343f)\.svg$/)
-			? node.src
-			: radioSelected
-				? '/design-assets/83187.svg'
-				: '/design-assets/4a61c.svg'}
+		src={!reference && node.reviewText === 'picklist-team-logo'
+			? publicTeamLogo(picklists.picklistTeam)
+			: radioSelected === undefined ||
+				  !node.src?.match(/(4a61c|a8497|83187|0343f)\.svg$/)
+				? node.src
+				: radioSelected
+					? '/design-assets/83187.svg'
+					: '/design-assets/4a61c.svg'}
 		alt=""
 		{style}
 		data-figma-node={node.id}
@@ -568,7 +836,7 @@
 			: 'design-button'}
 		variant={node.variant}
 		{style}
-		aria-label={buttonLabel(node, runtime) || 'Add'}
+		aria-label={reviewText(node) ?? (buttonLabel(node, runtime) || 'Add')}
 		disabled={runtime.submission.status === 'pending' ||
 			node.disabled ||
 			(node.label === 'Assign' &&
@@ -582,7 +850,9 @@
 			if (activate(node as DesignNode)) event.stopPropagation();
 		}}
 	>
-		{#if !reference && buttonLabel(node, runtime) !== node.label}{buttonLabel(
+		{#if !reference && node.reviewText}{reviewText(
+				node,
+			)}{:else if !reference && buttonLabel(node, runtime) !== node.label}{buttonLabel(
 				node,
 				runtime,
 			)}{:else}{@render renderNodes(node.children)}{/if}
@@ -602,6 +872,22 @@
 				if (typeof node !== 'string' && node.inputKey)
 					runtime.values[node.inputKey] = event.currentTarget.value;
 			}}
+		/>
+	</div>
+{:else if !reference && node.control === 'input' && (node.reviewContact || node.inputKey === 'search:picklists' || node.inputKey === 'picklists.name')}
+	<div {style} data-figma-node={node.id}>
+		{#if node.inputKey === 'search:picklists'}{@render renderNodes(
+				node.children.filter(
+					(part) => typeof part !== 'string' && part.name === 'Icon slot',
+				),
+			)}{/if}
+		<TextField
+			class="design-field-input"
+			label={node.label ?? 'Value'}
+			placeholder={node.placeholder ?? node.label}
+			error={runtime.submission.errors[node.inputKey ?? '']}
+			bind:value={runtime.values[node.inputKey ?? '']}
+			oninput={() => runtime.submission.reset()}
 		/>
 	</div>
 {:else if node.control === 'input' && editable}
@@ -634,6 +920,7 @@
 		!node.disabled &&
 		!node.passive &&
 		(node.name === 'DialogBackdrop' ||
+			!!node.actionLabel ||
 			node.action?.type === 'lookup.team' ||
 			!!node.formTabValue ||
 			!!node.collapseKey ||
@@ -659,6 +946,12 @@
 			? !!runtime.collapsed[node.collapseGroup]
 			: undefined}
 		data-motion-tab={!reference ? node.motionValue : undefined}
+		data-review-team={node.reviewPicklistTeam}
+		onpointerdown={node.reviewPicklistTeam ? startDrag : undefined}
+		onpointerup={node.reviewPicklistTeam ? endDrag : undefined}
+		onpointercancel={node.reviewPicklistTeam
+			? () => (activeDrag = undefined)
+			: undefined}
 		data-dialog-surface={(!reference && node.dialogSurface) || undefined}
 		data-type-card={(!reference && node.typeValue) || undefined}
 		aria-current={node.navLabel && runtime.currentTab === node.navLabel
@@ -669,6 +962,12 @@
 			node.disabled ||
 			undefined}
 		style={style +
+			(node.reviewPicklistTeam && !reference
+				? `;order:${picklists.picklist?.teams.indexOf(node.reviewPicklistTeam) ?? 0}`
+				: '') +
+			(reviewTabActive
+				? `;background:${reviewTabActive === textOf(node) ? '#424242' : 'transparent'}`
+				: '') +
 			(node.navLabel
 				? `;color:${runtime.currentTab === node.navLabel ? '#b59aff' : '#b7b7b7'}`
 				: '') +
@@ -701,12 +1000,14 @@
 		aria-expanded={node.collapseKey
 			? !runtime.collapsed[node.collapseKey]
 			: undefined}
-		aria-pressed={node.motionValue && !node.navLabel
-			? node.motionValue === motionActive
-			: node.filter
-				? (runtime.scouting.filters[node.filter.group] ?? 'All') ===
-					node.filter.value
-				: undefined}
+		aria-pressed={reviewTabActive
+			? reviewTabActive === textOf(node)
+			: node.motionValue && !node.navLabel
+				? node.motionValue === motionActive
+				: node.filter
+					? (runtime.scouting.filters[node.filter.group] ?? 'All') ===
+						node.filter.value
+					: undefined}
 		aria-modal={node.dialogSurface || undefined}
 		role={node.dialogSurface
 			? 'dialog'
@@ -748,7 +1049,23 @@
 			: undefined}
 		onkeydown={active
 			? (event: KeyboardEvent) => {
-					if (event.key === 'Enter' || event.key === ' ') {
+					if (
+						event.altKey &&
+						['ArrowUp', 'ArrowDown'].includes(event.key) &&
+						typeof node !== 'string' &&
+						node.reviewPicklistTeam &&
+						picklists.picklist?.unlocked
+					) {
+						event.preventDefault();
+						const index = picklists.picklist.teams.indexOf(
+							node.reviewPicklistTeam,
+						);
+						const target =
+							picklists.picklist.teams[
+								index + (event.key === 'ArrowUp' ? -1 : 1)
+							];
+						if (target) picklists.moveTeam(node.reviewPicklistTeam, target);
+					} else if (event.key === 'Enter' || event.key === ' ') {
 						event.preventDefault();
 						click(event, node as DesignNode);
 					}

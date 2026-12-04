@@ -1,6 +1,7 @@
 import sanFrancisco from '#lib/features/team-lookup/data/2026casnf.json';
 import {
 	publicRobotPhoto,
+	publicTeamLogo,
 	publicTeams,
 } from '#lib/features/team-lookup/public-results.ts';
 import type {
@@ -129,10 +130,16 @@ const designed: Record<number, { assignee: string | null; submitted: boolean }> 
 
 export function teamSummary(number: number, name: string): TeamSummary {
 	const photo = publicRobotPhoto(number);
+	// Reference-design tiles first, then the team's FRC avatar.
+	const logo = branding[number]?.logo ?? publicTeamLogo(number);
 	return {
 		number,
 		name,
-		branding: { ...branding[number], ...(photo ? { photo } : {}) },
+		branding: {
+			...branding[number],
+			...(logo ? { logo } : {}),
+			...(photo ? { photo } : {}),
+		},
 	};
 }
 
