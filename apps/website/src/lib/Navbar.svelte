@@ -15,16 +15,23 @@
 
 <div class="column">
 	<nav>
-		<div class="brand">
-			<a href="https://frc8033.com/" target="_blank" rel="noopener noreferrer">
+		<div class="site-links">
+			<a href="https://frc8033.com/" target="_blank">
 				<img
 					src={training ? '/assets/training/logo.png' : '/assets/img/logo.png'}
 					alt="8033"
 					class:training-logo={training}
 				/>
 			</a>
-			<a class="main-title" href="/">Lovat</a>
+			{#if !training}
+				<div class="desktop-blog">
+					<DensityProvider density="compact">
+						<Button variant="text-only-secondary" element="a" href="/blog">Blog</Button>
+					</DensityProvider>
+				</div>
+			{/if}
 		</div>
+		<a class="main-title" href="/">Lovat</a>
 		<button
 			class="menu-button"
 			aria-label="Navigation menu"
@@ -40,12 +47,22 @@
 					<Button variant="text-only-secondary" element="a" href="/contact">Contact</Button>
 					<Button variant="secondary" element="a" href="/contact">Join the waitlist</Button>
 				{:else}
+					<!-- <MenuWrapper>
+					<Button variant="text-only-secondary" on:click={() => (isLearnOpen = true)}>Learn</Button>
+					<Menu bind:open={isLearnOpen}>
+						<MenuButton element="a" href="/collection">Collection</MenuButton>
+						<MenuButton element="a" href="/dashboard">Dashboard for Analysts</MenuButton>
+						<MenuButton element="a" href="/scouting-lead">Dashboard for Scouting Leads</MenuButton>
+					</Menu>
+				</MenuWrapper> -->
 					<Button variant="text-only-secondary" element="a" href={`${learnUrl()}/guides/welcome`}
 						>Learn</Button
 					>
 					<Button variant="text-only-secondary" element="a" href="/training/start">Training</Button>
 					<Button variant="text-only-secondary" element="a" href="/about">About</Button>
-					<Button variant="text-only-secondary" element="a" href="/blog">Blog</Button>
+					<div class="mobile-blog">
+						<Button variant="text-only-secondary" element="a" href="/blog">Blog</Button>
+					</div>
 					<Button variant="text-only-secondary" element="a" href="/changelog">Changelog</Button>
 					<Button variant="text-only-secondary" element="a" href="/contact">Contact</Button>
 					<Button variant="secondary" element="a" href="/download">Get Started</Button>
@@ -58,7 +75,14 @@
 		<div class="secondary-container">
 			<div class="banner-box">
 				<p>Lovat 2026 has been released!</p>
-				<a href="/blog" class="stayupdated">Visit the Lovat Blog</a>
+				<a
+					href="https://www.chiefdelphi.com/t/lovat-2026-is-here/514682"
+					target="_blank"
+					class="stayupdated"
+				>
+					<span>Read the post</span>
+					<Icon icon="navigate_next" color="var(--victory-purple)" size={28} />
+				</a>
 			</div>
 		</div>
 	{/if}
@@ -110,13 +134,17 @@
 	.actions {
 		display: flex;
 		align-items: center;
-		gap: 0.45rem;
+		gap: 15px;
 	}
 
-	.brand {
+	.site-links {
 		display: flex;
 		align-items: center;
-		gap: 1rem;
+		gap: 15px;
+	}
+
+	.mobile-blog {
+		display: none;
 	}
 
 	.main-title {
@@ -125,7 +153,11 @@
 		font-style: normal;
 		font-weight: 500;
 		line-height: normal;
+		position: absolute;
+		top: 50%;
+		left: 50%;
 		text-decoration: none;
+		transform: translate(-50%, -50%);
 	}
 
 	.menu-button {
@@ -144,7 +176,7 @@
 	a.stayupdated {
 		display: flex;
 		align-items: center;
-		text-underline-offset: 0.2em;
+		text-decoration: none;
 		color: var(--victory-purple);
 
 		font-size: 15px;
@@ -152,11 +184,23 @@
 		font-weight: 500;
 		line-height: normal;
 	}
+	a span {
+		color: var(--victory-purple);
+	}
+
 	a:visited {
 		color: var(--victory-purple);
 	}
 
-	@media (max-width: 980px) {
+	a:hover span {
+		text-decoration: underline;
+	}
+	@media (max-width: 900px) {
+		.desktop-blog {
+			display: none;
+		}
+
+		.mobile-blog,
 		.menu-button {
 			display: block;
 		}

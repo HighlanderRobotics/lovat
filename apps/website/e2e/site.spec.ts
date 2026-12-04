@@ -67,7 +67,9 @@ test('the 2026 blog is reachable and rejects unauthorized writes', async ({
 	isMobile
 }) => {
 	await page.goto('/');
-	await expect(page.getByRole('heading', { name: 'Scout REBUILT with Lovat.' })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: 'Centralize your team’s strategy in minutes.' })
+	).toBeVisible();
 	if (isMobile) {
 		await page.getByRole('button', { name: 'Navigation menu' }).click();
 	}
