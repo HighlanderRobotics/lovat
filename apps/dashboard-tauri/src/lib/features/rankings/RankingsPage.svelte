@@ -12,6 +12,7 @@
 		rankingRows,
 		type RankingMode,
 	} from './model.ts';
+	import TeamRow from '#lib/shared/components/TeamRow.svelte';
 	import { tabFocus } from '#lib/shared/motion/tabFocus.ts';
 
 	let { session, route, onaction }: FeaturePageProps = $props();
@@ -154,35 +155,19 @@
 					onclick={() =>
 						onaction({ type: 'lookup.team', team: standing.team.number })}
 				>
-					<span
-						class="logo"
-						style:background={standing.team.branding.color ??
-							'var(--mg-surface, #292929)'}
+					<TeamRow
+						team={standing.team}
+						{standing}
+						summary={`${mode === 'official' ? '' : `#${shown(standing.rank)} / `}${shown(standing.rankingPoints)} RP / ${shown(standing.played)} QM`}
 					>
-						{#if standing.team.branding.logo}<img
-								src={standing.team.branding.logo}
-								width="30"
-								height="30"
-								alt=""
-							/>{/if}
-					</span>
-					<span class="identity"
-						><strong>{standing.team.number} - {standing.team.name}</strong
-						><small
-							>{mode === 'official' ? '' : `#${shown(standing.rank)} / `}{shown(
-								standing.rankingPoints,
-							)} RP / {shown(standing.played)} QM</small
-						></span
-					>
-					<span class="value"
-						>{mode === 'official'
-							? shown(rank)
-							: mode === 'record'
-								? shown(standing.record)
-								: shown(standing.averageScore)}{#if mode !== 'official'}<small
-								>Rank {shown(rank)}</small
-							>{/if}</span
-					>
+						{#snippet value()}{mode === 'official'
+								? shown(rank)
+								: mode === 'record'
+									? shown(standing.record)
+									: shown(standing.averageScore)}{#if mode !== 'official'}<small
+									>Rank {shown(rank)}</small
+								>{/if}{/snippet}
+					</TeamRow>
 				</button>
 			{/each}
 		{/if}
@@ -258,39 +243,12 @@
 		color: inherit;
 		border-radius: 10px;
 	}
-	.logo {
-		width: 38px;
-		height: 38px;
-		flex-shrink: 0;
-		display: grid;
-		place-items: center;
-		border-radius: 8px;
-	}
-	.identity {
-		flex: 1;
-		min-width: 0;
-		display: grid;
-		gap: 4px;
-	}
-	strong {
-		font:
-			500 15px/20px Roboto,
-			sans-serif;
-		overflow-wrap: anywhere;
-	}
 	small {
 		display: block;
 		font:
 			400 12px/18px Roboto,
 			sans-serif;
 		color: var(--mg-on-surface-variant, #aaa);
-	}
-	.value {
-		flex-shrink: 0;
-		text-align: end;
-		font:
-			500 18px/24px Roboto,
-			sans-serif;
 	}
 	.definition,
 	[role='status'],

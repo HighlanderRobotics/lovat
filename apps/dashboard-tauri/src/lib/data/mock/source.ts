@@ -1,17 +1,25 @@
 import type { AssignmentChange, TeamAssignment } from '#lib/data/model.ts';
-import {
-	DataSourceError,
-	type DashboardDataSource,
-} from '#lib/data/source.ts';
+import { DataSourceError, type DashboardDataSource } from '#lib/data/source.ts';
 import { createFixtures, type MockFixtures } from '#lib/data/mock/fixtures.ts';
 import { scheduledMatch } from '#lib/data/mock/scouting.ts';
 
 /** `success` serves the seeded event; `empty` an event with no data yet; `failure` rejects every call. */
-export type MockScenario = 'success' | 'empty' | 'failure';
+export type MockScenario =
+	| 'success'
+	| 'empty'
+	| 'failure'
+	| 'unranked'
+	| 'no-team'
+	| 'no-event'
+	| 'roster-failure';
 export const mockScenarios: readonly MockScenario[] = [
 	'success',
 	'empty',
 	'failure',
+	'unranked',
+	'no-team',
+	'no-event',
+	'roster-failure',
 ];
 
 export interface MockOptions {
@@ -32,6 +40,7 @@ function emptyFixtures(): MockFixtures {
 	return {
 		...seeded,
 		standings: [],
+		roster: [],
 		forms: [],
 		assignments: {},
 		schedule: [],
@@ -44,8 +53,17 @@ export function createMockDataSource(
 ): MockDataSource {
 	const scenario = options.scenario ?? 'success';
 	const latency = Math.max(0, options.latencyMs ?? 0);
-	const seed = () =>
-		scenario === 'empty' ? emptyFixtures() : createFixtures();
+	const seed = () => {
+		const fixtures = scenario === 'empty' ? emptyFixtures() : createFixtures();
+		if (scenario === 'unranked') fixtures.standings = [];
+		if (scenario === 'no-team') {
+			fixtures.event.team = null;
+			fixtures.user.team = null;
+			fixtures.user.teamName = null;
+		}
+		return fixtures;
+	};
+	let selectionCleared = scenario === 'no-event';
 	let state = seed();
 
 	/** Every response is a copy, so callers can never mutate mock state directly. */
@@ -70,9 +88,15 @@ export function createMockDataSource(
 		scenario,
 		reset() {
 			state = seed();
+			selectionCleared = scenario === 'no-event';
 		},
 		currentUser: () => respond(() => state.user),
-		currentEvent: () => respond(() => state.event),
+		currentEvent: () =>
+			respond(() => {
+				if (selectionCleared)
+					throw new DataSourceError('No tournament selected.', 'not-found');
+				return state.event;
+			}),
 		listTournaments: (query = '') =>
 			respond(() => {
 				const term = query.trim().toLowerCase();
@@ -85,6 +109,7 @@ export function createMockDataSource(
 			}),
 		selectTournament: (tournament) =>
 			respond(() => {
+				selectionCleared = tournament === null;
 				if (tournament)
 					state.event = {
 						id: tournament.key,
@@ -94,23 +119,30 @@ export function createMockDataSource(
 			}),
 		dataSources: () => respond(() => state.sources),
 		listApiKeys: () => respond(() => state.apiKeys),
+		listTeams: (eventId) =>
+			respond(() => {
+				if (scenario === 'roster-failure')
+					throw new DataSourceError('Directory unavailable.', 'unavailable');
+				return eventId === state.event.id ? state.roster : [];
+			}),
 		listStandings: (eventId) =>
 			respond(() =>
 				state.standings.filter((standing) => standing.eventId === eventId),
 			),
 		matchStatus: (eventId) =>
 			respond(() => {
-				const schedule =
-					eventId === state.event.id ? state.schedule : [];
+				const schedule = eventId === state.event.id ? state.schedule : [];
 				const team = state.event.team;
 				return {
 					eventId,
 					team,
+					nowConfirmed: true,
 					now: schedule.find((m) => m.number === state.nowMatch) ?? null,
 					next:
 						schedule.find(
 							(m) =>
 								m.number > state.nowMatch &&
+								team !== null &&
 								[...m.red, ...m.blue].includes(team),
 						) ?? null,
 				};

@@ -25,6 +25,7 @@ import type {
 export interface MockFixtures {
 	event: EventSummary;
 	standings: TeamStanding[];
+	roster: TeamSummary[];
 	forms: FormSummary[];
 	scouters: Scouter[];
 	assignments: Record<string, TeamAssignment[]>;
@@ -51,17 +52,55 @@ const DEMO_USER: UserSummary = {
 function demoTournaments(clock: number): TournamentSummary[] {
 	const day = 86_400;
 	return [
-		{ key: '2026casnf', name: 'CA District San Francisco Event', location: 'San Francisco', startDate: clock - 2 * day, participant: true },
-		{ key: '2026cadcmp', name: 'FIRST California State Championship', location: 'Daly City', startDate: clock + 30 * day, participant: true },
-		{ key: '2026caoak', name: 'CA District Oakland Event', location: 'Oakland', startDate: clock - 20 * day, participant: false },
-		{ key: '2026nvlv', name: 'Las Vegas Regional', location: 'Las Vegas', startDate: clock - 40 * day, participant: false },
+		{
+			key: '2026casnf',
+			name: 'CA District San Francisco Event',
+			location: 'San Francisco',
+			startDate: clock - 2 * day,
+			participant: true,
+		},
+		{
+			key: '2026cadcmp',
+			name: 'FIRST California State Championship',
+			location: 'Daly City',
+			startDate: clock + 30 * day,
+			participant: true,
+		},
+		{
+			key: '2026caoak',
+			name: 'CA District Oakland Event',
+			location: 'Oakland',
+			startDate: clock - 20 * day,
+			participant: false,
+		},
+		{
+			key: '2026nvlv',
+			name: 'Las Vegas Regional',
+			location: 'Las Vegas',
+			startDate: clock - 40 * day,
+			participant: false,
+		},
 	];
 }
 
 function demoApiKeys(clock: number): ApiKeySummary[] {
 	return [
-		{ id: 'demo-key-1', name: 'Demo scoreboard', owner: 'Demo Lead', createdAt: clock - 30 * 86_400, lastUsed: clock - 3_600, requests: 1_204 },
-		{ id: 'demo-key-2', name: 'Demo spreadsheet sync', owner: 'Demo Lead', createdAt: clock - 10 * 86_400, lastUsed: null, requests: 0 },
+		{
+			id: 'demo-key-1',
+			name: 'Demo scoreboard',
+			owner: 'Demo Lead',
+			createdAt: clock - 30 * 86_400,
+			lastUsed: clock - 3_600,
+			requests: 1_204,
+		},
+		{
+			id: 'demo-key-2',
+			name: 'Demo spreadsheet sync',
+			owner: 'Demo Lead',
+			createdAt: clock - 10 * 86_400,
+			lastUsed: null,
+			requests: 0,
+		},
 	];
 }
 
@@ -106,14 +145,24 @@ function qualificationSchedule(clock: number): {
 		const pause = BREAKS.find((item) => item.after === number);
 		if (pause?.kind === 'lunch') {
 			const end = time + (pause.minutes ?? 60) * 60;
-			breaks.push({ kind: 'lunch', afterMatch: key(number), startTime: time, endTime: end });
+			breaks.push({
+				kind: 'lunch',
+				afterMatch: key(number),
+				startTime: time,
+				endTime: end,
+			});
 			time = end;
 		} else if (pause?.kind === 'end-of-day') {
 			const resume = new Date(time * 1000);
 			resume.setDate(resume.getDate() + 1);
 			resume.setHours(RESUME_HOUR, 0, 0, 0);
 			const end = Math.floor(resume.getTime() / 1000);
-			breaks.push({ kind: 'end-of-day', afterMatch: key(number), startTime: time, endTime: end });
+			breaks.push({
+				kind: 'end-of-day',
+				afterMatch: key(number),
+				startTime: time,
+				endTime: end,
+			});
 			time = end;
 		}
 	}
@@ -202,13 +251,15 @@ export const FORMS: readonly FormSummary[] = [
 ];
 
 /** Assignments shown in the reference design, kept so the familiar rows read the same. */
-const designed: Record<number, { assignee: string | null; submitted: boolean }> =
-	{
-		114: { assignee: 'Collin C', submitted: true },
-		5940: { assignee: 'Jack S', submitted: false },
-		8033: { assignee: null, submitted: false },
-		7426: { assignee: 'Collin C', submitted: false },
-	};
+const designed: Record<
+	number,
+	{ assignee: string | null; submitted: boolean }
+> = {
+	114: { assignee: 'Collin C', submitted: true },
+	5940: { assignee: 'Jack S', submitted: false },
+	8033: { assignee: null, submitted: false },
+	7426: { assignee: 'Collin C', submitted: false },
+};
 
 export function teamSummary(number: number, name: string): TeamSummary {
 	const photo = publicRobotPhoto(number);
@@ -245,8 +296,7 @@ function seedAssignments(formId: string): TeamAssignment[] {
 	return eventTeams().map((team, index) => {
 		const preset = designed[team.number];
 		if (preset) return { formId, team, ...preset };
-		const assignee =
-			index % 5 === 4 ? null : SCOUTERS[index % 2]!.name;
+		const assignee = index % 5 === 4 ? null : SCOUTERS[index % 2]!.name;
 		return {
 			formId,
 			team,
@@ -275,6 +325,7 @@ export function createFixtures(
 	return {
 		event: { ...EVENT },
 		standings,
+		roster: standings.map((row) => row.team),
 		forms: FORMS.map((form) => ({ ...form })),
 		scouters: SCOUTERS.map((scouter) => ({ ...scouter })),
 		assignments: Object.fromEntries(

@@ -132,7 +132,11 @@
 				const node = isReference
 					? source
 					: prepareScene(source, target, runtime);
-				if (!isReference && (target === 'home' || target === 'home.search')) {
+				if (
+					!isReference &&
+					!screenFor(target, runtime) &&
+					(target === 'home' || target === 'home.search')
+				) {
 					const searchBar = nodes(node).find((item) => item.searchBar);
 					if (searchBar) {
 						const rankings = await load('scouting.rankings');

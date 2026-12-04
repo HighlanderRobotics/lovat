@@ -1,3 +1,4 @@
+import HomePage from '#lib/features/home/HomePage.svelte';
 import RankingsPage from '#lib/features/rankings/RankingsPage.svelte';
 import FormSettingsPage from '#lib/features/forms/FormSettingsPage.svelte';
 import TeamLookupPage from '#lib/features/team-lookup/TeamLookupPage.svelte';
@@ -28,6 +29,8 @@ const question: FeatureScreen = {
 };
 /** Add native feature pages here. A native page needs no Figma frame or scene fixture. */
 export const featureScreens: Partial<Record<RouteName, FeatureScreen>> = {
+	home: { component: HomePage },
+	'home.search': { component: HomePage },
 	'scouting.rankings': { component: RankingsPage },
 	'scouting.rankings.score': { component: RankingsPage },
 	'scouting.rankings.record': { component: RankingsPage },

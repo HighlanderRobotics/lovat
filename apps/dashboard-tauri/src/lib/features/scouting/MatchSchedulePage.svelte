@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import {
 		IconButton,
 		MultiSelect,
@@ -80,7 +81,14 @@
 		void tick().then(() =>
 			untrack(() => {
 				const saved = session.scrolls[route];
-				if (saved !== undefined) body.scrollTop = saved;
+				const focus = (page.shallow?.url ?? page.url).searchParams.get('focus');
+				const focused =
+					focus &&
+					Array.from(
+						body.querySelectorAll<HTMLElement>('[data-match-key]'),
+					).find((el) => el.dataset.matchKey === focus);
+				if (focused) focused.scrollIntoView({ block: 'start' });
+				else if (saved !== undefined) body.scrollTop = saved;
 				else
 					body
 						.querySelector<HTMLElement>('[data-phase="in-progress"]')
@@ -193,7 +201,11 @@
 				{#if row.kind === 'match'}
 					{@const match = row.match}
 					{@const destination = matchDestination(match)}
-					<article class="match" data-phase={match.phase}>
+					<article
+						class="match"
+						data-match-key={match.key}
+						data-phase={match.phase}
+					>
 						<button
 							class="match-header"
 							disabled={!destination}
