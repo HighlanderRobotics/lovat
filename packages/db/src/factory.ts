@@ -1,4 +1,3 @@
-import "dotenv/config";
 import { ConnectionRetryAdapter } from "./connection-retry.js";
 import { PrismaClient } from "./generated/prisma/client.js";
 

@@ -89,6 +89,8 @@ export function createApp(deps: Dependencies) {
     }
 
     const binding = bindings.get(id)!;
+    if (Object.values(params).some((value) => !value || value.length > 128))
+      fail(400, "invalid_request");
     const validator = validators[id];
     const input = validator.input
       ? validator.input(
@@ -274,7 +276,7 @@ export function createApp(deps: Dependencies) {
     app.route(
       operation.method,
       path,
-      ({ request, params }) => handle(id as OperationId, request, params),
+      ({ request, params }) => handle(id as OperationId, request, params ?? {}),
       { parse: "none" },
     );
   }

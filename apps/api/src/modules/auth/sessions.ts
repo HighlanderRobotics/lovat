@@ -80,12 +80,13 @@ export class SessionList {
         expires: Date.now() + 900000,
         items: rows.map((row) => summary(row, state.sessionId)),
       };
-      await this.redis.set(
-        `${this.namespace}:sessions:${snapshot.id}`,
-        JSON.stringify(snapshot),
-        "PX",
-        900000,
-      );
+      if (snapshot.items.length > limit)
+        await this.redis.set(
+          `${this.namespace}:sessions:${snapshot.id}`,
+          JSON.stringify(snapshot),
+          "PX",
+          900000,
+        );
     }
     const items = snapshot.items.slice(offset, offset + limit);
     // Revocation status must not lag even though last-seen ordering is frozen.

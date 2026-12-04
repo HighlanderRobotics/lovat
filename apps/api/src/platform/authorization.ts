@@ -312,10 +312,38 @@ export class Authorizer {
 
   async fence(intentId: string, sessionIds: string[]) {
     await this.available(async () => {
+      const pipeline = this.redis.pipeline();
       for (const id of sessionIds) {
         // A permanent denial cannot expire into authorization after a crash.
-        await this.redis.set(this.key(`fence:session:${id}`), intentId, "NX");
+        pipeline.set(this.key(`fence:session:${id}`), intentId, "NX");
       }
+      const results = await pipeline.exec();
+      if (results?.some(([error]) => error))
+        fail(503, "authorization_state_unavailable");
+    });
+  }
+
+  async completeFence(
+    intentId: string,
+    sessions: { id: string; absoluteExpiresAt: Date }[],
+  ) {
+    await this.available(async () => {
+      const pipeline = this.redis.pipeline();
+      for (const session of sessions) {
+        // Only committed revocations receive a retention bound. Every path also
+        // rejects the immutable absolute session expiry. Pending fences never
+        // expire, and an older intent cannot alter a newer fence.
+        pipeline.eval(
+          "if redis.call('GET',KEYS[1])==ARGV[1] then return redis.call('PEXPIREAT',KEYS[1],ARGV[2]) end return 0",
+          1,
+          this.key(`fence:session:${session.id}`),
+          intentId,
+          session.absoluteExpiresAt.getTime() + 30000,
+        );
+      }
+      const results = await pipeline.exec();
+      if (results?.some(([error]) => error))
+        fail(503, "authorization_state_unavailable");
     });
   }
 }

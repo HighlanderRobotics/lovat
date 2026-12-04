@@ -153,6 +153,19 @@ model AppOutbox {
   @@index([deliveredAt, availableAt])
 }
 
+model AppAudit {
+  id          String   @id @default(uuid())
+  actorId     String
+  workspaceId String?
+  operationId String
+  resourceId  String
+  revision    Int
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([actorId, createdAt])
+}
+
 model Event {
   eventUuid       String      @id @default(uuid())
   time            Float

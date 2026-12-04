@@ -1,82 +1,282 @@
 import { Type, type Static, type TSchema } from "@sinclair/typebox";
 
 export const Id = Type.String({ minLength: 1, maxLength: 128 });
-export const Timestamp = Type.String({ pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$" });
+export const Timestamp = Type.String({
+  pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+});
 export const Role = Type.Union([Type.Literal("admin"), Type.Literal("member")]);
-export const SourceMode = Type.Union([Type.Literal("INCLUDE"), Type.Literal("EXCLUDE")]);
-export const TeamSourceRule = Type.Object({
-  mode: SourceMode,
-  items: Type.Array(Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }), { maxItems: 1000 }),
-}, { additionalProperties: false });
-export const TournamentSourceRule = Type.Object({
-  mode: SourceMode,
-  items: Type.Array(Type.String({ minLength: 1, maxLength: 128 }), { maxItems: 1000 }),
-}, { additionalProperties: false });
+export const SourceMode = Type.Union([
+  Type.Literal("INCLUDE"),
+  Type.Literal("EXCLUDE"),
+]);
+export const TeamSourceRule = Type.Object(
+  {
+    mode: SourceMode,
+    items: Type.Array(
+      Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }),
+      { maxItems: 1000 },
+    ),
+  },
+  { additionalProperties: false },
+);
+export const TournamentSourceRule = Type.Object(
+  {
+    mode: SourceMode,
+    items: Type.Array(Type.String({ minLength: 1, maxLength: 128 }), {
+      maxItems: 1000,
+    }),
+  },
+  { additionalProperties: false },
+);
 export type TeamSourceRule = Static<typeof TeamSourceRule>;
 export type TournamentSourceRule = Static<typeof TournamentSourceRule>;
 
-export const Preferences = Type.Object({
-  season: Type.Integer({ minimum: 1992, maximum: 9999 }),
-  currentEventId: Type.Union([Id, Type.Null()]),
-  teamSourceRule: TeamSourceRule,
-  tournamentSourceRule: TournamentSourceRule,
-  revision: Id,
-  updatedAt: Timestamp,
-}, { additionalProperties: false });
+export const Preferences = Type.Object(
+  {
+    season: Type.Integer({ minimum: 1992, maximum: 9999 }),
+    currentEventId: Type.Union([Id, Type.Null()]),
+    teamSourceRule: TeamSourceRule,
+    tournamentSourceRule: TournamentSourceRule,
+    revision: Id,
+    updatedAt: Timestamp,
+  },
+  { additionalProperties: false },
+);
 export type Preferences = Static<typeof Preferences>;
-export const PreferencePatch = Type.Partial(Type.Omit(Preferences, ["revision", "updatedAt"]), { minProperties: 1, additionalProperties: false });
+export const PreferencePatch = Type.Partial(
+  Type.Omit(Preferences, ["revision", "updatedAt"]),
+  { minProperties: 1, additionalProperties: false },
+);
 
-export const Installation = Type.Object({
-  id: Type.String({ minLength: 16, maxLength: 128 }),
-  platform: Type.Union(["ios", "android", "web", "windows", "macos", "linux"].map((value) => Type.Literal(value))),
-  appVersion: Type.String({ minLength: 1, maxLength: 40 }),
-  label: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
-}, { additionalProperties: false });
-export const SessionSummary = Type.Object({
-  id: Id, installation: Installation, createdAt: Timestamp, authenticatedAt: Timestamp,
-  lastSeenAt: Timestamp, idleExpiresAt: Timestamp, absoluteExpiresAt: Timestamp,
-  current: Type.Boolean(),
-  status: Type.Union([Type.Literal("active"), Type.Literal("revoked"), Type.Literal("expired")]),
-}, { additionalProperties: false });
+export const Installation = Type.Object(
+  {
+    id: Type.String({ minLength: 16, maxLength: 128 }),
+    platform: Type.Union([
+      Type.Literal("ios"),
+      Type.Literal("android"),
+      Type.Literal("web"),
+      Type.Literal("windows"),
+      Type.Literal("macos"),
+      Type.Literal("linux"),
+    ]),
+    appVersion: Type.String({ minLength: 1, maxLength: 40 }),
+    label: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
+  },
+  { additionalProperties: false },
+);
+export const SessionSummary = Type.Object(
+  {
+    id: Id,
+    installation: Installation,
+    createdAt: Timestamp,
+    authenticatedAt: Timestamp,
+    lastSeenAt: Timestamp,
+    idleExpiresAt: Timestamp,
+    absoluteExpiresAt: Timestamp,
+    current: Type.Boolean(),
+    status: Type.Union([
+      Type.Literal("active"),
+      Type.Literal("revoked"),
+      Type.Literal("expired"),
+    ]),
+  },
+  { additionalProperties: false },
+);
 export type SessionSummary = Static<typeof SessionSummary>;
-const Next = Type.Union([Type.Literal("ready"), Type.Literal("membershipRequired"), Type.Literal("verificationRequired")]);
-export const ChallengeInput = Type.Object({ clientId: Type.String({ minLength: 1, maxLength: 128 }), installationId: Type.String({ minLength: 16, maxLength: 128 }) }, { additionalProperties: false });
-export const Challenge = Type.Object({ challengeId: Id, nonce: Type.String(), expiresAt: Timestamp }, { additionalProperties: false });
-export const RegistrationInput = Type.Object({ challengeId: Id, idToken: Type.String({ minLength: 1, maxLength: 24576 }), installation: Installation }, { additionalProperties: false });
-export const Registration = Type.Object({
-  session: SessionSummary, sessionToken: Type.Union([Type.String(), Type.Null()]),
-  credentialDelivery: Type.Union([Type.Literal("issued"), Type.Literal("unavailable_on_replay")]), next: Next,
-}, { additionalProperties: false });
-export const Revocation = Type.Object({ localRevoked: Type.Literal(true), providerRevocation: Type.Union([Type.Literal("complete"), Type.Literal("pending"), Type.Literal("unsupported")]) }, { additionalProperties: false });
-export const Bootstrap = Type.Object({
-  user: Type.Object({ id: Id, displayName: Type.String(), emailVerified: Type.Boolean() }, { additionalProperties: false }),
-  accountState: Next, session: SessionSummary,
-  workspace: Type.Union([Type.Object({ id: Id, name: Type.String(), teamNumber: Type.Union([Type.Integer(), Type.Null()]) }, { additionalProperties: false }), Type.Null()]),
-  role: Type.Union([Role, Type.Null()]), capabilities: Type.Array(Type.String()), authorizationRevision: Id,
-  preferences: Type.Union([Preferences, Type.Null()]), serverTime: Timestamp,
-}, { additionalProperties: false });
-export const Problem = Type.Object({
-  type: Type.String(), title: Type.String(), status: Type.Integer(), code: Type.String(), detail: Type.String(), requestId: Type.String(),
-  fieldErrors: Type.Optional(Type.Array(Type.Object({ path: Type.String(), code: Type.String(), message: Type.String() }, { additionalProperties: false }))),
-}, { additionalProperties: false });
+const Next = Type.Union([
+  Type.Literal("ready"),
+  Type.Literal("membershipRequired"),
+  Type.Literal("verificationRequired"),
+]);
+export const ChallengeInput = Type.Object(
+  {
+    clientId: Type.String({ minLength: 1, maxLength: 128 }),
+    installationId: Type.String({ minLength: 16, maxLength: 128 }),
+  },
+  { additionalProperties: false },
+);
+export const Challenge = Type.Object(
+  { challengeId: Id, nonce: Type.String(), expiresAt: Timestamp },
+  { additionalProperties: false },
+);
+export const RegistrationInput = Type.Object(
+  {
+    challengeId: Id,
+    idToken: Type.String({ minLength: 1, maxLength: 24576 }),
+    installation: Installation,
+  },
+  { additionalProperties: false },
+);
+export const Registration = Type.Object(
+  {
+    session: SessionSummary,
+    sessionToken: Type.Union([Type.String(), Type.Null()]),
+    credentialDelivery: Type.Union([
+      Type.Literal("issued"),
+      Type.Literal("unavailable_on_replay"),
+    ]),
+    next: Next,
+  },
+  { additionalProperties: false },
+);
+export const Revocation = Type.Object(
+  {
+    localRevoked: Type.Literal(true),
+    providerRevocation: Type.Union([
+      Type.Literal("complete"),
+      Type.Literal("pending"),
+      Type.Literal("unsupported"),
+    ]),
+  },
+  { additionalProperties: false },
+);
+export const Bootstrap = Type.Object(
+  {
+    user: Type.Object(
+      { id: Id, displayName: Type.String(), emailVerified: Type.Boolean() },
+      { additionalProperties: false },
+    ),
+    accountState: Next,
+    session: SessionSummary,
+    workspace: Type.Union([
+      Type.Object(
+        {
+          id: Id,
+          name: Type.String(),
+          teamNumber: Type.Union([Type.Integer(), Type.Null()]),
+        },
+        { additionalProperties: false },
+      ),
+      Type.Null(),
+    ]),
+    role: Type.Union([Role, Type.Null()]),
+    capabilities: Type.Array(Type.String()),
+    authorizationRevision: Id,
+    preferences: Type.Union([Preferences, Type.Null()]),
+    serverTime: Timestamp,
+  },
+  { additionalProperties: false },
+);
+export const Problem = Type.Object(
+  {
+    type: Type.String(),
+    title: Type.String(),
+    status: Type.Integer(),
+    code: Type.String(),
+    detail: Type.String(),
+    requestId: Type.String(),
+    fieldErrors: Type.Optional(
+      Type.Array(
+        Type.Object(
+          { path: Type.String(), code: Type.String(), message: Type.String() },
+          { additionalProperties: false },
+        ),
+      ),
+    ),
+  },
+  { additionalProperties: false },
+);
 export type Problem = Static<typeof Problem>;
-export const Envelope = <T extends TSchema>(data: T) => Type.Object({
-  data,
-  meta: Type.Object({ schemaVersion: Type.Literal(2), generatedAt: Timestamp, dataRevision: Type.Optional(Type.String({ minLength: 1, maxLength: 1024 })) }, { additionalProperties: false }),
-}, { additionalProperties: false });
+export const Envelope = <T extends TSchema>(data: T) =>
+  Type.Object(
+    {
+      data,
+      meta: Type.Object(
+        {
+          schemaVersion: Type.Literal(2),
+          generatedAt: Timestamp,
+          dataRevision: Type.Optional(
+            Type.String({ minLength: 1, maxLength: 1024 }),
+          ),
+        },
+        { additionalProperties: false },
+      ),
+    },
+    { additionalProperties: false },
+  );
 
 // The runtime router, generated client and OpenAPI all consume these definitions.
 export const operations = {
-  "auth.createChallenge": { method: "POST", path: "/v2/app/auth/challenges", input: ChallengeInput, output: Challenge, statuses: [201] },
-  "auth.registerSession": { method: "POST", path: "/v2/app/auth/sessions", input: RegistrationInput, output: Registration, statuses: [200, 201] },
-  "auth.getBootstrap": { method: "GET", path: "/v2/app/auth/bootstrap", output: Bootstrap, statuses: [200] },
-  "auth.listSessions": { method: "GET", path: "/v2/app/auth/sessions", output: Type.Object({ items: Type.Array(SessionSummary, { maxItems: 50 }), nextCursor: Type.Union([Type.String(), Type.Null()]) }, { additionalProperties: false }), statuses: [200] },
-  "auth.revokeSession": { method: "DELETE", path: "/v2/app/auth/sessions/{sessionId}", output: Revocation, statuses: [200] },
-  "auth.revokeOtherSessions": { method: "POST", path: "/v2/app/auth/sessions/revoke-others", input: Type.Object({}, { additionalProperties: false }), output: Type.Object({ revokedCount: Type.Integer({ minimum: 0 }), providerRevocation: Type.Literal("unsupported") }, { additionalProperties: false }), statuses: [200] },
-  "auth.logout": { method: "POST", path: "/v2/app/auth/logout", input: Type.Object({ providerLogout: Type.Optional(Type.Boolean()) }, { additionalProperties: false }), output: Revocation, statuses: [200] },
-  "preferences.get": { method: "GET", path: "/v2/app/preferences", output: Preferences, statuses: [200] },
-  "preferences.update": { method: "PATCH", path: "/v2/app/preferences", input: PreferencePatch, output: Preferences, statuses: [200] },
+  "auth.createChallenge": {
+    method: "POST",
+    path: "/v2/app/auth/challenges",
+    input: ChallengeInput,
+    output: Challenge,
+    statuses: [201],
+  },
+  "auth.registerSession": {
+    method: "POST",
+    path: "/v2/app/auth/sessions",
+    input: RegistrationInput,
+    output: Registration,
+    statuses: [200, 201],
+  },
+  "auth.getBootstrap": {
+    method: "GET",
+    path: "/v2/app/auth/bootstrap",
+    output: Bootstrap,
+    statuses: [200],
+  },
+  "auth.listSessions": {
+    method: "GET",
+    path: "/v2/app/auth/sessions",
+    output: Type.Object(
+      {
+        items: Type.Array(SessionSummary, { maxItems: 50 }),
+        nextCursor: Type.Union([Type.String(), Type.Null()]),
+      },
+      { additionalProperties: false },
+    ),
+    statuses: [200],
+  },
+  "auth.revokeSession": {
+    method: "DELETE",
+    path: "/v2/app/auth/sessions/{sessionId}",
+    output: Revocation,
+    statuses: [200],
+  },
+  "auth.revokeOtherSessions": {
+    method: "POST",
+    path: "/v2/app/auth/sessions/revoke-others",
+    input: Type.Object({}, { additionalProperties: false }),
+    output: Type.Object(
+      {
+        revokedCount: Type.Integer({ minimum: 0 }),
+        providerRevocation: Type.Literal("unsupported"),
+      },
+      { additionalProperties: false },
+    ),
+    statuses: [200],
+  },
+  "auth.logout": {
+    method: "POST",
+    path: "/v2/app/auth/logout",
+    input: Type.Object(
+      { providerLogout: Type.Optional(Type.Boolean()) },
+      { additionalProperties: false },
+    ),
+    output: Revocation,
+    statuses: [200],
+  },
+  "preferences.get": {
+    method: "GET",
+    path: "/v2/app/preferences",
+    output: Preferences,
+    statuses: [200],
+  },
+  "preferences.update": {
+    method: "PATCH",
+    path: "/v2/app/preferences",
+    input: PreferencePatch,
+    output: Preferences,
+    statuses: [200],
+  },
 } as const;
 export type OperationId = keyof typeof operations;
-export type OperationOutput<K extends OperationId> = Static<(typeof operations)[K]["output"]>;
-export type OperationInput<K extends OperationId> = (typeof operations)[K] extends { input: infer T extends TSchema } ? Static<T> : never;
+export type OperationOutput<K extends OperationId> = Static<
+  (typeof operations)[K]["output"]
+>;
+export type OperationInput<K extends OperationId> =
+  (typeof operations)[K] extends { input: infer T extends TSchema }
+    ? Static<T>
+    : never;

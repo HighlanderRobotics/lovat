@@ -209,6 +209,15 @@ export class AuthService {
           ? ("ready" as const)
           : ("membershipRequired" as const);
       await entry.save({ sessionId: session.id, next });
+      await tx.appAudit.create({
+        data: {
+          actorId: identity.id,
+          workspaceId,
+          operationId: "auth.registerSession",
+          resourceId: session.id,
+          revision: 1,
+        },
+      });
       await tx.appOutbox.create({
         data: {
           aggregateId: session.id,
@@ -334,35 +343,59 @@ export class AuthService {
     });
     if (!intent) fail(503, "authorization_state_unavailable");
     await this.authorizer.fence(intent.id, intent.sessionIds);
-    if (intent.state === "complete") return;
-    await transaction(this.db, async (tx) => {
-      await lock(tx, `intent:${intent.id}`);
-      const current = await tx.appAuthorizationIntent.findUniqueOrThrow({
-        where: { id: intent.id },
+    if (intent.state !== "complete")
+      await transaction(this.db, async (tx) => {
+        await lock(tx, `intent:${intent.id}`);
+        const current = await tx.appAuthorizationIntent.findUniqueOrThrow({
+          where: { id: intent.id },
+        });
+        if (current.state === "complete") return;
+        // Row updates take exclusive locks, ordering against accepted protected writes.
+        await tx.appSession.updateMany({
+          where: {
+            id: { in: intent.sessionIds },
+            identityId: intent.principalId,
+            revokedAt: null,
+          },
+          data: { revokedAt: new Date(), revision: { increment: 1 } },
+        });
+        await tx.appOutbox.create({
+          data: {
+            aggregateId: intent.id,
+            revision: 1,
+            eventType: "session.revoked",
+            payload: { sessionIds: intent.sessionIds },
+          },
+        });
+        await tx.appAuthorizationIntent.update({
+          where: { id: intent.id },
+          data: { state: "complete", completedAt: new Date() },
+        });
+        const revoked = await tx.appSession.findMany({
+          where: {
+            id: { in: intent.sessionIds },
+            identityId: intent.principalId,
+          },
+          select: { id: true, revision: true },
+        });
+        await tx.appAudit.createMany({
+          data: revoked.map((session) => ({
+            actorId: intent.principalId,
+            operationId: "auth.revokeSession",
+            resourceId: session.id,
+            revision: session.revision,
+          })),
+        });
       });
-      if (current.state === "complete") return;
-      // Row updates take exclusive locks, ordering against accepted protected writes.
-      await tx.appSession.updateMany({
-        where: {
-          id: { in: intent.sessionIds },
-          identityId: intent.principalId,
-          revokedAt: null,
-        },
-        data: { revokedAt: new Date(), revision: { increment: 1 } },
-      });
-      await tx.appOutbox.create({
-        data: {
-          aggregateId: intent.id,
-          revision: 1,
-          eventType: "session.revoked",
-          payload: { sessionIds: intent.sessionIds },
-        },
-      });
-      await tx.appAuthorizationIntent.update({
-        where: { id: intent.id },
-        data: { state: "complete", completedAt: new Date() },
-      });
+    const sessions = await this.db.appSession.findMany({
+      where: {
+        id: { in: intent.sessionIds },
+        identityId: intent.principalId,
+        revokedAt: { not: null },
+      },
+      select: { id: true, absoluteExpiresAt: true },
     });
+    await this.authorizer.completeFence(intent.id, sessions);
   }
 
   async reconcile() {

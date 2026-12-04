@@ -253,6 +253,15 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
       "Idempotency-Key": patchKey,
     });
     expect(patch.response.status).toBe(200);
+    expect(patch.response.headers.get("cache-control")).toBe("no-store");
+    expect(
+      await db.appAudit.count({
+        where: {
+          actorId: boot.body.data.user.id,
+          operationId: "preferences.update",
+        },
+      }),
+    ).toBe(1);
     expect(patch.body.data.teamSourceRule).toEqual({
       mode: "EXCLUDE",
       items: [254, 8033],
@@ -293,6 +302,14 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
       mode: "INCLUDE",
       items: [],
     });
+    expect(
+      (
+        await call("/preferences", "GET", undefined, {
+          ...sessions[1].headers,
+          "X-Lovat-Min-Revision": patch.body.meta.dataRevision,
+        })
+      ).response.status,
+    ).toBe(409);
     const crossed = await call("/auth/bootstrap", "GET", undefined, {
       ...sessions[1].headers,
       "X-Lovat-Session": first.headers["X-Lovat-Session"],
@@ -374,6 +391,24 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
       racing.filter((item) => item.body.data.sessionToken !== null),
     ).toHaveLength(1);
     expect(racing[0].body.data.session.id).toBe(racing[1].body.data.session.id);
+    const firstPage = await call(
+      "/auth/sessions?limit=1",
+      "GET",
+      undefined,
+      sessions[1].headers,
+    );
+    expect(firstPage.response.status).toBe(200);
+    expect(firstPage.body.data.items).toHaveLength(1);
+    expect(firstPage.body.data.items[0].current).toBe(false);
+    const secondPage = await call(
+      `/auth/sessions?limit=1&cursor=${encodeURIComponent(firstPage.body.data.nextCursor)}`,
+      "GET",
+      undefined,
+      sessions[1].headers,
+    );
+    expect(secondPage.response.status).toBe(200);
+    expect(secondPage.body.data.items[0].id).toBe(sessions[1].sessionId);
+    expect(secondPage.body.data.items[0].current).toBe(true);
     const newId = racing[0].body.data.session.id;
     const identity = await db.appIdentity.findUniqueOrThrow({
       where: { issuer_subject: { issuer, subject: subjects[1] } },
@@ -381,7 +416,12 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
     const unfinished = await db.appAuthorizationIntent.create({
       data: { principalId: identity.id, sessionIds: [newId] },
     });
+    await authz.fence(unfinished.id, [newId]);
+    expect(await redis.pttl(`${namespace}:fence:session:${newId}`)).toBe(-1);
     await auth.reconcile();
+    expect(
+      await redis.pttl(`${namespace}:fence:session:${newId}`),
+    ).toBeGreaterThan(0);
     expect(
       (await db.appSession.findUniqueOrThrow({ where: { id: newId } }))
         .revokedAt,
@@ -442,6 +482,37 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
       ).response.status,
     ).toBe(503);
     await redis.del(`${namespace}:fence:workspace:${workspace}`);
+    const revokeKey = crypto.randomUUID();
+    const revokeOwned = await call(
+      `/auth/sessions/${newId}`,
+      "DELETE",
+      undefined,
+      { ...sessions[1].headers, "Idempotency-Key": revokeKey },
+    );
+    expect(revokeOwned.response.status).toBe(200);
+    const revokeReplay = await call(
+      `/auth/sessions/${newId}`,
+      "DELETE",
+      undefined,
+      { ...sessions[1].headers, "Idempotency-Key": revokeKey },
+    );
+    expect(revokeReplay.response.headers.get("idempotency-replayed")).toBe(
+      "true",
+    );
+    const others = await call(
+      "/auth/sessions/revoke-others",
+      "POST",
+      {},
+      { ...sessions[1].headers, "Idempotency-Key": crypto.randomUUID() },
+    );
+    expect(others.response.status).toBe(200);
+    expect(others.body.data.revokedCount).toBe(0);
+    redis.disconnect();
+    expect(
+      (await call("/auth/bootstrap", "GET", undefined, sessions[1].headers))
+        .response.status,
+    ).toBe(503);
+    await redis.connect();
   } finally {
     runtime.stopAccepting();
     await runtime.app.stop(true);
@@ -450,6 +521,7 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
       select: { id: true },
     });
     const identityIds = identities.map((item) => item.id);
+    await db.appAudit.deleteMany({ where: { actorId: { in: identityIds } } });
     const workspaces = await db.appWorkspace.findMany({
       where: { legacyTeamNumber: { in: teamNumbers } },
       select: { id: true },

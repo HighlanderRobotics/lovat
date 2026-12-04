@@ -7,7 +7,7 @@ This service does not take over existing routes or Collection traffic.
 
 The first slice implements challenge-bound sessions, bootstrap, own-session
 management, and canonical preferences at `/v2/app`. It uses local JWT validation,
-shared five-second authorization leases, permanent revocation fences, durable
+shared five-second authorization leases, persistent revocation fences, durable
 revocation intents, transactional receipts/outbox, scoped revisions, and strong
 ETags. See the [implementation status](../../docs/rewrite/implementation-status.json)
 for the remaining specification operations. This is not a completed rollout.

@@ -113,6 +113,15 @@ export class PreferencesService {
         });
         if (count.count !== 1) fail(412, "revision_conflict");
         updated = await tx.appPreferences.findUniqueOrThrow({ where });
+        await tx.appAudit.create({
+          data: {
+            actorId: state.identityId,
+            workspaceId: state.workspace!.id,
+            operationId: "preferences.update",
+            resourceId: state.identityId,
+            revision: updated.revision,
+          },
+        });
         await tx.appOutbox.create({
           data: {
             aggregateId: `${state.identityId}:${state.workspace!.id}`,
