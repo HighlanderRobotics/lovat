@@ -34,6 +34,7 @@ The API is an application backend, not a mirror of database tables. Small page-o
 | CORE-012 | Preserve legacy `teamSourceRule` and `tournamentSourceRule` mode/items semantics: EXCLUDE-empty selects all authorized eligible sources; INCLUDE-empty selects none. Keep numeric team numbers/tournament keys separate from resolved workspace/event IDs, and never infer authorization from a selector. |
 | CORE-013 | Reference the existing repository before replacing a behavior or data shape. Record preserved behavior, explicit policy changes and migration/compatibility tests in the legacy compatibility guide; do not copy incidental legacy security or concurrency defects. |
 | CORE-014 | Unified Auth0 sign-in/signup entry and resumable server-derived onboarding; team-code joins create Member; first Admin only after verified/approved registration. A no-team choice never grants workspace access. See AUTH-001–012. |
+| CORE-015 | Standard scouting Schedule/Scouters/Responses are own-workspace operational reads with admin-only shift management; preserve legacy schedule compatibility and never conflate analytical source selection with assignment coverage. Both roles may use designed hypothetical Strategy read tools without shared writes. See SCOUT-001–012 and STR-015–022. |
 
 ## Performance, resilience and size
 

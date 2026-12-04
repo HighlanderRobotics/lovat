@@ -71,7 +71,7 @@ These are credentials for a separate authorized public API policy. They are not 
 
 ## 7. Export data
 
-This management page is admin-only; members have no access. The page offers By report, By team, and By team and match. Select one mode and submit through a primary Export action. **Proposed detail:** the reference has insufficient completion/action state, so add the action and progress/result feedback using the existing page layout, without a new export-management destination. Show active event/source scope and the requested granularity before starting.
+This management page is admin-only; members have no access. The page offers By report, By team, and By team and match. Select one mode and submit through a primary Export action. The updated frame `5534:9744` includes the primary Export Data action. Add inline job progress/result feedback using the existing page layout, without a new export-management destination. Show active event/source scope and the requested granularity before starting.
 
 Create an asynchronous job, show queued/running state, and poll with backoff while this page remains relevant. When ready, download through the authorized media/job flow and invoke the OS share/save adapter. The output is CSV with documented columns and safe escaping. A row per team is an aggregate over the selected scope, not a randomly selected report. A report export preserves provenance. An expired download can be regenerated/re-authorized without silently broadening scope.
 

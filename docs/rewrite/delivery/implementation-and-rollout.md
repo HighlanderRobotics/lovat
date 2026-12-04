@@ -13,8 +13,9 @@ This is a delivery plan for the specification, not a record of completed impleme
 | 4. Forms management | Definitions/templates, coverage, assignments/shifts, response review and designed settings | Immutable versions, deterministic assignment, concurrent/offline saves, original-response preservation |
 | 5. Settings and administration | Sources, profile/member management, verified email, key lifecycle, export and contact | Authorization fences, last-admin protection, one-time credentials, background export/delivery correctness |
 | 6. Picklists | Catalog, scoring, explanation, manual order, sharing/duplicate/export | Reviewed algorithm fixtures, incomplete-data handling, same client/server outputs and conflict recovery |
-| 7. Strategy | Home, shared prediction projection, phase boards and partner notes | Field coordinate tests, real-device drawing/keyboard, draft crash recovery, no lost concurrent changes |
-| 8. Release candidate | All in-scope mobile journeys, migration rehearsal, size/performance/accessibility gates and staged deployment | Complete traceability evidence and reversible cutover decision |
+| 7. Scouting | Schedule/roster/responses, shared coverage and shift editor, standard scouting adapter | Own-workspace source isolation, missed/late counts, current admin save, legacy schedule reader and concurrent-writer parity before enabling writes |
+| 8. Strategy | Home, saved plans, shared prediction projection, phase boards/partner notes, Match Predictor, Alliance Viewer, Predicted Rankings | Field/device tests, no lost changes, partial selection/stale response handling, reviewed season/model/RP assumptions, member read tools |
+| 9. Release candidate | All in-scope mobile journeys, migration rehearsal, size/performance/accessibility gates and staged deployment | Complete traceability evidence and reversible cutover decision |
 
 Stages may overlap after their contracts are stable. Do not have several agents independently invent the same shared component, endpoint schema or local transaction adapter. Every slice includes its real API, UI states, tests and observability before it is called integrated. Every shared feature must demonstrate an admin editing journey and a member read-only journey, plus API mutation denial, before rollout. No flag may grant shared-write capability to members.
 
@@ -49,3 +50,5 @@ Each PR links requirement IDs, frame groups, API operation IDs and relevant exis
 ## Specification validation
 
 For this documentation branch, verify local links/anchors, fenced examples, unique method/path and operation IDs, `/v2/app` namespace, frame identities against the source inventory, page/API cross-references and scope boundaries. Run the repository structure checker and whitespace check. Runtime suites, device tests and load tests are future implementation gates and must not be reported as executed by this specification change.
+
+The December 3 current mobile design reconciliation expands this integration spec, not the separately scoped LVT-398 mock milestone. Enable Scouting reads before writes; release v2 shift writes only after a single authoritative schedule writer and legacy Collection/Flutter reader compatibility are proven. Gate forecast outputs independently until validated season/model definitions exist. No new Collection, QR ingestion, MDEF, Analysis Studio, Sessions UI or dedicated tablet/desktop implementation is implied.

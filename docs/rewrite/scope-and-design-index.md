@@ -40,12 +40,18 @@ One page may have many frames for selection, dialogs, empty results and success 
 | Administration | Member list, selection and promotion | `5495:3897`, `5516:7577`, `5495:4999`, `5510:5520`, `5495:3582`, `5516:7750`, `5510:6133` |
 | Administration | Viewer, admin and own member detail; confirmation/rename (legacy lead label) | `5495:4302`, `5495:4628`, `5495:4659`, `5495:4973`, `5510:5323`, `5495:5287`, `5510:6046`, `5510:6096`, `5510:5896`, `5510:5968` |
 | API keys | List, create, secret display, single/multiple selection, revoke and rename | `5516:8088`, `5518:8536`, `5518:8620`, `5517:8371`, `5518:8452`, `5519:8819`, `5519:8913`, `5519:9172`, `5519:9221`, `5519:9271`, `5519:9453`, `5519:9504` |
-| Export/contact | Export granularity; contact form and sent notice | `5534:9744`, `5787:23667`, `5787:23755` |
+| Export/contact | Export granularity and primary Export Data action; contact form and sent notice | `5534:9744`, `5787:23667`, `5787:23755` |
 | Picklists | Library and empty | `5842:27276`, `5842:27327` |
 | Picklists | Weighted/manual table, settings and unlock confirmation | `5842:27450`, `5851:12500`, `5849:5961`, `5849:5777` |
 | Picklists | Weight editor and per-team contribution | `5849:5602`, `5849:4978` |
 | Strategy | Home and match overview | `5856:4927`, `5856:5203` |
 | Strategy | Phase whiteboards, partner notes, editor | `5857:24178`, `5857:26924`, `5857:24455` |
+| Strategy | Saved Match Plans | `5873:4893` |
+| Strategy | Match Predictor: full, empty, partial/edit | `5873:5110`, `5875:5318`, `5875:5502` |
+| Strategy | Alliance Viewer: full, partial, empty | `5875:5649`, `5875:5830`, `5875:5992` |
+| Strategy | Predicted Qual Rankings | `5875:6171` |
+| Scouting | Schedule, Scouters, Responses | `5875:6243`, `5880:6393`, `5880:6493` |
+| Scouting | Reuse Forms shift manager, selector and coverage components | `5758:10845`, `5763:11608`, `5763:11979`, `5763:12472` |
 
 ### Naming corrections
 
@@ -59,10 +65,10 @@ One page may have many frames for selection, dialogs, empty results and success 
 | MDEF and Analysis Studio | Excluded. Fixed, season-versioned metric descriptors may support current pages; no language, editor, user script execution or studio routes. |
 | Legacy welcome/login/onboarding | `5494:5497` through the older welcome/join cluster are legacy references; the current frames above and [proposed flow](pages/auth-and-onboarding.md) supersede them. Provider-native integration and unified Welcome composition remain review gates. |
 | Standalone events browser/details | `5494:7195`, `5494:6517` are legacy. Current event selection in Settings is included. |
-| Scouting destination | `5494:7311`, `5494:7222`, `5494:7323` are older references. Current dock appearance does not authorize rebuilding this area. |
+| Scouter detail and management | `5494:7311`, `5494:7222`, `5494:7323` are legacy references; current Schedule/Scouters/Responses above are included. Standalone scouter detail, creation/archive/delete and QR ingestion remain deferred. Roster row may reuse Responses filtering as proposed interaction. |
 | Old picklists/reports/predictors | `5494:6379`, `5494:6426`, `5494:6755`, `5494:6845`, `5494:5365`, `5494:5454`, `5834:4847`, `5834:4959` are not the authority for new page behavior. |
 | Sessions settings screen | Backend registration/revocation is included. A new Sessions page is deferred until designed. |
-| Strategy tools | Predicted Qual Rankings, custom Match Predictor, custom Alliance Viewer and full Match Plans browser appear as launchers but lack current destination designs. Keep them capability-gated; do not invent pages. Quick Whiteboard reuses the designed editor. |
+| Strategy result evaluation | Current Match Plans, Predictor, Alliance Viewer and Predicted Rankings designs above are included. Standalone predicted-versus-actual evaluation (D-20), new recommendation/analysis destinations and live collaboration remain deferred. Quick Whiteboard reuses current editor. |
 | Playoff bracket | The in-progress state does not define a complete interactive bracket. Preserve the designed unavailable/pending state. |
 | Tablet and desktop | Shared state/contracts and platform seams are included. Dedicated medium/large layouts require a later design pass. |
 
@@ -70,8 +76,12 @@ One page may have many frames for selection, dialogs, empty results and success 
 
 The specification adds behavior for validation, saving, expired sessions, screen reader labels, keyboard avoidance, offline drafts and conflicts. These are required states within a designed page. Prefer existing Magnolia banners/dialogs rather than adding new navigation destinations. New tool destinations, analytics workspaces and new capture flows require design work and a separate scope decision.
 
-Known design gaps are recorded with concrete defaults in [open decisions](decisions/open-questions.md), including export completion, whiteboard phase/save context, source-scope meaning, and picklist scoring. The mock's sample numbers and repeated placeholder labels must never be used to infer hidden algorithms.
+Known design gaps are recorded with concrete defaults in [open decisions](decisions/open-questions.md), including export job feedback (primary action now designed), whiteboard phase/save context, source-scope meaning, and picklist scoring. The mock's sample numbers and repeated placeholder labels must never be used to infer hidden algorithms.
 
 ## Role labels and read-only variants
 
 Use Admin and Member throughout the implemented UI. Existing frames may say Scouting Lead, Lead or Analyst; those source labels map to the new product roles without changing frame IDs. The [role policy](architecture/auth-and-permissions.md#roles-and-capability-policy) takes precedence over editing controls shown in a member context. Members reuse the designed form, picklist and strategy reader compositions; removing unauthorized controls and adding existing read-only/denied states does not authorize a new page family.
+
+## Current review snapshot
+
+The December 3 inventory contains 257 top-level phone-sized or larger frames, including old Collection/desktop references; this is not 257 current Dashboard pages. The [design tracker](https://docs.google.com/spreadsheets/d/1A27vITFqNVIJSTs6LnD679XLN5hZYRMtk9t26Ms54vE/edit) records the last reviewed status as 69 ready for peer review, four in progress, seven not started (80 active phone tasks; none formally finalized). Ready for review is not formal approval. Strategy D-76–79, D-19, D-82–83 and Scouting D-24/25/27/28 have current evidence, D-63 Export has its primary action. D-65 unified login remains in progress but its proposed provider-based interaction is specified. Remaining in-progress D-02 search results, D-04 no-event Home, D-09 bracket and D-65; not-started D-05/06 event browser/details, D-20 result evaluation, D-26 scouter detail, D-29 QR, D-46 separate form-wide analytics, D-84 Sessions. Preserve these boundaries: ordinary Magnolia loading/error/empty/no-event/reader states and reusable filter interactions are allowed inside current routes, not permission to add an undesigned destination. First full mobile draft can cover the current designs while these gaps are resolved. LVT-398 remains its explicitly scoped mock milestone; this spec is not an automatic ticket expansion.

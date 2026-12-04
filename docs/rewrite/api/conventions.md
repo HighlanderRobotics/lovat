@@ -133,3 +133,7 @@ Every operation uses this template and a unique stable operation ID:
 ```
 
 All endpoints require contract validation and integration coverage for authorization across two workspaces, response redaction, limits, errors, and cancellation. Writes additionally test rollback, duplicate/concurrent retries, stale revisions, and outbox durability. GETs test matching/nonmatching ETags and authorization changes before `304`. See [testing](../quality/testing.md).
+
+## Operational reads and read-derived tools
+
+The [Scouting API](scouting.md) uses the explicit current workspace/event operational scope: personal analytical source rules do not filter owned assignments, roster or received reports. Do not generalize this exception to analytical endpoints or foreign sources. Direct inspection of an already authorized report also remains distinct from selecting it for analytical calculations. The [Strategy tools](strategy.md#saved-plans-and-read-only-analytical-tools) are scoped read projections, allowed to both roles; ephemeral input selection or a bounded internal materialization job is not a workspace mutation. User-facing editor preview POSTs still require admin capability. Recheck all authorization/cache boundaries.

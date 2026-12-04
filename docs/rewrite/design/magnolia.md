@@ -57,3 +57,7 @@ Use Magnolia's existing controls where their documented contract fits. If an ove
 Build semantic components with intrinsic layout, flexible names and content-based heights. Avoid reproducing a full phone screen as absolute-positioned coordinates. A 393 px reference width is an inspection baseline, not a hard application width. Larger screens can later place these same components into master/detail and multi-column arrangements without changing stores or data contracts.
 
 Visual QA compares the actual page and meaningful variants to the listed current frames. A visual difference that fixes text scaling, touch size, clipping or missing save status should be recorded and reviewed, not suppressed to match a defective placeholder exactly.
+
+## Reusable current Scouting and Strategy patterns
+
+Use a single CoverageGrid, ShiftEditor and ScouterPicker for built-in scouting and form assignment managers, with resource-specific data adapters and permission policies. Use one team-slot picker, compact team/role card, metric row, prediction strip, rankings row and cancellable query-state abstraction for scheduled Match Detail, Match Strategy, hypothetical Predictor and Alliance Viewer. Slots expose an accessible name, replace/clear action and distinct missing/selected/unavailable states. Six-slot coverage status uses icons and accessible text, not alliance color alone. Keep sticky Save/manage actions above the dock and keyboard without covering the final row. Preserve existing tokens/spacing and native reduced-motion behavior; no new design-system fork.

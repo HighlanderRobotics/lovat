@@ -77,7 +77,7 @@ type AllianceAnalysis = {
 
 ### Shared prediction projection
 
-The same stored model outputs support the designed Strategy page and pre-match read model. Screen adapters may rearrange fields, but must not compute separate conflicting forecasts. MatchCard's `prediction.redScore` and `blueScore` map directly from `MatchPrediction.score.red` and `.blue`; its model/version/time/input fields are copied, not regenerated.
+The same model service and versioned inputs support Strategy match overview, pre-match read model and the new hypothetical Match Predictor; hypothetical selection uses its own exact participant/build composition snapshot, without official schedule identity or rank scenarios. Screen adapters may rearrange fields, but must not compute separate conflicting forecasts. MatchCard's `prediction.redScore` and `blueScore` map directly from `MatchPrediction.score.red` and `.blue`; its model/version/time/input fields are copied, not regenerated.
 
 ```ts
 type MatchPrediction = {
@@ -114,7 +114,7 @@ Report summary notes retain complete text up to the notes contract limit. Cap th
 ### reports.detail
 
 - Method/path: `GET /v2/app/reports/{reportId}`.
-- Consumer: Raw Report Overview and report entry from a note/categorical observation.
+- Consumer: Raw Report Overview and report entry from a note/categorical observation or the own-workspace Scouting Responses list.
 - Request: report ID only. Source ownership is derived from the resource and must already be authorized; query parameters cannot select an unauthorized copy. This is direct inspection: saved analytical preference rules do not revoke access to an otherwise authorized report. It may be opened by ID even when excluded from current analytical selection, without modifying those rules. The same boundary applies to its timeline and permitted personal annotations/corrections; authorization remains mandatory on every request.
 - Success: `data:ReportDetail` below. Metric groups use recorded schema and definition versions. The response includes validators for the canonical annotation resources, enabling a permitted control without a redundant first read.
 - Errors: hidden/missing report `404`; unsupported captured schema produces a readable identity plus `metricsStatus=unsupported` rather than invented metrics. Irrecoverably invalid stored content yields `503 report_projection_unavailable` and a safe trace ID.

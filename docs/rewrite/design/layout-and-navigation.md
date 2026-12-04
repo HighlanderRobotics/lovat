@@ -15,16 +15,17 @@ Page title, app header and section heading are different semantic levels. Long n
 | Welcome/onboarding | Provider auth, display name, team finder, code/claim, contact verification, source introduction | Server-confirmed account step; no private workspace history |
 | Home | Schedule, rankings, alliances, Team Lookup, Match detail, Settings via profile | Current event, list sort/filter, scroll |
 | Team Lookup | Overview, Data sections, Matches, metric/breakdown detail, form response and report detail | Team, season, sources, build, selected tab |
+| Scouting | Schedule coverage, roster, responses; reused Forms shift editor for Admin | Event, tab, shift, scouter/report filters and scroll |
 | Forms | Library, create/template, Questions, Coverage/Assignments/Shifts, Responses, Settings | Form ID/version, draft, active tab and filter |
 | Picklists | Library, create/edit weights, list, settings menu, team contribution | Picklist ID, list mode/order, selected team, scroll |
-| Strategy | Match overview, Whiteboards, Notes; Quick Whiteboard editor | Event/match, alliance, selected phase, prior scroll |
+| Strategy | Saved plans, match overview, Whiteboards, Notes, Quick Whiteboard, Match Predictor, Alliance Viewer, Predicted Rankings | Event/match, alliance, phase, hypothetical slot selection and scroll |
 | Settings | Current event/sources, member management/profile, keys, export, contact | Settings selection and draft state |
 
 This map lists designed destinations, not universal permissions. Apply the [admin/member policy](../architecture/auth-and-permissions.md#roles-and-capability-policy) at both navigation and resource boundaries. Members retain the read paths for authorized Forms, Picklists and Match Strategy; creation, editing, publishing, sharing, reordering, assignments, drawing and note-save actions are admin-only. Hide prohibited action launchers and keep readable information interactive for inspection. Features with no member access, including workspace administration and API keys, are absent from their navigation and denied on direct entry. A member's own profile, preferences, favorites, private report flags, sessions and contact flow remain explicitly permitted self-service.
 
 Reusable Magnolia controls receive explicit read-only/disabled/action capabilities rather than embedding role-name comparisons. Read-only text remains selectable and charts/boards retain accessible inspection, pan/zoom and navigation. A disabled explanatory action must have an accessible reason; do not make an entire readable page inert or show an editor with a permanently failing Save button. Route mounting, editor initialization and autosave subscriptions must not create or alter a shared resource for a member.
 
-The Scouting dock destination and undesigned Strategy tools remain feature-gated. Preserve the visual review reference, but production navigation cannot expose dead active buttons. Prefer an unavailable disabled control with an accessible explanation until the destination is in scope; do not silently route it to an unrelated page. This is a temporary release treatment to resolve with the product/design owner before enabling the complete dock.
+The Scouting dock and designed Strategy tools are now in scope, subject to current capabilities and model availability. Undesigned destinations (scouter detail, QR ingestion, prediction evaluation, Sessions, standalone event browser/details and bracket) remain feature-gated. Preserve the visual review reference, but production navigation cannot expose dead active buttons. Prefer an unavailable disabled control with an accessible explanation until the destination is in scope; do not silently route it to an unrelated page. This is a temporary release treatment to resolve with the product/design owner before enabling the complete dock.
 
 ## Back, close and selection
 

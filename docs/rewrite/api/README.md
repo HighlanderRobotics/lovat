@@ -1,6 +1,6 @@
 # App API index
 
-**Base URL:** `https://api.lovat.app/v2/app`. This index contains **118 operation contracts** for the current mobile page set and its shared infrastructure. It is a documentation contract, not a claim that routes are deployed.
+**Base URL:** `https://api.lovat.app/v2/app`. This index contains **129 operation contracts** for the current mobile page set and its shared infrastructure. It is a documentation contract, not a claim that routes are deployed.
 
 Read [API conventions](conventions.md) before implementing any operation: authentication/session binding, scope, stable JSON envelopes, ETags, idempotency, errors, limits and consistency barriers apply to every resource. Resource documents contain the exact fields, policies, status codes and acceptance cases; this index avoids duplicating those definitions.
 
@@ -13,11 +13,12 @@ Read [API conventions](conventions.md) before implementing any operation: authen
 | [Events](events.md) | 5 | Home, schedule, rankings, alliances |
 | [Team lookup](team.md) | 10 | Team Overview, Data and Matches |
 | [Matches and reports](matches-and-reports.md) | 8 | Match preview/results and raw reports |
+| [Scouting management](scouting.md) | 7 | Schedule, scouter roster, responses and shared shift manager |
 | [Forms](forms.md) | 26 | Definitions, assignments, shifts, responses, settings |
 | [Preferences and administration](settings-and-administration.md) | 23 | Settings, profile, members, keys, contact |
 | [Media and export jobs](media-and-jobs.md) | 4 | Shared page dependency; export progress/download |
 | [Picklists](picklists.md) | 14 | Library, weights, ranking, contribution and actions |
-| [Strategy](strategy.md) | 11 | Home, match plan, boards and notes |
+| [Strategy](strategy.md) | 15 | Home, saved plans, boards, notes and three analytical tools |
 
 All operations apply the [admin/member permission matrix](../architecture/auth-and-permissions.md#roles-and-capability-policy). Members read shared Forms, Picklists and Match Strategy; shared writes require an admin. Source preferences preserve the [legacy mode/items contracts](conventions.md#source-rule-contracts), independently from authorization and resolved snapshot IDs.
 
@@ -89,6 +90,18 @@ Infrastructure operations such as session listing/revocation, authorized media r
 | [reports.flag.set](matches-and-reports.md#reportsflagset) | PUT | `/v2/app/reports/{reportId}/flag` |
 | [reports.notes.get](matches-and-reports.md#reportsnotesget) | GET | `/v2/app/reports/{reportId}/notes` |
 | [reports.notes.update](matches-and-reports.md#reportsnotesupdate) | PATCH | `/v2/app/reports/{reportId}/notes` |
+
+## Scouting management
+
+| Operation | Method | Path |
+| --- | --- | --- |
+| [scouting.coverage](scouting.md#scoutingcoverage) | GET | `/v2/app/scouting/{eventId}/coverage` |
+| [scouting.scouters](scouting.md#scoutingscouters) | GET | `/v2/app/scouting/{eventId}/scouters` |
+| [scouting.responses](scouting.md#scoutingresponses) | GET | `/v2/app/scouting/{eventId}/responses` |
+| [scouting.assignees](scouting.md#scoutingassignees) | GET | `/v2/app/scouting/{eventId}/assignees` |
+| [scouting.shifts.get](scouting.md#scoutingshiftsget) | GET | `/v2/app/scouting/{eventId}/shifts` |
+| [scouting.shifts.preview](scouting.md#scoutingshiftspreview) | POST | `/v2/app/scouting/{eventId}/shifts/preview` |
+| [scouting.shifts.replace](scouting.md#scoutingshiftsreplace) | PUT | `/v2/app/scouting/{eventId}/shifts` |
 
 ## Forms
 
@@ -192,6 +205,10 @@ Infrastructure operations such as session listing/revocation, authorized media r
 | [strategy.getNote](strategy.md#strategygetnote) | GET | `/v2/app/strategy/plans/{planId}/notes/{teamId}` |
 | [strategy.saveNote](strategy.md#strategysavenote) | PUT | `/v2/app/strategy/plans/{planId}/notes/{teamId}` |
 | [strategy.acknowledgeSchedule](strategy.md#strategyacknowledgeschedule) | POST | `/v2/app/strategy/plans/{planId}/schedule-acknowledgements` |
+| [strategy.plans.list](strategy.md#strategyplanslist) | GET | `/v2/app/strategy/plans` |
+| [strategy.tools.predictMatch](strategy.md#strategytoolspredictmatch) | GET | `/v2/app/strategy/tools/match-prediction` |
+| [strategy.tools.allianceView](strategy.md#strategytoolsallianceview) | GET | `/v2/app/strategy/tools/alliance-view` |
+| [strategy.tools.predictedRankings](strategy.md#strategytoolspredictedrankings) | GET | `/v2/app/strategy/tools/predicted-rankings` |
 
 ## Contract completion and change rules
 

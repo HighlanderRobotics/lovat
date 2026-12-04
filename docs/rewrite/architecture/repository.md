@@ -13,7 +13,8 @@ apps/
     src/routes/                 SvelteKit shell/URL entry points
     src/lib/app/                route registry, session, action dispatcher
     src/lib/features/
-      home/ events/ team-lookup/ matches/ reports/
+      auth/ onboarding/ home/ events/ team-lookup/ matches/ reports/
+      scouting/ scouters/
       forms/ questions/ assignments/ shifts/
       settings/ members/ api-keys/ exports/
       picklists/ strategy/ whiteboard/
@@ -31,8 +32,8 @@ apps/
     src/main.ts                 environment, startup and shutdown
     src/platform/               config, auth, database, cache, telemetry
     src/modules/
-      auth/ preferences/ workspaces/ members/ api-keys/
-      events/ team/ matches/ reports/ forms/
+      auth/ onboarding/ preferences/ workspaces/ members/ api-keys/
+      events/ team/ matches/ reports/ scouting/ forms/
       picklists/ strategy/ media/ exports/ contact/
     tests/                      HTTP, integration and load fixtures
   server/                       current server; compatibility during cutover
@@ -52,7 +53,7 @@ docs/rewrite/                   this specification
 | Package | Contains | Must not contain |
 | --- | --- | --- |
 | `@lovat/contracts` | Request/response schemas, resource IDs, enums, error codes, API operation metadata; schema-to-type generation | Prisma types, SQL, runtime environment reads, Elysia plugin instances, UI components |
-| `@lovat/domain` | Picklist normalization, units/format semantics, versioned form validation, field coordinates, deterministic ordering and scope canonicalization | Network calls, filesystem, database clients, Svelte state, analytics, user-supplied code evaluation |
+| `@lovat/domain` | Picklist normalization, units/format semantics, versioned form validation, shared assignment/shift validation, field coordinates, deterministic ordering and scope canonicalization | Network calls, filesystem, database clients, Svelte state, analytics, user-supplied code evaluation |
 | `@lovat/api-client` | Generated methods, typed errors, transport injection, conditional requests, cancellation and retry primitives | Tokens in source, global mutable user state, native-only imports, UI notices |
 | `@lovat/db` | Prisma schema/client, migrations and database access types for server-side use | Browser entry point or client DTO authority |
 | Magnolia packages | Design tokens, accessible controls, generic behavior | Competition rules, Lovat sessions, private APIs |
@@ -74,3 +75,5 @@ Every implementation task names its page requirement IDs, operation IDs, owned f
 Keep `README` entry points short and link to this specification. Place local instructions beside the app/package they govern. Avoid generated documentation that duplicates the normative contract with slightly different fields. Schema generation must be deterministic and CI must fail on uncommitted generated changes.
 
 The [existing feature guide](https://github.com/HighlanderRobotics/lovat/blob/theodoreei/dashboard-tauri-svelte/apps/dashboard-tauri/FEATURE_STRUCTURE.md) already separates feature stores, typed actions, routes and Figma compatibility adapters. Preserve that direction. Migrate one reference-rendered view to a native Svelte component at a time; never make source node IDs permanent application identities.
+
+Scouting and Forms use shared feature components for the six-slot coverage grid, shift editor and scouter picker with typed resource-specific adapters; persistence/permissions remain separate modules. Strategy uses shared team selection, metric registry, forecast query state and MatchPrediction projection across scheduled and hypothetical tools. Do not fork a separate prediction service or duplicate route/auth/session stores to make new screens independently buildable.

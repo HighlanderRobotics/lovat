@@ -47,9 +47,10 @@ The current database stores `SCOUTING_LEAD` and `ANALYST` ([legacy schema](../..
 | Feature or resource | Member | Admin |
 | --- | --- | --- |
 | Home, events, Team Lookup, match results and visible scouting reports | Read within authorized source scope | Read within authorized scope; manage owned report corrections where designed |
+| Scouting Schedule, Scouters and Responses | Read authorized own-workspace operational roster, schedule/coverage and reports; no assignment edit/preview | Manage owned standard scouting shifts and authorized existing report corrections; inspect all owned operational views |
 | Custom Forms: definitions, questions, settings, responses and designed assignment/shift views | Read authorized forms and their existing views; no editing, creation, duplication, publishing, correction or assignment changes | Full workspace form, assignment, shift, response and template management |
 | Picklists | Read workspace-visible lists, rankings, weights and team contributions; no access to creator-private lists | Create/read/edit/delete/duplicate/reorder/share all workspace lists, including another creator's private list |
-| Match Strategy | Read existing workspace match plans, phase boards and partner notes; no planning mutations | Full workspace plan, board and note management through the designed actions |
+| Match Strategy and read-only tools | Read existing workspace match plans, phase boards and partner notes; use hypothetical team selection, forecasts and Alliance Viewer; no planning mutations | Full workspace plan, board and note management through designed actions; same read-only analytical tools |
 | Private Quick Whiteboards | No access | Full access to server-persisted boards owned by the workspace; a never-uploaded local draft remains only on its device |
 | Manage Team, contact email, member directory/promotion/removal and API keys | No access to administration destinations or management routes | Full current-workspace management, subject to recent authentication and last-admin protection |
 | Limited member profile reached from an authorized reference | Read safe same-workspace display fields only | Read and manage workspace display-name override; global profile remains self-service |
@@ -64,19 +65,21 @@ The current database stores `SCOUTING_LEAD` and `ANALYST` ([legacy schema](../..
 | Capability | Member | Admin | Additional restriction |
 | --- | --- | --- | --- |
 | `teams:read`, `events:read`, `matches:read`, `reports:read` | Yes | Yes | Effective workspace/source visibility. |
+| `scouting:read` | Yes | Yes | Own-workspace operational event/roster/schedule/reports; no foreign source visibility. |
+| `scouting:manage` | No | Yes | Own standard scouting shift preview/save; current schedule and authorization. |
 | `forms:read` | Yes | Yes | Authorized form, response and designed read scopes. |
 | `forms:manage`, `responses:manage` | No | Yes | Owning workspace; corrections/voids preserve provenance. |
 | `reports:flag` | Own private flag only | Own private flag only | Does not change shared report content or reliability. |
 | `reports:manage` | No | Yes | Own-workspace corrections, never another source's report. |
 | `picklists:read` | Workspace-visible resources | All workspace resources | Source authorization still applies to ranking inputs and export. |
 | `picklists:create`, `picklists:manage`, `picklists:share` | No | Yes | Workspace ownership, not creator identity; sharing checks eligible source grants. |
-| `strategy:read` | Workspace match plans, boards and notes | All workspace strategy resources | Members cannot access private quick boards. |
+| `strategy:read` | Workspace match plans, boards, notes and read-derived tools | All workspace strategy resources and tools | Members cannot access private quick boards; hypothetical reads do not persist shared plans. |
 | `strategy:write` | No | Yes | Current participant revision and owning workspace. |
 | `exports:create` | Authorized existing Forms/Picklist resource export only | Same plus general workspace export | A read-derived job is not authority to alter its input resource; recheck visibility at creation, execution and download. |
 | `workspace:manage`, `members:manage`, `api_keys:manage` | No | Current workspace | Recent authentication where specified; never global identity administration. |
 | Personal preferences/favorites, own profile/session operations | Own only | Own only | Explicit self-service exceptions, never shared edits. |
 
-Capabilities describe the permitted operation on the requested resource. Derive them server-side from the current fixed role, membership, resource visibility and source grants; never trust client-provided capability arrays, an old JWT role claim or a resource's creator as a substitute for current role. A mutation to shared Forms/Picklists/Strategy data always requires both current `admin` membership and its named capability. A side-effect-free preview of candidate editor values is also admin-only because it belongs to that editing workflow; POST export of an existing readable snapshot is explicitly a read-derived exception. Deny any unlisted shared mutation to a member by default.
+Capabilities describe the permitted operation on the requested resource. Derive them server-side from the current fixed role, membership, resource visibility and source grants; never trust client-provided capability arrays, an old JWT role claim or a resource's creator as a substitute for current role. A mutation to shared Scouting/Forms/Picklists/Strategy data always requires both current `admin` membership and its named capability. A side-effect-free preview of candidate editor values (including shift auto-assignment) is also admin-only because it belongs to that editing workflow; POST export of an existing readable snapshot is explicitly a read-derived exception. The standalone Match Predictor and Alliance Viewer are different: selecting ephemeral teams and reading scoped hypothetical projections is not editing a shared resource; both roles may use these GET tools. Internal bounded forecast materialization creates no editable workspace object. Deny any unlisted shared mutation to a member by default.
 
 A known, visible resource with a prohibited action returns `403 permission_denied`; hidden, foreign or private-to-member objects return `404 resource_not_found` without disclosing existence. Check current authorization before an idempotency receipt, cached response or `304` can be returned. GET handlers never create a plan, board, form or picklist as an incidental consequence of a member viewing the page.
 
@@ -119,3 +122,7 @@ Offline devices cannot receive instantaneous revocation. The [offline policy](of
 ## Security acceptance
 
 Exercise every shared mutation with a member against both an owned and workspace-visible resource: deny it before side effects or receipt replay. Prove admin access to same-workspace resources created by another admin, including private picklists/quick boards; preserve cross-workspace denial and external-source read-only boundaries. Test member reader navigation/close with zero writes, admin-to-member downgrade during autosave, blocked queued replay, old/new role mapping, and concurrent last-admin removal. Test token substitution across issuer/client/subject, unknown keys, expiry/clock skew, ID-token misuse, nonce replay, refresh races, duplicate registration, missing secure-storage binding, revoked bindings with fresh JWTs, source withdrawal, role removal, Redis loss, and crash at every fence/transaction boundary. Prove no private response or `304` is served from an uncertain authorization state. Redact both credential headers at ingress, application logging, tracing, and error collection. Keep security audit metadata minimal and separate from product analytics.
+
+### Operational scouting versus analytical source scope
+
+The Scouting management area reads only the active workspace's operational event, roster, assignments and its own accepted competition reports. Personal analytical source rules do not alter assigned labor or received-report counts; they remain unchanged and are never silently widened. Explicit own-workspace direct report inspection uses the existing report authorization, not the user's analytical filter. This exception does not enable reading or managing another workspace's reports/roster. Members can read the designed operational views; only admins may preview or save a standard scouting schedule. Revocation/demotion stops editors and requires current policy for every direct/replayed save. See [Scouting API](../api/scouting.md).

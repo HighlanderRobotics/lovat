@@ -1,6 +1,6 @@
 # Lovat Server and Dashboard Rewrite
 
-**Status:** implementation specification, draft 2 with confirmed role/source revisions and proposed mobile login/onboarding (2026-12-03). **Scope:** current mobile Dashboard designs and the API needed to support them. **Source snapshot:** 2026-12-01; onboarding frames reviewed 2026-12-03; repository baseline `e4c51be205d0c307df366ec0bbc98f406f3d17cc`.
+**Status:** implementation specification, draft 3, current mobile design reconciliation (2026-12-03). **Scope:** current mobile Dashboard designs and the API needed to support them. **Source snapshot:** Figma Rewrite inventory and new Strategy/Scouting frames reviewed 2026-12-03; repository baseline `e4c51be205d0c307df366ec0bbc98f406f3d17cc`.
 
 This specification turns the current Lovat 2027 mobile designs into implementable behavior, data contracts, and acceptance criteria. The target Dashboard uses Svelte 5, TypeScript, Magnolia UI v2, and Tauri 2. The proposed application API uses Bun, Elysia, PostgreSQL, and Redis at `https://api.lovat.app/v2/app`. The runtime choice is subject to the representative workload gate in the [runtime decision](decisions/api-runtime.md).
 
@@ -40,10 +40,11 @@ The work described here is a new integration milestone. It does not claim that t
 | Home, schedule, rankings, alliances | [Home and events](pages/home-and-events.md) | [Events](api/events.md) |
 | Team overview, metrics, breakdowns, notes, forms, matches | [Team Lookup](pages/team-lookup.md) | [Team](api/team.md) |
 | Match preview/results and individual scouting reports | [Matches and reports](pages/matches-and-reports.md) | [Matches and reports](api/matches-and-reports.md) |
+| Scouting Schedule, Scouters, Responses, shared shift editor | [Scouting](pages/scouting.md) | [Scouting](api/scouting.md), [reports](api/matches-and-reports.md) |
 | Form definitions, assignments, shifts, responses and settings | [Forms](pages/forms.md) | [Forms](api/forms.md) |
 | Settings, sources, members, API keys, export, contact | [Settings and administration](pages/settings-and-administration.md) | [Settings and administration](api/settings-and-administration.md), [media and jobs](api/media-and-jobs.md) |
 | Picklist library, weights, manual ranking and team contributions | [Picklists](pages/picklists.md) | [Picklists](api/picklists.md) |
-| Match strategy, phase whiteboards and partner notes | [Strategy](pages/strategy.md) | [Strategy](api/strategy.md) |
+| Match strategy, saved plans, phase boards, notes, predictor, alliance viewer and predicted rankings | [Strategy](pages/strategy.md) | [Strategy](api/strategy.md) |
 
 ## Interpretation and authority
 

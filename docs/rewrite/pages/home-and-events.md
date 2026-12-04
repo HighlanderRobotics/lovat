@@ -1,6 +1,6 @@
 # Home and event pages
 
-Status: proposed implementation specification, grounded in the current Magnolia v2 mobile designs. This document covers Home, the designed search entry, Match Schedule, Rankings, and Alliances. It does not add an event browser, event detail page, scouting assignment page, or elimination bracket.
+Status: proposed implementation specification, grounded in the current Magnolia v2 mobile designs. This document covers Home, the designed search entry, Match Schedule, Rankings, and Alliances. It does not add an event browser, event detail page or elimination bracket. Scouting assignments are specified separately in [Scouting](scouting.md).
 
 ## Design evidence and boundaries
 
@@ -16,7 +16,7 @@ All frame links refer to the [Lovat 2027 Figma file](https://www.figma.com/desig
 | Alliances | [5578:6056](https://www.figma.com/design/aFsGTC9XlSZIO6HEQA1Zyz/Lovat-2027?node-id=5578-6056), [5638:4760](https://www.figma.com/design/aFsGTC9XlSZIO6HEQA1Zyz/Lovat-2027?node-id=5638-4760) | Alliance list; the latter frame's bracket label does not establish a bracket design |
 | Alliance selection states | [5638:4861](https://www.figma.com/design/aFsGTC9XlSZIO6HEQA1Zyz/Lovat-2027?node-id=5638-4861), [5639:4980](https://www.figma.com/design/aFsGTC9XlSZIO6HEQA1Zyz/Lovat-2027?node-id=5639-4980), [5639:5048](https://www.figma.com/design/aFsGTC9XlSZIO6HEQA1Zyz/Lovat-2027?node-id=5639-5048) | Unknown selection time, known selection time, and selection underway |
 
-The older event browser `5494:7195` and event detail `5494:6517` are reference material, not implementation requirements. The Scouting navigation item shown on Home does not authorize new Collection or scouting-management work.
+The older event browser `5494:7195` and event detail `5494:6517` are reference material, not implementation requirements. The Scouting navigation item now opens the designed [Scouting](scouting.md) tabs; it does not authorize new Collection or report capture/import work.
 
 ## Shared event behavior
 
