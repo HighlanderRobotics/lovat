@@ -1,0 +1,88 @@
+/**
+ * Frontend-owned DTOs for the Dashboard data boundary. These are stable shapes for
+ * screens and stores, not finalized API wire contracts (see LVT-371).
+ */
+
+export type TeamNumber = number;
+export type FormTarget = 'team' | 'match' | 'alliance';
+
+export interface EventSummary {
+	id: string;
+	name: string;
+	/** The signed-in team, whose matches Home and the Live Activity follow. */
+	team: TeamNumber;
+}
+
+/** Visual identity for a team. Every field is optional; screens fall back to neutral styling. */
+export interface TeamBranding {
+	logo?: string;
+	/** Logo tile background. */
+	color?: string;
+	/** Translucent tint used behind the team's row. */
+	tint?: string;
+	photo?: string;
+}
+
+export interface TeamSummary {
+	number: TeamNumber;
+	name: string;
+	branding: TeamBranding;
+}
+
+export interface TeamStanding {
+	team: TeamSummary;
+	eventId: string;
+	rank: number;
+	/** Wins-losses-ties, e.g. `8-4-0`. */
+	record: string;
+	rankingPoints: number;
+	played: number;
+	averageScore: number;
+}
+
+export interface FormSummary {
+	id: string;
+	name: string;
+	owner: string;
+	target: FormTarget;
+	responseCount: number;
+}
+
+export interface Scouter {
+	id: string;
+	name: string;
+}
+
+/** One team target of a team-scoped form. `assignee` is a scouter name; null is the explicit unassigned pool. */
+export interface TeamAssignment {
+	formId: string;
+	team: TeamSummary;
+	assignee: string | null;
+	/** A response exists for this target. Reassignment never clears it. */
+	submitted: boolean;
+}
+
+export interface AssignmentChange {
+	team: TeamNumber;
+	assignee: string | null;
+}
+
+export interface MatchSummary {
+	/** e.g. `2026casnf_qm57`. */
+	key: string;
+	/** Short label, e.g. `Q57`. */
+	label: string;
+	number: number;
+	red: TeamNumber[];
+	blue: TeamNumber[];
+	/** Scheduled start, seconds since 1970, when the schedule has one. */
+	startTime: number | null;
+}
+
+/** What is on the field now, and the followed team's next match. */
+export interface MatchStatus {
+	eventId: string;
+	team: TeamNumber;
+	now: MatchSummary | null;
+	next: MatchSummary | null;
+}

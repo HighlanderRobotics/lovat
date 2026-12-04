@@ -81,6 +81,17 @@
 	const newQuestionPage = $derived(
 		runtime.questions.creatingQuestion && questionEditorIds.includes(id),
 	);
+	const assignmentRoutes: RouteName[] = [
+		'forms.assignments.team',
+		'assignments.teams',
+		'assignments.autoassign',
+	];
+	/** Data every page needs before its first render, read through the session's data source. */
+	async function prepareData(target: RouteName) {
+		await runtime.ensureLoaded();
+		if (assignmentRoutes.includes(target) && !runtime.assignments.loaded)
+			await runtime.loadAssignments();
+	}
 	function load(target: RouteName): DesignNode | Promise<DesignNode> {
 		const key = `${reference ? 'reference:' : ''}${target}`;
 		const isReference = reference;
@@ -101,6 +112,7 @@
 				children: [],
 			};
 			const loading = Promise.all([
+				prepareData(target),
 				screen.preload?.(runtime),
 				preloadSceneAssets(empty),
 			])
@@ -112,8 +124,11 @@
 			pendingScenes.set(key, loading);
 			return loading;
 		}
-		const loading = (source() as Promise<DesignNode>)
-			.then(async (source) => {
+		const loading = Promise.all([
+			source() as Promise<DesignNode>,
+			isReference ? undefined : prepareData(target),
+		])
+			.then(async ([source]) => {
 				const node = isReference
 					? source
 					: prepareScene(source, target, runtime);
@@ -245,10 +260,12 @@
 									},
 								};
 							} else {
+								// Native pages draw their own footers; keep only the shared navbar.
+								const origin = page.state.modalOrigin;
 								docks =
 									!reference &&
-									(frameId === 'forms.settings' ||
-										page.state.modalOrigin === 'forms.settings')
+									(screenFor(frameId, runtime) ||
+										(origin && screenFor(origin, runtime)))
 										? value.docks.filter((dock) => dock.key.startsWith('nav:'))
 										: value.docks;
 								dockLayout = value.layout;
@@ -569,7 +586,14 @@
 		document.addEventListener('focusin', scheduleFocusMeasure);
 		document.addEventListener('focusout', scheduleFocusMeasure);
 		window.visualViewport?.addEventListener('resize', measure);
+		// Keep the iOS match tracker current whenever the app returns to the foreground.
+		const foreground = () => {
+			if (document.visibilityState === 'visible')
+				void runtime.refreshMatchStatus().catch(() => {});
+		};
+		document.addEventListener('visibilitychange', foreground);
 		return () => {
+			document.removeEventListener('visibilitychange', foreground);
 			motion.finish();
 			clearTimeout(noticeTimer);
 			screen.orientation?.removeEventListener('change', orientation);

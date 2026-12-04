@@ -22,7 +22,6 @@ const globals: Record<string, RouteName> = {
 	Type: 'questions.type',
 	Options: 'questions.options.rating',
 	'Save changes': 'forms.questions.saved',
-	'Save assignments': 'forms.assignments.team',
 	'Create a new key': 'apiKeys.create',
 	'Rename key': 'apiKeys.rename',
 	'Delete key': 'apiKeys.delete-one',
@@ -200,6 +199,7 @@ export function actionForNode(
 			node.children.filter((c) => typeof c === 'string').join(' '),
 		target = destination(route, node);
 	if (label === 'Add new question') return { type: 'questions.create' };
+	if (label === 'Save assignments') return { type: 'assignments.save' };
 	if (node.draftQuestionId)
 		return { type: 'questions.edit', id: node.draftQuestionId };
 	if (node.editOption)

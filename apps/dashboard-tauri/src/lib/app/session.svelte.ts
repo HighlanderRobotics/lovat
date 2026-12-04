@@ -8,6 +8,14 @@ import { MembersStore } from '#lib/features/members/store.svelte.ts';
 import { ApiKeysStore } from '#lib/features/api-keys/store.svelte.ts';
 import { AssignmentsStore } from '#lib/features/assignments/store.svelte.ts';
 import { ScoutingStore } from '#lib/features/scouting/store.svelte.ts';
+import type { DashboardDataSource } from '#lib/data/source.ts';
+import type {
+	EventSummary,
+	MatchStatus,
+	TeamStanding,
+} from '#lib/data/model.ts';
+import { syncLiveActivity } from '#lib/native/liveActivity.ts';
+import { defaultDataSource } from '#lib/data/scenario.ts';
 export const DASHBOARD_SESSION = Symbol('dashboard-session');
 export type Choice = {
 	kind: 'checkbox' | 'radio' | 'switch';
@@ -18,6 +26,49 @@ export type Choice = {
 	all?: boolean;
 };
 export class DashboardSession {
+	/** Every feature reads and writes through this boundary. */
+	readonly data: DashboardDataSource;
+	constructor(data: DashboardDataSource = defaultDataSource()) {
+		this.data = data;
+	}
+	event = $state<EventSummary>();
+	/** Current-event standings, shared by Home, Rankings and Team Lookup. */
+	standings = $state<TeamStanding[]>([]);
+	/** The match on the field and the event team's next match, shared by Home and the Live Activity. */
+	matchStatus = $state<MatchStatus>();
+	#loading?: Promise<void>;
+	/** Loads the shared event context once; a failed load is retried on the next call. */
+	ensureLoaded(): Promise<void> {
+		this.#loading ??= (async () => {
+			const event = await this.data.currentEvent();
+			const [standings, matchStatus] = await Promise.all([
+				this.data.listStandings(event.id),
+				this.data.matchStatus(event.id),
+			]);
+			this.event = event;
+			this.standings = standings;
+			this.matchStatus = matchStatus;
+			void this.syncLiveActivity();
+		})().catch((error: unknown) => {
+			this.#loading = undefined;
+			throw error;
+		});
+		return this.#loading;
+	}
+	/** Re-reads match status, e.g. when the app returns to the foreground, and updates the Live Activity. */
+	async refreshMatchStatus() {
+		if (!this.event) return;
+		this.matchStatus = await this.data.matchStatus(this.event.id);
+		await this.syncLiveActivity();
+	}
+	/** Starts, updates or ends the iOS match tracker; a no-op outside the Tauri app. */
+	async syncLiveActivity() {
+		if (this.event && this.matchStatus)
+			await syncLiveActivity(this.event, this.matchStatus);
+	}
+	loadAssignments() {
+		return this.assignments.load(this.data, this.forms.formId);
+	}
 	readonly teamLookup = new TeamLookupStore();
 	readonly questions = new QuestionsStore();
 	readonly forms = new FormsStore();

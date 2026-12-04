@@ -8,41 +8,91 @@
 
 /* Begin PBXBuildFile section */
 		09CE6C4E99E5630F7B8BC0BE /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AD4C2C8C0998A8C7A429482C /* Assets.xcassets */; };
+		118BAD17D4EDC1270E1AFC01 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 28EBD06B719B234DBBDBA5CE /* Assets.xcassets */; };
 		18BB41AD712463706F71E3CA /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8B830B4ABC462DA801DEFDAF /* CoreGraphics.framework */; };
 		310C0B9581E2D4D025D01540 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 391D1CFBBD34AF43A5199AC0 /* LaunchScreen.storyboard */; };
 		3ECBAE0AD472C8EC22795A80 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F649B21FE2D8CB2B1ED8EA31 /* Metal.framework */; };
 		4BAD1B0D223AD5D41AD1C1CA /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3938F5677F68CC27888D4DE0 /* WebKit.framework */; };
+		4E0CDFCBD62A8362358679E7 /* ActivityKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5E7E63EA07ABA248AB72C17E /* ActivityKit.framework */; };
+		4E6E742A0489AC385D06C5FE /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 42D71D691E4E0958A6277D03 /* SwiftUI.framework */; };
+		55465CFD58B2F2C7748E8950 /* LovatLiveActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9DF986EF2EC8DCB46FF3E2C1 /* LovatLiveActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		63410889456EF973E7EFE43C /* assets in Resources */ = {isa = PBXBuildFile; fileRef = B75EA7F7D21D185222DEFC71 /* assets */; };
+		6C125344038A65E0499CF7F8 /* MatchActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 661521B90B84343FEA0A34A6 /* MatchActivityAttributes.swift */; };
 		8B46636B62486D8599DADF7B /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E6FD10F026283AFD09699BAA /* QuartzCore.framework */; };
 		8EA74B7857BFC0E94AF0B560 /* main.mm in Sources */ = {isa = PBXBuildFile; fileRef = 87BB2F501D8D08D47D6B4479 /* main.mm */; };
 		9AC1F506E4D2B1D99E1149C4 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2785EB3D60D7A7557A432B85 /* Security.framework */; };
 		C0E16E87C21B274B663C8E4E /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 71C3C64B4D174F35DE02CA2A /* UIKit.framework */; };
 		D3A4EBFB5B884589238CA11A /* libapp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 2940AC77A6CF9B021273828A /* libapp.a */; };
+		EEEE373BF9617AC2C6F7831C /* MatchLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF85B785663E8D2DEDFB8AF0 /* MatchLiveActivity.swift */; };
 		F6E8D586187C8A0BC2A44149 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1CA9546EB53F3340E22CFB63 /* MetalKit.framework */; };
+		FC988986B0AC0700BF7C5F3C /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ECF1C8CB923D70337454EDF0 /* WidgetKit.framework */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		3F5ED7030A25455DBE54CEA2 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 228B54B69BED6870682DEE14 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 537852CB4FF470B4851F254F;
+			remoteInfo = LovatLiveActivity;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		4364B7FC15F7A913EBFCB261 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				55465CFD58B2F2C7748E8950 /* LovatLiveActivity.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		0964CE262BB73DD91DFFC236 /* bindings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bindings.h; sourceTree = "<group>"; };
 		1CA9546EB53F3340E22CFB63 /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
 		2785EB3D60D7A7557A432B85 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
+		28EBD06B719B234DBBDBA5CE /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		2940AC77A6CF9B021273828A /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
 		391D1CFBBD34AF43A5199AC0 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		3938F5677F68CC27888D4DE0 /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
+		42D71D691E4E0958A6277D03 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+		5E7E63EA07ABA248AB72C17E /* ActivityKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ActivityKit.framework; path = System/Library/Frameworks/ActivityKit.framework; sourceTree = SDKROOT; };
+		661521B90B84343FEA0A34A6 /* MatchActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatchActivityAttributes.swift; sourceTree = "<group>"; };
 		6891FE344F7C0FA154B8B0D3 /* main.rs */ = {isa = PBXFileReference; path = main.rs; sourceTree = "<group>"; };
 		71C3C64B4D174F35DE02CA2A /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
 		87BB2F501D8D08D47D6B4479 /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
 		8B830B4ABC462DA801DEFDAF /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
 		8CE35366144083194EBA8BD3 /* lovat-dashboard_iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "lovat-dashboard_iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		97174302C11EC88C35C016C3 /* lovat-dashboard_iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "lovat-dashboard_iOS.entitlements"; sourceTree = "<group>"; };
+		9DF986EF2EC8DCB46FF3E2C1 /* LovatLiveActivity.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = LovatLiveActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		AD4C2C8C0998A8C7A429482C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B75EA7F7D21D185222DEFC71 /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets; sourceTree = SOURCE_ROOT; };
+		B7D22B04BCEA5E266D18DCAB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		CA238A73A2723317AD217D16 /* web_auth.rs */ = {isa = PBXFileReference; path = web_auth.rs; sourceTree = "<group>"; };
 		DC4CD8263C92B2EA21B1F33C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		DF85B785663E8D2DEDFB8AF0 /* MatchLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatchLiveActivity.swift; sourceTree = "<group>"; };
 		E6FD10F026283AFD09699BAA /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
 		E86418094BDF28573287CC4E /* lib.rs */ = {isa = PBXFileReference; path = lib.rs; sourceTree = "<group>"; };
+		ECF1C8CB923D70337454EDF0 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		F649B21FE2D8CB2B1ED8EA31 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		123A90F85BFBDD823000001E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4E0CDFCBD62A8362358679E7 /* ActivityKit.framework in Frameworks */,
+				4E6E742A0489AC385D06C5FE /* SwiftUI.framework in Frameworks */,
+				FC988986B0AC0700BF7C5F3C /* WidgetKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		2047EFF0D2288C6B8E87B58B /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -75,6 +125,7 @@
 			children = (
 				E86418094BDF28573287CC4E /* lib.rs */,
 				6891FE344F7C0FA154B8B0D3 /* main.rs */,
+				CA238A73A2723317AD217D16 /* web_auth.rs */,
 			);
 			name = src;
 			path = ../../src;
@@ -90,14 +141,17 @@
 		63DB708870986558491066A8 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
+				5E7E63EA07ABA248AB72C17E /* ActivityKit.framework */,
 				8B830B4ABC462DA801DEFDAF /* CoreGraphics.framework */,
 				2940AC77A6CF9B021273828A /* libapp.a */,
 				F649B21FE2D8CB2B1ED8EA31 /* Metal.framework */,
 				1CA9546EB53F3340E22CFB63 /* MetalKit.framework */,
 				E6FD10F026283AFD09699BAA /* QuartzCore.framework */,
 				2785EB3D60D7A7557A432B85 /* Security.framework */,
+				42D71D691E4E0958A6277D03 /* SwiftUI.framework */,
 				71C3C64B4D174F35DE02CA2A /* UIKit.framework */,
 				3938F5677F68CC27888D4DE0 /* WebKit.framework */,
+				ECF1C8CB923D70337454EDF0 /* WidgetKit.framework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -134,25 +188,80 @@
 				AD4C2C8C0998A8C7A429482C /* Assets.xcassets */,
 				391D1CFBBD34AF43A5199AC0 /* LaunchScreen.storyboard */,
 				53588E60E91BE71C0546096D /* Externals */,
+				A4CE491FFB197D91410818D3 /* LiveActivity */,
 				01FC9F3888C8374A7F789AFA /* lovat-dashboard_iOS */,
 				83334E1C52C1C83C55982F1C /* Sources */,
+				D3E14A157AB748C3E6FF4DB8 /* Sources */,
 				4DAEA8EF04A4062AF2E9E2E0 /* src */,
 				63DB708870986558491066A8 /* Frameworks */,
 				FA269649868A097A9CCD5C78 /* Products */,
 			);
 			sourceTree = "<group>";
 		};
+		A4CE491FFB197D91410818D3 /* LiveActivity */ = {
+			isa = PBXGroup;
+			children = (
+				28EBD06B719B234DBBDBA5CE /* Assets.xcassets */,
+				B7D22B04BCEA5E266D18DCAB /* Info.plist */,
+				DF85B785663E8D2DEDFB8AF0 /* MatchLiveActivity.swift */,
+			);
+			path = LiveActivity;
+			sourceTree = "<group>";
+		};
+		D3E14A157AB748C3E6FF4DB8 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				661521B90B84343FEA0A34A6 /* MatchActivityAttributes.swift */,
+			);
+			name = Sources;
+			path = "../../plugins/live-activity/ios/Sources";
+			sourceTree = "<group>";
+		};
 		FA269649868A097A9CCD5C78 /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				8CE35366144083194EBA8BD3 /* lovat-dashboard_iOS.app */,
+				9DF986EF2EC8DCB46FF3E2C1 /* LovatLiveActivity.appex */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		"TEMP_4B702E38-A8F0-4037-A509-E1E7781178BD" /* x86_64 */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = x86_64;
+			sourceTree = "<group>";
+		};
+		"TEMP_FA27653E-53D2-4CA4-BF84-488C4E1C8B44" /* arm64 */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = arm64;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		537852CB4FF470B4851F254F /* LovatLiveActivity */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EA91CEF07D2B673B8F713B09 /* Build configuration list for PBXNativeTarget "LovatLiveActivity" */;
+			buildPhases = (
+				FA5B1DE3C508392EDBC7BA9D /* Sources */,
+				A5B6B46EEFA1E7DD069F0CE8 /* Resources */,
+				123A90F85BFBDD823000001E /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LovatLiveActivity;
+			packageProductDependencies = (
+			);
+			productName = LovatLiveActivity;
+			productReference = 9DF986EF2EC8DCB46FF3E2C1 /* LovatLiveActivity.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		8A5D5AFA0A1CBD31D1F30DDD /* lovat-dashboard_iOS */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 26B6535974BB4131A54158A7 /* Build configuration list for PBXNativeTarget "lovat-dashboard_iOS" */;
@@ -161,10 +270,12 @@
 				1279DFDDE6FDEC7C4F7A9610 /* Sources */,
 				D24B6009364662A60DAB8E43 /* Resources */,
 				2047EFF0D2288C6B8E87B58B /* Frameworks */,
+				4364B7FC15F7A913EBFCB261 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A86DF681ADB785F8E09108C2 /* PBXTargetDependency */,
 			);
 			name = "lovat-dashboard_iOS";
 			packageProductDependencies = (
@@ -182,6 +293,9 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
+					537852CB4FF470B4851F254F = {
+						DevelopmentTeam = W4MBZ59CH2;
+					};
 					8A5D5AFA0A1CBD31D1F30DDD = {
 						DevelopmentTeam = W4MBZ59CH2;
 					};
@@ -202,11 +316,20 @@
 			projectRoot = "";
 			targets = (
 				8A5D5AFA0A1CBD31D1F30DDD /* lovat-dashboard_iOS */,
+				537852CB4FF470B4851F254F /* LovatLiveActivity */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		A5B6B46EEFA1E7DD069F0CE8 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				118BAD17D4EDC1270E1AFC01 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		D24B6009364662A60DAB8E43 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -252,9 +375,50 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		FA5B1DE3C508392EDBC7BA9D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6C125344038A65E0499CF7F8 /* MatchActivityAttributes.swift in Sources */,
+				EEEE373BF9617AC2C6F7831C /* MatchLiveActivity.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		A86DF681ADB785F8E09108C2 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 537852CB4FF470B4851F254F /* LovatLiveActivity */;
+			targetProxy = 3F5ED7030A25455DBE54CEA2 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		11B1027CDE74908C9DB453F9 /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = (
+					arm64,
+				);
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				DEVELOPMENT_TEAM = W4MBZ59CH2;
+				INFOPLIST_FILE = LiveActivity/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.frc8033.lovatdashboard.LiveActivity;
+				PRODUCT_NAME = LovatLiveActivity;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = release;
+		};
 		3345AE051FF61C677E8F3FA5 /* debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -382,6 +546,30 @@
 			};
 			name = release;
 		};
+		BB7B68CDAD2342F916774FB6 /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = (
+					arm64,
+				);
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				DEVELOPMENT_TEAM = W4MBZ59CH2;
+				INFOPLIST_FILE = LiveActivity/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.frc8033.lovatdashboard.LiveActivity;
+				PRODUCT_NAME = LovatLiveActivity;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = debug;
+		};
 		FC3958A1B8D341A3D2C2D87A /* release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -455,6 +643,15 @@
 			buildConfigurations = (
 				62C466EAE5411A1E2920F0FA /* debug */,
 				FC3958A1B8D341A3D2C2D87A /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+		EA91CEF07D2B673B8F713B09 /* Build configuration list for PBXNativeTarget "LovatLiveActivity" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BB7B68CDAD2342F916774FB6 /* debug */,
+				11B1027CDE74908C9DB453F9 /* release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = debug;

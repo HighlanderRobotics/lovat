@@ -5,6 +5,7 @@ import type { RouteName } from '#lib/app/routing/routes.ts';
 import type { AppAction } from '#lib/app/actions.ts';
 import type { DashboardSession } from '#lib/app/session.svelte.ts';
 import QuestionPage from '#lib/features/questions/QuestionPage.svelte';
+import TeamCoveragePage from '#lib/features/assignments/TeamCoveragePage.svelte';
 export interface FeaturePageProps {
 	session: DashboardSession;
 	route: RouteName;
@@ -27,6 +28,10 @@ export const featureScreens: Partial<Record<RouteName, FeatureScreen>> = {
 	'lookup.question': { component: TeamLookupPage },
 	'lookup.report': { component: TeamLookupPage },
 	'forms.settings': { component: FormSettingsPage },
+	'forms.assignments.team': {
+		component: TeamCoveragePage,
+		preload: (session) => session.loadAssignments(),
+	},
 	'questions.type': question,
 	'questions.options.rating': question,
 	'questions.options.text': question,

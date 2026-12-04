@@ -3,8 +3,11 @@ import { DashboardSession } from '#lib/app/session.svelte.ts';
 import type { RouteName } from '#lib/app/routing/routes.ts';
 import { optionScreens } from '#lib/features/questions/routes.ts';
 import { apiKeysFromScene } from '#lib/design/apiKeys.ts';
-import { teamsFromScene } from '#lib/design/assignments.ts';
-import { populateRankings } from '#lib/design/publicRankings.ts';
+import {
+	populateHomeMatches,
+	populateHomeTeams,
+	populateRankings,
+} from '#lib/design/publicRankings.ts';
 import { enhanceScene, nodes } from '#lib/design/behaviors.ts';
 import { textOf, type DesignNode } from '#lib/design/model.ts';
 
@@ -18,11 +21,6 @@ export function prepareScene(
 		([, screen]) => screen === frame,
 	)?.[0];
 	if (optionType) runtime.questions.questionType = optionType;
-	if (
-		['assignments.teams', 'assignments.autoassign'].includes(frame) &&
-		!runtime.assignments.assignmentItems.length
-	)
-		runtime.assignments.assignmentItems = teamsFromScene(source);
 	if (runtime.scope(frame) === 'api-keys' && !runtime.apikeys.apiRecords) {
 		runtime.apikeys.apiRecords = apiKeysFromScene(source);
 		for (const record of runtime.apikeys.apiRecords)
@@ -41,7 +39,12 @@ export function prepareScene(
 		)[frame] ??
 		runtime.questions.questionType;
 	const tree = structuredClone(source);
-	if (frame.startsWith('scouting.rankings')) populateRankings(tree, frame);
+	if (frame.startsWith('scouting.rankings'))
+		populateRankings(tree, frame, runtime.standings);
+	if (frame === 'home' || frame === 'home.search') {
+		populateHomeTeams(tree, runtime.standings);
+		populateHomeMatches(tree, runtime.matchStatus);
+	}
 	enhanceScene(tree, frame);
 	if (nodes(tree).some((node) => node.formTabValue))
 		runtime.forms.formTab ??= [

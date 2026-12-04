@@ -1,6 +1,7 @@
 // Native shell for the Lovat Dashboard. All app logic lives in the Svelte
 // frontend; Rust only provides plugins: HTTP without CORS, Auth0 deep-link
-// callbacks, credential storage, and native save dialogs.
+// callbacks, credential storage, native save dialogs, and the iOS match
+// tracker Live Activity.
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod web_auth;
@@ -30,6 +31,7 @@ pub fn run() {
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_live_activity::init())
         .invoke_handler(handlers())
         .setup(|app| {
             let window_config = app.config().app.windows[0].clone();

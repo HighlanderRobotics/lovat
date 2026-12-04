@@ -1,0 +1,200 @@
+import sanFrancisco from '#lib/features/team-lookup/data/2026casnf.json';
+import {
+	publicRobotPhoto,
+	publicTeams,
+} from '#lib/features/team-lookup/public-results.ts';
+import type {
+	EventSummary,
+	FormSummary,
+	MatchSummary,
+	Scouter,
+	TeamAssignment,
+	TeamBranding,
+	TeamStanding,
+	TeamSummary,
+} from '#lib/data/model.ts';
+
+/** Everything the mock adapter serves. Built fresh for every reset, so mutations never leak between runs. */
+export interface MockFixtures {
+	event: EventSummary;
+	standings: TeamStanding[];
+	forms: FormSummary[];
+	scouters: Scouter[];
+	assignments: Record<string, TeamAssignment[]>;
+	/** Qualification schedule, ordered by match number. */
+	schedule: MatchSummary[];
+	/** Number of the qualification match on the field. */
+	nowMatch: number;
+}
+
+const EVENT: EventSummary = {
+	id: '2026casnf',
+	name: 'CA District San Francisco Event',
+	team: 8033,
+};
+
+/** The reference designs show this qualification on the field. */
+export const NOW_MATCH = 55;
+/** Minutes between scheduled qualification starts. */
+const CYCLE_MINUTES = 7;
+
+/**
+ * The published San Francisco qualification schedule, timed so the current match
+ * starts at `clock` (seconds) and later matches follow every seven minutes.
+ */
+function qualificationSchedule(clock: number): MatchSummary[] {
+	return (sanFrancisco.qualifications as [number, number[], number[]][]).map(
+		([number, red, blue]) => ({
+			key: `${EVENT.id}_qm${number}`,
+			label: `Q${number}`,
+			number,
+			red: [...red],
+			blue: [...blue],
+			startTime: clock + (number - NOW_MATCH) * CYCLE_MINUTES * 60,
+		}),
+	);
+}
+
+/** Logo tiles from the Magnolia v2 reference designs. Other teams use their robot photo or neutral styling. */
+const branding: Record<number, TeamBranding> = {
+	114: {
+		logo: '/design-assets/c77fc.png',
+		color: '#0201ff',
+		tint: 'rgba(2, 1, 255, 0.25)',
+	},
+	5940: {
+		logo: '/design-assets/1fb01.png',
+		color: '#ffe0bb',
+		tint: 'rgba(255, 224, 187, 0.25)',
+	},
+	8033: {
+		logo: '/design-assets/3249a.png',
+		color: '#ffffff',
+		tint: 'rgba(53, 8, 104, 0.25)',
+	},
+	7426: {
+		logo: '/design-assets/a4eeb.png',
+		color: '#dcab26',
+		tint: 'rgba(220, 171, 38, 0.25)',
+	},
+};
+
+export const SCOUTERS: readonly Scouter[] = [
+	'Jack S',
+	'Collin C',
+	'Leo K',
+	'Ted E',
+	'Cassie C',
+].map((name) => ({ id: name.toLowerCase().replace(/\s+/g, '-'), name }));
+
+export const FORMS: readonly FormSummary[] = [
+	{
+		id: 'dcmp-pit',
+		name: 'DCMP Pit Scouting',
+		owner: 'Collin C',
+		target: 'team',
+		responseCount: 45,
+	},
+	{
+		id: 'dcmp-super',
+		name: 'DCMP Super Scouting',
+		owner: 'Jack S',
+		target: 'match',
+		responseCount: 234,
+	},
+	{
+		id: 'sf-pit',
+		name: 'SF Pit Scouting',
+		owner: 'Collin C',
+		target: 'team',
+		responseCount: 5,
+	},
+	{
+		id: 'dcmp-break',
+		name: '[WIP] Break Scouting',
+		owner: 'John R',
+		target: 'alliance',
+		responseCount: 0,
+	},
+];
+
+/** Assignments shown in the reference design, kept so the familiar rows read the same. */
+const designed: Record<number, { assignee: string | null; submitted: boolean }> =
+	{
+		114: { assignee: 'Collin C', submitted: true },
+		5940: { assignee: 'Jack S', submitted: false },
+		8033: { assignee: null, submitted: false },
+		7426: { assignee: 'Collin C', submitted: false },
+	};
+
+export function teamSummary(number: number, name: string): TeamSummary {
+	const photo = publicRobotPhoto(number);
+	return {
+		number,
+		name,
+		branding: { ...branding[number], ...(photo ? { photo } : {}) },
+	};
+}
+
+function eventTeams(): TeamSummary[] {
+	const teams = publicTeams
+		.filter((team) => team.event === EVENT.id)
+		.map((team) => teamSummary(team.number, team.name));
+	// 7426 appears in the reference designs but competed elsewhere; keep it as a pit target.
+	const extra = publicTeams.find((team) => team.number === 7426);
+	if (extra && !teams.some((team) => team.number === 7426))
+		teams.push(teamSummary(extra.number, extra.name));
+	return teams.sort((a, b) => a.number - b.number);
+}
+
+/**
+ * Deterministic seed: reference-design teams keep their designed state; every other
+ * team cycles through the first two scouters, leaves every fifth team unassigned,
+ * and marks every third assigned team as submitted.
+ */
+function seedAssignments(formId: string): TeamAssignment[] {
+	return eventTeams().map((team, index) => {
+		const preset = designed[team.number];
+		if (preset) return { formId, team, ...preset };
+		const assignee =
+			index % 5 === 4 ? null : SCOUTERS[index % 2]!.name;
+		return {
+			formId,
+			team,
+			assignee,
+			submitted: assignee !== null && index % 3 === 0,
+		};
+	});
+}
+
+/** `clock` (seconds since 1970) anchors the schedule; tests pass a fixed value. */
+export function createFixtures(
+	clock = Math.floor(Date.now() / 1000),
+): MockFixtures {
+	const standings: TeamStanding[] = publicTeams
+		.filter((team) => team.event === EVENT.id)
+		.map((team) => ({
+			team: teamSummary(team.number, team.name),
+			eventId: team.event,
+			rank: team.rank,
+			record: team.record,
+			rankingPoints: team.rankingPoints,
+			played: team.played,
+			averageScore: team.average,
+		}))
+		.sort((a, b) => a.rank - b.rank);
+	return {
+		event: { ...EVENT },
+		standings,
+		forms: FORMS.map((form) => ({ ...form })),
+		scouters: SCOUTERS.map((scouter) => ({ ...scouter })),
+		assignments: Object.fromEntries(
+			FORMS.filter((form) => form.target === 'team').map((form) => [
+				form.id,
+				seedAssignments(form.id),
+			]),
+		),
+		schedule: qualificationSchedule(clock),
+		nowMatch: NOW_MATCH,
+	};
+}

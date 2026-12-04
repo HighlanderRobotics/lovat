@@ -11,6 +11,7 @@
     "store:default",
     "dialog:allow-save",
     "fs:allow-write-text-file",
+    "live-activity:default",
     {
       "identifier": "http:default",
       "allow": [

@@ -60,6 +60,12 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         CFBundleShortVersionString: 26.0.4
         CFBundleVersion: "26.0.4"
+        # The match tracker Live Activity (LiveActivity target, iOS 16.2+).
+        NSSupportsLiveActivities: true
+        # Auth0 callbacks and Live Activity taps open the app through this scheme.
+        CFBundleURLTypes:
+          - CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER).com.frc8033.lovatdashboard
+            CFBundleURLSchemes: [com.frc8033.lovatdashboard]
     entitlements:
       path: lovat-dashboard_iOS/lovat-dashboard_iOS.entitlements
     scheme:
@@ -77,6 +83,8 @@ targets:
         EXCLUDED_ARCHS[sdk=iphoneos*]: x86_64
       groups: [app]
     dependencies:
+      - target: LovatLiveActivity
+        embed: true
       - framework: libapp.a
         embed: false
       - sdk: CoreGraphics.framework
@@ -94,3 +102,35 @@ targets:
         outputFiles:
           - $(SRCROOT)/Externals/x86_64/${CONFIGURATION}/libapp.a
           - $(SRCROOT)/Externals/arm64/${CONFIGURATION}/libapp.a
+  # WidgetKit extension that draws the match tracker Live Activity. The
+  # live-activity Tauri plugin starts and updates it from the app.
+  LovatLiveActivity:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.2"
+    sources:
+      - path: LiveActivity
+      # Shared with the plugin; ActivityKit matches the type by name and shape.
+      - path: ../../plugins/live-activity/ios/Sources/MatchActivityAttributes.swift
+    info:
+      path: LiveActivity/Info.plist
+      properties:
+        CFBundleDisplayName: Lovat
+        CFBundleShortVersionString: 26.0.4
+        CFBundleVersion: "26.0.4"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_NAME: LovatLiveActivity
+        PRODUCT_BUNDLE_IDENTIFIER: com.frc8033.lovatdashboard.LiveActivity
+        DEVELOPMENT_TEAM: W4MBZ59CH2
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        ARCHS: [arm64]
+        SKIP_INSTALL: true
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: ""
+    dependencies:
+      - sdk: ActivityKit.framework
+      - sdk: SwiftUI.framework
+      - sdk: WidgetKit.framework
