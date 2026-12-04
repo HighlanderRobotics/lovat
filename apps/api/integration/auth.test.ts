@@ -1,0 +1,601 @@
+import { test, expect } from "bun:test";
+import { createDb } from "@lovat/db/factory";
+import Redis from "ioredis";
+import { SignJWT, generateKeyPair, exportJWK, createLocalJWKSet } from "jose";
+import { createApp } from "../src/app.ts";
+import { createTokens } from "../src/platform/tokens.ts";
+import { Authorizer } from "../src/platform/authorization.ts";
+import { AuthService } from "../src/modules/auth/service.ts";
+import { PreferencesService } from "../src/modules/preferences/service.ts";
+import { SessionList } from "../src/modules/auth/sessions.ts";
+import { RateLimit } from "../src/platform/rate-limit.ts";
+
+const url = new URL(
+  process.env.DATABASE_URL ?? "postgresql://localhost/missing",
+);
+if (
+  process.env.LOVAT_DB_TEST !== "1" ||
+  !["127.0.0.1", "localhost"].includes(url.hostname) ||
+  url.pathname !== "/lovat_test"
+)
+  throw new Error("Use LOVAT_DB_TEST=1 and a loopback lovat_test database");
+const redisUrl = new URL(process.env.REDIS_URL ?? "redis://127.0.0.1:6379");
+if (!["127.0.0.1", "localhost"].includes(redisUrl.hostname))
+  throw new Error("Use loopback Redis");
+
+test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits, isolation and revocation", async () => {
+  let queries = 0;
+  const raw = createDb(url.href, {
+    max: 4,
+    connectionTimeoutMillis: 500,
+    statement_timeout: 1500,
+  });
+  const db = raw.$extends({
+    query: {
+      $allModels: {
+        async $allOperations({ args, query }) {
+          queries++;
+          return query(args);
+        },
+      },
+    },
+  }) as unknown as typeof raw;
+  const redis = new Redis(redisUrl.href, { maxRetriesPerRequest: 0 });
+  const namespace = `lovat:spec-test:${crypto.randomUUID()}`;
+  const suffix = crypto.randomUUID();
+  const subjects = [`auth0|${suffix}-one`, `auth0|${suffix}-two`];
+  const teamNumbers = [
+    1900000000 + Math.floor(Math.random() * 100000),
+    1900100000 + Math.floor(Math.random() * 100000),
+  ];
+  const pair = await generateKeyPair("RS256");
+  const jwk = await exportJWK(pair.publicKey);
+  const issuer = "https://identity.example.invalid/";
+  const clientId = "native-test";
+  const tokens = createTokens({
+    issuer,
+    audience: "https://api.lovat.app",
+    clients: [clientId],
+    key: createLocalJWKSet({ keys: [{ ...jwk, kid: "test", alg: "RS256" }] }),
+  });
+  const bindingKey = "x".repeat(43);
+  const authz = new Authorizer(db, redis, {
+    namespace,
+    bindingKeys: { v1: bindingKey },
+  });
+  const auth = new AuthService(db, authz, tokens, {
+    clients: [clientId],
+    bindingKeyVersion: "v1",
+    bindingKey,
+    initialSeason: 2026,
+  });
+  const runtime = createApp({
+    tokens,
+    authorizer: authz,
+    auth,
+    preferences: new PreferencesService(db, authz),
+    sessions: new SessionList(db, redis, namespace, bindingKey),
+    rateLimit: new RateLimit(redis, namespace),
+    origins: ["https://dashboard.example.invalid"],
+    revisionKey: bindingKey,
+    ready: () => true,
+  });
+  runtime.app.listen({ hostname: "127.0.0.1", port: 0 });
+  const base = `http://127.0.0.1:${runtime.app.server!.port}`;
+  const sign = (
+    subject: string,
+    audience: string,
+    claims: Record<string, unknown>,
+  ) =>
+    new SignJWT(claims)
+      .setProtectedHeader({ alg: "RS256", kid: "test" })
+      .setIssuer(issuer)
+      .setAudience(audience)
+      .setSubject(subject)
+      .setIssuedAt()
+      .setExpirationTime("5m")
+      .sign(pair.privateKey);
+  const call = async (
+    path: string,
+    method = "GET",
+    body?: unknown,
+    extra: Record<string, string> = {},
+  ) => {
+    const response = await fetch(`${base}/v2/app${path}`, {
+      method,
+      headers: {
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...extra,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return {
+      response,
+      body:
+        response.status === 304 || response.status === 204
+          ? null
+          : ((await response.json()) as any),
+    };
+  };
+  const sessions: {
+    headers: Record<string, string>;
+    sessionId: string;
+    registration: any;
+    key: string;
+  }[] = [];
+  const challengeIds: string[] = [];
+  const registrationKeys: string[] = [];
+  try {
+    for (let index = 0; index < 2; index++) {
+      await db.team.create({
+        data: {
+          number: teamNumbers[index],
+          name: "Synthetic specification test",
+        },
+      });
+      await db.registeredTeam.create({
+        data: {
+          number: teamNumbers[index],
+          code: crypto.randomUUID(),
+          email: `${suffix}-${index}@example.invalid`,
+        },
+      });
+      await db.user.create({
+        data: {
+          id: subjects[index],
+          email: `${suffix}-${index}@example.invalid`,
+          teamNumber: teamNumbers[index],
+          role: index === 0 ? "ANALYST" : "SCOUTING_LEAD",
+          teamSourceRule: { mode: "INCLUDE", items: [] },
+        },
+      });
+      const installationId = crypto.randomUUID();
+      const challenge = await call("/auth/challenges", "POST", {
+        clientId,
+        installationId,
+      });
+      expect(challenge.response.status).toBe(201);
+      challengeIds.push(challenge.body.data.challengeId);
+      const access = await sign(subjects[index], "https://api.lovat.app", {
+        azp: clientId,
+      });
+      const idToken = await sign(subjects[index], clientId, {
+        nonce: challenge.body.data.nonce,
+        auth_time: Math.floor(Date.now() / 1000),
+        email_verified: true,
+        name: "Synthetic user",
+      });
+      const registration = {
+        challengeId: challenge.body.data.challengeId,
+        idToken,
+        installation: {
+          id: installationId,
+          platform: "ios",
+          appVersion: "test",
+        },
+      };
+      const key = crypto.randomUUID();
+      registrationKeys.push(key);
+      const result = await call("/auth/sessions", "POST", registration, {
+        Authorization: `Bearer ${access}`,
+        "Idempotency-Key": key,
+      });
+      expect(result.response.status).toBe(201);
+      const headers = {
+        Authorization: `Bearer ${access}`,
+        "X-Lovat-Session": result.body.data.sessionToken,
+      };
+      sessions.push({
+        headers,
+        registration,
+        key,
+        sessionId: result.body.data.session.id,
+      });
+      expect(
+        await db.appSession.count({
+          where: { identity: { subject: subjects[index] } },
+        }),
+      ).toBe(1);
+      expect(
+        (await db.appReceipt.findFirstOrThrow({ where: { key } })).result,
+      ).not.toHaveProperty("sessionToken");
+    }
+    const first = sessions[0];
+    const boot = await call("/auth/bootstrap", "GET", undefined, first.headers);
+    expect(boot.response.status).toBe(200);
+    expect(boot.body.data.role).toBe("member");
+    expect(boot.body.data.preferences.teamSourceRule).toEqual({
+      mode: "INCLUDE",
+      items: [],
+    });
+    queries = 0;
+    expect(
+      (await call("/auth/bootstrap", "GET", undefined, first.headers)).response
+        .status,
+    ).toBe(200);
+    expect(queries).toBe(0);
+    const replay = await call("/auth/sessions", "POST", first.registration, {
+      Authorization: first.headers.Authorization,
+      "Idempotency-Key": first.key,
+    });
+    expect(replay.response.status).toBe(200);
+    expect(replay.body.data.sessionToken).toBeNull();
+    expect(replay.body.data.credentialDelivery).toBe("unavailable_on_replay");
+    const parallel = await Promise.all([
+      call("/auth/sessions", "POST", first.registration, {
+        Authorization: first.headers.Authorization,
+        "Idempotency-Key": crypto.randomUUID(),
+      }),
+      call("/auth/sessions", "POST", first.registration, {
+        Authorization: first.headers.Authorization,
+        "Idempotency-Key": crypto.randomUUID(),
+      }),
+    ]);
+    expect(parallel.every((item) => item.response.status === 409)).toBe(true);
+    const pref = await call("/preferences", "GET", undefined, first.headers);
+    expect(pref.response.status).toBe(200);
+    const tag = pref.response.headers.get("etag")!;
+    expect(
+      (
+        await call("/preferences", "GET", undefined, {
+          ...first.headers,
+          "If-None-Match": tag,
+        })
+      ).response.status,
+    ).toBe(304);
+    const patchKey = crypto.randomUUID();
+    const patchBody = {
+      teamSourceRule: { mode: "EXCLUDE", items: [8033, 254, 8033] },
+    };
+    const patch = await call("/preferences", "PATCH", patchBody, {
+      ...first.headers,
+      "If-Match": tag,
+      "Idempotency-Key": patchKey,
+    });
+    expect(patch.response.status).toBe(200);
+    expect(patch.response.headers.get("cache-control")).toBe("no-store");
+    expect(
+      await db.appAudit.count({
+        where: {
+          actorId: boot.body.data.user.id,
+          operationId: "preferences.update",
+        },
+      }),
+    ).toBe(1);
+    expect(patch.body.data.teamSourceRule).toEqual({
+      mode: "EXCLUDE",
+      items: [254, 8033],
+    });
+    expect(patch.body.data.tournamentSourceRule).toEqual({
+      mode: "EXCLUDE",
+      items: [],
+    });
+    const repeated = await call(
+      "/preferences",
+      "PATCH",
+      { teamSourceRule: { mode: "EXCLUDE", items: [254, 8033] } },
+      { ...first.headers, "If-Match": tag, "Idempotency-Key": patchKey },
+    );
+    expect(repeated.response.status).toBe(200);
+    expect(repeated.response.headers.get("idempotency-replayed")).toBe("true");
+    expect(
+      (
+        await call(
+          "/preferences",
+          "PATCH",
+          { season: 2027 },
+          {
+            ...first.headers,
+            "If-Match": tag,
+            "Idempotency-Key": crypto.randomUUID(),
+          },
+        )
+      ).response.status,
+    ).toBe(412);
+    const foreign = await call(
+      "/preferences",
+      "GET",
+      undefined,
+      sessions[1].headers,
+    );
+    expect(foreign.body.data.teamSourceRule).toEqual({
+      mode: "INCLUDE",
+      items: [],
+    });
+    expect(
+      (
+        await call("/preferences", "GET", undefined, {
+          ...sessions[1].headers,
+          "X-Lovat-Min-Revision": patch.body.meta.dataRevision,
+        })
+      ).response.status,
+    ).toBe(409);
+    const crossed = await call("/auth/bootstrap", "GET", undefined, {
+      ...sessions[1].headers,
+      "X-Lovat-Session": first.headers["X-Lovat-Session"],
+    });
+    expect(crossed.response.status).toBe(401);
+    const foreignRevoke = await call(
+      `/auth/sessions/${sessions[1].sessionId}`,
+      "DELETE",
+      undefined,
+      { ...first.headers, "Idempotency-Key": crypto.randomUUID() },
+    );
+    expect(foreignRevoke.response.status).toBe(404);
+    const logout = await call(
+      "/auth/logout",
+      "POST",
+      {},
+      { ...first.headers, "Idempotency-Key": crypto.randomUUID() },
+    );
+    expect(logout.response.status).toBe(200);
+    expect(logout.body.data).toEqual({
+      localRevoked: true,
+      providerRevocation: "unsupported",
+    });
+    expect(
+      (
+        await call("/preferences", "GET", undefined, {
+          ...first.headers,
+          "If-None-Match": patch.response.headers.get("etag")!,
+        })
+      ).response.status,
+    ).toBe(401);
+    expect(
+      (await call("/auth/bootstrap", "GET", undefined, sessions[1].headers))
+        .response.status,
+    ).toBe(200);
+    expect(
+      (
+        await db.appAuthorizationIntent.findMany({
+          where: { principalId: boot.body.data.user.id },
+        })
+      ).every((item) => item.state === "complete"),
+    ).toBe(true);
+    // Race two deliveries of a fresh login. Exactly one response can contain the
+    // binding secret, and the challenge/session/receipt commit together.
+    const installationId = crypto.randomUUID();
+    const freshChallenge = await call("/auth/challenges", "POST", {
+      clientId,
+      installationId,
+    });
+    challengeIds.push(freshChallenge.body.data.challengeId);
+    const freshId = await sign(subjects[1], clientId, {
+      nonce: freshChallenge.body.data.nonce,
+      auth_time: Math.floor(Date.now() / 1000),
+      email_verified: true,
+    });
+    const registration = {
+      challengeId: freshChallenge.body.data.challengeId,
+      idToken: freshId,
+      installation: {
+        id: installationId,
+        platform: "android",
+        appVersion: "test",
+      },
+    };
+    const concurrentKey = crypto.randomUUID();
+    registrationKeys.push(concurrentKey);
+    const racing = await Promise.all(
+      [1, 2].map(() =>
+        call("/auth/sessions", "POST", registration, {
+          Authorization: sessions[1].headers.Authorization,
+          "Idempotency-Key": concurrentKey,
+        }),
+      ),
+    );
+    expect(racing.map((item) => item.response.status).sort()).toEqual([
+      200, 201,
+    ]);
+    expect(
+      racing.filter((item) => item.body.data.sessionToken !== null),
+    ).toHaveLength(1);
+    expect(racing[0].body.data.session.id).toBe(racing[1].body.data.session.id);
+    const firstPage = await call(
+      "/auth/sessions?limit=1",
+      "GET",
+      undefined,
+      sessions[1].headers,
+    );
+    expect(firstPage.response.status).toBe(200);
+    expect(firstPage.body.data.items).toHaveLength(1);
+    expect(firstPage.body.data.items[0].current).toBe(false);
+    const secondPage = await call(
+      `/auth/sessions?limit=1&cursor=${encodeURIComponent(firstPage.body.data.nextCursor)}`,
+      "GET",
+      undefined,
+      sessions[1].headers,
+    );
+    expect(secondPage.response.status).toBe(200);
+    expect(secondPage.body.data.items[0].id).toBe(sessions[1].sessionId);
+    expect(secondPage.body.data.items[0].current).toBe(true);
+    const newId = racing[0].body.data.session.id;
+    const identity = await db.appIdentity.findUniqueOrThrow({
+      where: { issuer_subject: { issuer, subject: subjects[1] } },
+    });
+    const unfinished = await db.appAuthorizationIntent.create({
+      data: { principalId: identity.id, sessionIds: [newId] },
+    });
+    await authz.fence(unfinished.id, [newId]);
+    expect(await redis.pttl(`${namespace}:fence:session:${newId}`)).toBe(-1);
+    await auth.reconcile();
+    expect(
+      await redis.pttl(`${namespace}:fence:session:${newId}`),
+    ).toBeGreaterThan(0);
+    expect(
+      (await db.appSession.findUniqueOrThrow({ where: { id: newId } }))
+        .revokedAt,
+    ).not.toBeNull();
+    expect(
+      (
+        await db.appAuthorizationIntent.findUniqueOrThrow({
+          where: { id: unfinished.id },
+        })
+      ).state,
+    ).toBe("complete");
+    const issued = racing.find((item) => item.body.data.sessionToken !== null)!;
+    expect(
+      (
+        await call("/auth/bootstrap", "GET", undefined, {
+          Authorization: sessions[1].headers.Authorization,
+          "X-Lovat-Session": issued.body.data.sessionToken,
+        })
+      ).response.status,
+    ).toBe(401);
+    const currentPref = await call(
+      "/preferences",
+      "GET",
+      undefined,
+      sessions[1].headers,
+    );
+    const snapshots = await Promise.all(
+      [2027, 2028].map((season) =>
+        call(
+          "/preferences",
+          "PATCH",
+          { season },
+          {
+            ...sessions[1].headers,
+            "Idempotency-Key": crypto.randomUUID(),
+            "If-Match": currentPref.response.headers.get("etag")!,
+          },
+        ),
+      ),
+    );
+    expect(snapshots.map((item) => item.response.status).sort()).toEqual([
+      200, 412,
+    ]);
+    // A fence wins over an otherwise matching cached representation.
+    const workspace = (
+      await call("/auth/bootstrap", "GET", undefined, sessions[1].headers)
+    ).body.data.workspace.id;
+    await redis.set(
+      `${namespace}:fence:workspace:${workspace}`,
+      "synthetic-restriction",
+    );
+    expect(
+      (
+        await call("/preferences", "GET", undefined, {
+          ...sessions[1].headers,
+          "If-None-Match": currentPref.response.headers.get("etag")!,
+        })
+      ).response.status,
+    ).toBe(503);
+    await redis.del(`${namespace}:fence:workspace:${workspace}`);
+    const revokeKey = crypto.randomUUID();
+    const revokeOwned = await call(
+      `/auth/sessions/${newId}`,
+      "DELETE",
+      undefined,
+      { ...sessions[1].headers, "Idempotency-Key": revokeKey },
+    );
+    expect(revokeOwned.response.status).toBe(200);
+    const revokeReplay = await call(
+      `/auth/sessions/${newId}`,
+      "DELETE",
+      undefined,
+      { ...sessions[1].headers, "Idempotency-Key": revokeKey },
+    );
+    expect(revokeReplay.response.headers.get("idempotency-replayed")).toBe(
+      "true",
+    );
+    const others = await call(
+      "/auth/sessions/revoke-others",
+      "POST",
+      {},
+      { ...sessions[1].headers, "Idempotency-Key": crypto.randomUUID() },
+    );
+    expect(others.response.status).toBe(200);
+    expect(others.body.data.revokedCount).toBe(0);
+    redis.disconnect();
+    expect(
+      (await call("/auth/bootstrap", "GET", undefined, sessions[1].headers))
+        .response.status,
+    ).toBe(503);
+    await redis.connect();
+  } finally {
+    runtime.stopAccepting();
+    await runtime.app.stop(true);
+    const identities = await db.appIdentity.findMany({
+      where: { subject: { in: subjects }, issuer },
+      select: { id: true },
+    });
+    const identityIds = identities.map((item) => item.id);
+    await db.appAudit.deleteMany({ where: { actorId: { in: identityIds } } });
+    const workspaces = await db.appWorkspace.findMany({
+      where: { legacyTeamNumber: { in: teamNumbers } },
+      select: { id: true },
+    });
+    await db.appReceipt.deleteMany({
+      where: {
+        OR: [
+          { principalId: { in: identityIds } },
+          { key: { in: registrationKeys } },
+        ],
+      },
+    });
+    const intents = await db.appAuthorizationIntent.findMany({
+      where: { principalId: { in: identityIds } },
+      select: { id: true },
+    });
+    await db.appAuthorizationIntent.deleteMany({
+      where: { principalId: { in: identityIds } },
+    });
+    const sessionRows = await db.appSession.findMany({
+      where: { identityId: { in: identityIds } },
+      select: { id: true },
+    });
+    await db.appOutbox.deleteMany({
+      where: {
+        OR: [
+          {
+            aggregateId: {
+              in: [
+                ...sessionRows.map((item) => item.id),
+                ...intents.map((item) => item.id),
+              ],
+            },
+          },
+          ...identityIds.map((id) => ({
+            aggregateId: { startsWith: `${id}:` },
+          })),
+        ],
+      },
+    });
+    await db.appAuthChallenge.deleteMany({
+      where: { id: { in: challengeIds } },
+    });
+    await db.appSession.deleteMany({
+      where: { identityId: { in: identityIds } },
+    });
+    await db.appPreferences.deleteMany({
+      where: { identityId: { in: identityIds } },
+    });
+    await db.appMembership.deleteMany({
+      where: { identityId: { in: identityIds } },
+    });
+    await db.appIdentity.deleteMany({ where: { id: { in: identityIds } } });
+    await db.appWorkspace.deleteMany({
+      where: { id: { in: workspaces.map((item) => item.id) } },
+    });
+    await db.user.deleteMany({ where: { id: { in: subjects } } });
+    await db.registeredTeam.deleteMany({
+      where: { number: { in: teamNumbers } },
+    });
+    await db.team.deleteMany({ where: { number: { in: teamNumbers } } });
+    let cursor = "0";
+    do {
+      const result = await redis.scan(
+        cursor,
+        "MATCH",
+        `${namespace}:*`,
+        "COUNT",
+        100,
+      );
+      cursor = result[0];
+      if (result[1].length) await redis.del(...result[1]);
+    } while (cursor !== "0");
+    await redis.quit();
+    await raw.$disconnect();
+  }
+}, 30000);
