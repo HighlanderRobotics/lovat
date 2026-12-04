@@ -113,3 +113,45 @@ configuration. Record that deployment ID before promotion. The retained Netlify
 adapter remains available as documented above. Reverting the runtime pin to Node
 20 is only an emergency rollback; prepare a corrected supported-runtime image
 before the next promotion. This change does not apply Railway IaC or move DNS.
+
+## Blog publishing and Dashboard sign-in
+
+Visitors can browse `/blog` without signing in. Editors use `/blog/admin` to
+create drafts, publish or unpublish posts, and edit existing posts. The slug
+becomes the permanent URL. Comments appear publicly with the display name chosen
+by the commenter. Commenters can remove their own comments and editors can
+remove comments from any published post.
+
+Use an isolated PostgreSQL 16 database for the Website blog. Provision it before
+configuring sign-in. From this directory, with the dedicated database connection
+supplied to the process, run `npm run blog:migrate`. The migration creates the
+blog tables and inserts the first release post once. Re-running it preserves
+existing edits. Use a separate runtime database role with only connect, schema
+usage, and read/write access to the three blog tables. The existing scouting
+database and its credentials are unnecessary.
+
+Create a dedicated **Regular Web Application** in the Auth0 tenant used by
+Dashboard. Enable the same account connections, use RS256 ID tokens, enable the
+Authorization Code grant, and set token endpoint authentication to **Post**.
+Register the exact `/blog/auth/callback` URL based on the site's canonical
+origin (for example, `https://lovat.app/blog/auth/callback`). For local or PR
+verification, use a sandbox Auth0 tenant and a separate blog database.
+
+Set these provider-managed runtime variables.
+
+| Variable                   | Value                                                                                                                                                      |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BLOG_DATABASE_URL`        | Connection string for the dedicated database. Use the provider's TLS settings for remote connections.                                                      |
+| `BLOG_ORIGIN`              | Canonical Website origin, without a trailing slash. Match the adapter's public request origin (`ORIGIN` on Railway).                                       |
+| `BLOG_AUTH0_DOMAIN`        | Auth0 tenant hostname without a protocol or path.                                                                                                          |
+| `BLOG_AUTH0_CLIENT_ID`     | Client ID of the dedicated Website application.                                                                                                            |
+| `BLOG_AUTH0_CLIENT_SECRET` | Server-only secret of the dedicated Website application.                                                                                                   |
+| `BLOG_EDITOR_SUBJECTS`     | Comma-separated exact Auth0 user IDs from the tenant's Users screen for the people allowed to publish and moderate. An empty list grants no editor access. |
+
+With no database URL, the bundled release post is readable with comments
+disabled. With storage alone, visitors can read existing posts and comments.
+After configuring sign-in, verify that a regular Dashboard account can post and
+delete its own comment and receives a 403 at `/blog/admin`. Then verify that an
+allowlisted account can publish a draft, change the post, and remove a
+comment. Blog sign-out ends the Website session while Dashboard keeps its own
+session.

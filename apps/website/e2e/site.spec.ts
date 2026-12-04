@@ -8,7 +8,16 @@ test.beforeEach(async ({ context, baseURL }) => {
 	});
 });
 
-for (const path of ['/', '/about', '/download', '/privacy', '/changelog', '/contact']) {
+for (const path of [
+	'/',
+	'/about',
+	'/download',
+	'/privacy',
+	'/changelog',
+	'/contact',
+	'/blog',
+	'/blog/lovat-2026'
+]) {
 	test(`SSR, hydration and accessibility: ${path}`, async ({ page, request }) => {
 		const ssr = await request.get(path);
 		expect(ssr.status()).toBe(200);
@@ -50,6 +59,45 @@ test('navigation hydrates and the mobile menu works with the keyboard', async ({
 		await expect(
 			page.getByRole('navigation').getByRole('link', { name: 'Learn', exact: true })
 		).toHaveAttribute('href', 'http://127.0.0.1:4321/guides/welcome');
+});
+
+test('the 2026 blog is reachable and rejects unauthorized writes', async ({
+	page,
+	request,
+	isMobile
+}) => {
+	await page.goto('/');
+	await expect(page.getByRole('heading', { name: 'Scout REBUILT with Lovat.' })).toBeVisible();
+	if (isMobile) {
+		await page.getByRole('button', { name: 'Navigation menu' }).click();
+	}
+	await page.getByRole('navigation').getByRole('link', { name: 'Blog', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'Lovat Blog' })).toBeVisible();
+	await page.getByRole('link', { name: 'Lovat 2026 is here' }).click();
+	await expect(page.getByRole('heading', { name: 'Comments' })).toBeVisible();
+
+	const postUrl = new URL(page.url());
+	const anonymous = await request.post(`${postUrl.pathname}?/comment`, {
+		form: { displayName: 'Test Scout', body: 'Test comment' },
+		headers: { origin: postUrl.origin, accept: 'text/html' }
+	});
+	expect(anonymous.status()).toBe(403);
+	expect(
+		(
+			await request.post('/blog/admin?/create', {
+				form: { title: 'Unauthorized post' },
+				headers: { origin: postUrl.origin, accept: 'text/html' }
+			})
+		).status()
+	).toBe(403);
+	expect(
+		(
+			await request.post('/blog/auth', {
+				data: 'intent=sign-out',
+				headers: { origin: 'https://example.invalid', 'content-type': 'text/plain' }
+			})
+		).status()
+	).toBe(403);
 });
 
 test('redirects, missing pages and cross-origin POSTs use real routing hooks', async ({

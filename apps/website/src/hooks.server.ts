@@ -9,7 +9,7 @@ const csrf =
 		const forbidden =
 			event.request.method === 'POST' &&
 			event.request.headers.get('origin') !== event.url.origin &&
-			isFormContentType(event.request) &&
+			(isFormContentType(event.request) || /^\/blog(?:\/|$)/.test(event.url.pathname)) &&
 			!allowedPaths.includes(event.url.pathname);
 
 		if (forbidden) {
@@ -24,6 +24,9 @@ const csrf =
 		// Operational pages include verification side effects and live pit data.
 		// Static assets are served separately by the adapter.
 		response.headers.set('cache-control', 'private, no-store');
+		if (/^\/blog(?:\/|$)/.test(event.url.pathname)) {
+			response.headers.set('referrer-policy', 'no-referrer');
+		}
 		return response;
 	};
 function isContentType(request: Request, ...types: string[]) {
