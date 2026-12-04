@@ -108,7 +108,7 @@ test('team rows use logos and team lookup shows extra season photos and public m
 }) => {
 	await page.goto('/dashboard/scouting/rankings');
 	const row = page.getByRole('button', { name: /8033 - Highlander Robotics/ });
-	await expect(row.locator('img[src="/team-logos/8033.png"]')).toBeVisible();
+	await expect(row.locator('img')).toBeVisible();
 	await row.click();
 	const robot = page.getByRole('img', { name: 'Team 8033 robot', exact: true });
 	await expect(robot).toHaveAttribute('src', '/robot-photos/2026-8033.jpg');

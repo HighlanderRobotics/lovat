@@ -214,3 +214,26 @@ gallery photos. The hero includes previous and next controls when several
 photos are available. `data/season-media.json` records those image sources.
 Team 7426's image comes from the [FUN Robotics Network robot video](https://www.youtube.com/watch?v=Lyaplda9sNw).
 Teams with no photo use the compact header.
+
+## Rankings integration slice
+
+The native Rankings page is registered for the existing official, score, record,
+and search routes. It reads `DashboardDataSource.listStandings` and the active
+session event, with event-scoped scroll restoration, shared search state, team
+lookup navigation, and a refresh that preserves loaded rows on failure. A refresh
+for an older event cannot replace the active event's rows.
+
+`features/rankings/model.ts` is a compatibility projection until the planned
+`events.rankings` endpoint supplies ordered, revisioned views. Official provider
+ranks remain intact. Derived modes use competition ranks and team-number tie
+ordering; filtering does not recalculate rank. Record mode explicitly uses wins
+per played game, calculated from W-L-T. Missing/unplayed values remain missing;
+zero average scores are valid. The current legacy API adapter supplies neither
+average scores nor records, so those modes show unavailable copy rather than demo
+values. Computed eligibility, update-time provenance, server pagination, durable
+cache/offline behavior and the new event-scoped URLs remain integration work.
+
+Plan source: `jackshim415/server-dashboard-rewrite-spec`,
+`docs/rewrite/README.md` and `docs/rewrite/pages/home-and-events.md` (draft 3).
+The plan is a separate integration milestone; this slice does not declare LVT-398
+or the full rewrite complete and changes no shipping Flutter contracts.

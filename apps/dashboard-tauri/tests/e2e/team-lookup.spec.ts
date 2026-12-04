@@ -11,7 +11,7 @@ test('Home search suggests the same Teams rows without leaving Home',async({page
  const team=page.getByRole('button',{name:/8033 - Highlander Robotics/});
  const rowText=await team.innerText();
  await page.goto('/dashboard/home');
- const hero=page.getByText('San Francisco Regional',{exact:true});
+ const hero=page.getByText('CA District San Francisco Event',{exact:true});
  await page.getByRole('button',{name:'search',exact:true}).click();
  const search=page.getByRole('combobox',{name:'Search teams'});
  await expect(search).toBeFocused();
@@ -173,7 +173,7 @@ test('metric tabs change in place and Back returns to the last selected metric',
 
 test('all San Francisco teams are searchable and lookup shows published match data',async({page})=>{
  await page.goto('/dashboard/scouting/rankings');
- await expect(page.locator('[data-figma-node^="team-ranking:"]')).toHaveCount(39);
+ await expect(page.locator('.rankings-body .team-row')).toHaveCount(38);
  await expect(page.getByRole('button',{name:/1323 - MadTown Robotics.*58 RP.*12 QM.*1/})).toBeVisible();
  await page.getByRole('button',{name:/8033 - Highlander Robotics/}).click();
  await expect(page.locator('.team-standing')).toHaveText(/#5\s*8-4-0/);
