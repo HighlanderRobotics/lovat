@@ -15,13 +15,22 @@
 
 <div class="column">
 	<nav>
-		<a href="https://frc8033.com/" target="_blank">
-			<img
-				src={training ? '/assets/training/logo.png' : '/assets/img/logo.png'}
-				alt="8033"
-				class:training-logo={training}
-			/>
-		</a>
+		<div class="site-links">
+			<a href="https://frc8033.com/" target="_blank">
+				<img
+					src={training ? '/assets/training/logo.png' : '/assets/img/logo.png'}
+					alt="8033"
+					class:training-logo={training}
+				/>
+			</a>
+			{#if !training}
+				<div class="desktop-blog">
+					<DensityProvider density="compact">
+						<Button variant="text-only-secondary" element="a" href="/blog">Blog</Button>
+					</DensityProvider>
+				</div>
+			{/if}
+		</div>
 		<a class="main-title" href="/">Lovat</a>
 		<button
 			class="menu-button"
@@ -51,6 +60,9 @@
 					>
 					<Button variant="text-only-secondary" element="a" href="/training/start">Training</Button>
 					<Button variant="text-only-secondary" element="a" href="/about">About</Button>
+					<div class="mobile-blog">
+						<Button variant="text-only-secondary" element="a" href="/blog">Blog</Button>
+					</div>
 					<Button variant="text-only-secondary" element="a" href="/changelog">Changelog</Button>
 					<Button variant="text-only-secondary" element="a" href="/contact">Contact</Button>
 					<Button variant="secondary" element="a" href="/download">Get Started</Button>
@@ -125,6 +137,16 @@
 		gap: 15px;
 	}
 
+	.site-links {
+		display: flex;
+		align-items: center;
+		gap: 15px;
+	}
+
+	.mobile-blog {
+		display: none;
+	}
+
 	.main-title {
 		color: var(--victory-purple);
 		font-size: 30px;
@@ -174,6 +196,11 @@
 		text-decoration: underline;
 	}
 	@media (max-width: 900px) {
+		.desktop-blog {
+			display: none;
+		}
+
+		.mobile-blog,
 		.menu-button {
 			display: block;
 		}
