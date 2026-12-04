@@ -56,11 +56,8 @@
         {
           "image": "./assets/splash.png",
           "resizeMode": "contain",
-          "backgroundColor": "#1f1f1f",
-          "imageWidth": 200,
-          "ios": {
-            "enableFullScreenImage_legacy": true
-          }
+          "backgroundColor": "#262626",
+          "imageWidth": 200
         }
       ],
       "expo-status-bar"
