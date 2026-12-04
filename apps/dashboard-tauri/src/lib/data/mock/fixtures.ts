@@ -8,6 +8,8 @@ import type {
 	EventSummary,
 	FormSummary,
 	MatchSummary,
+	ScheduleBreak,
+	ScheduleBreakKind,
 	Scouter,
 	TeamAssignment,
 	TeamBranding,
@@ -26,6 +28,7 @@ export interface MockFixtures {
 	schedule: MatchSummary[];
 	/** Number of the qualification match on the field. */
 	nowMatch: number;
+	breaks: ScheduleBreak[];
 }
 
 const EVENT: EventSummary = {
@@ -39,21 +42,66 @@ export const NOW_MATCH = 55;
 /** Minutes between scheduled qualification starts. */
 const CYCLE_MINUTES = 7;
 
+/** Breaks in the mock event day, each after the given qualification. */
+const BREAKS: { after: number; kind: ScheduleBreakKind; minutes?: number }[] = [
+	{ after: 60, kind: 'lunch', minutes: 75 },
+	{ after: 66, kind: 'end-of-day' },
+];
+/** Qualifications resume at this local hour the next day. */
+const RESUME_HOUR = 8;
+
 /**
- * The published San Francisco qualification schedule, timed so the current match
- * starts at `clock` (seconds) and later matches follow every seven minutes.
+ * The published San Francisco qualification schedule. The current match starts at
+ * `clock` (seconds), matches follow every seven minutes, lunch and the end of the
+ * day pause play, and alliance selection follows the last qualification.
  */
-function qualificationSchedule(clock: number): MatchSummary[] {
-	return (sanFrancisco.qualifications as [number, number[], number[]][]).map(
-		([number, red, blue]) => ({
-			key: `${EVENT.id}_qm${number}`,
+function qualificationSchedule(clock: number): {
+	schedule: MatchSummary[];
+	breaks: ScheduleBreak[];
+} {
+	const rows = sanFrancisco.qualifications as [number, number[], number[]][];
+	const last = Math.max(...rows.map(([number]) => number));
+	const cycle = CYCLE_MINUTES * 60;
+	const start = new Map<number, number>();
+	const breaks: ScheduleBreak[] = [];
+	const key = (number: number) => `${EVENT.id}_qm${number}`;
+	let time = clock;
+	for (let number = NOW_MATCH; number <= last; number++) {
+		start.set(number, time);
+		time += cycle;
+		const pause = BREAKS.find((item) => item.after === number);
+		if (pause?.kind === 'lunch') {
+			const end = time + (pause.minutes ?? 60) * 60;
+			breaks.push({ kind: 'lunch', afterMatch: key(number), startTime: time, endTime: end });
+			time = end;
+		} else if (pause?.kind === 'end-of-day') {
+			const resume = new Date(time * 1000);
+			resume.setDate(resume.getDate() + 1);
+			resume.setHours(RESUME_HOUR, 0, 0, 0);
+			const end = Math.floor(resume.getTime() / 1000);
+			breaks.push({ kind: 'end-of-day', afterMatch: key(number), startTime: time, endTime: end });
+			time = end;
+		}
+	}
+	breaks.push({
+		kind: 'alliance-selection',
+		afterMatch: key(last),
+		startTime: time,
+		endTime: null,
+	});
+	for (let number = NOW_MATCH - 1; number >= 1; number--)
+		start.set(number, start.get(number + 1)! - cycle);
+	return {
+		schedule: rows.map(([number, red, blue]) => ({
+			key: key(number),
 			label: `Q${number}`,
 			number,
 			red: [...red],
 			blue: [...blue],
-			startTime: clock + (number - NOW_MATCH) * CYCLE_MINUTES * 60,
-		}),
-	);
+			startTime: start.get(number) ?? null,
+		})),
+		breaks,
+	};
 }
 
 /** Logo tiles from the Magnolia v2 reference designs. Other teams use their robot photo or neutral styling. */
@@ -201,7 +249,7 @@ export function createFixtures(
 				seedAssignments(form.id),
 			]),
 		),
-		schedule: qualificationSchedule(clock),
+		...qualificationSchedule(clock),
 		nowMatch: NOW_MATCH,
 	};
 }

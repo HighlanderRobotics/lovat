@@ -4,6 +4,7 @@ import {
 	type DashboardDataSource,
 } from '#lib/data/source.ts';
 import { createFixtures, type MockFixtures } from '#lib/data/mock/fixtures.ts';
+import { scheduledMatch } from '#lib/data/mock/scouting.ts';
 
 /** `success` serves the seeded event; `empty` an event with no data yet; `failure` rejects every call. */
 export type MockScenario = 'success' | 'empty' | 'failure';
@@ -34,6 +35,7 @@ function emptyFixtures(): MockFixtures {
 		forms: [],
 		assignments: {},
 		schedule: [],
+		breaks: [],
 	};
 }
 
@@ -89,6 +91,19 @@ export function createMockDataSource(
 								m.number > state.nowMatch &&
 								[...m.red, ...m.blue].includes(team),
 						) ?? null,
+				};
+			}),
+		listSchedule: (eventId) =>
+			respond(() => {
+				const own = eventId === state.event.id;
+				return {
+					eventId,
+					matches: own
+						? state.schedule.map((match) =>
+								scheduledMatch(match, state.nowMatch, state.scouters),
+							)
+						: [],
+					breaks: own ? state.breaks : [],
 				};
 			}),
 		listForms: () => respond(() => state.forms),

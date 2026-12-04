@@ -12,6 +12,7 @@ import { AssignmentsStore } from '#lib/features/assignments/store.svelte.ts';
 import { ScoutingStore } from '#lib/features/scouting/store.svelte.ts';
 import type { DashboardDataSource } from '#lib/data/source.ts';
 import type {
+	EventSchedule,
 	EventSummary,
 	MatchStatus,
 	TeamStanding,
@@ -69,6 +70,12 @@ export class DashboardSession {
 	async syncLiveActivity() {
 		if (this.event && this.matchStatus)
 			await syncLiveActivity(this.event, this.matchStatus);
+	}
+	/** The event's match schedule with scouting state, for the Match Schedule page. */
+	schedule = $state<EventSchedule>();
+	async loadSchedule() {
+		await this.ensureLoaded();
+		this.schedule = await this.data.listSchedule(this.event!.id);
 	}
 	loadAssignments() {
 		return this.assignments.load(this.data, this.forms.formId);

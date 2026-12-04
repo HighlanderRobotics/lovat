@@ -86,3 +86,43 @@ export interface MatchStatus {
 	now: MatchSummary | null;
 	next: MatchSummary | null;
 }
+
+export type MatchLevel = 'qualification' | 'elimination';
+export type MatchPhase = 'completed' | 'in-progress' | 'upcoming';
+
+/** One alliance station in a scheduled match, from the scouting side. */
+export interface StationScouting {
+	team: TeamNumber;
+	/** The assigned scouter's name, or null when nobody is assigned. */
+	scouter: string | null;
+	/** The assigned scouter has submitted a report. Never true before the match is played. */
+	submitted: boolean;
+	/** Reports from other teams' scouts for this team in this match. */
+	externalReports: number;
+}
+
+export interface ScheduledMatch extends MatchSummary {
+	level: MatchLevel;
+	phase: MatchPhase;
+	redStations: StationScouting[];
+	blueStations: StationScouting[];
+}
+
+export type ScheduleBreakKind = 'lunch' | 'end-of-day' | 'alliance-selection';
+
+/** A pause in play, shown after the match it follows. */
+export interface ScheduleBreak {
+	kind: ScheduleBreakKind;
+	/** Key of the match the break follows. */
+	afterMatch: string;
+	/** Seconds since 1970; the break's start, when known. */
+	startTime: number | null;
+	/** When play resumes, seconds since 1970, when known. */
+	endTime: number | null;
+}
+
+export interface EventSchedule {
+	eventId: string;
+	matches: ScheduledMatch[];
+	breaks: ScheduleBreak[];
+}

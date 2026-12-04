@@ -1,5 +1,6 @@
 import type {
 	AssignmentChange,
+	EventSchedule,
 	EventSummary,
 	FormSummary,
 	MatchStatus,
@@ -20,6 +21,8 @@ export interface DashboardDataSource {
 	listStandings(eventId: string): Promise<TeamStanding[]>;
 	/** The match on the field and the event team's next match. */
 	matchStatus(eventId: string): Promise<MatchStatus>;
+	/** Every scheduled match with its scouting state, and the breaks between sessions. */
+	listSchedule(eventId: string): Promise<EventSchedule>;
 	listForms(): Promise<FormSummary[]>;
 	listScouters(): Promise<Scouter[]>;
 	/** Targets of a team-scoped form, ordered by team number. Other targets return []. */
