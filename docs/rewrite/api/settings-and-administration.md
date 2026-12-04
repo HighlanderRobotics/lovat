@@ -1,6 +1,6 @@
 # Preferences, workspace administration, profiles and keys API
 
-All routes inherit [API conventions](conventions.md): authenticated active workspace, stable success envelope, `X-Request-Id`, problem errors, pagination, response validation and conditional requests. Existing-resource changes require `If-Match` and retriable mutations require `Idempotency-Key` unless explicitly exempted below. Canonical editable representations exclude volatile usage/count data and signed URLs so their validators are stable. Page behavior is in [Settings](../pages/settings-and-administration.md).
+All routes inherit [API conventions](conventions.md): authenticated app session and active workspace for workspace-scoped operations, stable success envelope, `X-Request-Id`, problem errors, pagination, response validation and conditional requests. Existing-resource changes require `If-Match` and retriable mutations require `Idempotency-Key` unless explicitly exempted below. Canonical editable representations exclude volatile usage/count data and signed URLs so their validators are stable. Page behavior is in [Settings](../pages/settings-and-administration.md).
 
 ## Shared schemas and policy
 
@@ -8,7 +8,7 @@ All routes inherit [API conventions](conventions.md): authenticated active works
 | --- | --- |
 | `Preferences` | `season: integer`, `currentEventId: string\|null`, `teamSourceRule: SourceRule<number>`, `tournamentSourceRule: SourceRule<string>`, `revision`, `updatedAt`. SourceRule is `{mode:INCLUDE\|EXCLUDE,items:[]}` with the canonical validation in [conventions](conventions.md). Numeric items are source team numbers; string items are legacy tournament keys. Both empty lists are valid: EXCLUDE means all authorized, INCLUDE means none. Null is invalid for either rule. |
 | `PreferenceOptions` | `kind`, `items`, `nextCursor`; common option fields `{label,secondaryLabel?,selected,available}` plus the discriminated value/mapping fields below. Only authorized/selectable options are listed. Labels are display data, not identity. |
-| `Profile` | `userId`, `displayName` (1–80 Unicode characters after trim), `email`, `avatarMediaId\|null`, `membershipSummary`, `capabilities`, `revision`, `updatedAt`. Provider email is readonly here. |
+| `Profile` | `userId`, `displayName` (nullable before first confirmation; otherwise 1–80 Unicode characters after trim), `displayNameConfirmed`, `email`, `avatarMediaId\|null`, `membershipSummary`, `capabilities`, `revision`, `updatedAt`. Provider email is readonly here. |
 | `Workspace` | `workspaceId`, `teamId`, `teamNumber`, `verifiedContactEmail\|null`, `season`, `stats:{reportsSubmitted,matchesScouted,eventsScouted,asOf}`, `memberCount`, `capabilities`, `revision`. Stats are a separate read projection and must not churn the canonical contact/membership validators. |
 | `Member` | `membershipId`, `userId`, effective `displayName`, `workspaceDisplayNameOverride: string\|null`, `role: member\|admin`, `joinedAt`, `capabilities`, `revision`, `updatedAt`. Effective name is override if present, otherwise local Profile displayName. `role` is the target membership role; `capabilities` describes the caller’s permitted actions on this member resource, not a client-editable grant. No password, invitation secret or unrelated memberships. |
 | `EmailChange` | `changeId`, `status: pending\|verified\|expired\|canceled`, `maskedAddress`, `expiresAt`, `resendAfter`, `revision`. Never return the verification token in the API. |
@@ -61,19 +61,19 @@ Tests cover INCLUDE/EXCLUDE with empty and populated arrays, exclusion of one so
 
 **Route:** `GET /v2/app/me`
 
-Returns the caller's canonical `Profile`, `200`/`304`, private cache. Do not accept a user ID to read another person's global profile. Member detail is a separate scoped endpoint. Test self-only fields and stable canonical ETag.
+Returns the caller's canonical `Profile`, `200`/`304`, private cache. Self profile is available without active membership; before confirmation displayName may be null or provider-seeded and displayNameConfirmed false. Do not accept a user ID to read another person's global profile. Member detail is a separate scoped endpoint. Test self-only fields and stable canonical ETag.
 
 ### profile.update
 
 **Route:** `PATCH /v2/app/me`
 
-Body `{displayName}`; no email/role/workspace fields. Current self session, `If-Match`, idempotency required. Return `200 Profile`; invalidate inheriting member display-name projections and caller bootstrap without replacing workspace overrides or historical author IDs. `422 invalid_display_name` preserves input. Names are Unicode-normalized for validation, not converted to ASCII. Test trimming, emoji/Unicode length, concurrent rename, next-login preservation and no privilege escalation through extra fields.
+Body `{displayName}`; no email/role/workspace fields. Available to own session without membership. A successful valid explicit save confirms the name once even if unchanged from a provider seed; persist displayNameConfirmed with the profile revision and refresh bootstrap. Current self session, `If-Match`, idempotency required. Return `200 Profile`; invalidate inheriting member display-name projections and caller bootstrap without replacing workspace overrides or historical author IDs. `422 invalid_display_name` preserves input. Names are Unicode-normalized for validation, not converted to ASCII. Test trimming, emoji/Unicode length, concurrent rename, next-login preservation and no privilege escalation through extra fields.
 
 ### profile.delete
 
 **Route:** `DELETE /v2/app/me`
 
-No body. Require fresh authentication within five minutes, explicit UI confirmation and idempotency; `If-Match` references the self profile. Return `202 {deletionId,status:"accepted"}` after durable account-deletion acceptance and access revocation. `409 last_admin` prevents orphaning an active workspace, with membership changes and the last-admin check in one transaction; `403 reauthentication_required` requests current identity proof. Remove identity access and queue provider/data-policy cleanup; retained team-owned report attribution is pseudonymous/non-login as specified in [data model](../architecture/data-model.md). Client locks immediately. Test all memberships/sessions, provider cleanup failure, retries and audit content limits.
+No body. Available to the authenticated self without active membership as well. Require fresh authentication within five minutes, explicit UI confirmation and idempotency; `If-Match` references the self profile. Return `202 {deletionId,status:"accepted"}` after durable account-deletion acceptance and access revocation. `409 last_admin` prevents orphaning an active workspace, with membership changes and the last-admin check in one transaction; `403 reauthentication_required` requests current identity proof. Remove identity access and queue provider/data-policy cleanup; retained team-owned report attribution is pseudonymous/non-login as specified in [data model](../architecture/data-model.md). Client locks immediately. Test all memberships/sessions, provider cleanup failure, retries and audit content limits.
 
 ### workspace.get
 
@@ -177,4 +177,4 @@ Body `{keyIds:string[]}` with 1–100 unique authorized IDs; admin, recent auth,
 
 **Route:** `POST /v2/app/contact`
 
-Body `{subject,message}`: trimmed subject 1–120 characters, message 1–280; plain text. Authenticated member, idempotency; proposed maximum five accepted requests/hour/user. Return `202 {contactId,status:"accepted"}` once the message and delivery outbox are durable. Server attaches authorized account/workspace context, not arbitrary recipient fields. Do not expose a send-to-any-address proxy. Content is private and excluded from request-body logs/analytics. Test duplicate submit, delivery retry, Unicode boundaries, rate limit and no external send before explicit user submission.
+Body `{subject,message}`: trimmed subject 1–120 characters, message 1–280; plain text. Authenticated self (including an account without membership), idempotency; proposed maximum five accepted requests/hour/user. Return `202 {contactId,status:"accepted"}` once the message and delivery outbox are durable. Server attaches authorized account context and current workspace context only if present and authorized, not arbitrary recipient fields. Do not expose a send-to-any-address proxy. Content is private and excluded from request-body logs/analytics. Test duplicate submit, delivery retry, Unicode boundaries, rate limit and no external send before explicit user submission.

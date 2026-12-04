@@ -61,3 +61,7 @@ Distinguish first launch with no session, local migration failure, revoked sessi
 ## Modularity requirements
 
 Every feature can run against an in-memory fixture repository in tests and the real API/local repository in production without changing its UI. Fixtures must obey the same schemas as responses. Mock mode is explicit and visibly isolated from production; never fall back to plausible demo scores after a real API failure. Keep season-specific labels and field assets in a versioned season descriptor. This is fixed application configuration, not MDEF or a user programming feature.
+
+## Onboarding coordinator
+
+Use the typed account-state router described in [login/onboarding](../pages/auth-and-onboarding.md). Keep provider callbacks and secure credentials outside UI components, own an injected OnboardingRepository and one account/session store, and derive transition from fresh bootstrap rather than stored screen index. Account-level onboarding remains online-only; no membership mutation is queued. A no-team session uses null workspace/role and no workspace cache; do not restore previous account or team data. Mount the dashboard dock only after initial setup is complete; resume later through the existing team finder.

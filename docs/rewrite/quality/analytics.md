@@ -37,6 +37,8 @@ Per-event properties may add approved enums such as target kind, question kind, 
 | Area / requirement | Events | Emitter and allowed additional context |
 | --- | --- | --- |
 | Shell; SHELL-001–008 | `app_started`, `app_ready`, `app_resumed`, `screen_viewed`, `session_restore_failed` | C; cold/warm start, route template, duration bucket, safe failure code |
+| Login/onboarding; AUTH-001–012 | `auth_started`, `auth_finished`, `onboarding_step_viewed` | C; provider kind (google/apple/email), step enum, outcome, duration bucket and safe error code; no identifier, callback URL, email, team code or raw provider response |
+| Onboarding committed outcomes | `onboarding_team_skipped`, `onboarding_team_joined`, `onboarding_claim_started`, `onboarding_claim_approved`, `onboarding_completed` | S; outcome/transition kind, new vs existing, bounded timing bucket; no team ID, claim ID, contact email, code or verification token |
 | Home/events | `home_viewed`, `home_search_opened`, `schedule_viewed`, `schedule_filter_changed`, `rankings_mode_changed`, `alliances_viewed`, `event_team_opened`, `event_match_opened` | C; filter enum, mode, availability, navigation source; no search/subject ID |
 | Team Lookup | `team_viewed`, `team_tab_changed`, `team_source_changed`, `team_metric_opened`, `team_breakdown_opened`, `team_observation_opened`, `team_match_opened` | C; tab/source **kind**, renderer, public metric ID where allowed; no source membership |
 | Team favorite | `team_favorite_changed` | S; desired boolean and outcome; local intent is separate |

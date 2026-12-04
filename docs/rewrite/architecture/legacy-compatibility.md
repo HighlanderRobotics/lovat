@@ -91,3 +91,17 @@ Required cases:
 - Read-only member pages producing no hidden creates/autosaves, cache/ETag behavior after role/source changes, and offline snapshots never widening the saved rule to the cached subset.
 
 See [API conventions](../api/conventions.md#source-rule-contracts), [data model](data-model.md), [offline synchronization](offline-and-sync.md), and [testing](../quality/testing.md) for the shared implementation contracts.
+
+## Onboarding compatibility
+
+Inspected baseline `e4c51be205d0c307df366ec0bbc98f406f3d17cc`:
+
+| Existing code | Observed behavior and rewrite boundary |
+| --- | --- |
+| [Flutter onboarding](../../../apps/dashboard/lib/pages/onboarding/onboarding_page.dart) and [onboarding routes](../../../apps/server/src/routes/manager/onboarding.routes.ts) | Profile/username, team search and registration status, existing team code, new registration, email, optional website and pending verification are separate states. Preserve existing completed accounts; replace the page-index state with server-derived bootstrap. |
+| [checkCode](../../../apps/server/src/handler/manager/onboarding/checkCode.ts) | Matches legacy registered-team code and sets user teamNumber. Preserve eligible code compatibility but submit in POST body and explicitly create Member membership; do not inherit client role or expose codes. |
+| [addRegisteredTeam](../../../apps/server/src/handler/manager/registeredteams/addRegisteredTeam.ts) | Creates RegisteredTeam, generates legacy six-character code, sets SCOUTING_LEAD, sends email; fullRegistration toggle can require approval. Do not copy early role grant or Math.random secret generation. New v2 claim does not authorize workspace before final approval. |
+| [approveTeamEmail](../../../apps/server/src/handler/manager/onboarding/approveTeamEmail.ts), [checkRegisteredTeam](../../../apps/server/src/handler/manager/registeredteams/checkRegisteredTeam.ts), [approveRegisteredTeam](../../../apps/server/src/handler/manager/registeredteams/approveRegisteredTeam.ts) | Email verification is separate from teamApproved; registration status may also require website when fullRegistration enabled. Retain those gates, use trusted claim evidence, do not assume live toggle value. |
+| [setNotOnTeam](../../../apps/dashboard/lib/reusable/lovat_api/onboarding/set_not_on_team.dart) | Existing skip calls /v1/manager/noteam. Preserve deliberate no-team choice without granting fake membership; scope v2 to account-level and explicit public-only access. |
+
+Migration must distinguish null/incomplete username, verified/approved legacy team, pending legacy registrant, established membership and explicit skip. Mark completed legacy onboarding as complete, preserve user IDs and valid source rules, map pending claims without granting new rights, and do not reissue old team codes or change Collection authentication. During coexistence, serialize both registration paths against one canonical unique team mapping or disable v2 creation until migration makes one writer authoritative. Do not infer approval from contact email alone. Verify old registration policy, required evidence and operational review before production; legacy source inspection does not establish live toggle or approval status.

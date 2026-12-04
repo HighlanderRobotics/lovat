@@ -8,7 +8,7 @@
 2. Open/migrate local storage and restore the secure session handle. Read the last authorized workspace/event and page snapshot. Start network bootstrap when credentials are available.
 3. Show cached authorized Home or the valid saved route as soon as usable. Optional media, history text, predictions and telemetry cannot block this transition.
 4. Apply bootstrap user/capabilities/preferences and invalidate revoked scopes. Restore only a route whose resources and capabilities are still valid. An invalid saved detail route falls back to its nearest authorized parent.
-5. If no session exists, use the existing authenticated application's entry boundary during migration. Designing a new welcome/login/onboarding page is outside this frame allowlist. The native authentication adapter still must meet the [auth contract](../api/auth.md).
+5. If no session exists, show the current Welcome and proposed unified provider chooser from [login/onboarding](auth-and-onboarding.md). After successful session registration and bootstrap, route to the server-derived incomplete step or Home. A deliberate no-team choice reaches a limited no-team Home; never restore private workspace routes with null membership. Provider-native integration still must meet the [auth contract](../api/auth.md).
 
 The splash has no artificial minimum duration. A slow local migration shows actual progress where measurable, otherwise a clear busy state and recovery path. It does not show invented percentage progress. A failed remote bootstrap keeps permissible cached content visible; a revoked session locks private content.
 
@@ -27,7 +27,8 @@ When a refreshed policy changes an admin to a member, immediately cancel edit af
 | Operation | Use |
 | --- | --- |
 | `auth.createChallenge`, `auth.registerSession` | Auth adapter's nonce-bound session registration; exact contracts are listed in the [auth API](../api/auth.md) |
-| `auth.getBootstrap` | Current user/workspace, capability and preference summary; freshness/bootstrap only, not every page's complete data |
+| `auth.getBootstrap` | Current account/onboarding state, user/workspace, capability and preference summary; freshness/bootstrap only, not every page's complete data |
+| Onboarding operations | Account-level name/team join, claim status and source intro; see [onboarding page](auth-and-onboarding.md) and [contracts](../api/onboarding.md) |
 | Auth logout/revoke operations | End a session and invalidate local state; session-management UI is deferred |
 | `preferences.get` | Canonical editable preference representation after bootstrap |
 

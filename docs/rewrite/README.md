@@ -1,6 +1,6 @@
 # Lovat Server and Dashboard Rewrite
 
-**Status:** implementation specification, draft 1 with confirmed role/source revisions (2026-12-02). **Scope:** current mobile Dashboard designs and the API needed to support them. **Source snapshot:** 2026-12-01; repository baseline `e4c51be205d0c307df366ec0bbc98f406f3d17cc`.
+**Status:** implementation specification, draft 2 with confirmed role/source revisions and proposed mobile login/onboarding (2026-12-03). **Scope:** current mobile Dashboard designs and the API needed to support them. **Source snapshot:** 2026-12-01; onboarding frames reviewed 2026-12-03; repository baseline `e4c51be205d0c307df366ec0bbc98f406f3d17cc`.
 
 This specification turns the current Lovat 2027 mobile designs into implementable behavior, data contracts, and acceptance criteria. The target Dashboard uses Svelte 5, TypeScript, Magnolia UI v2, and Tauri 2. The proposed application API uses Bun, Elysia, PostgreSQL, and Redis at `https://api.lovat.app/v2/app`. The runtime choice is subject to the representative workload gate in the [runtime decision](decisions/api-runtime.md).
 
@@ -36,6 +36,7 @@ The work described here is a new integration milestone. It does not claim that t
 | Area | Detailed page document | Primary API contracts |
 | --- | --- | --- |
 | Startup, navigation, session restoration | [App shell](pages/app-shell.md) | [Auth](api/auth.md) |
+| Welcome, authentication, name, team join/registration, verification and source introduction | [Login and onboarding](pages/auth-and-onboarding.md) | [Auth](api/auth.md), [onboarding](api/onboarding.md), [profile/preferences](api/settings-and-administration.md) |
 | Home, schedule, rankings, alliances | [Home and events](pages/home-and-events.md) | [Events](api/events.md) |
 | Team overview, metrics, breakdowns, notes, forms, matches | [Team Lookup](pages/team-lookup.md) | [Team](api/team.md) |
 | Match preview/results and individual scouting reports | [Matches and reports](pages/matches-and-reports.md) | [Matches and reports](api/matches-and-reports.md) |

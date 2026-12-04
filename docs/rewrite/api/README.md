@@ -1,6 +1,6 @@
 # App API index
 
-**Base URL:** `https://api.lovat.app/v2/app`. This index contains **108 operation contracts** for the current mobile page set and its shared infrastructure. It is a documentation contract, not a claim that routes are deployed.
+**Base URL:** `https://api.lovat.app/v2/app`. This index contains **118 operation contracts** for the current mobile page set and its shared infrastructure. It is a documentation contract, not a claim that routes are deployed.
 
 Read [API conventions](conventions.md) before implementing any operation: authentication/session binding, scope, stable JSON envelopes, ETags, idempotency, errors, limits and consistency barriers apply to every resource. Resource documents contain the exact fields, policies, status codes and acceptance cases; this index avoids duplicating those definitions.
 
@@ -8,7 +8,8 @@ Read [API conventions](conventions.md) before implementing any operation: authen
 
 | Resource document | Operations | Designed consumer |
 | --- | ---: | --- |
-| [Authentication and sessions](auth.md) | 7 | App shell; existing session entry/exit |
+| [Authentication and sessions](auth.md) | 7 | App shell and login/session entry/exit |
+| [Onboarding and team registration](onboarding.md) | 10 | Name/team setup, code, claim verification and source introduction |
 | [Events](events.md) | 5 | Home, schedule, rankings, alliances |
 | [Team lookup](team.md) | 10 | Team Overview, Data and Matches |
 | [Matches and reports](matches-and-reports.md) | 8 | Match preview/results and raw reports |
@@ -20,7 +21,7 @@ Read [API conventions](conventions.md) before implementing any operation: authen
 
 All operations apply the [admin/member permission matrix](../architecture/auth-and-permissions.md#roles-and-capability-policy). Members read shared Forms, Picklists and Match Strategy; shared writes require an admin. Source preferences preserve the [legacy mode/items contracts](conventions.md#source-rule-contracts), independently from authorization and resolved snapshot IDs.
 
-Use resource operation IDs for generated clients, telemetry and test traceability. A page composes these methods through its feature repository; it does not construct URLs ad hoc. Canonical app navigation uses `/dashboard/...` and is separate from this API namespace. Public developer API endpoints and internal health/service routes are separate contracts.
+Use resource operation IDs for generated clients, telemetry and test traceability. A page composes these methods through its feature repository; it does not construct URLs ad hoc. Canonical app navigation uses `/dashboard/...`, with `/auth/...` and `/onboarding/...` for account entry; navigation is separate from this API namespace. Public developer API endpoints and internal health/service routes are separate contracts.
 
 Infrastructure operations such as session listing/revocation, authorized media resolution, export status and schedule acknowledgement do not create additional product pages. There is no Collection ingestion, generic database-sync, MDEF or Analysis Studio router in this phase.
 
@@ -35,6 +36,21 @@ Infrastructure operations such as session listing/revocation, authorized media r
 | [auth.revokeSession](auth.md#authrevokesession) | DELETE | `/v2/app/auth/sessions/{sessionId}` |
 | [auth.revokeOtherSessions](auth.md#authrevokeothersessions) | POST | `/v2/app/auth/sessions/revoke-others` |
 | [auth.logout](auth.md#authlogout) | POST | `/v2/app/auth/logout` |
+
+## Onboarding and team registration
+
+| Operation | Method | Path |
+| --- | --- | --- |
+| [onboarding.teams.search](onboarding.md#onboardingteamssearch) | GET | `/v2/app/onboarding/teams` |
+| [onboarding.join](onboarding.md#onboardingjoin) | POST | `/v2/app/onboarding/join` |
+| [onboarding.requestCode](onboarding.md#onboardingrequestcode) | POST | `/v2/app/onboarding/code-requests` |
+| [onboarding.skipTeam](onboarding.md#onboardingskipteam) | POST | `/v2/app/onboarding/skip-team` |
+| [onboarding.claims.create](onboarding.md#onboardingclaimscreate) | POST | `/v2/app/onboarding/claims` |
+| [onboarding.claims.get](onboarding.md#onboardingclaimsget) | GET | `/v2/app/onboarding/claims/{claimId}` |
+| [onboarding.claims.resend](onboarding.md#onboardingclaimsresend) | POST | `/v2/app/onboarding/claims/{claimId}/resend` |
+| [onboarding.claims.verify](onboarding.md#onboardingclaimsverify) | POST | `/v2/app/onboarding/claims/{claimId}/verify` |
+| [onboarding.claims.cancel](onboarding.md#onboardingclaimscancel) | DELETE | `/v2/app/onboarding/claims/{claimId}` |
+| [onboarding.complete](onboarding.md#onboardingcomplete) | POST | `/v2/app/onboarding/complete` |
 
 ## Events
 

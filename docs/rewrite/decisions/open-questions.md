@@ -20,6 +20,9 @@ The specification is concrete enough to split into implementation work. The item
 | DEC-014 | Chart implementation | One lightweight shared abstraction; accessible summaries and touch selection; lazy-load heavy features | Client spike compares bundle cost, real-device performance and chart types already designed |
 | DEC-015 | Contact/export retention | Defaults follow data-model policy; contact content restricted to support, exports expire in 24 hours | Operations confirms deletion jobs and support-delivery ownership before enabling |
 | DEC-016 | Current mock coexistence | Preserve PR163 feature/store/route boundaries; mocks are explicit fixtures, not production fallback | Integration owner reconciles actual merged baseline before scaffolding `apps/dashboard-tauri` |
+| DEC-017 | Unified Welcome and email flow | One provider chooser; Google/Apple approved native/system flows, email via Auth0-hosted sign-in/signup/recovery; replace native password mock | Product/design review updated composition; prove actual SDK and provider support before shipping |
+| DEC-018 | Team registration authority | Email verification is necessary but not sufficient for arbitrary submitted contact. Preserve legacy approval requirements; trusted directory contact or authorized review, expiring claims, one writer | Confirm live fullRegistration policy, review/evidence process, compatibility and abuse tests before enabling real registration |
+| DEC-019 | No-team continuation | Persist explicit skip, role/workspace null; account-level discovery/self-service and explicitly approved public-only projections. Reuse shared empty-state with Join a team; no workspace access | Review no-active-event Home and public-only capability contract before exposing analytical routes to no-team users |
 
 ## Confirmed product decisions
 
@@ -29,6 +32,6 @@ The specification is concrete enough to split into implementation work. The item
 
 ## Deferred work remains deferred
 
-Collection, `.lovat`/QR/nearby import/merge, MDEF, Analysis Studio, a new Sessions UI, new onboarding screens, unbuilt Strategy tools, playoff bracket design and dedicated tablet/desktop compositions are later work. Session backend support, versioned fixed metrics and modular platform adapters are included only to support current mobile pages and a safe foundation.
+Collection, `.lovat`/QR/nearby import/merge, MDEF, Analysis Studio, a new Sessions UI, undesigned onboarding recovery destinations, unbuilt Strategy tools, playoff bracket design and dedicated tablet/desktop compositions are later work. Session backend support, versioned fixed metrics and modular platform adapters are included only to support current mobile pages and a safe foundation.
 
 Record a decision resolution in the relevant normative document and a short decision log entry with evidence. Do not leave two contradictory defaults in separate pages. A decision gate is not permission to fabricate statistics, benchmarks, provider contracts or unreviewed private-data access.

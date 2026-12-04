@@ -1,10 +1,12 @@
 # Authentication and session API
 
-These are infrastructure operations for existing app entry/exit flows. They do not authorize adding a Sessions page. The [authentication architecture](../architecture/auth-and-permissions.md) defines the proposed native/Auth0 integration gate; [common conventions](conventions.md) apply throughout. All auth responses use `Cache-Control: no-store`; none is publicly cacheable.
+These operations support the [current login/onboarding flow](../pages/auth-and-onboarding.md) and app entry/exit. They do not authorize adding a Sessions page. The [authentication architecture](../architecture/auth-and-permissions.md) defines the proposed native/Auth0 integration gate; [common conventions](conventions.md) apply throughout. All auth responses use `Cache-Control: no-store`; none is publicly cacheable.
 
 ## Shared DTOs
 
 ```ts
+type AccountState = "profileRequired" | "membershipRequired" | "verificationRequired" | "sourceIntroRequired" | "ready";
+
 type Installation = {
   id: string; // random installation ID, 16–128 characters; metadata, not proof
   platform: "ios" | "android" | "web" | "windows" | "macos" | "linux";
@@ -48,7 +50,7 @@ No DTO contains a refresh token, token hash, raw IP address, Auth0 Management AP
 - Consumer/purpose: finish the challenge-bound login and create the app session binding.
 - Authorization: valid Auth0 access JWT; `X-Lovat-Session` is not yet required. Exact challenge/client/subject checks from the architecture are mandatory.
 - Request: `Idempotency-Key`; `{challengeId: string, idToken: string, installation: Installation}`. Body limit 32 KiB. ID token is accepted only here as an identity proof, not as a bearer credential for app data.
-- Success: first delivery is `201`, `{session: SessionSummary, sessionToken: string, credentialDelivery: "issued", next: "ready" | "membershipRequired" | "verificationRequired"}`. `Location` identifies the created session collection member. `next` is server state for existing flows, not permission to invent pages.
+- Success: first delivery is `201`, `{session: SessionSummary, sessionToken: string, credentialDelivery: "issued", next: AccountState}`. `Location` identifies the created session collection member. `next` is the server-derived onboarding state described below; fetch bootstrap after secure credential persistence.
 - Errors: `401 invalid_authentication_proof`, `401 authentication_not_fresh`, `409 challenge_consumed`, `410 challenge_expired`, `409 idempotency_mismatch`, `503 authorization_state_unavailable`.
 - Consistency: consume challenge, provision the identity projection, and create session once. Publish shared authorization state before accepting normal requests. Keep a nonsecret seven-day receipt. Same-key replay returns `200`, `{session, sessionToken:null, credentialDelivery:"unavailable_on_replay", next}` with `Idempotency-Replayed:true`; it never reissues a secret or creates another session. This explicitly overrides generic identical-response replay. If the original binding was not securely saved, complete a fresh challenge/login and revoke the abandoned session using the new authorized session. No encrypted secret receipt or credential-reveal endpoint is introduced.
 - Cache: no-store. Subsequent calls send both the access JWT and returned binding secret.
@@ -58,14 +60,15 @@ No DTO contains a refresh token, token hash, raw IP address, Auth0 Management AP
 
 - Method/path: `GET /v2/app/auth/bootstrap`.
 - Consumer/purpose: app shell after login, unlock, or reconnection; one bounded call establishes authorized context.
-- Authorization: valid JWT and session binding. A session without active membership returns a limited account state, not private workspace data.
+- Authorization: valid JWT and session binding. A session without active membership returns a limited account state and no private workspace data. It may be ready after an explicit skip; role and workspace are null.
 - Request: no body; optional `clientSchemaVersion: integer` query, initially exactly `2`.
 - Success: `200`, the following data shape:
 
 ```ts
 {
-  user: { id: string; displayName: string; emailVerified: boolean };
-  accountState: "ready" | "membershipRequired" | "verificationRequired";
+  user: { id: string; displayName: string | null; emailVerified: boolean; displayNameConfirmed: boolean };
+  accountState: AccountState;
+  onboarding: { teamChoice: "undecided" | "skipped" | "joined"; pendingClaimId: string | null; sourceIntroCompleted: boolean };
   session: SessionSummary;
   workspace: null | { id: string; name: string; teamNumber: number | null };
   role: "member" | "admin" | null;
@@ -87,6 +90,10 @@ No DTO contains a refresh token, token hash, raw IP address, Auth0 Management AP
 - Consistency: preferences use the canonical `/preferences` representation: both saved rules retain `{mode,items}`. `EXCLUDE` with `[]` means all authorized sources in scope; `INCLUDE` with `[]` means none. Null is never an all-mode rule. The entire preferences value is null only when there is no active workspace; it never loads the prior workspace’s settings. Resolve numeric source team numbers and tournament keys to authorized workspace/event IDs using the [legacy mapping](../architecture/legacy-compatibility.md). Resolved analytical arrays are separate from saved rules, not an alternative preference store. Emit only `admin|member` roles, with the existing legacy enums mapped at the boundary; derive current capabilities server-side from the [fixed role policy](../architecture/auth-and-permissions.md#roles-and-capability-policy). Session last-seen is coalesced, not a SQL write per request. No routine Auth0 `/userinfo` or user upsert.
 - Cache: HTTP no-store. Internal authorized user/policy/preference projections may be cached under current revisions; serverTime is generated for this uncached response.
 - Acceptance: missing membership, exact old-to-new role mapping, admin-to-member changes between launches, immediate read-only capability restoration, unknown role denial, source withdrawal, all four mode/empty-populated rule cases, stale local preferences, corrupt rules failing closed, and zero-SQL warm bootstrap when all projections are coherent.
+
+### Bootstrap onboarding state semantics
+
+Compute account state from durable profile confirmation, active membership, owned pending claim, explicit no-team choice and source-intro completion. Precedence: unconfirmed name → profileRequired; active membership with incomplete introduction → sourceIntroRequired; active membership with complete introduction → ready; otherwise explicit skip → ready (pending claim may still exist); active foreground pending claim → verificationRequired; otherwise → membershipRequired. A new active membership supersedes a previous skip; approval cannot rely on a client-supplied flag. Return only the caller's pending claim ID, never verification token or contact. A provider-seeded name can be shown before confirmation; existing valid legacy usernames are marked confirmed and existing completed memberships/intros migrated as complete. Until an active workspace exists, preferences remain null and workspace-bound operations are denied. The [onboarding API](onboarding.md) performs explicit online transitions. No-team public-only access requires an explicit resource policy, never a fabricated membership.
 
 ### auth.listSessions
 

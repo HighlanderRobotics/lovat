@@ -9,6 +9,9 @@ One page may have many frames for selection, dialogs, empty results and success 
 | Specification | Page/state | Figma node IDs |
 | --- | --- | --- |
 | App shell | Brand splash reference; current dock and shell | `5494:4987`; `5494:9404`, `5494:9502` |
+| Login/onboarding | Welcome and sign-in (unified provider composition proposed; email/password mock is visual reference) | `5884:5608`, `5882:7204` |
+| Login/onboarding | Display name, team finder, team code, register confirmation | `5882:7211`, `5882:7265`, `5882:7247`, `5882:7257` |
+| Login/onboarding | Team email, inbox verification and data-source intro | `5882:7224`, `5882:7232`, `5882:7240` |
 | Home/events | Home and team search | `5494:9404`, `5639:5229` |
 | Home/events | Schedule, team filter, no schedule, no matching results | `5550:2991`, `5550:5053`, `5836:5919`, `5836:6344` |
 | Home/events | Rankings and alternate sorts/views | `5550:5869`, `5565:3272`, `5564:3066`, `5569:3677`, `5569:3727`, `5569:3777` |
@@ -54,7 +57,7 @@ One page may have many frames for selection, dialogs, empty results and success 
 | --- | --- |
 | Collection and capture | Collection controls, auto/teleop input, submission, QR scanning, `.lovat` ingestion and device-to-device database sharing are excluded by scope. Form configuration and existing response review remain in Dashboard. |
 | MDEF and Analysis Studio | Excluded. Fixed, season-versioned metric descriptors may support current pages; no language, editor, user script execution or studio routes. |
-| Welcome/login/onboarding | `5494:5497` through the older welcome/join cluster are legacy references. Auth/session foundations are included, but a new onboarding screen set needs current designs. |
+| Legacy welcome/login/onboarding | `5494:5497` through the older welcome/join cluster are legacy references; the current frames above and [proposed flow](pages/auth-and-onboarding.md) supersede them. Provider-native integration and unified Welcome composition remain review gates. |
 | Standalone events browser/details | `5494:7195`, `5494:6517` are legacy. Current event selection in Settings is included. |
 | Scouting destination | `5494:7311`, `5494:7222`, `5494:7323` are older references. Current dock appearance does not authorize rebuilding this area. |
 | Old picklists/reports/predictors | `5494:6379`, `5494:6426`, `5494:6755`, `5494:6845`, `5494:5365`, `5494:5454`, `5834:4847`, `5834:4959` are not the authority for new page behavior. |

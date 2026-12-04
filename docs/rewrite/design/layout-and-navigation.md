@@ -12,6 +12,7 @@ Page title, app header and section heading are different semantic levels. Long n
 
 | Root/entry | Designed destinations | Return context |
 | --- | --- | --- |
+| Welcome/onboarding | Provider auth, display name, team finder, code/claim, contact verification, source introduction | Server-confirmed account step; no private workspace history |
 | Home | Schedule, rankings, alliances, Team Lookup, Match detail, Settings via profile | Current event, list sort/filter, scroll |
 | Team Lookup | Overview, Data sections, Matches, metric/breakdown detail, form response and report detail | Team, season, sources, build, selected tab |
 | Forms | Library, create/template, Questions, Coverage/Assignments/Shifts, Responses, Settings | Form ID/version, draft, active tab and filter |

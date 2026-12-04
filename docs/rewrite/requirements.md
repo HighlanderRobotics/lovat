@@ -33,6 +33,7 @@ The API is an application backend, not a mirror of database tables. Small page-o
 | CORE-011 | Roles are `admin` (formerly Scouting Lead) and `member` (formerly Analyst). Admins manage all designed workspace-owned resources; members never mutate shared data. Forms/Picklists/Match Strategy expose authorized reader states to members. Enforce the same matrix in the API, UI, caches and offline replay. |
 | CORE-012 | Preserve legacy `teamSourceRule` and `tournamentSourceRule` mode/items semantics: EXCLUDE-empty selects all authorized eligible sources; INCLUDE-empty selects none. Keep numeric team numbers/tournament keys separate from resolved workspace/event IDs, and never infer authorization from a selector. |
 | CORE-013 | Reference the existing repository before replacing a behavior or data shape. Record preserved behavior, explicit policy changes and migration/compatibility tests in the legacy compatibility guide; do not copy incidental legacy security or concurrency defects. |
+| CORE-014 | Unified Auth0 sign-in/signup entry and resumable server-derived onboarding; team-code joins create Member; first Admin only after verified/approved registration. A no-team choice never grants workspace access. See AUTH-001–012. |
 
 ## Performance, resilience and size
 
