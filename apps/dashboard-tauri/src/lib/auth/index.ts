@@ -1,3 +1,4 @@
+import type { LoginOptions } from './errors.ts';
 import { isTauri } from '#lib/config.ts';
 
 type AuthModule = typeof import('./web');
@@ -10,8 +11,8 @@ function impl(): Promise<AuthModule> {
 }
 
 export const auth = {
-	login: async () => (await impl()).login(),
+	login: async (options?: LoginOptions) => (await impl()).login(options),
 	logout: async () => (await impl()).logout(),
 	getAccessToken: async () => (await impl()).getAccessToken(),
-	isAuthenticated: async () => (await impl()).isAuthenticated()
+	isAuthenticated: async () => (await impl()).isAuthenticated(),
 };

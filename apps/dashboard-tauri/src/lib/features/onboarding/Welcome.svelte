@@ -1,16 +1,33 @@
 <script lang="ts">
 	import { Button } from '@highlanderrobotics/magnolia-svelte/v2';
-	let { onlogin }: { onlogin: () => void } = $props();
+	let {
+		onlogin,
+		error = null,
+		busy = false,
+	}: {
+		onlogin: (signup?: boolean) => void;
+		error?: string | null;
+		busy?: boolean;
+	} = $props();
 </script>
 
 <section class="welcome-screen">
 	<div class="art" aria-hidden="true"></div>
 	<div class="content">
-		<h1><span>Welcome to</span>Lovat Dashboard</h1>
+		<h1>
+			<span class="intro">Welcome to</span><span class="title-text"
+				>Lovat Dashboard</span
+			>
+		</h1>
 		<div class="actions">
-			<Button onclick={onlogin}>Create an account</Button><Button
+			{#if error}<p class="error" role="alert">{error}</p>{/if}
+			<Button disabled={busy} onclick={() => onlogin(true)}
+				>Create an account</Button
+			><Button
+				class="sign-in"
 				variant="tertiary"
-				onclick={onlogin}>Sign in</Button
+				disabled={busy}
+				onclick={() => onlogin(false)}>Sign in</Button
 			>
 		</div>
 	</div>
@@ -20,7 +37,8 @@
 	.welcome-screen {
 		position: relative;
 		flex: 1;
-		min-height: 100%;
+		min-height: 100dvh;
+		width: 100%;
 		overflow: hidden;
 		background: #1f1f1f;
 		color: #e0e0e0;
@@ -42,8 +60,7 @@
 		padding: 26px;
 		display: flex;
 		flex-direction: column;
-		justify-content: flex-end;
-		gap: clamp(40px, 18vh, 150px);
+
 		padding-bottom: max(26px, env(safe-area-inset-bottom));
 	}
 	h1 {
@@ -51,22 +68,50 @@
 			500 40px/50px Heebo,
 			sans-serif;
 		margin: 0;
+		position: absolute;
+		left: 26px;
+		right: 26px;
+		top: 54%;
+		font-size: clamp(30px, 10.18vw, 40px);
+		white-space: nowrap;
 	}
-	h1 span {
+	.intro {
 		display: block;
 		font:
 			500 24px/32px Heebo,
 			sans-serif;
 		color: #b8b8b8;
 	}
+	.title-text {
+		display: block;
+		line-height: 50px;
+		margin-top: 6px;
+	}
+	.actions :global(.sign-in) {
+		color: #b59aff;
+	}
 	.actions {
+		position: absolute;
+		left: 26px;
+		right: 26px;
+		bottom: max(18px, env(safe-area-inset-bottom));
 		display: grid;
 		gap: 7px;
 	}
-	@media (max-height: 640px) {
-		.content {
-			gap: 36px;
-			padding-top: 48vh;
-		}
+	.actions :global(.mg2-button) {
+		min-height: 44px;
+		border-radius: 7px;
+		font:
+			500 16px/24px Heebo,
+			sans-serif;
+		padding: 10px 20px;
+	}
+	.error {
+		white-space: normal;
+		color: #ffb4ab;
+		font:
+			400 14px/20px Roboto,
+			sans-serif;
+		margin: 0 0 8px;
 	}
 </style>

@@ -96,7 +96,7 @@ export class LovatAPI {
 		queryCache.clearAll();
 	}
 
-	/** Tauri requests go through Rust so the API's CORS policy does not apply. */
+	/** Native requests use Rust, but the server still validates Tauri's Origin. */
 	private fetcher(): Promise<Fetch> {
 		this.fetchImpl ??= isTauri
 			? import('@tauri-apps/plugin-http').then((m) => m.fetch as Fetch)
@@ -126,10 +126,14 @@ export class LovatAPI {
 		}
 		return {
 			...(token ? { Authorization: `Bearer ${token}` } : {}),
-			'X-Operating-System': operatingSystem(),
-			'X-App-Version': appVersion,
-			'X-Lovat-Error-Format': 'json-v1',
-			'X-Build-Number': buildNumber,
+			// The rewrite browser preflight permits Authorization and Content-Type.
+			// Native requests retain legacy client metadata without a browser preflight.
+			...(isTauri ? {
+				'X-Operating-System': operatingSystem(),
+				'X-App-Version': appVersion,
+				'X-Lovat-Error-Format': 'json-v1',
+				'X-Build-Number': buildNumber,
+			} : {}),
 			...(jsonBody ? { 'Content-Type': 'application/json' } : {})
 		};
 	}

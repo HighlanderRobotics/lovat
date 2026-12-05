@@ -38,3 +38,13 @@ Forms, shared strategy, atomic shift writes and other pending v2 operations rema
 ## Rollback
 
 The pre-rewrite staging deployment IDs and source/build settings are recorded in [.railway/README.md](../../.railway/README.md). Restore the previous staging service configuration and an eligible retained deployment if rollback is needed. The applied additive database migrations do not require dropping data to run the old application. Recheck readiness and the public URLs after rollback. Do not apply the production graph as a staging rollback.
+
+## Welcome and sign-in follow-up
+
+The first native account requests were rejected with `ORIGIN_NOT_ALLOWED` before bearer-token authentication. Tauri HTTP 2.9 adds its webview Origin even through the Rust transport. Staging's exact CORS allowlist now includes the hosted Dashboard plus `tauri://localhost`, `http://tauri.localhost` and `https://tauri.localhost`; it does not admit arbitrary origins or `null`. Requests from the native origins now reach authentication (401 without a token), while an unrelated origin remains 403.
+
+The browser client sends only the Authorization/Content-Type headers supported by the replacement API's preflight contract. Native requests retain their legacy client metadata. No backend implementation was changed.
+
+The welcome page's extra outer gutters were removed and its title, image, button geometry and colors matched to Figma frame `5884:5608`. Interactive sign-in is now owned by the explicit Sign in/Create account action. Missing credentials, failed silent refresh and cancelled popups cannot trigger another login UI. Concurrent native refresh requests share one renewal. Profile errors retain their server message and can be retried without signing in again; onboarding completion opens the native Home route.
+
+Frontend verification after this fix: clean typecheck, 181 unit tests, production build, and two connected-browser checks for Figma geometry and small-phone action visibility. Native authentication tests use deterministic provider/store mocks; a successful authenticated phone session still needs user verification.

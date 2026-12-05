@@ -62,7 +62,7 @@ export function getCachedUserProfile(): LovatUserProfile | null {
 
 export async function getUserProfile(): Promise<LovatUserProfile> {
 	const response = await api.get(profilePath);
-	if (response.status !== 200) throw new Error(`Failed to get user profile: ${response.status}`);
+	if (response.status !== 200) raise(response, 'Could not load your account. Please retry.');
 	return userProfileFromJson(response.json());
 }
 

@@ -1,16 +1,26 @@
 <script lang="ts">
 	let {
 		message = null,
+		title = undefined,
 		onRetry,
-		retryLabel = 'Retry'
-	}: { message?: string | null; onRetry?: () => void; retryLabel?: string } = $props();
+		retryLabel = 'Retry',
+	}: {
+		message?: string | null;
+		title?: string;
+		onRetry?: () => void;
+		retryLabel?: string;
+	} = $props();
 </script>
 
 <div class="error-view" role="alert">
 	<div class="face">:(</div>
-	<h2 class="headline-large">An {message ? '' : 'unknown '}error has occured.</h2>
+	<h2 class="headline-large">
+		{title ?? `An ${message ? '' : 'unknown '}error has occurred.`}
+	</h2>
 	{#if message}<p class="body-large">{message}</p>{/if}
-	{#if onRetry}<button class="btn btn-filled" onclick={onRetry}>{retryLabel}</button>{/if}
+	{#if onRetry}<button class="btn btn-filled" onclick={onRetry}
+			>{retryLabel}</button
+		>{/if}
 </div>
 
 <style>

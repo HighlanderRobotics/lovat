@@ -28,7 +28,7 @@
 	import TournamentMultiSelect from '#lib/components/settings/TournamentMultiSelect.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import { websiteBaseUrl } from '#lib/config.ts';
-	import type { Team } from '#lib/models/types.ts';
+	import type { Team, LovatUserProfile } from '#lib/models/types.ts';
 	import { clearAnalysisCaches } from '#lib/sourceSettings.ts';
 	import { prefs } from '#lib/storage.ts';
 	import { toast } from '#lib/toast.svelte.ts';
@@ -60,6 +60,7 @@
 	let team = $state<Team | null>(null);
 	let teamEmail = $state<string | null>(null);
 	let busy = $state(false);
+	let signingIn = $state(false);
 	let error = $state<string | null>(null);
 
 	function go(next: Phase) {
@@ -72,7 +73,7 @@
 		try {
 			if (await auth.isAuthenticated()) {
 				const profile = await getUserProfile();
-				if (profile.team) await toRegistrationStatus(null);
+				if (profile.team) await toRegistrationStatus(null, profile);
 				else go('teamSelection');
 			} else {
 				go('welcome');
@@ -86,23 +87,30 @@
 		untrack(init);
 	});
 
-	async function login() {
+	async function login(signup = false) {
+		if (signingIn) return;
+		signingIn = true;
 		phase = 'loading';
 		try {
-			await auth.login();
+			await auth.login(signup ? { screenHint: 'signup' } : {});
 			await toRegistrationStatus(null);
 		} catch (e) {
-			toast.error(e instanceof Error ? e.message : 'Sign-in failed');
 			go('welcome');
+			error = e instanceof Error ? e.message : 'Sign-in failed';
+		} finally {
+			signingIn = false;
 		}
 	}
 
 	/** Route to the step that matches the team's registration status. */
-	async function toRegistrationStatus(t: Team | null) {
+	async function toRegistrationStatus(
+		t: Team | null,
+		knownProfile?: LovatUserProfile,
+	) {
 		team = t;
 		phase = 'loading';
 		try {
-			const profile = await getUserProfile();
+			const profile = knownProfile ?? (await getUserProfile());
 			team = t ?? profile.team ?? null;
 			const status = team ? await getRegistrationStatus(team.number) : null;
 			if (status?.teamEmail) teamEmail = status.teamEmail;
@@ -126,8 +134,12 @@
 				default:
 					return go('error');
 			}
-		} catch {
+		} catch (e) {
 			go('error');
+			error =
+				e instanceof Error
+					? e.message
+					: 'Your account could not be loaded. Please retry.';
 		}
 	}
 
@@ -148,7 +160,7 @@
 
 	function complete() {
 		prefs.setInt('onboardingVersion', 1);
-		void goto(currentTournament.value ? '/match_schedule' : '/team_lookup', {
+		void goto('/dashboard/home', {
 			replace: true,
 		});
 	}
@@ -227,13 +239,20 @@
 	</div>
 {/snippet}
 
-<div class="onboarding">
+<div class="onboarding" class:welcome-page={phase === 'welcome'}>
 	{#if phase === 'loading'}
 		<div class="center fill"><Spinner /></div>
 	{:else if phase === 'error'}
-		<ErrorView onRetry={() => toRegistrationStatus(team)} />
+		<ErrorView
+			title="Couldn’t load your account"
+			message={error}
+			onRetry={() => toRegistrationStatus(team)}
+		/>
+		<button class="btn btn-text" onclick={() => go('welcome')}
+			>Back to sign in</button
+		>
 	{:else if phase === 'welcome'}
-		<Welcome onlogin={login} />
+		<Welcome onlogin={login} {error} busy={signingIn} />
 	{:else if phase === 'username'}
 		<form
 			class="step"
@@ -660,6 +679,11 @@
 		max-width: 560px;
 		margin: 0 auto;
 		padding: calc(24px + var(--safe-top)) 24px calc(24px + var(--safe-bottom));
+	}
+	.onboarding.welcome-page {
+		padding: 0;
+		max-width: 393px;
+		width: 100%;
 	}
 	.fill {
 		flex: 1;
