@@ -108,3 +108,9 @@ python3 apps/api/tools/seed-staging.py --bun /path/to/bun-1.4.4
 The launcher verifies the linked Lovat project, resolves only the staging environment, compares its public database endpoint against production, and keeps credentials out of output/files. It reuses the worker's validated TBA importers for the 2026 catalog and `2026casnf` roster/matches, then adds deterministic, clearly labeled examples for team 8033. Existing records are not overwritten. `--only catalog` or `--only dashboard` restricts the run. No notification effects are created. Never run these tools as startup hooks.
 
 Verification includes `test/dashboard.integration.mjs` against a disposable loopback `lovat_test` database, in addition to the standard API suite. This staging work does not establish production release qualification or completion of the proposed 108-operation v2 specification.
+
+### Production scouting data in staging
+
+`python3 apps/api/tools/copy-production-reports.py --bun /path/to/bun-1.4.4` copies only non-training reports sourced by team 8033 at `2026casnf`. Add `--dry-run` for a read-only preflight. The launcher verifies the Lovat project and distinct database endpoints; the production connection enforces `default_transaction_read_only=on`, and every production transaction also declares READ ONLY.
+
+The copy preserves report/event IDs and reliability, retains source-team ownership, verifies the event slots and rejects ownership collisions. Existing staging records are skipped. It copies only the required scouters and reports/events; accounts, credentials, membership, training sessions and notifications are excluded. The earlier deterministic example reports are retained as training fixtures so they do not affect real analysis. Analysis revisions are refreshed for affected teams. Output contains aggregate counts; report contents and database URLs are never written to files or logs. This is an append-only staging seed, not an ongoing production mirror.
