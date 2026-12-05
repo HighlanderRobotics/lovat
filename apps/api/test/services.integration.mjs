@@ -268,6 +268,42 @@ test("rewritten services preserve atomic report lifecycle, idempotency and tenan
   );
   assert.equal(await db.scoutReport.count({ where: { uuid } }), 1);
   assert.equal(await db.event.count({ where: { scoutReportUuid: uuid } }), 3);
+  await db.scoutReport.update({
+    where: { uuid },
+    data: { reliability: "FLAGGED_SYSTEM" },
+  });
+  const flaggedDetails = await call(
+    "GET",
+    "/v1/analysis/metrics/scoutreport/" + uuid,
+  );
+  assert.equal(flaggedDetails.status, 200);
+  assert.equal((await flaggedDetails.json()).reliability, "FLAGGED_SYSTEM");
+  assert.equal(
+    (await call("GET", "/v1/analysis/timeline/scoutreport/" + uuid)).status,
+    200,
+  );
+  assert.equal(
+    (
+      await call("GET", "/v1/analysis/metrics/scoutreport/" + uuid, undefined, {
+        Authorization: "Bearer other",
+      })
+    ).status,
+    404,
+  );
+  await db.scoutReport.update({ where: { uuid }, data: { training: true } });
+  assert.equal(
+    (await call("GET", "/v1/analysis/metrics/scoutreport/" + uuid)).status,
+    404,
+  );
+  assert.equal(
+    (await call("GET", "/v1/analysis/timeline/scoutreport/" + uuid)).status,
+    404,
+  );
+  await db.scoutReport.update({
+    where: { uuid },
+    data: { training: false, reliability: "UNVERIFIED" },
+  });
+
   assert.equal(
     (
       await call("GET", "/v1/manager/scoutreports/" + uuid, undefined, {

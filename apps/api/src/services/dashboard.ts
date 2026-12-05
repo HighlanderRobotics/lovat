@@ -166,6 +166,37 @@ export function registerDashboard(router: ServiceRouter) {
               );
           }
         }
+        if (kind === "forms" && value) {
+          const next = input(formSchema, value);
+          const old = current ? input(formSchema, current.payload) : null;
+          const added = (next.eligibleScouterIds ?? []).filter(
+            (id) => !(old?.eligibleScouterIds ?? []).includes(id),
+          );
+          if (
+            new Set(next.eligibleScouterIds ?? []).size !==
+            (next.eligibleScouterIds ?? []).length
+          )
+            throw new HttpError(
+              400,
+              "DUPLICATE_SCOUTER",
+              "Select each scouter once",
+            );
+          if (
+            added.length &&
+            (await tx.scouter.count({
+              where: {
+                uuid: { in: added },
+                sourceTeamNumber: owner,
+                archived: false,
+              },
+            })) !== added.length
+          )
+            throw new HttpError(
+              403,
+              "INVALID_SCOUTER",
+              "Choose active scouters from your team",
+            );
+        }
         const revision = randomUUID();
         const payload = (value ?? current!.payload) as Prisma.InputJsonValue;
         const privateItem =

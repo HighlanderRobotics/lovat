@@ -13,6 +13,7 @@ import {
   input,
   user,
   positive,
+  notFound,
   type Context,
 } from "../http/router.js";
 import { sourceFilter } from "./reports.js";
@@ -374,10 +375,16 @@ export function registerAnalysis(
     "/v1/analysis/timeline/scoutreport/:uuid",
     "session",
     async (ctx) => {
+      const visible = await ctx.db.scoutReport.findFirst({
+        where: { AND: [sourceFilter(ctx), { uuid: ctx.params.uuid }] },
+        select: { uuid: true },
+      });
+      if (!visible)
+        notFound("Report not found or outside your selected sources");
       const rows = await ctx.db.event.findMany({
         where: {
           scoutReportUuid: ctx.params.uuid,
-          scoutReport: { AND: [sourceFilter(ctx), valid] },
+          scoutReport: sourceFilter(ctx),
         },
         orderBy: { time: "asc" },
         take: 10000,
@@ -433,13 +440,14 @@ export function registerAnalysis(
     "session",
     async (ctx) => {
       const report = await ctx.db.scoutReport.findFirst({
-        where: { AND: [sourceFilter(ctx), valid, { uuid: ctx.params.uuid }] },
+        where: { AND: [sourceFilter(ctx), { uuid: ctx.params.uuid }] },
         include: {
           events: { orderBy: { time: "asc" } },
           teamMatchData: { include: { tournament: true } },
         },
       });
-      if (!report) return {};
+      if (!report)
+        notFound("Report not found or outside your selected sources");
       const reportInput: ReportInput = {
         ...report,
         teamNumber: report.teamMatchData.teamNumber,
@@ -460,6 +468,7 @@ export function registerAnalysis(
       const number = (id: string) =>
         scalar(response, reportInput.teamNumber, id);
       return {
+        reliability: report.reliability,
         totalPoints: Math.round(number("totalPoints")),
         autoPoints: number("autoPoints"),
         driverAbility: report.driverAbility,

@@ -91,6 +91,7 @@ export const formSchema = z
     acceptResponses: z.boolean(),
     committed: z.boolean(),
     responses: z.array(response).max(1000),
+    eligibleScouterIds: z.array(id).max(1000).optional(),
     assignments: slots,
     shifts: z.array(shift).max(200),
     local: z.boolean().optional(),

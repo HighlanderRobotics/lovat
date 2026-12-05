@@ -16,6 +16,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bun', default='bun')
     parser.add_argument('--dry-run', action='store_true')
+    parser.add_argument('--shifts', action='store_true', help='Replace only the verified staging team/event shift plan from production')
     args = parser.parse_args()
     railway = shutil.which('railway')
     if not railway:
@@ -35,7 +36,8 @@ def main():
     env.update(DATABASE_URL=stage, LOVAT_PRODUCTION_READ_URL=production,
                LOVAT_COPY_SOURCE_TEAM='8033', LOVAT_COPY_EVENT='2026casnf',
                LOVAT_COPY_ENVIRONMENT='staging', LOVAT_COPY_DRY_RUN=str(args.dry_run).lower())
-    subprocess.run([args.bun, 'apps/api/tools/copy-production-reports.mjs'], cwd=ROOT, env=env, check=True)
+    script = 'apps/api/tools/copy-production-shifts.mjs' if args.shifts else 'apps/api/tools/copy-production-reports.mjs'
+    subprocess.run([args.bun, script], cwd=ROOT, env=env, check=True)
 
 if __name__ == '__main__':
     main()

@@ -252,6 +252,23 @@ test("Dashboard resources enforce roles, tenants, CAS and concurrent retry recei
       400,
     );
     await db.tournament.delete({ where: { key: tournament } });
+    for (const [eligibleScouterIds, status] of [
+      [[foreignScout], 403],
+      [[scout, scout], 400],
+    ]) {
+      assert.equal(
+        (
+          await call(
+            "PUT",
+            "forms/" + form.id,
+            { ...form, eligibleScouterIds },
+            initial,
+          )
+        ).status,
+        status,
+      );
+    }
+    form.eligibleScouterIds = [scout];
     const [a, b] = await Promise.all([
       call("PUT", "forms/" + form.id, form, initial),
       call("PUT", "forms/" + form.id, form, initial),
