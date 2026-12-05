@@ -67,6 +67,20 @@
 		),
 	);
 	const stations = ['R1', 'R2', 'R3', 'B1', 'B2', 'B3'];
+	const coverageGroups = $derived.by(() => {
+		const groups: { label: string; matches: MatchScheduleMatch[] }[] = [];
+		for (const type of [MatchType.qualifier, MatchType.elimination]) {
+			const list = matches.filter((match) => match.identity.type === type);
+			for (let index = 0; index < list.length; index += 12) {
+				const rows = list.slice(index, index + 12);
+				groups.push({
+					label: `${type === MatchType.qualifier ? 'Quals' : 'Eliminations'} ${rows[0].identity.number}–${rows.at(-1)!.identity.number}`,
+					matches: rows,
+				});
+			}
+		}
+		return groups;
+	});
 	async function load() {
 		const event = session.event;
 		if (!event) return;
@@ -272,7 +286,7 @@
 	}
 </script>
 
-<Page title="Scouting" large wash>
+<Page title="Scouting" large wash docked>
 	<div
 		class="tabs"
 		use:tabFocus={{ key: 'scouting-native', active: tab, variant: 'tabs' }}
@@ -283,9 +297,7 @@
 				onclick={() => selectTab(title)}>{title}</button
 			>{/each}
 	</div>
-	<p class="notice">
-		Your team’s scouting · {session.event?.name ?? 'No tournament selected'}
-	</p>
+
 	{#if !session.user?.team}<EmptyState
 			title="Join a team to view scouting"
 			body="Scouting schedules and received reports belong to your team."
@@ -296,63 +308,63 @@
 				Loading scouting…
 			</p>{/if}
 		{#if tab === 'Schedule'}
-			<div class="coverage-heading">
-				<h2>Qualifications & eliminations</h2>
-				<button aria-label="Coverage legend" onclick={() => (legend = true)}
-					><img
-						src="/design-assets/2f645.svg"
-						width="20"
-						height="20"
-						alt=""
-					/></button
-				>
-			</div>
-			{#if matches.length}<div class="coverage-scroll">
-					<table>
-						<thead
-							><tr
-								><th>Match</th>{#each stations as station}<th>{station}</th
-									>{/each}</tr
-							></thead
-						><tbody
-							>{#each matches as match}<tr
-									><th
-										>{match.identity.type === MatchType.qualifier
-											? 'Q'
-											: 'E'}{match.identity.number}</th
-									>{#each [...match.red, ...match.blue] as slot, i}<td
-											class:red={i < 3}
-											class:blue={i >= 3}
-											class:submitted={slot.scouters.length > 0 &&
-												slot.scouters.every((s) => s.isScouted)}
-											><button
-												aria-label={`${match.identity.type === MatchType.qualifier ? 'Q' : 'E'}${match.identity.number}, ${stations[i]}, team ${slot.teamNumber}: ${stateLabel(slot, match.isFinished)}`}
-												onclick={() =>
-													(inspect = `${slot.teamNumber} · ${stations[i]} · ${stateLabel(slot, match.isFinished)} · ${slot.scouters.map((s) => s.name).join(', ') || 'No scouters assigned'}`)}
-												>{slot.scouters.length
-													? slot.scouters.every((s) => s.isScouted)
-														? '✓'
-														: slot.scouters.some((s) => s.isScouted)
-															? '◐'
-															: '◌'
-													: '—'}</button
-											></td
-										>{/each}</tr
-								>{/each}</tbody
+			{#each coverageGroups as group}<div class="coverage-card">
+					<div class="coverage-heading">
+						<h2>{group.label}</h2>
+						<button aria-label="Coverage legend" onclick={() => (legend = true)}
+							><img
+								src="/design-assets/2f645.svg"
+								width="20"
+								height="20"
+								alt=""
+							/></button
 						>
-					</table>
-				</div>{:else if !loading}<EmptyState
+					</div>
+					{#if matches.length}<div class="coverage-scroll">
+							<table>
+								<thead class="sr-only"
+									><tr
+										><th>Match</th>{#each stations as station}<th>{station}</th
+											>{/each}</tr
+									></thead
+								><tbody
+									>{#each group.matches as match}<tr
+											><th
+												>{match.identity.type === MatchType.qualifier
+													? 'Q'
+													: 'E'}{match.identity.number}</th
+											>{#each [...match.red, ...match.blue] as slot, i}<td
+													class:red={i < 3 && match.isFinished}
+													class:blue={i >= 3 && match.isFinished}
+													class:submitted={slot.scouters.length > 0 &&
+														slot.scouters.every((s) => s.isScouted)}
+													><button
+														aria-label={`${match.identity.type === MatchType.qualifier ? 'Q' : 'E'}${match.identity.number}, ${stations[i]}, team ${slot.teamNumber}: ${stateLabel(slot, match.isFinished)}`}
+														onclick={() =>
+															(inspect = `${slot.teamNumber} · ${stations[i]} · ${stateLabel(slot, match.isFinished)} · ${slot.scouters.map((s) => s.name).join(', ') || 'No scouters assigned'}`)}
+														>{#each slot.scouters as scouter}<img
+																src={scouter.isScouted
+																	? '/design-assets/23808.svg'
+																	: '/design-assets/3fcc5.svg'}
+																width="12"
+																height="12"
+																alt=""
+															/>{:else}<span aria-hidden="true">—</span
+															>{/each}</button
+													></td
+												>{/each}</tr
+										>{/each}</tbody
+								>
+							</table>
+						</div>{:else if !loading}<EmptyState
+							title="Schedule not available"
+							body="Match coverage appears once the schedule is published."
+						/>{/if}
+				</div>{/each}
+			{#if !coverageGroups.length && !loading}<EmptyState
 					title="Schedule not available"
 					body="Match coverage appears once the schedule is published."
 				/>{/if}
-			{#if admin}<div class="card">
-					<h2>Shift plan</h2>
-					{#each schedule.shifts as shift}<p>
-							{shift.start}–{shift.end} · {shift.teams.flat().length} assignments
-						</p>{/each}<Button onclick={() => (editing = true)}
-						>Manage assignments</Button
-					>
-				</div>{/if}
 		{:else if tab === 'Scouters'}
 			<SearchField
 				label="Search scouters"
@@ -412,6 +424,9 @@
 					body="Received reports matching your filters appear here."
 				/>{/if}
 		{/if}{/if}
+	{#snippet footer()}{#if tab === 'Schedule' && admin}<Button
+				onclick={() => (editing = true)}>Manage assignments</Button
+			>{/if}{/snippet}
 </Page>
 <Dialog bind:open={legend} title="Coverage legend"
 	><p>✓ All assigned scouters submitted</p>
@@ -449,16 +464,40 @@
 >
 
 <style>
+	.coverage-card {
+		padding: 6px 15px 13px;
+		display: grid;
+		gap: 5px;
+		margin-bottom: 10px;
+		border: 1px solid #404040;
+		border-radius: 7px;
+		background: #292929;
+	}
+	.coverage-heading h2 {
+		margin: 0;
+		font:
+			500 14px/24px Heebo,
+			sans-serif;
+	}
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+
 	.tabs {
 		position: relative;
 		display: flex;
-		margin-bottom: 8px;
+		gap: 4px;
+		margin-bottom: 5px;
 	}
 	.tabs button {
 		flex: 1;
 		position: relative;
 		z-index: 1;
-		min-height: 44px;
+		min-height: 36px;
 		background: transparent;
 		color: inherit;
 		font:
@@ -471,8 +510,10 @@
 		justify-content: space-between;
 	}
 	.coverage-heading button {
-		min-width: 44px;
-		min-height: 44px;
+		position: relative;
+		min-width: 24px;
+		min-height: 24px;
+		padding: 2px;
 		background: transparent;
 	}
 	.coverage-scroll {
@@ -487,32 +528,36 @@
 	}
 	th {
 		font-weight: 400;
-		padding: 4px;
+		padding: 0 6px 0 0;
 		text-align: center;
 	}
 	td {
-		border: 1px solid #666;
+		padding: 0;
+		border: 1px solid #858585;
 		text-align: center;
 		background: var(--mg-surface, #292929);
 	}
 	td.red {
-		background: #512d31;
+		background: #713e40;
 	}
 	td.blue {
-		background: #283754;
+		background: #363f72;
 	}
 	td.submitted {
-		background: var(--mg-surface, #292929);
+		color: #e6e6e6;
 	}
 	td button {
 		display: block;
 		width: 100%;
-		min-height: 36px;
-		min-width: 30px;
+		height: 21px;
+		min-height: 21px;
+		min-width: 24px;
+		padding: 0;
+		line-height: 16px;
 		background: transparent;
 		color: inherit;
 	}
 	.coverage-scroll table {
-		margin-bottom: 15px;
+		margin-bottom: 0;
 	}
 </style>

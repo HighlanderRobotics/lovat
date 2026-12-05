@@ -100,9 +100,11 @@
 				? 'Edit Picklist'
 				: 'Create Picklist'
 			: teamPage
-				? String(store.picklistTeam)
+				? `${current?.name ?? 'Picklist'} - ${store.picklistTeam}`
 				: (current?.name ?? 'Picklist')}
 	large={library}
+	{library}
+	docked={library}
 	back={library ? undefined : back}
 >
 	{#snippet actions()}{#if library && admin}<IconButton
@@ -119,10 +121,12 @@
 				label="Picklist settings"
 				variant="tertiary"
 				onclick={() => (settings = true)}
-				>{#snippet icon()}<span
-						class="material-symbols-outlined"
-						aria-hidden="true">settings</span
-					>{/snippet}</IconButton
+				>{#snippet icon()}<img
+						src="/design-assets/f1391.svg"
+						width="24"
+						height="24"
+						alt=""
+					/>{/snippet}</IconButton
 			>{/if}{/snippet}
 	{#if error}<p role="alert" class="notice danger">
 			{error}
@@ -173,36 +177,67 @@
 					>{/each}
 			</div>{/if}
 	{:else if teamPage && current}
-		<h2>{store.picklistTeam} - {teamName(store.picklistTeam)}</h2>
-		<div class="card">
-			<strong
-				>Weighted score: {shown(current.scores?.[store.picklistTeam])}</strong
-			>
-			<p class="notice">
-				Score uses the selected weights and available scouting observations.
-			</p>
-		</div>
-		{#if current.contributions?.find((row) => row.teamNumber === store.picklistTeam)}{#each current.contributions.find((row) => row.teamNumber === store.picklistTeam)?.zScoresWeighted ?? [] as item}<div
-					class="list-row"
+		{@const selectedTeam = session.roster?.find(
+			(team) => team.number === store.picklistTeam,
+		)}
+		{@const standing = session.standings.find(
+			(row) => row.team.number === store.picklistTeam,
+		)}
+		{@const contribution = current.contributions?.find(
+			(row) => row.teamNumber === store.picklistTeam,
+		)}
+		<div class="picked-team">
+			{#if selectedTeam?.branding.logo}<img
+					src={selectedTeam.branding.logo}
+					width="38"
+					height="38"
+					alt=""
+				/>{/if}
+			<h2>
+				<strong>{store.picklistTeam}</strong><span
+					>{teamName(store.picklistTeam)}</span
 				>
-					<span class="text"><strong>{item.type}</strong></span><span
-						>{shown(item.result)}</span
-					>
-				</div>{/each}{:else}<p class="notice">
+			</h2>
+			{#if standing}<span class="picked-standing"
+					><strong>#{standing.rank ?? '—'}</strong><small
+						>{standing.record ?? '—'}</small
+					></span
+				>{/if}
+		</div>
+		<section class="weighted-summary">
+			<div>
+				<span>Weighted Score</span><strong
+					>{shown(current.scores?.[store.picklistTeam])}</strong
+				>
+			</div>
+			{#if contribution}<div class="weighted-parts">
+					{#each contribution.zScoresWeighted as item}<span
+							><strong>{shown(item.result)}</strong><small
+								>{picklistWeights.find((metric) => metric.path === item.type)
+									?.localizedName ?? item.type}</small
+							></span
+						>{/each}
+				</div>{/if}
+		</section>
+		<h2 class="breakdowns-title">Breakdowns</h2>
+		{#if contribution}{#each contribution.zScoresWeighted as item}<button
+					class="contribution-row"
+					onclick={() =>
+						onaction({ type: 'lookup.team', team: store.picklistTeam })}
+					><span
+						>{picklistWeights.find((metric) => metric.path === item.type)
+							?.localizedName ?? item.type}</span
+					><strong>{shown(item.result)}</strong><img
+						src="/design-assets/ee233.svg"
+						width="16"
+						height="16"
+						alt=""
+					/></button
+				>{/each}{:else}<p class="notice">
 				Per-metric contribution details are unavailable for this snapshot.
-			</p>{/if}<Button
-			variant="secondary"
-			onclick={() =>
-				onaction({ type: 'lookup.team', team: store.picklistTeam })}
-			>Open Team Lookup</Button
-		>
+			</p>{/if}
 	{:else if current}
-		<p class="notice">
-			{current.unlocked ? 'Manual order' : 'Weighted order'} · {current.shared
-				? 'Shared with team'
-				: 'On this device'}{!admin ? ' · Read-only' : ''}
-		</p>
-		<table>
+		<table class:unlocked={current?.unlocked}>
 			<thead
 				><tr
 					><th>Rank</th><th>Team</th><th>Score</th
@@ -245,9 +280,23 @@
 										type: 'navigation.open',
 										route: 'picklists.team',
 									});
-								}}>{number}<small>{teamName(number)}</small></button
+								}}
+								>{#if session.roster?.find((team) => team.number === number)?.branding.logo}<img
+										src={session.roster?.find((team) => team.number === number)
+											?.branding.logo}
+										width="38"
+										height="38"
+										alt=""
+									/>{/if}<span>{number}<small>{teamName(number)}</small></span
+								></button
 							></td
-						><td>{shown(current.scores?.[number])}</td
+						><td class="score"
+							>{shown(current.scores?.[number])}<img
+								src="/design-assets/ef89b.svg"
+								width="16"
+								height="16"
+								alt=""
+							/></td
 						>{#if current.unlocked && admin}<td
 								><button
 									aria-label={`Move ${number} up`}
@@ -279,7 +328,19 @@
 			title="Picklist unavailable"
 			body="It may have been removed or is no longer shared."
 		/>{/if}
-	{#snippet footer()}{#if editing && admin}<Button
+	{#snippet footer()}{#if teamPage && current}<Button
+				onclick={() =>
+					onaction({ type: 'lookup.team', team: store.picklistTeam })}
+				>View in Team Lookup</Button
+			><Button
+				variant="secondary"
+				onclick={() =>
+					onaction({
+						type: 'navigation.open',
+						route: 'scouting.matches.team',
+						params: { team: String(store.picklistTeam) },
+					})}>View matches</Button
+			>{:else if editing && admin}<Button
 				disabled={busy}
 				onclick={() =>
 					run(async () => {
@@ -410,12 +471,176 @@
 >
 
 <style>
-	.weight {
-		display: grid;
-		grid-template-columns: minmax(100px, 1fr) 120px 24px;
+	.picked-team {
+		display: flex;
 		align-items: center;
 		gap: 10px;
-		min-height: 44px;
+		min-height: 62px;
+		margin-bottom: 10px;
+	}
+	.picked-team h2 {
+		flex: 1;
+		display: grid;
+		margin: 0;
+		min-width: 0;
+	}
+	.picked-team h2 strong {
+		font:
+			500 28px/36px Heebo,
+			sans-serif;
+	}
+	.picked-team h2 span {
+		font:
+			400 18px/26px Heebo,
+			sans-serif;
+	}
+	.picked-standing {
+		display: grid;
+		text-align: end;
+	}
+	.picked-standing strong {
+		font:
+			500 20px/26px Heebo,
+			sans-serif;
+	}
+	.weighted-summary {
+		border: 1px solid #424242;
+		border-radius: 7px;
+		background: #292929;
+		overflow: hidden;
+	}
+	.weighted-summary > div:first-child {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 10px;
+		min-height: 40px;
+	}
+	.weighted-summary strong {
+		font:
+			500 16px/21px Heebo,
+			sans-serif;
+	}
+	.weighted-parts {
+		display: flex;
+		overflow: auto;
+	}
+	.weighted-parts > span {
+		flex: 1;
+		min-width: 70px;
+		display: grid;
+		padding: 7px 12px;
+		background: #424242;
+		border-right: 2px solid #292929;
+	}
+	.weighted-parts > span:first-child {
+		background: #b59aff;
+		color: #1f1f1f;
+	}
+	.weighted-parts small {
+		color: inherit;
+	}
+	.breakdowns-title {
+		margin: 10px 0;
+		font:
+			500 20px/32px Heebo,
+			sans-serif;
+	}
+	.contribution-row {
+		display: flex;
+		width: 100%;
+		gap: 10px;
+		align-items: center;
+		margin: 10px 0;
+		min-height: 46px;
+		padding: 10px 14px;
+		border: 1px solid #424242;
+		border-radius: 7px;
+		background: #292929;
+		color: inherit;
+		text-align: start;
+	}
+	.contribution-row span {
+		flex: 1;
+		font:
+			400 14px/21px Heebo,
+			sans-serif;
+	}
+	.contribution-row strong {
+		font:
+			500 18px/26px Heebo,
+			sans-serif;
+	}
+
+	table {
+		border-spacing: 0 10px;
+		border-collapse: separate;
+	}
+	table thead th {
+		padding: 0 5px;
+		border: 0;
+		font:
+			400 13px/18px Roboto,
+			sans-serif;
+	}
+	tbody td {
+		height: 52px;
+		padding: 0;
+		border: 0;
+	}
+	tbody td:first-child {
+		width: 43px;
+		font:
+			500 28px/36px Heebo,
+			sans-serif;
+		padding-left: 10px;
+	}
+	tbody td:nth-child(2) {
+		background: #292929;
+		border: 1px solid #424242;
+		border-right: 0;
+		border-radius: 7px 0 0 7px;
+	}
+	tbody td.score {
+		width: 82px;
+		background: #292929;
+		border: 1px solid #424242;
+		border-left: 0;
+		border-radius: 0 7px 7px 0;
+		text-align: end;
+		padding-right: 10px;
+		white-space: nowrap;
+		font:
+			500 28px/36px Heebo,
+			sans-serif;
+	}
+	tbody td.score img {
+		margin-left: 4px;
+	}
+	.team-button img {
+		flex-shrink: 0;
+		border-radius: 4px;
+	}
+	.team-button span {
+		display: grid;
+		min-width: 0;
+	}
+	.team-button small {
+		font:
+			400 10px/15px Heebo,
+			sans-serif;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		overflow: hidden;
+		max-width: 145px;
+	}
+
+	.weight {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		align-items: center;
+		gap: 10px;
+		min-height: 52px;
 		font:
 			400 13px/18px Roboto,
 			sans-serif;
@@ -423,10 +648,12 @@
 	.weight input {
 		accent-color: var(--mg-primary, #b59aff);
 		width: 100%;
+		grid-row: 2;
+		grid-column: 1 / -1;
 	}
 	table {
 		width: 100%;
-		border-collapse: collapse;
+		border-collapse: separate;
 		text-align: start;
 		font:
 			400 14px/20px Roboto,
@@ -436,19 +663,20 @@
 	td {
 		text-align: start;
 		padding: 10px 6px;
-		border-bottom: 1px solid var(--mg-line-subtle, #424242);
+		border-bottom: 0;
 	}
 	th {
 		color: var(--mg-fg-secondary, #b7b7b7);
 		font-weight: 400;
 	}
 	.team-button {
-		display: grid;
-		gap: 3px;
-		min-height: 44px;
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		min-height: 50px;
 		min-width: 90px;
 		text-align: start;
-		padding: 0;
+		padding: 6px;
 		background: transparent;
 		color: inherit;
 	}

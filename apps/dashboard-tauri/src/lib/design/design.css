@@ -19,9 +19,9 @@
 .design-frame *::before,
 .design-frame *::after {
   box-sizing: border-box;
-  border-width: 0;
-  border-style: solid;
+
 }
+:where(.design-frame *) { border-width:0; border-style:solid; }
 .design-frame p {
   margin: 0;
 }

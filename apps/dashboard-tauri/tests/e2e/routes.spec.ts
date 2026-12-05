@@ -25,9 +25,9 @@ test('key dialogs preserve the library route and Back does not revisit a consume
 	await page
 		.getByRole('textbox', { name: 'Name', exact: true })
 		.fill('Named route key');
-	await page.getByRole('button', { name: 'Create key', exact: true }).click();
+	await page.getByRole('button', { name: 'Create', exact: true }).click();
 	await page
-		.getByRole('dialog', { name: 'Copy your key now' })
+		.getByRole('dialog', { name: 'API Key Created!' })
 		.getByRole('button', { name: 'Done', exact: true })
 		.click();
 	await page.getByRole('button', { name: 'Back', exact: true }).click();

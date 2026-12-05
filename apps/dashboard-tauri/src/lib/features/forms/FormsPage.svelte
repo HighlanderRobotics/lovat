@@ -38,6 +38,11 @@
 	const store = $derived(session.forms),
 		form = $derived(store.current),
 		admin = $derived(session.user?.role === 'admin');
+	let coverageOpen = $state(true),
+		scheduleOpen = $state(true),
+		coverageFilter = $state('All');
+	let holdTimer: ReturnType<typeof setTimeout>;
+	let ignoreQuestionClick = false;
 	let query = $state(''),
 		error = $state(''),
 		notice = $state(''),
@@ -274,11 +279,14 @@
 				: isPreview
 					? `${store.template?.name ?? 'Template'} - ${store.template?.creator ?? ''}`
 					: isResponse
-						? 'Response'
+						? `${response?.team ?? response?.alliance ?? ''}${response?.match ? ' in ' + response.match : ''} - ${form?.name ?? 'Response'}`
 						: route === 'forms.settings'
-							? 'Form Settings'
+							? (form?.name ?? 'Form Settings')
 							: (form?.name ?? 'Form unavailable')}
 	large={isLibrary}
+	library={isLibrary}
+	docked={isLibrary}
+	contentInset={route === 'forms.create' ? 20 : 0}
 	back={isLibrary ? undefined : back}
 >
 	{#snippet actions()}{#if isLibrary && admin}<IconButton
@@ -289,6 +297,21 @@
 						src="/design-assets/6a11d.svg"
 						width="20"
 						height="20"
+						alt=""
+					/>{/snippet}</IconButton
+			>{:else if route === 'forms.settings' && form && admin}<IconButton
+				variant="tertiary"
+				label="Duplicate form"
+				onclick={() =>
+					run(() => {
+						store.duplicate();
+						notice =
+							'Copied definition only. Responses and assignments were not copied.';
+					})}
+				>{#snippet icon()}<img
+						src="/design-assets/27a90.svg"
+						width="24"
+						height="24"
 						alt=""
 					/>{/snippet}</IconButton
 			>{:else if form && !route.startsWith('forms.create') && !isTemplates && !isPreview}<IconButton
@@ -446,53 +469,45 @@
 			body="This form was removed or is not shared with your team."
 		/>
 	{:else if route === 'forms.settings'}
-		<div class="fields">
-			<TextField label="Name" bind:value={name} disabled={!admin} /><TextArea
+		<div class="form-settings-fields">
+			<TextField
+				label="Name"
+				bind:value={name}
+				disabled={!admin}
+				onblur={() => {
+					if (admin) run(() => store.updateSettings(name, description, accept));
+				}}
+			/>
+			<TextArea
 				label="Description"
 				bind:value={description}
 				maxlength={280}
+				characterLimit={280}
+				rows={7}
 				disabled={!admin}
+				onblur={() => {
+					if (admin) run(() => store.updateSettings(name, description, accept));
+				}}
 			/>
-			<p class="notice">
-				Target: {formTargets.find((t) => t.value === form.target)?.label}.
-				Existing responses retain their original question versions.
-			</p>
+			<fieldset class="target-tabs" disabled>
+				<legend>Target</legend
+				>{#each ['team', 'match', 'alliance'] as target}<button
+						class:chosen={form.target === target}
+						disabled>{target[0].toUpperCase() + target.slice(1)}</button
+					>{/each}
+			</fieldset>
 			<Switch
 				label="Accept responses"
 				bind:checked={accept}
 				disabled={!admin}
-			/>{#if form.local}<p class="notice">
+				onchange={(event) => {
+					accept = event.currentTarget.checked;
+					run(() => store.updateSettings(name, description, accept));
+				}}
+			/>
+			{#if form.local}<p class="notice">
 					This draft is on this device. Publishing is not available yet.
-				</p>{/if}{#if admin}<Button
-					onclick={() =>
-						run(() => {
-							store.updateSettings(name, description, accept);
-							notice = 'Settings saved';
-						})}>Save settings</Button
-				><Button
-					variant="secondary"
-					onclick={() =>
-						run(() => {
-							store.duplicate();
-							notice =
-								'Copied definition only. Responses and assignments were not copied.';
-						})}>Duplicate form</Button
-				><Button
-					variant="secondary"
-					onclick={() =>
-						run(() => {
-							store.publishTemplate();
-							notice = 'Template published in this demo workspace';
-						})}
-					disabled={session.data.kind !== 'mock'}>Publish as template</Button
-				><Button
-					variant="secondary"
-					onclick={() =>
-						downloadText(`${form.name}.json`, JSON.stringify(form, null, 2))}
-					>Export responses</Button
-				><Button variant="danger" onclick={() => (confirmDelete = true)}
-					>Delete form</Button
-				>{/if}
+				</p>{/if}
 		</div>
 	{:else if isResponse && response}
 		<h2>{response.team ?? response.alliance} {response.match ?? ''}</h2>
@@ -503,35 +518,40 @@
 			>
 			· Version {response.version}{response.voided ? ' · Voided' : ''}
 		</p>
-		{#each response.questions as question}<div class="question-card">
-				<img
-					src={questionIcons[question.kind || 'Single select']}
-					alt=""
-					width="24"
-					height="24"
-				/><span
-					><strong>{question.title}</strong>
-					{#if question.kind === 'Photo'}
-						{#each Array.isArray(response.answers[question.id]) ? (response.answers[question.id] as string[]) : [] as url}
-							{#if url.startsWith('/robot-photos/') || url.startsWith('/design-assets/')}<button
-									class="response-photo"
-									aria-label="Open response photo"
-									onclick={() => (photo = url)}
-									><img
-										src={url}
-										width="100"
-										height="100"
-										alt="Public demo robot"
-									/></button
-								>{:else}<p>Photo unavailable</p>{/if}
-						{:else}<p>No photos attached</p>{/each}
-					{:else}<p>
-							{formatAnswer(response.answers[question.id], question)}
-						</p>{/if}
-					{#if question.kind === 'Rating'}<small
-							>Scale {question.minimum}–{question.maximum}</small
-						>{/if}</span
-				>
+		{#each response.questions as question}{@const answer =
+				response.answers[question.id]}
+			<div
+				class="response-card"
+				class:missing={answer === null || answer === undefined}
+			>
+				<div class="response-heading">
+					<img
+						src={questionIcons[question.kind || 'Single select']}
+						width="24"
+						height="24"
+						alt=""
+					/><strong>{question.title}</strong
+					>{#if question.kind === 'Rating' || question.kind === 'Single select'}<span
+							>{formatAnswer(answer, question)}{question.kind === 'Rating'
+								? `/${question.maximum}`
+								: ''}</span
+						>{/if}
+				</div>
+				{#if question.kind === 'Short Answer Text'}<p>
+						{formatAnswer(answer, question)}
+					</p>{:else if question.kind === 'Multiple Select'}<div
+						class="response-chips"
+					>
+						{#each Array.isArray(answer) ? answer : [] as item}<span
+								>{question.options.find((option) => option.id === item)
+									?.label ?? item}</span
+							>{/each}
+					</div>{:else if question.kind === 'Photo'}{#each Array.isArray(answer) ? (answer as string[]) : [] as url}{#if url.startsWith('/robot-photos/') || url.startsWith('/design-assets/')}<button
+								class="response-photo"
+								aria-label="Open response photo"
+								onclick={() => (photo = url)}
+								><img src={url} alt="Response attachment" /></button
+							>{/if}{/each}{/if}
 			</div>{/each}{#if admin && !response.voided}<Button
 				variant="danger"
 				onclick={() => (confirmVoid = true)}>Void response</Button
@@ -551,7 +571,7 @@
 		</div>
 		{#if activeTab === 'Questions'}
 			{#each form.questions as question}<div class="question-card">
-					{#if admin}<Checkbox
+					{#if admin && selected.length}<Checkbox
 							label={`Select ${question.title}`}
 							checked={selected.includes(question.id)}
 							onchange={(e) =>
@@ -560,7 +580,39 @@
 									: selected.filter((id) => id !== question.id))}
 						/>{/if}<button
 						class="question-link"
+						title="Hold or press Shift+Space to select this question"
+						oncontextmenu={(event) => {
+							if (admin) {
+								event.preventDefault();
+								selected = [question.id];
+							}
+						}}
+						onpointerdown={() => {
+							if (admin)
+								holdTimer = setTimeout(() => {
+									selected = [question.id];
+									ignoreQuestionClick = true;
+								}, 500);
+						}}
+						onpointerup={() => clearTimeout(holdTimer)}
+						onpointercancel={() => clearTimeout(holdTimer)}
+						onkeydown={(event) => {
+							if (admin && event.shiftKey && event.code === 'Space') {
+								event.preventDefault();
+								selected = [question.id];
+							}
+						}}
 						onclick={() => {
+							if (ignoreQuestionClick) {
+								ignoreQuestionClick = false;
+								return;
+							}
+							if (selected.length) {
+								selected = selected.includes(question.id)
+									? selected.filter((id) => id !== question.id)
+									: [...selected, question.id];
+								return;
+							}
 							if (!admin) {
 								previewQuestion = question;
 								return;
@@ -587,17 +639,11 @@
 					body={admin
 						? 'Add a question to start this form.'
 						: 'This form has no questions yet.'}
-				/>{/if}{#if admin}<Button
-					variant="secondary"
-					onclick={() => {
-						session.questions.savedQuestions = copy(form.questions);
-						onaction({ type: 'questions.create' });
-					}}>Add new question</Button
-				>{#if selected.length}<Button
-						variant="danger"
-						onclick={() => (confirmQuestions = true)}
-						>Delete {selected.length} questions</Button
-					>{/if}{/if}
+				/>{/if}{#if selected.length}<Button
+					variant="danger"
+					onclick={() => (confirmQuestions = true)}
+					>Delete {selected.length} questions</Button
+				>{/if}
 		{:else if activeTab === 'Responses'}
 			<SearchField
 				label="Search responses"
@@ -630,6 +676,94 @@
 					title="No responses"
 					body="Received responses matching your filters appear here."
 				/>{/if}
+		{:else if form.target === 'team' && route === 'forms.assignments.team'}
+			{@const submitted = new Set(
+				form.responses
+					.filter((response) => !response.voided)
+					.map((response) => response.team),
+			)}
+			{@const assigned = assignmentTeams.filter(
+				(team) => team.assignee !== 'Unassigned',
+			).length}
+			<button
+				class="coverage-section"
+				aria-expanded={coverageOpen}
+				onclick={() => (coverageOpen = !coverageOpen)}
+				>Coverage<img
+					src="/design-assets/427e3.svg"
+					width="20"
+					height="20"
+					alt=""
+				/></button
+			>
+			{#if coverageOpen}<div class="coverage-summary">
+					<span class="coverage-tracks"
+						><span
+							><i
+								style:width={`${assignmentTeams.length ? (submitted.size / assignmentTeams.length) * 100 : 0}%`}
+							></i></span
+						><span
+							><i
+								style:width={`${assignmentTeams.length ? (assigned / assignmentTeams.length) * 100 : 0}%`}
+							></i></span
+						></span
+					><small
+						>{submitted.size}/{assignmentTeams.length} teams scouted<br
+						/>{assigned}/{assignmentTeams.length} teams assigned</small
+					>
+				</div>{/if}
+			<button
+				class="coverage-section"
+				aria-expanded={scheduleOpen}
+				onclick={() => (scheduleOpen = !scheduleOpen)}
+				>Schedule<img
+					src="/design-assets/427e3.svg"
+					width="20"
+					height="20"
+					alt=""
+				/></button
+			>
+			{#if scheduleOpen}<div class="coverage-filters">
+					{#each ['All', 'Assigned', 'Submitted', 'Unassigned'] as filter}<button
+							aria-pressed={coverageFilter === filter}
+							onclick={() => (coverageFilter = filter)}
+							>{#if coverageFilter === filter}<img
+									src="/design-assets/e1d2e.svg"
+									width="16"
+									height="16"
+									alt=""
+								/>{/if}{filter}</button
+						>{/each}
+				</div>
+				{#each assignmentTeams.filter((team) => coverageFilter === 'All' || (coverageFilter === 'Submitted' ? submitted.has(Number(team.number)) : coverageFilter === 'Assigned' ? team.assignee !== 'Unassigned' : team.assignee === 'Unassigned')) as team}{@const brand =
+						session.roster?.find(
+							(entry) => entry.number === Number(team.number),
+						)?.branding}<button
+						class="assignment-summary"
+						onclick={() => {
+							open({ type: 'navigation.open', route: 'assignments.teams' });
+						}}
+						>{#if brand?.logo}<img
+								src={brand.logo}
+								width="38"
+								height="38"
+								alt=""
+							/>{/if}<span
+							><strong
+								>{team.number}
+								<img
+									src={submitted.has(Number(team.number))
+										? '/design-assets/0026c.svg'
+										: team.assignee !== 'Unassigned'
+											? '/design-assets/a82d2.svg'
+											: '/design-assets/9d1a2.svg'}
+									width="16"
+									height="16"
+									alt=""
+								/></strong
+							><small>{team.name}</small></span
+						><small class="assignee">{team.assignee}</small></button
+					>{/each}{/if}
 		{:else if form.target === 'team'}
 			<p class="notice">
 				{assignmentTeams.filter((t) => t.assignee !== 'Unassigned').length} / {assignmentTeams.length}
@@ -717,7 +851,42 @@
 				>{/if}
 		{/if}
 	{/if}
-	{#snippet footer()}{#if route === 'forms.create' && admin}<Button
+	{#snippet footer()}{#if route === 'forms.assignments.team' && admin}<Button
+				onclick={() =>
+					open({ type: 'navigation.open', route: 'assignments.teams' })}
+				>Manage assignments</Button
+			>{:else if route === 'forms.settings' && form && admin}<Button
+				variant="secondary"
+				onclick={() =>
+					downloadText(`${form.name}.json`, JSON.stringify(form, null, 2))}
+				>Export form data</Button
+			><Button
+				variant="secondary"
+				disabled={session.data.kind !== 'mock'}
+				onclick={() =>
+					run(() => {
+						store.publishTemplate();
+						notice = 'Template published in this demo workspace';
+					})}
+				><img
+					src="/design-assets/6fef1.svg"
+					width="24"
+					height="24"
+					alt=""
+				/>Publish form as a template</Button
+			><Button variant="danger" onclick={() => (confirmDelete = true)}
+				><img
+					src="/design-assets/534ef.svg"
+					width="24"
+					height="24"
+					alt=""
+				/>Delete form</Button
+			>{:else if form && activeTab === 'Questions' && route !== 'forms.settings' && !isLibrary && !isTemplates && !isPreview && route !== 'forms.create' && admin}<Button
+				onclick={() => {
+					session.questions.savedQuestions = copy(form.questions);
+					onaction({ type: 'questions.create' });
+				}}>Add new question</Button
+			>{:else if route === 'forms.create' && admin}<Button
 				onclick={() =>
 					run(() => {
 						if (store.draft.source === 'template' && !store.draft.templateId) {
@@ -864,6 +1033,225 @@
 	/>{/if}
 
 <style>
+	.response-card {
+		padding: 14px 16px;
+		border: 1px solid #424242;
+		border-radius: 12px;
+		margin: 10px 0;
+		background: #262626;
+	}
+	.response-card.missing {
+		opacity: 0.5;
+	}
+	.response-heading {
+		display: flex;
+		gap: 12px;
+		align-items: center;
+		min-height: 24px;
+	}
+	.response-heading strong {
+		flex: 1;
+		font:
+			500 15px/22px Roboto,
+			sans-serif;
+	}
+	.response-heading > span {
+		font:
+			500 18px/26px Heebo,
+			sans-serif;
+	}
+	.response-card p {
+		margin: 8px 0 0 36px;
+		color: #b8b8b8;
+		font:
+			400 14px/20px Roboto,
+			sans-serif;
+	}
+	.response-chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin-top: 8px;
+	}
+	.response-chips span {
+		padding: 8px 12px;
+		border: 1px solid #4a4a4a;
+		border-radius: 7px;
+		background: #333;
+		font:
+			400 13px/18px Roboto,
+			sans-serif;
+	}
+	.response-photo {
+		display: block;
+		padding: 0;
+		background: transparent;
+		margin-top: 10px;
+	}
+	.response-photo img {
+		max-height: 180px;
+		object-fit: cover;
+		border-radius: 7px;
+	}
+
+	.coverage-section {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		width: 100%;
+		min-height: 45px;
+		padding: 12px;
+		margin: 6px 0;
+		background: transparent;
+		color: inherit;
+		text-align: start;
+		font:
+			500 15px/22px Roboto,
+			sans-serif;
+	}
+	.coverage-summary {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		border: 1px solid #424242;
+		border-radius: 12px;
+		padding: 14px;
+		background: #262626;
+	}
+	.coverage-tracks {
+		display: grid;
+		gap: 15px;
+		flex: 1;
+	}
+	.coverage-tracks > span {
+		height: 4px;
+		border-radius: 2px;
+		background: #424242;
+		overflow: hidden;
+	}
+	.coverage-tracks i {
+		display: block;
+		height: 100%;
+		background: #b59aff;
+		border-radius: 2px;
+	}
+	.coverage-tracks > span + span i {
+		background: #b8b8b8;
+	}
+	.coverage-summary small {
+		font:
+			400 13px/18px Roboto,
+			sans-serif;
+		white-space: nowrap;
+	}
+	.coverage-filters {
+		display: flex;
+		gap: 8px;
+		margin: 8px 4px 18px;
+	}
+	.coverage-filters button {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		padding: 8px 12px;
+		min-height: 36px;
+		background: #333;
+		border: 1px solid #424242;
+		border-radius: 8px;
+		color: inherit;
+		font:
+			400 13px/18px Roboto,
+			sans-serif;
+	}
+	.coverage-filters button[aria-pressed='true'] {
+		background: #40356a;
+		color: #e6dcff;
+	}
+	.assignment-summary {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		width: 100%;
+		min-height: 52px;
+		padding: 6px;
+		margin: 10px 0;
+		background: #292929;
+		border: 1px solid #424242;
+		border-radius: 7px;
+		color: inherit;
+		text-align: start;
+	}
+	.assignment-summary > span {
+		flex: 1;
+		display: grid;
+	}
+	.assignment-summary strong {
+		font:
+			500 16px/24px Heebo,
+			sans-serif;
+	}
+	.assignment-summary small {
+		font:
+			400 10px/15px Heebo,
+			sans-serif;
+	}
+	.assignment-summary .assignee {
+		font:
+			400 12px/18px Roboto,
+			sans-serif;
+		padding-right: 10px;
+	}
+
+	.form-settings-fields {
+		display: grid;
+		gap: 10px;
+		padding-top: 5px;
+	}
+	.form-settings-fields :global(.mg2-field) {
+		gap: 4px;
+	}
+	.form-settings-fields :global(textarea) {
+		min-height: 174px;
+		max-height: 174px;
+		resize: none;
+	}
+	.target-tabs {
+		display: flex;
+		gap: 6px;
+		padding-top: 10px;
+	}
+	.target-tabs button {
+		flex: 1;
+		height: 36px;
+		background: transparent;
+		color: #b7b7b7;
+		font:
+			400 15px/22px Roboto,
+			sans-serif;
+		border-radius: 8px;
+		opacity: 1;
+	}
+	.target-tabs button.chosen {
+		background: #292929;
+		color: #848484;
+	}
+
+	.choice :global(.mg2-choice-field) {
+		flex-shrink: 0;
+		width: 20px;
+	}
+	.choice :global(.mg2-choice) {
+		padding: 0;
+		min-height: 22px;
+		width: 20px;
+		gap: 0;
+		align-items: center;
+	}
+	.fields :global(.mg2-field) {
+		gap: 10px;
+	}
+
 	fieldset {
 		border: 0;
 		padding: 0;
@@ -880,7 +1268,7 @@
 	.choice {
 		display: flex;
 		gap: 12px;
-		padding: 16px;
+		padding: 15px 16px 14px;
 		border: 1px solid var(--mg-line-subtle, #424242);
 		border-radius: 12px;
 		background: var(--mg-surface, #292929);
@@ -892,7 +1280,7 @@
 	.choice span,
 	.question-card span {
 		display: grid;
-		gap: 4px;
+		gap: 2px;
 		min-width: 0;
 	}
 	.choice strong,
@@ -905,11 +1293,11 @@
 		display: flex;
 		align-items: center;
 		gap: 12px;
-		padding: 16px;
+		padding: 15px 16px 14px;
 		border: 1px solid var(--mg-line-subtle, #424242);
 		border-radius: 12px;
-		background: var(--mg-surface, #292929);
-		margin: 12px 0;
+		background: #262626;
+		margin: 0 0 10px;
 	}
 	.question-link {
 		display: flex;
@@ -928,11 +1316,11 @@
 	.form-tabs {
 		display: flex;
 		position: relative;
-		margin-bottom: 10px;
+		margin-bottom: 20px;
 	}
 	.form-tabs button {
 		flex: 1;
-		min-height: 44px;
+		min-height: 36px;
 		position: relative;
 		z-index: 1;
 		background: transparent;
@@ -956,7 +1344,7 @@
 	}
 	.fields {
 		display: grid;
-		gap: 14px;
+		gap: 20px;
 	}
 	p {
 		overflow-wrap: anywhere;

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import {
 		Button,
+		IconButton,
 		Dialog,
 		TextField,
 		TextArea,
@@ -32,6 +33,8 @@
 		exportPage = $derived(route === 'settings.export'),
 		contactPage = $derived(route === 'settings.contact'),
 		teamPage = $derived(route === 'settings.team');
+	let searchOpen = $state(false);
+	let changingTeamEmail = $state(false);
 	let query = $state(''),
 		name = $state(''),
 		email = $state(''),
@@ -221,6 +224,17 @@
 			});
 		});
 	}
+	function lastUsed(seconds: number) {
+		const elapsed = Math.max(0, Math.floor(Date.now() / 1000 - seconds));
+		if (elapsed < 60) return 'Just now';
+		const unit = elapsed < 3600 ? 'minute' : elapsed < 86400 ? 'hour' : 'day';
+		return new Intl.RelativeTimeFormat('en', { numeric: 'always' }).format(
+			-Math.floor(
+				elapsed / (unit === 'minute' ? 60 : unit === 'hour' ? 3600 : 86400),
+			),
+			unit,
+		);
+	}
 	function showDialog(value: typeof dialog) {
 		name = '';
 		error = '';
@@ -228,7 +242,57 @@
 	}
 </script>
 
-<Page {title} {back} wash={memberPage}>
+<Page
+	title={memberPage && route.startsWith('members.profile') ? '' : title}
+	{back}
+	wash={memberPage}
+	profileHeader={memberPage && route.startsWith('members.profile')}
+>
+	{#snippet actions()}{#if memberPage && route.startsWith('members.profile') && member && (member.self || (admin && store.demo))}<IconButton
+				label="Rename"
+				variant="tertiary"
+				onclick={() => {
+					name = member!.name;
+					dialog = 'rename-member';
+				}}
+				>{#snippet icon()}<img
+						src="/design-assets/d943f.svg"
+						width="24"
+						height="24"
+						alt=""
+					/>{/snippet}</IconButton
+			>{:else if memberPage && !route.startsWith('members.profile')}<IconButton
+				label="Search members"
+				variant="tertiary"
+				onclick={() => (searchOpen = !searchOpen)}
+				>{#snippet icon()}<img
+						src="/design-assets/cc651.svg"
+						width="24"
+						height="24"
+						alt=""
+					/>{/snippet}</IconButton
+			>{:else if sourcePage}<IconButton
+				label="Search sources"
+				variant="tertiary"
+				onclick={() => (searchOpen = !searchOpen)}
+				>{#snippet icon()}<img
+						src="/design-assets/cc651.svg"
+						width="24"
+						height="24"
+						alt=""
+					/>{/snippet}</IconButton
+			>{:else if keysPage}<IconButton
+				label="Refresh keys"
+				variant="tertiary"
+				disabled={busy}
+				onclick={() => run(() => store.refreshKeys())}
+				>{#snippet icon()}<img
+						src="/design-assets/match-schedule/refresh.svg"
+						width="20"
+						height="20"
+						alt=""
+					/>{/snippet}</IconButton
+			>{/if}{/snippet}
 	{#if error}<p role="alert" class="notice danger">
 			{error}
 		</p>{/if}{#if notice}<p role="status" class="notice">{notice}</p>{/if}
@@ -237,11 +301,6 @@
 				title="Admin access required"
 				body="API keys can only be managed by an Admin."
 			/>{:else}
-			<Button
-				variant="tertiary"
-				disabled={busy}
-				onclick={() => run(() => store.refreshKeys())}>Refresh keys</Button
-			>
 			<div class="key-table">
 				<div class="key-row heading">
 					<Checkbox
@@ -261,10 +320,8 @@
 							onchange={(e) =>
 								toggle(key.id, (e.currentTarget as HTMLInputElement).checked)}
 						/><span>{key.name}</span><small
-							>{key.lastUsed
-								? new Date(key.lastUsed * 1000).toLocaleDateString()
-								: 'Never'}</small
-						><span>{key.requests}</span>
+							>{key.lastUsed ? lastUsed(key.lastUsed) : 'Never'}</small
+						><span>{key.requests.toLocaleString()}</span>
 					</div>{/each}
 			</div>
 			{#if !store.keys.length}<EmptyState
@@ -280,38 +337,13 @@
 				>{/if}
 		{/if}
 	{:else if sourcePage}
-		<SearchField
-			label={route.includes('team-source')
-				? 'Search teams'
-				: 'Search tournaments'}
-			bind:value={query}
-		/>
+		{#if searchOpen}<SearchField
+				label={route.includes('team-source')
+					? 'Search teams'
+					: 'Search tournaments'}
+				bind:value={query}
+			/>{/if}
 		{#if route.includes('team-source')}
-			<p class="notice">
-				{rules.teamSourceRule.mode === 'EXCLUDE'
-					? 'All authorized teams'
-					: 'Selected teams'} · {rules.teamSourceRule.items.length} explicit selections
-			</p>
-			<div class="source-actions">
-				<Button
-					variant="secondary"
-					onclick={() =>
-						(rules.teamSourceRule = {
-							mode: 'INCLUDE',
-							items: session.user?.team ? [session.user.team] : [],
-						})}>Just my team</Button
-				><Button
-					variant="secondary"
-					onclick={() =>
-						(rules.teamSourceRule = { mode: 'EXCLUDE', items: [] })}
-					>Select all</Button
-				><Button
-					variant="tertiary"
-					onclick={() =>
-						(rules.teamSourceRule = { mode: 'INCLUDE', items: [] })}
-					>Select none</Button
-				>
-			</div>
 			{#if sourceLoading}<p role="status">Searching sources…</p>{/if}
 			{#each sourceTeams as team}<label class="source-row"
 					><Checkbox
@@ -360,21 +392,6 @@
 						})}>Load more teams</Button
 				>{/if}
 		{:else}
-			<div class="source-actions">
-				<Button
-					variant="secondary"
-					onclick={() =>
-						(rules.tournamentSourceRule = {
-							mode: 'INCLUDE',
-							items: session.event ? [session.event.id] : [],
-						})}>Just this tournament</Button
-				><Button
-					variant="tertiary"
-					onclick={() =>
-						(rules.tournamentSourceRule = { mode: 'INCLUDE', items: [] })}
-					>Select none</Button
-				>
-			</div>
 			{#each [...new Set( [...sourceEvents.map((event) => event.key), ...rules.tournamentSourceRule.items] )].filter((id) => !query || sourceEvents.some((event) => event.key === id)) as id}<label
 					class="source-row"
 					><Checkbox
@@ -413,6 +430,7 @@
 			<fieldset>
 				{#each [{ value: 'report', label: 'By report', hint: 'Each row is one report’s data' }, { value: 'team', label: 'By team', hint: 'Each row is one team’s data' }, { value: 'team-match', label: 'By team and match', hint: 'Each row is one team’s data from one match' }] as item}<label
 						class="choice"
+						class:chosen={grain === item.value}
 						><Radio
 							label=""
 							aria-label={item.label}
@@ -431,38 +449,74 @@
 		{#if !admin}<EmptyState
 				title="Admin access required"
 				body="Only an Admin can manage this team."
-			/>{:else}<div class="fields">
-				<h2>FRC {session.user?.team} · {session.user?.teamName}</h2>
-				<TextField label="Team email" bind:value={email} />
-				<p class="notice">
-					{store.verified ? 'Verified email' : 'Verification required'}
-				</p>
-				<Button
-					disabled={busy}
-					onclick={() => run(() => store.requestEmail(email))}
-					>Change team email</Button
-				>{#if store.pendingEmail}<div class="card">
-						<h2>Check your inbox</h2>
-						<p>{store.pendingEmail}</p>
-						<p class="notice">Your pending address is not verified yet.</p>
-						{#if store.demo}<Button
-								onclick={() => run(() => store.verifyDemoEmail())}
-								>Simulate verification</Button
-							>{/if}<Button
-							variant="tertiary"
-							onclick={() => (store.pendingEmail = '')}>Dismiss</Button
-						>
-					</div>{/if}<Button
-					variant="secondary"
+			/>{:else}
+			<div class="team-admin">
+				<div class="team-banner">
+					{#if session.roster?.find((team) => team.number === session.user?.team)?.branding.logo}<img
+							src={session.roster?.find(
+								(team) => team.number === session.user?.team,
+							)?.branding.logo}
+							width="38"
+							height="38"
+							alt=""
+						/>{/if}<span>FRC Team {session.user?.team}</span>
+				</div>
+				<button class="admin-row" onclick={() => (changingTeamEmail = true)}
+					><span>Email</span><small>{email || 'Not set'}</small><img
+						src="/design-assets/111c6.svg"
+						width="16"
+						height="16"
+						alt=""
+					/></button
+				>
+				<h2>Users</h2>
+				<button
+					class="admin-row"
 					onclick={() =>
 						onaction({ type: 'navigation.open', route: 'members.list' })}
-					>View all members</Button
-				><Button
-					variant="secondary"
+					><span>View all members</span><small>{store.members.length}</small
+					><img
+						src="/design-assets/111c6.svg"
+						width="16"
+						height="16"
+						alt=""
+					/></button
+				>
+				<button
+					class="admin-row"
 					onclick={() =>
 						onaction({ type: 'navigation.open', route: 'members.promote' })}
-					>Promote Members</Button
+					><span>Promote Analysts</span><img
+						src="/design-assets/111c6.svg"
+						width="16"
+						height="16"
+						alt=""
+					/></button
 				>
+				<h2>Stats</h2>
+				{#each ['Reports Submitted', 'Matches Scouted', 'Tournaments Scouted'] as label}<div
+						class="admin-row"
+					>
+						<span>{label}</span><small>—</small>
+					</div>{/each}
+				<div class="thanks">
+					<span
+						><img
+							src="/design-assets/8862c.svg"
+							width="24"
+							height="24"
+							alt=""
+						/></span
+					><strong>Thanks for using Lovat!</strong>
+				</div>
+				{#if store.pendingEmail}<p class="notice">
+						Check your inbox at {store.pendingEmail}. Your pending address is
+						not verified yet.
+					</p>
+					{#if store.demo}<Button
+							onclick={() => run(() => store.verifyDemoEmail())}
+							>Simulate verification</Button
+						>{/if}{/if}
 			</div>{/if}
 	{:else if memberPage && route.startsWith('members.profile')}
 		{#if member}<div class="profile">
@@ -482,41 +536,16 @@
 							? 'Member'
 							: 'Role unavailable'}
 				</p>
-			</div>
-			{#if member.self || (admin && store.demo)}<Button
-					variant="secondary"
-					onclick={() => {
-						name = member.name;
-						dialog = 'rename-member';
-					}}>Rename</Button
-				>{/if}{#if member.self}<Button
-					onclick={() =>
-						run(() =>
-							session.data.kind === 'mock'
-								? onaction({ type: 'navigation.open', route: 'home' })
-								: signOut(),
-						)}>Log out</Button
-				><Button variant="danger" onclick={() => showDialog('delete-self')}
-					>Delete my Account</Button
-				>{:else if admin}{#if member.role === 'member'}<Button
-						onclick={() => {
-							selected = [member.id];
-							dialog = 'promote';
-						}}>Promote to Admin</Button
-					>{/if}<Button
-					variant="danger"
-					disabled={!store.demo}
-					onclick={() => showDialog('remove')}>Remove from team</Button
-				>{/if}{:else}<EmptyState
+			</div>{:else}<EmptyState
 				title="Member unavailable"
 				body="This membership is no longer visible."
 			/>{/if}
 	{:else if memberPage}
-		<SearchField
-			label="Search members"
-			placeholder="Search members"
-			bind:value={query}
-		/>{#each listedMembers as person}<button
+		{#if searchOpen}<SearchField
+				label="Search members"
+				placeholder="Search members"
+				bind:value={query}
+			/>{/if}{#each listedMembers as person}<button
 				class="list-row card"
 				onclick={() => {
 					store.selectedMember = person.id;
@@ -554,9 +583,59 @@
 				body="Try another search."
 			/>{/if}
 	{/if}
-	{#snippet footer()}{#if keysPage && admin}<Button
+	{#snippet footer()}{#if memberPage && route.startsWith('members.profile') && member}{#if member.self}<Button
+					onclick={() =>
+						run(() =>
+							session.data.kind === 'mock'
+								? onaction({ type: 'navigation.open', route: 'home' })
+								: signOut(),
+						)}>Log out</Button
+				><Button variant="danger" onclick={() => showDialog('delete-self')}
+					>Delete my Account</Button
+				>{:else if admin}{#if member.role === 'member'}<Button
+						onclick={() => {
+							selected = [member!.id];
+							dialog = 'promote';
+						}}>Promote to Admin</Button
+					>{/if}<Button
+					variant="danger"
+					disabled={!store.demo}
+					onclick={() => showDialog('remove')}>Remove from team</Button
+				>{/if}{:else if keysPage && admin}<Button
 				onclick={() => showDialog('create')}>Create a new key</Button
-			>{:else if sourcePage}<Button
+			>{:else if sourcePage}<div class="source-actions">
+				<Button
+					variant="secondary"
+					onclick={() => {
+						if (route.includes('team-source'))
+							rules.teamSourceRule = {
+								mode: 'INCLUDE',
+								items: session.user?.team ? [session.user.team] : [],
+							};
+						else
+							rules.tournamentSourceRule = {
+								mode: 'INCLUDE',
+								items: session.event ? [session.event.id] : [],
+							};
+					}}
+					>{route.includes('team-source')
+						? 'Just my team'
+						: 'Just this tournament'}</Button
+				>
+				<Button
+					variant="secondary"
+					onclick={() => {
+						if (route.includes('team-source'))
+							rules.teamSourceRule = { mode: 'EXCLUDE', items: [] };
+						else
+							rules.tournamentSourceRule = {
+								mode: 'INCLUDE',
+								items: sourceEvents.map((event) => event.key),
+							};
+					}}>Select all</Button
+				>
+			</div>
+			<Button
 				disabled={busy}
 				onclick={() =>
 					run(async () => {
@@ -603,11 +682,28 @@
 				>Promote {selected.length} Members</Button
 			>{/if}{/snippet}
 </Page>
+<Dialog bind:open={changingTeamEmail} title="Change team email"
+	><TextField label="Team email" bind:value={email} />
+	<p class="notice">
+		{store.verified ? 'Verified email' : 'Verification required'}
+	</p>
+	{#snippet actions()}<Button
+			variant="tertiary"
+			onclick={() => (changingTeamEmail = false)}>Cancel</Button
+		><Button
+			disabled={busy}
+			onclick={() =>
+				run(async () => {
+					await store.requestEmail(email);
+					changingTeamEmail = false;
+				})}>Change team email</Button
+		>{/snippet}</Dialog
+>
 <Dialog
 	open={!!dialog}
 	onclose={() => (dialog = null)}
 	title={dialog === 'create'
-		? 'Create API key'
+		? 'Create an API key'
 		: dialog === 'rename'
 			? 'Rename key'
 			: dialog === 'revoke'
@@ -620,7 +716,14 @@
 							? 'Delete your account?'
 							: 'Rename member'}
 >
+	{#if dialog === 'create'}<p class="key-description">
+			This key allows access to the Lovat API using your account. You are
+			responsible for the use of this key. Keep it safe, and do not publicly
+			distribute it.
+		</p>{/if}
 	{#if dialog === 'create' || dialog === 'rename' || dialog === 'rename-member'}<TextField
+			class={dialog === 'create' ? 'key-create-name' : ''}
+			placeholder="Name"
 			label="Name"
 			bind:value={name}
 			maxlength={200}
@@ -664,7 +767,7 @@
 					notice = 'Changes saved';
 				})}
 			>{dialog === 'create'
-				? 'Create key'
+				? 'Create'
 				: dialog === 'rename' || dialog === 'rename-member'
 					? 'Save'
 					: dialog === 'promote'
@@ -676,19 +779,197 @@
 								: 'Delete account'}</Button
 		>{/snippet}
 </Dialog>
-<Dialog open={!!secret} onclose={() => (secret = '')} title="Copy your key now"
-	><p>This secret is shown once. It will not be saved on this device.</p>
-	<code class="secret">{secret}</code>{#snippet actions()}<Button
-			variant="secondary"
+<Dialog open={!!secret} onclose={() => (secret = '')} title="API Key Created!">
+	<div class="secret-field">
+		<code class="secret">{secret}</code><IconButton
+			variant="tertiary"
+			label="Copy key"
 			onclick={() =>
 				navigator.clipboard
 					.writeText(secret)
 					.catch(() => (notice = 'Select the secret and copy it manually.'))}
-			>Copy key</Button
-		><Button onclick={() => (secret = '')}>Done</Button>{/snippet}</Dialog
->
+			>{#snippet icon()}<img
+					src="/design-assets/27a90.svg"
+					width="24"
+					height="24"
+					alt=""
+				/>{/snippet}</IconButton
+		>
+	</div>
+	<p class="key-description">
+		You will not be able to access it again, so copy it down and store it in a
+		safe place
+	</p>
+	{#snippet actions()}<Button onclick={() => (secret = '')}>Done</Button
+		>{/snippet}
+</Dialog>
 
 <style>
+	.key-description {
+		margin: 0;
+		color: #b8b8b8;
+		font:
+			400 16px/22px Roboto,
+			sans-serif;
+	}
+	:global(.key-create-name > label) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	.secret-field {
+		display: flex;
+		gap: 4px;
+		align-items: center;
+		width: 100%;
+		border: 1px solid #b59aff;
+		border-radius: 8px;
+		background: #1f1f1f;
+		box-shadow: 0 0 0 2px #ffffff26;
+	}
+	.secret-field .secret {
+		flex: 1;
+		min-width: 0;
+		padding: 10px 12px;
+		background: transparent;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		color: #9a9a9a;
+		font:
+			400 16px/22px Roboto,
+			sans-serif;
+	}
+
+	.profile h2 {
+		font:
+			500 28px/40px Heebo,
+			sans-serif;
+		margin: 8px 0 0;
+		color: #b8b8b8;
+	}
+	.profile p {
+		margin: 0 0 4px;
+		font:
+			500 18px/26px Heebo,
+			sans-serif;
+		color: #b8b8b8;
+	}
+	.profile p:last-child {
+		font:
+			500 16px/24px Heebo,
+			sans-serif;
+		color: #e0e0e0;
+	}
+	.profile .avatar {
+		border: 1px solid #424242;
+		font:
+			500 40px/50px Heebo,
+			sans-serif;
+	}
+
+	.choice.chosen {
+		border-color: #b59aff;
+		background: linear-gradient(#b59aff1a, #b59aff1a), #262626;
+	}
+	.choice :global(.mg2-choice-field) {
+		width: 20px;
+		flex-shrink: 0;
+	}
+	.choice :global(.mg2-choice) {
+		width: 20px;
+		min-height: 22px;
+		padding: 0;
+		gap: 0;
+	}
+
+	.team-admin {
+		display: grid;
+		gap: 12px;
+	}
+	.team-banner {
+		display: flex;
+		gap: 8px;
+		align-items: center;
+		min-height: 52px;
+		padding: 6px;
+		background: linear-gradient(100deg, #30263f, #292929);
+		border: 1px solid #424242;
+		border-radius: 7px;
+	}
+	.team-banner span {
+		font:
+			400 16px/24px Heebo,
+			sans-serif;
+	}
+	.admin-row {
+		display: flex;
+		align-items: center;
+		width: 100%;
+		min-height: 48px;
+		padding: 12px;
+		gap: 10px;
+		border-radius: 10px;
+		background: #292929;
+		color: inherit;
+		text-align: start;
+	}
+	.admin-row span {
+		flex: 1;
+		font:
+			400 15px/22px Roboto,
+			sans-serif;
+	}
+	.admin-row small {
+		color: #9a9a9a;
+		font:
+			400 13px/18px Roboto,
+			sans-serif;
+	}
+	.team-admin h2 {
+		margin: 12px 12px 0;
+		color: #9a9a9a;
+		font:
+			500 13px/18px Roboto,
+			sans-serif;
+	}
+	.thanks {
+		display: grid;
+		justify-items: center;
+		gap: 14px;
+		padding: 12px 0;
+	}
+	.thanks > span {
+		width: 48px;
+		height: 48px;
+		display: grid;
+		place-items: center;
+		background: #292929;
+		border-radius: 50%;
+	}
+	.thanks strong {
+		font:
+			500 16px/24px Heebo,
+			sans-serif;
+	}
+
+	.key-row :global(.mg2-choice) {
+		min-height: 20px;
+		padding: 0;
+		width: 20px;
+		gap: 0;
+	}
+	.key-row :global(.mg2-choice > span:last-child) {
+		display: none;
+	}
+	.source-row :global(.mg2-choice) {
+		min-height: 24px;
+		padding: 0;
+		gap: 12px;
+	}
+
 	.key-table {
 		width: 100%;
 		font:
@@ -697,13 +978,18 @@
 	}
 	.key-row {
 		display: grid;
-		grid-template-columns: 24px minmax(0, 1fr) 84px 62px;
+		grid-template-columns: 32px minmax(0, 1fr) 98px 62px;
 		align-items: center;
-		gap: 10px;
+		gap: 16px;
 		min-height: 44px;
-		padding: 10px 4px;
+		padding: 10px 12px;
 		border-bottom: 1px solid var(--mg-line-subtle, #424242);
-		overflow-wrap: anywhere;
+		overflow-wrap: normal;
+	}
+	.key-row > span:not(:first-child) {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.heading {
 		color: var(--mg-fg-secondary, #b7b7b7);
@@ -712,16 +998,19 @@
 		display: flex;
 		min-height: 44px;
 		align-items: center;
-		padding: 10px 12px;
-		margin: 6px 0;
-		border-radius: 8px;
+		padding: 10px 8px;
+		margin: 0 0 5px;
+		border-radius: 7px;
 		background: var(--mg-surface, #292929);
 	}
 	.source-actions {
 		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-		margin: 12px 0;
+		gap: 10px;
+		margin: 0 0 2px;
+	}
+	.source-actions :global(.mg2-button) {
+		flex: 1;
+		min-width: 0;
 	}
 	.fields,
 	fieldset {
@@ -736,14 +1025,14 @@
 		display: flex;
 		align-items: flex-start;
 		gap: 12px;
-		padding: 16px;
+		padding: 15px 16px 14px;
 		border: 1px solid var(--mg-line-subtle, #424242);
 		border-radius: 12px;
 		background: var(--mg-surface, #292929);
 	}
 	.choice span {
 		display: grid;
-		gap: 5px;
+		gap: 2px;
 	}
 	.choice strong {
 		font:
@@ -772,7 +1061,7 @@
 	}
 	.profile {
 		text-align: center;
-		padding: 12px 0 40px;
+		padding: 0 0 40px;
 	}
 	.secret {
 		display: block;

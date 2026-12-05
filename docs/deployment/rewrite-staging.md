@@ -54,3 +54,13 @@ Frontend verification after this fix: clean typecheck, 181 unit tests, productio
 Authenticated native profile and registration-status reads succeeded, but source-team saves returned 400. The frontend sent `teams: null` for THIS_TEAM/ALL_TEAMS; the replacement API validates `teams` as an array before applying the mode. The client now sends `[]` when no explicit team list is needed, preserving specific-team lists and explicit empty selections. This remains compatible with the old server's mode handling. Source-team and source-tournament save errors retain the API's display message; the specific-team picker preserves selection for retry.
 
 Verification: clean frontend typecheck, 186 unit tests including all three team modes, explicit empty selection, error propagation and the following tournament-save payload; staging-connected production build passed. No backend implementation or user preference was changed directly.
+
+### Figma fidelity pass
+
+The Dashboard follows the current Figma onboarding and application screens for headers, typography, field and radio-card dimensions, list gutters, compact match cards, navigation, source controls, account screens, form coverage/responses/settings, picklist rows, and strategy/whiteboard presentation. The onboarding source cards were replaced by the designed “Customize your data” introduction. Existing source preferences are preserved; the database's default all-source rules remain in effect for new users.
+
+Original Figma illustrations and icons are local assets. The whiteboard uses the original field and palette assets with interactive drawing and team markers. Connected lookup now includes metric history, grouped notes, and correctly formatted breakdown percentages. Unavailable overview ratings and official scores remain explicitly unavailable.
+
+Mock-only visual fixtures cover name and data-introduction screens. Three browser checks assert measured Figma coordinates and dimensions for onboarding, form creation, libraries, and Strategy. The full mock browser pass completed with 46 passing tests and two connected-only welcome checks skipped; all 186 unit tests passed. Connected lookup was separately exercised against the repository's synthetic API, including metric history, breakdown percentages, and note editing, without browser errors. These checks do not imply that missing API capabilities or real account writes have been supplied by the frontend.
+
+The staging-connected production welcome checks also passed (2/2). After the final API-key dialog copy/field/icon refinements, all three targeted focus, routing, and one-time-secret checks passed. Svelte check reports zero errors and warnings. The API-key table uses the Figma relative-time and grouped-number formatting.

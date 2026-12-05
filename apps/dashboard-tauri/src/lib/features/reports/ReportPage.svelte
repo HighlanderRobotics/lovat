@@ -1,7 +1,11 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
-	import { Button, EmptyState } from '@highlanderrobotics/magnolia-svelte/v2';
+	import {
+		Button,
+		EmptyState,
+		IconButton,
+	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import Page from '#lib/shared/workspace/Page.svelte';
 	import {
@@ -94,15 +98,21 @@
 	title={`${team ? team + ' · ' : ''}Scout Report`}
 	back={() => onaction({ type: 'navigation.back' })}
 >
-	{#snippet actions()}<Button
+	{#snippet actions()}<IconButton
 			variant="tertiary"
-			aria-pressed={flagged}
+			label={flagged ? 'Flagged' : 'Flag'}
 			disabled={!id}
 			onclick={() => {
 				flagged = !flagged;
 				const warning = saveDraft(partition, `report-flag:${id}`, flagged);
 				if (warning) error = warning;
-			}}>{flagged ? 'Flagged' : 'Flag'}</Button
+			}}
+			>{#snippet icon()}<img
+					src="/design-assets/feb58.svg"
+					width="24"
+					height="24"
+					alt=""
+				/>{/snippet}</IconButton
 		>{/snippet}
 	<div class="tabs" role="tablist" aria-label="Report sections">
 		{#each ['Overview', 'Timeline'] as tabName, i}<button
@@ -111,7 +121,7 @@
 				onclick={() => tab(i === 1)}>{tabName}</button
 			>{/each}
 	</div>
-	<p class="notice">Personal flags are saved on this device.</p>
+
 	{#if loading}<p role="status">Loading report…</p>{/if}
 	{#if error}<p class="notice" role="status">{error}</p>
 		<Button variant="secondary" onclick={load}>Retry</Button>{/if}
@@ -176,6 +186,12 @@
 </Page>
 
 <style>
+	h2 {
+		margin: 10px 0;
+		font:
+			500 20px/32px Heebo,
+			sans-serif;
+	}
 	.tabs {
 		display: flex;
 		gap: 8px;
@@ -200,15 +216,17 @@
 	.stat {
 		border: 1px solid #424242;
 		background: #292929;
-		padding: 12px 8px;
+		padding: 10px 8px;
+		min-height: 67px;
 		border-radius: 8px;
 		display: grid;
 		text-align: center;
 		gap: 4px;
 	}
 	.stat strong {
-		font-size: 18px;
-		font-weight: 400;
+		font:
+			500 18px/26px Heebo,
+			sans-serif;
 	}
 	ol {
 		list-style: none;

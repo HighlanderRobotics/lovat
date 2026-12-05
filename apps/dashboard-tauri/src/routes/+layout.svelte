@@ -30,7 +30,7 @@
 		['/', '/onboarding', '/set-url'].includes(page.url.pathname),
 	);
 	const designMode = $derived(
-		import.meta.env.VITE_DASHBOARD_MOCK === 'true' ||
+		(import.meta.env.VITE_DASHBOARD_MOCK === 'true' && !bare) ||
 			page.url.pathname.startsWith('/dashboard') ||
 			page.url.pathname.startsWith('/design') ||
 			page.url.pathname.startsWith('/forms'),

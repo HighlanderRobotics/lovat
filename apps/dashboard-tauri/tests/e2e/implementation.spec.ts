@@ -97,6 +97,9 @@ test('automatic assignment respects per-scouter limits and saves the staged resu
 	await page.getByRole('button', { name: /DCMP Pit Scouting/ }).click();
 	await page.getByRole('button', { name: 'Assignments', exact: true }).click();
 	await page
+		.getByRole('button', { name: 'Manage assignments', exact: true })
+		.click();
+	await page
 		.getByRole('spinbutton', { name: 'Maximum teams per scouter', exact: true })
 		.fill('1');
 	await page

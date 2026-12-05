@@ -6,37 +6,24 @@
 		editTeamEmail,
 		getRegistrationStatus,
 		getTeams,
-		getTournaments,
 		getUserProfile,
 		joinTeamByCode,
 		registerTeam,
 		resendVerificationEmail,
 		sendTeamCode,
 		setNotOnTeam,
-		setSourceTeams,
-		setSourceTournamentKeys,
 		setTeamWebsite,
 		setUsername,
-		type SourceTeamMode,
 	} from '#lib/api/endpoints.ts';
 	import { auth } from '#lib/auth/index.ts';
 	import Dialog from '#lib/components/Dialog.svelte';
 	import ErrorView from '#lib/components/ErrorView.svelte';
 	import Icon from '#lib/components/Icon.svelte';
-	import SourceModeCards from '#lib/components/settings/SourceModeCards.svelte';
-	import TeamMultiSelect from '#lib/components/settings/TeamMultiSelect.svelte';
-	import TournamentMultiSelect from '#lib/components/settings/TournamentMultiSelect.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import { websiteBaseUrl } from '#lib/config.ts';
 	import type { Team, LovatUserProfile } from '#lib/models/types.ts';
-	import { clearAnalysisCaches } from '#lib/sourceSettings.ts';
 	import { prefs } from '#lib/storage.ts';
 	import { toast } from '#lib/toast.svelte.ts';
-	import {
-		currentTournament,
-		tournamentLabel,
-		type Tournament,
-	} from '#lib/tournament.svelte.ts';
 
 	type Phase =
 		| 'welcome'
@@ -51,9 +38,6 @@
 		| 'teamCode'
 		| 'otherUserRegistering'
 		| 'teamDataSettings'
-		| 'specificTeams'
-		| 'tournamentSettings'
-		| 'atTournament'
 		| 'error';
 
 	let phase = $state<Phase>('loading');
@@ -70,6 +54,19 @@
 	}
 
 	async function init() {
+		// Build-only visual fixtures; production always resolves the authenticated account.
+		if (import.meta.env.VITE_DASHBOARD_MOCK === 'true') {
+			const step = new URLSearchParams(location.search).get('step');
+			team = { number: 8033, name: 'Highlander Robotics' };
+			go(
+				step === 'username' ||
+					step === 'teamCode' ||
+					step === 'teamDataSettings'
+					? step
+					: 'welcome',
+			);
+			return;
+		}
 		try {
 			if (await auth.isAuthenticated()) {
 				const profile = await getUserProfile();
@@ -170,7 +167,6 @@
 	let email = $state('');
 	let website = $state('');
 	let code = $state('');
-	let sourceMode = $state<SourceTeamMode | null>(null);
 
 	// ── Team search (server-side filter, paged) ──
 	let teamFilter = $state('');
@@ -197,21 +193,6 @@
 		);
 	});
 
-	// ── Tournaments ──
-	let tournaments = $state<Tournament[] | null>(null);
-	let sourceTournaments = $state(new Set<string>());
-	let atFilter = $state('');
-
-	$effect(() => {
-		if (phase !== 'tournamentSettings' && phase !== 'atTournament') return;
-		untrack(() => {
-			if (tournaments) return;
-			getTournaments()
-				.then((r) => (tournaments = r.tournaments))
-				.catch(() => (error = 'Error fetching tournaments'));
-		});
-	});
-
 	// ── Dialogs ──
 	let changingEmail = $state(false);
 	let changedEmail = $state('');
@@ -225,7 +206,7 @@
 		{#if back}<button class="icon-btn" aria-label="Back" onclick={back}
 				><Icon name="arrow_back" /></button
 			>{/if}
-		<h1 class="headline-small">{title}</h1>
+		<h1 class="setup-title">{title}</h1>
 	</div>
 {/snippet}
 
@@ -265,16 +246,21 @@
 					)
 			)}
 		>
-			{@render header('Choose a name')}
+			<div class="name-art"><img src="/design-assets/7a1ef.svg" alt="" /></div>
+			<h1 class="setup-title centered">Add your name</h1>
 			<!-- svelte-ignore a11y_autofocus -->
 			<label class="field"
-				><span>Username</span><input
+				><span class="sr-only">Username</span><input
 					class="input filled"
 					bind:value={username}
 					autofocus
 					autocapitalize="words"
 				/></label
 			>
+			<p class="helper">
+				e.g., a first name and last initial. Your teammates will use this to
+				identify you.
+			</p>
 			{@render next('Next', !username, () =>
 				attempt(
 					async () => (await setUsername(username), go('teamSelection')),
@@ -284,7 +270,7 @@
 		</form>
 	{:else if phase === 'teamSelection'}
 		<div class="step fill">
-			{@render header('Choose your team')}
+			{@render header('Join a team')}
 			<!-- svelte-ignore a11y_autofocus -->
 			<input
 				class="input filled"
@@ -305,11 +291,16 @@
 					{#each teamResults as t (t.number)}
 						<button class="list-item" onclick={() => toRegistrationStatus(t)}>
 							<span class="grow"
-								><span class="body-large">{t.name}</span><br /><span
-									class="subtitle">{t.number}</span
+								><span class="team-number">{t.number}</span><span
+									class="team-name">{t.name}</span
 								></span
 							>
-							<Icon name="chevron_right" />
+							<img
+								src="/design-assets/f1686.svg"
+								alt=""
+								width="20"
+								height="20"
+							/>
 						</button>
 					{/each}
 					{#if teamResults.length < teamTotal}
@@ -329,7 +320,7 @@
 							await setNotOnTeam();
 							team = null;
 							go('teamDataSettings');
-						}, 'Error setting not on team')}>I'm not on a team</button
+						}, 'Error setting not on team')}>Skip</button
 				>
 			</div>
 		</div>
@@ -449,10 +440,10 @@
 		</div>
 	{:else if phase === 'teamCode'}
 		<div class="step">
-			{@render header("Enter your team's code", () => go('teamSelection'))}
+			{@render header('Enter your team code')}
 			<!-- svelte-ignore a11y_autofocus -->
 			<label class="field"
-				><span>Code</span><input
+				><span class="sr-only">Code</span><input
 					class="input filled code"
 					bind:value={code}
 					oninput={() => (code = code.toUpperCase())}
@@ -462,7 +453,11 @@
 					spellcheck="false"
 				/></label
 			>
-			{@render next('Next', !code, () =>
+			<p class="helper">
+				{team?.number} already uses Lovat and has a code used to invite members. Try
+				asking around.
+			</p>
+			{@render next('Submit', !code, () =>
 				attempt(async () => {
 					if (!(await joinTeamByCode(team!.number, code)))
 						throw Object.assign(new Error('Invalid code'), {
@@ -477,7 +472,7 @@
 					(codeSentTo = null),
 					(codeSendFailed = false),
 					(lostCode = true)
-				)}>Where do I find my team's code?</button
+				)}>I don’t have a team code</button
 			>
 		</div>
 	{:else if phase === 'otherUserRegistering'}
@@ -494,96 +489,16 @@
 			>
 		</div>
 	{:else if phase === 'teamDataSettings'}
-		<div class="step">
-			{@render header('Where should we source your data?')}
-			<SourceModeCards {team} bind:selected={sourceMode} />
-			{@render next('Next', sourceMode === null, () => {
-				if (sourceMode === 'SPECIFIC_TEAMS') return go('specificTeams');
-				void attempt(async () => {
-					await setSourceTeams(sourceMode!);
-					clearAnalysisCaches();
-					go('tournamentSettings');
-				}, 'Error setting source teams');
-			})}
-		</div>
-	{:else if phase === 'specificTeams'}
 		<div class="step fill">
-			<TeamMultiSelect
-				submit={async (teams) => {
-					await setSourceTeams(
-						'SPECIFIC_TEAMS',
-						teams.map((t) => t.number),
-					);
-					clearAnalysisCaches();
-					go('tournamentSettings');
-				}}
-			/>
-		</div>
-	{:else if phase === 'tournamentSettings'}
-		<div class="step">
-			{@render header('Source tournaments')}
-			<p style="margin: 0">Which tournaments should we source data from?</p>
-			{#if tournaments}
-				<TournamentMultiSelect
-					{tournaments}
-					bind:selected={sourceTournaments}
-				/>
-				{@render next(sourceTournaments.size ? 'Next' : 'Use all', false, () =>
-					attempt(async () => {
-						await setSourceTournamentKeys(
-							sourceTournaments.size
-								? [...sourceTournaments]
-								: tournaments!.map((t) => t.key),
-						);
-						clearAnalysisCaches();
-						go('atTournament');
-					}, 'Error setting source tournaments'),
-				)}
-			{:else if !error}
-				{#each [0, 1, 2, 3] as i (i)}<div
-						class="skeleton"
-						style="height: 56px"
-					></div>{/each}
-			{:else}
-				<p class="error">{error}</p>
-			{/if}
-		</div>
-	{:else if phase === 'atTournament'}
-		<div class="step">
-			{@render header('At tournament')}
-			<p style="margin: 0">Which tournament are you at?</p>
-			<input
-				class="input filled"
-				placeholder="Search"
-				bind:value={atFilter}
-				aria-label="Search tournaments"
-			/>
-			<div class="results">
-				{#each (tournaments ?? []).filter((t) => tournamentLabel(t)
-						.toLowerCase()
-						.includes(atFilter.toLowerCase())) as t (t.key)}
-					<button
-						class="list-item"
-						onclick={() => {
-							currentTournament.set(t);
-							complete();
-						}}
-						><span class="grow body-large">{tournamentLabel(t)}</span><Icon
-							name="chevron_right"
-						/></button
-					>
-				{/each}
+			<div class="setup-copy">
+				<h1 class="setup-title">Customize your data</h1>
+				<p class="helper">
+					By default, Lovat sources the data displayed here from all scouters
+					from all teams and tournaments. This can be changed at any time in
+					settings.
+				</p>
 			</div>
-			<div class="actions">
-				{#if error}<p class="error">{error}</p>{/if}
-				<button
-					class="btn btn-tonal"
-					onclick={() => {
-						currentTournament.set(null);
-						complete();
-					}}>I'm not at a tournament</button
-				>
-			</div>
+			{@render next('Got it', false, complete)}
 		</div>
 	{/if}
 </div>
@@ -673,37 +588,117 @@
 
 <style>
 	.onboarding {
-		min-height: 100vh;
+		height: 100dvh;
+		min-height: 0;
 		display: flex;
 		flex-direction: column;
-		max-width: 560px;
+		max-width: 393px;
 		margin: 0 auto;
-		padding: calc(24px + var(--safe-top)) 24px calc(24px + var(--safe-bottom));
+		padding: calc(26px + var(--safe-top)) 26px max(26px, var(--safe-bottom));
+		background: #1f1f1f;
+		color: #e0e0e0;
+		overflow: auto;
+		font:
+			400 16px/24px Heebo,
+			sans-serif;
 	}
 	.onboarding.welcome-page {
 		padding: 0;
-		max-width: 393px;
 		width: 100%;
 	}
 	.fill {
 		flex: 1;
+		min-height: 0;
 	}
 	.step {
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
+		flex: 1;
+		min-height: 0;
+		gap: 7px;
 	}
 	.header {
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		min-height: 40px;
+	}
+	.setup-title {
+		margin: 0;
+		font:
+			500 30px/40px Heebo,
+			sans-serif;
+	}
+	.setup-copy {
+		display: grid;
+		gap: 7px;
+	}
+	.centered {
+		text-align: center;
+		margin-bottom: 7px;
+	}
+	.name-art {
+		display: flex;
+		justify-content: center;
+		padding: 14px 0;
+		margin-bottom: 7px;
+	}
+	.name-art img {
+		width: 221.5px;
+		height: 69.207px;
+	}
+	.helper {
+		margin: 0;
+		color: #b8b8b8;
+		font:
+			400 16px/24px Heebo,
+			sans-serif;
+	}
+	.field {
+		gap: 0;
+	}
+	.input {
+		width: 100%;
+		height: 44px;
+		min-height: 44px;
+		background: #292929;
+		border: 2px solid #585858;
+		border-radius: 7px;
+		padding: 8px 12px;
+		color: #ccc;
+		font:
+			400 16px/24px Heebo,
+			sans-serif;
 	}
 	.results {
 		flex: 1;
-		overflow-y: auto;
-		max-height: 55vh;
-		margin: 0 -24px;
+		overflow: auto;
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+		padding-top: 9px;
+	}
+	.list-item {
+		flex-shrink: 0;
+		min-height: 76px;
+		padding: 10px 14px;
+		background: #292929;
+		border-radius: 7px;
+		gap: 14px;
+	}
+	.list-item .grow {
+		display: grid;
+		text-align: start;
+	}
+	.team-number {
+		font:
+			500 20px/32px Heebo,
+			sans-serif;
+	}
+	.team-name {
+		color: #b8b8b8;
+		font:
+			400 16px/24px Heebo,
+			sans-serif;
 	}
 	.center-col {
 		align-items: center;
@@ -714,19 +709,37 @@
 		max-width: 80%;
 	}
 	.code {
-		font-family: 'Roboto Mono', monospace;
-		letter-spacing: 4px;
+		font-family: Heebo, sans-serif;
+		letter-spacing: 0;
 	}
 	.actions {
-		position: sticky;
-		bottom: 0;
-		z-index: 5;
+		margin-top: auto;
+		flex-shrink: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
-		margin: 0 -24px;
-		padding: 16px 24px calc(16px + var(--safe-bottom));
-		background: linear-gradient(transparent, var(--surface) 24px);
+		gap: 7px;
+		padding-top: 20px;
+		background: #1f1f1f;
+	}
+	.btn {
+		min-height: 44px;
+		width: 100%;
+		border-radius: 7px;
+		padding: 10px 20px;
+		font:
+			500 16px/24px Heebo,
+			sans-serif;
+	}
+	.btn-filled {
+		background: #b59aff;
+		color: #1f1f1f;
+	}
+	.btn-tonal {
+		background: #424242;
+		color: #e0e0e0;
+	}
+	.btn-text {
+		color: #b59aff;
 	}
 	.error {
 		color: var(--error);
@@ -734,5 +747,12 @@
 	}
 	p {
 		margin: 0;
+	}
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
 	}
 </style>

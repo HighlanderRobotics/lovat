@@ -8,8 +8,10 @@
 		Dialog,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
-	import Page from '#lib/shared/workspace/Page.svelte';
-	import TeamIdentity from '#lib/shared/components/TeamIdentity.svelte';
+	import { IconButton, Select } from '@highlanderrobotics/magnolia-svelte/v2';
+	import Segments from '#lib/features/team-lookup/Segments.svelte';
+	import MetricHistoryChart from '#lib/features/team-lookup/MetricHistoryChart.svelte';
+	import { prefs } from '#lib/storage.ts';
 	import { metricCategories, breakdowns, formatMetric } from '#lib/metrics.ts';
 	import {
 		categoryMetricsQuery,
@@ -35,7 +37,22 @@
 				branding: {},
 			},
 		);
-	let section = $state('Data'),
+	const standing = $derived(
+		session.standings.find((row) => row.team.number === number),
+	);
+	const overview = $derived(
+		!['lookup.metric', 'lookup.breakdown'].includes(route),
+	);
+	let brokenPhoto = $state('');
+	let favorite = $state(false);
+	$effect(() => {
+		const id = number;
+		favorite = prefs.getInt(`favorite-team:${id}`) === 1;
+	});
+	let history = $state<{ label: string; color: string; data: MetricDetails }[]>(
+		[],
+	);
+	let section = $state('Overview'),
 		tab = $state('Metrics'),
 		metrics = $state<CategoryMetrics>({}),
 		breakdown = $state<BreakdownMetrics>({}),
@@ -56,6 +73,7 @@
 		metrics = {};
 		breakdown = {};
 		notes = [];
+		history = [];
 		details = undefined;
 		segments = [];
 		error = '';
@@ -74,12 +92,27 @@
 					categoryMetricsQuery(number).fn(),
 					breakdownMetricsQuery(number).fn(),
 					notesQuery(number).fn(),
+					metricDetailsQuery(number, 'totalPoints').fn(),
+					metricDetailsQuery(number, 'teleopPoints').fn(),
+					metricDetailsQuery(number, 'autoPoints').fn(),
 				]);
 				if (id !== generation) return;
 				if (results[0].status === 'fulfilled') metrics = results[0].value;
 				if (results[1].status === 'fulfilled') breakdown = results[1].value;
 				if (results[2].status === 'fulfilled') notes = results[2].value;
+				history = results.slice(3).flatMap((result, index) =>
+					result.status === 'fulfilled'
+						? [
+								{
+									label: ['Total', 'Tele', 'Auto'][index],
+									color: ['#b59aff', '#f7b95c', '#79d2d5'][index],
+									data: result.value as MetricDetails,
+								},
+							]
+						: [],
+				);
 				error = results
+					.slice(0, 3)
 					.flatMap((r) =>
 						r.status === 'rejected'
 							? [
@@ -128,125 +161,234 @@
 	}
 </script>
 
-<Page
-	title={metric?.localizedName ??
-		(route === 'lookup.breakdown' ? 'Breakdown Details' : 'Team Lookup')}
-	back={() => onaction({ type: 'navigation.back' })}
->
-	<div class="team"><TeamIdentity {team} /></div>
-	<p class="notice">
-		Analysis uses your saved data sources. Missing values are shown as —.
-	</p>
-	{#if error}<p class="notice danger" role="alert">{error}</p>
-		<Button variant="secondary" onclick={load}>Retry</Button
-		>{/if}{#if loading}<p role="status">Loading analysis…</p>{/if}
-	{#if route === 'lookup.metric'}
-		{#if details}<div class="card">
-				<strong
-					>{metric
-						? formatMetric(metric, details.result)
-						: String(details.result ?? '—')}</strong
-				><small> · Current result</small>
-			</div>
-			{#if details.hasAll}<p class="notice">
-					All teams: {metric
-						? formatMetric(metric, details.all)
-						: String(details.all ?? '—')}
-				</p>{/if}{#if details.hasDifference}<p class="notice">
-					Difference: {details.difference ?? '—'}
-				</p>{/if}{#each details.array as row}<button
+<section class="connected-lookup">
+	<header>
+		<IconButton
+			label="Back"
+			variant="tertiary"
+			onclick={() => onaction({ type: 'navigation.back' })}
+			>{#snippet icon()}<img
+					src="/design-assets/0ccbb.svg"
+					width="20"
+					height="20"
+					alt=""
+				/>{/snippet}</IconButton
+		>
+		<h1>
+			{metric?.localizedName ??
+				(route === 'lookup.breakdown' ? 'Breakdown Details' : 'Team Lookup')}
+		</h1>
+		<span></span>
+	</header>
+	<div class="lookup-body" data-layout-role="body">
+		{#if overview && section === 'Overview' && team.branding.photo && brokenPhoto !== team.branding.photo}<div
+				class="robot-photo"
+			>
+				<img
+					src={team.branding.photo}
+					alt={`Team ${number} robot`}
+					onerror={() => (brokenPhoto = team.branding.photo ?? '')}
+				/>
+			</div>{/if}
+		{#if overview}<div class="team-header">
+				{#if team.branding.logo}<img
+						src={team.branding.logo}
+						alt=""
+						width="38"
+						height="38"
+					/>{/if}
+				<h2>
+					<strong
+						>{number}<button
+							class="favorite"
+							aria-label="Favorite team"
+							aria-pressed={favorite}
+							onclick={() => {
+								favorite = !favorite;
+								prefs.setInt(`favorite-team:${number}`, favorite ? 1 : 0);
+							}}
+							><img
+								src="/design-assets/491f1.svg"
+								width="24"
+								height="24"
+								alt=""
+							/></button
+						></strong
+					><span>{team.name}</span>
+				</h2>
+				{#if standing}<div class="standing">
+						<strong>{standing.rank === null ? '—' : `#${standing.rank}`}</strong
+						><small>{standing.record ?? '—'}</small>
+					</div>{/if}
+			</div>{/if}
+		{#if error}<p class="notice danger" role="alert">{error}</p>
+			<Button variant="secondary" onclick={load}>Retry</Button
+			>{/if}{#if loading}<p role="status">Loading analysis…</p>{/if}
+		{#if route === 'lookup.metric'}
+			{#if details}<div class="card">
+					<strong
+						>{metric
+							? formatMetric(metric, details.result)
+							: String(details.result ?? '—')}</strong
+					><small> · Current result</small>
+				</div>
+				{#if details.hasAll}<p class="notice">
+						All teams: {metric
+							? formatMetric(metric, details.all)
+							: String(details.all ?? '—')}
+					</p>{/if}{#if details.hasDifference}<p class="notice">
+						Difference: {details.difference ?? '—'}
+					</p>{/if}{#each details.array as row}<button
+						class="list-row"
+						onclick={() => match(row.match.toMediumKey())}
+						><span class="text"
+							><strong>{row.match.getLocalizedDescription()}</strong><small
+								>{row.tournamentName}</small
+							></span
+						><span>{row.dataPoint ?? '—'}</span></button
+					>{:else}<EmptyState
+						title="No match data"
+						body="No eligible reports provide this metric."
+					/>{/each}{/if}
+		{:else if route === 'lookup.breakdown'}
+			{#each segments as row}<button
 					class="list-row"
 					onclick={() => match(row.match.toMediumKey())}
 					><span class="text"
-						><strong>{row.match.getLocalizedDescription()}</strong><small
-							>{row.tournamentName}</small
+						><strong>{row.segmentPath}</strong><small
+							>{row.match.getLocalizedDescription()} · {row.scouterName ??
+								'Unknown scouter'} · Source {row.sourceTeam}</small
 						></span
-					><span>{row.dataPoint ?? '—'}</span></button
+					></button
 				>{:else}<EmptyState
-					title="No match data"
-					body="No eligible reports provide this metric."
-				/>{/each}{/if}
-	{:else if route === 'lookup.breakdown'}
-		{#each segments as row}<button
-				class="list-row"
-				onclick={() => match(row.match.toMediumKey())}
-				><span class="text"
-					><strong>{row.segmentPath}</strong><small
-						>{row.match.getLocalizedDescription()} · {row.scouterName ??
-							'Unknown scouter'} · Source {row.sourceTeam}</small
-					></span
-				></button
-			>{:else}<EmptyState
-				title="No breakdown data"
-				body="No eligible reports provide this breakdown."
-			/>{/each}
-	{:else}
-		<div class="tabs" role="tablist" aria-label="Team sections">
-			{#each ['Overview', 'Data', 'Matches'] as name}<button
-					role="tab"
-					aria-selected={section === name}
-					onclick={() => (section = name)}>{name}</button
-				>{/each}
-		</div>
-		{#if section === 'Matches'}<Button
-				onclick={() =>
-					onaction({
-						type: 'navigation.open',
-						route: 'scouting.matches.team',
-						params: { team: String(number) },
-					})}>View event matches</Button
-			>
-		{:else}<div class="tabs" role="tablist" aria-label="Analysis tabs">
-				{#each ['Metrics', 'Breakdowns', 'Notes'] as name}<button
+					title="No breakdown data"
+					body="No eligible reports provide this breakdown."
+				/>{/each}
+		{:else}
+			<div class="tabs" role="tablist" aria-label="Team sections">
+				{#each ['Overview', 'Data', 'Matches'] as name}<button
 						role="tab"
-						aria-selected={tab === name}
-						onclick={() => (tab = name)}>{name}</button
+						aria-selected={section === name}
+						onclick={() => (section = name)}>{name}</button
 					>{/each}
 			</div>
-			{#if tab === 'Metrics'}{#each metricCategories as category}<h2>
-						{category.localizedName}
-					</h2>
-					<div class="metrics">
-						{#each category.metrics.filter((m) => !m.hideOverview) as metric}<button
-								class="stat"
-								onclick={() => detail(metric.path, 'metric')}
-								><strong>{formatMetric(metric, value(metric.path))}</strong
-								><small>{metric.abbreviatedLocalizedName}</small></button
-							>{/each}
-					</div>{/each}
-			{:else if tab === 'Breakdowns'}{#each breakdowns as definition}<h2>
-						{definition.localizedName}
-					</h2>
-					<button
-						class="list-row card"
-						onclick={() => detail(definition.path, 'breakdown')}
-						><span class="text"
-							>{#each definition.segments as segment}<span
-									>{segment.localizedNameSingular}: {breakdown[
-										definition.path
-									]?.[segment.path] ?? '—'}</span
-								>{/each}</span
-						><span aria-hidden="true">›</span></button
-					>{/each}
-			{:else}{#each notes as note}<div class="card">
-						<p>{note.body}</p>
-						<small
-							>{note.matchIdentity.getLocalizedDescription()} · {note.author ??
-								'Unknown author'}</small
-						>{#if note.uuid && session.user?.role === 'admin' && note.type === 'note'}<Button
-								variant="tertiary"
-								onclick={() => {
-									editing = note;
-									body = note.body;
-								}}>Edit note</Button
-							>{/if}
-					</div>{:else}<EmptyState
-						title="No notes"
-						body="No eligible scouting notes are available for this team."
-					/>{/each}{/if}
+			{#if section === 'Matches'}<Button
+					onclick={() =>
+						onaction({
+							type: 'navigation.open',
+							route: 'scouting.matches.team',
+							params: { team: String(number) },
+						})}>View event matches</Button
+				>
+			{:else if section === 'Overview'}
+				<div class="overview-stats">
+					{#each ['Raw Lovat Score', 'Adjusted Lovat Score', 'OPR', 'EPA', 'xP'] as label}<div
+							class="stat"
+						>
+							<strong>—</strong><small
+								>{label}{#if label === 'xP'}
+									<img
+										src="/design-assets/3b3d1.png"
+										width="16"
+										height="16"
+										alt=""
+									/>{/if}</small
+							>
+						</div>{/each}
+				</div>
+				<p class="notice">
+					Overview ratings are unavailable for this connection.
+				</p>
+				<MetricHistoryChart series={history} />
+			{:else}<Select
+					label="Report source"
+					value="lovat"
+					items={[{ value: 'lovat', label: 'Lovat Match Scouting' }]}
+				/>
+				<div class="tabs" role="tablist" aria-label="Analysis tabs">
+					{#each ['Metrics', 'Breakdowns', 'Notes'] as name}<button
+							role="tab"
+							aria-selected={tab === name}
+							onclick={() => (tab = name)}>{name}</button
+						>{/each}
+				</div>
+				{#if tab === 'Metrics'}{#each metricCategories as category}<h2>
+							{category.localizedName === 'Score'
+								? 'Scoring'
+								: category.localizedName === 'Driving & Defense'
+									? 'Driving and Defense'
+									: category.localizedName}
+						</h2>
+						<div class="metrics" class:wide={category.metrics.length > 3}>
+							{#each category.metrics.filter((m) => !m.hideOverview) as metric}<button
+									class="stat"
+									onclick={() => detail(metric.path, 'metric')}
+									><strong>{formatMetric(metric, value(metric.path))}</strong
+									><small>{metric.abbreviatedLocalizedName}</small></button
+								>{/each}
+						</div>{/each}
+				{:else if tab === 'Breakdowns'}{#each breakdowns as definition}<section
+							class="breakdown-card"
+						>
+							<button
+								class="breakdown-heading"
+								onclick={() => detail(definition.path, 'breakdown')}
+								>{definition.localizedName}<img
+									src="/design-assets/ee233.svg"
+									width="16"
+									height="16"
+									alt=""
+								/></button
+							>
+							{#if breakdown[definition.path]}<Segments
+									segments={definition.segments.map((segment) => ({
+										id: segment.path,
+										label: segment.localizedNameSingular,
+										percent:
+											100 * (breakdown[definition.path]?.[segment.path] ?? 0),
+									}))}
+								/>{:else}<p class="missing">No data available</p>{/if}
+						</section>{/each}
+				{:else}{#each [...new Set(notes.map((note) => note.matchIdentity.localizedTournament))] as event}<h2
+						>
+							{event}<img
+								src="/design-assets/ee233.svg"
+								width="16"
+								height="16"
+								alt=""
+							/>
+						</h2>
+						{#each notes.filter((note) => note.matchIdentity.localizedTournament === event) as note}<div
+								class="note-card"
+							>
+								<p>{note.body}</p>
+								<small
+									>{note.author ?? 'Unknown author'} · {note.matchIdentity.getShortLocalizedDescription()}</small
+								>{#if note.uuid && session.user?.role === 'admin' && note.type === 'note'}<span
+										class="edit-note"
+										><IconButton
+											label="Edit note"
+											variant="tertiary"
+											onclick={() => {
+												editing = note;
+												body = note.body;
+											}}
+											>{#snippet icon()}<img
+													src="/design-assets/9ce61.svg"
+													width="20"
+													height="20"
+													alt=""
+												/>{/snippet}</IconButton
+										></span
+									>{/if}
+							</div>{/each}{:else}<EmptyState
+							title="No notes"
+							body="No eligible scouting notes are available for this team."
+						/>{/each}{/if}
+			{/if}
 		{/if}
-	{/if}
-</Page>
+	</div>
+</section>
 <Dialog
 	open={!!editing}
 	onclose={() => (editing = undefined)}
@@ -274,15 +416,133 @@
 >
 
 <style>
-	.team {
+	.favorite {
+		display: inline-flex;
+		align-items: center;
+		vertical-align: middle;
+		padding: 0;
+		margin-left: 5px;
+		background: transparent;
+		width: 24px;
+		height: 24px;
+	}
+	.favorite[aria-pressed='true'] {
+		background: #b59aff30;
+		border-radius: 4px;
+	}
+	:global(.connected-lookup .mg2-select > label) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		clip-path: inset(50%);
+		overflow: hidden;
+	}
+	:global(.connected-lookup .mg2-select) {
+		gap: 0;
+	}
+	.connected-lookup .overview-stats {
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+	}
+	.overview-stats > :nth-child(-n + 2) {
+		grid-column: span 3;
+	}
+	.overview-stats > :nth-child(n + 3) {
+		grid-column: span 2;
+	}
+	.connected-lookup .note-card {
+		position: relative;
+		padding-right: 42px;
+	}
+	.edit-note {
+		position: absolute;
+		top: 0;
+		right: 0;
+	}
+
+	.connected-lookup {
+		position: absolute;
+		inset: 0 0 var(--keyboard-inset, 0px);
+		display: flex;
+		flex-direction: column;
+		background: #1f1f1f;
+		color: #e0e0e0;
+	}
+	header {
+		display: grid;
+		grid-template-columns: 44px 1fr 44px;
+		padding: 12px 4px 8px;
+		align-items: center;
+	}
+	h1 {
+		margin: 0;
+		font:
+			500 17px/24px Roboto,
+			sans-serif;
+		text-align: center;
+	}
+	.lookup-body {
+		flex: 1;
+		min-height: 0;
+		overflow: auto;
+		padding: 0 26px 26px;
+	}
+	.team-header {
 		display: flex;
 		align-items: center;
 		gap: 10px;
+		min-height: 62px;
+		margin-bottom: 10px;
+	}
+	.team-header img {
+		object-fit: contain;
+		border-radius: 4px;
+	}
+	.team-header h2 {
+		flex: 1;
+		min-width: 0;
+		display: grid;
+		gap: 0;
+		margin: 0;
+	}
+	.team-header strong {
+		font:
+			500 28px/36px Heebo,
+			sans-serif;
+	}
+	.team-header span {
+		font:
+			400 18px/26px Heebo,
+			sans-serif;
+	}
+	.standing {
+		display: grid;
+		text-align: right;
+	}
+	.standing strong {
+		font:
+			500 20px/26px Heebo,
+			sans-serif;
+	}
+	.standing small {
+		font:
+			400 14px/21px Heebo,
+			sans-serif;
+	}
+	.robot-photo {
+		height: 212px;
+		border-radius: 7px;
+		overflow: hidden;
+		margin-bottom: 10px;
+	}
+	.robot-photo img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
 	}
 	.tabs {
 		display: flex;
 		gap: 4px;
-		margin: 14px 0;
+		margin: 10px 0;
 	}
 	.tabs button {
 		flex: 1;
@@ -290,31 +550,122 @@
 		background: transparent;
 		color: #b8b8b8;
 		border-radius: 8px;
+		font:
+			400 15px/22px Roboto,
+			sans-serif;
 	}
 	.tabs [aria-selected='true'] {
 		background: #424242;
 		color: #e6e6e6;
+		font-weight: 500;
 	}
-	.metrics {
+	h2 {
+		margin: 10px 0;
+		font:
+			500 20px/32px Heebo,
+			sans-serif;
+	}
+	.metrics,
+	.overview-stats {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 8px;
 	}
+	.metrics.wide {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
 	.stat {
+		min-height: 67px;
 		border: 1px solid #424242;
 		background: #292929;
 		color: inherit;
-		border-radius: 8px;
+		border-radius: 7px;
 		padding: 10px 4px;
-		display: grid;
-		gap: 6px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
 		text-align: center;
 	}
 	.stat strong {
-		font-weight: 400;
-		font-size: 17px;
+		font:
+			500 18px/26px Heebo,
+			sans-serif;
 	}
 	.stat small {
-		font-size: 12px;
+		font:
+			400 14px/21px Heebo,
+			sans-serif;
+		color: #b8b8b8;
+	}
+	.breakdown-card {
+		border: 1px solid #424242;
+		border-radius: 7px;
+		overflow: hidden;
+		margin: 10px 0;
+		background: #292929;
+	}
+	.breakdown-heading {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 10px;
+		width: 100%;
+		min-height: 40px;
+		background: transparent;
+		color: inherit;
+		text-align: start;
+		font:
+			400 14px/21px Heebo,
+			sans-serif;
+	}
+	.note-card,
+	.card {
+		border: 1px solid #424242;
+		border-radius: 7px;
+		padding: 10px 14px;
+		background: #292929;
+		margin: 10px 0;
+	}
+	.note-card p {
+		font:
+			400 16px/22px Roboto,
+			sans-serif;
+	}
+	small,
+	.notice,
+	.missing {
+		color: #b8b8b8;
+		font:
+			400 14px/21px Heebo,
+			sans-serif;
+	}
+	.missing {
+		padding: 7px 10px;
+	}
+	.list-row {
+		display: flex;
+		align-items: center;
+		width: 100%;
+		padding: 10px 12px;
+		gap: 12px;
+		background: transparent;
+		color: inherit;
+		text-align: start;
+	}
+	.text {
+		flex: 1;
+		display: grid;
+	}
+	.list-row strong {
+		font:
+			400 15px/22px Roboto,
+			sans-serif;
+	}
+	.danger {
+		color: #ffb4ab;
+	}
+	:global(.connected-lookup .mg2-select) {
+		margin-top: 10px;
 	}
 </style>

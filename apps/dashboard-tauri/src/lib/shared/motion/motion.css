@@ -28,9 +28,7 @@
 	opacity: 1;
 }
 [data-motion-group='nav']::before {
-	background: #b59aff14;
-	border-radius: 10px;
-	box-shadow: inset 0 1px 0 #b59aff32;
+	background: transparent;
 }
 [data-motion-group] [data-motion-tab] {
 	position: relative;

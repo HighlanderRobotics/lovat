@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { Button } from '@highlanderrobotics/magnolia-svelte/v2';
 	import { untrack } from 'svelte';
+	import type { TeamSummary } from '#lib/data/model.ts';
 	import type { Stroke, TeamMarker } from '#lib/features/strategy/model.ts';
 	import { pointInField } from '#lib/features/strategy/model.ts';
 	let {
 		strokes,
+		teams = [],
 		markers = [],
 		onmarkers = () => {},
 		editable,
@@ -12,6 +14,7 @@
 		onclose,
 	}: {
 		strokes: Stroke[];
+		teams?: TeamSummary[];
 		markers?: TeamMarker[];
 		onmarkers?: (markers: TeamMarker[]) => void;
 		editable: boolean;
@@ -227,7 +230,13 @@
 				onpointermove={(event) => moveMarker(event, marker.team)}
 				onpointerup={saveMarkers}
 				onkeydown={(event) => markerKey(event, marker.team)}
-				>{marker.team}</button
+				>{#if teams.find((team) => team.number === marker.team)?.branding.logo}<img
+						src={teams.find((team) => team.number === marker.team)?.branding
+							.logo}
+						width="36"
+						height="36"
+						alt=""
+					/>{:else}{marker.team}{/if}</button
 			>{/each}
 	</div>
 	{#if error}<p role="alert">{error}</p>{/if}
@@ -265,9 +274,15 @@
 			>{/if}
 	</div>
 	<div class="palette">
+		<img
+			class="palette-art"
+			src="/design-assets/a7715.svg"
+			width="393"
+			height="65"
+			alt=""
+		/>
 		{#if editable}{#each colors as value}<button
 					class="color"
-					style:background={value}
 					aria-label={`Draw ${value}`}
 					aria-pressed={!erase && color === value}
 					onclick={() => {
@@ -278,14 +293,15 @@
 				class="tool"
 				aria-label="Eraser"
 				aria-pressed={erase}
-				onclick={() => (erase = !erase)}>⌫</button
-			>{/if}<Button
-			variant="secondary"
+				onclick={() => (erase = !erase)}
+			></button>{/if}<button
+			class="close-board"
+			aria-label="Close"
 			onclick={() => {
 				if (dirty && editable) commit();
 				onclose();
-			}}>Close</Button
-		>
+			}}
+		></button>
 	</div>
 	<p class="save-state" role="status">
 		{editable
@@ -297,14 +313,33 @@
 </div>
 
 <style>
+	.palette-art {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+	}
+	.close-board {
+		position: relative;
+		width: 48px;
+		height: 48px;
+		background: transparent;
+		border: 0;
+		border-radius: 50%;
+	}
+
 	.whiteboard-editor {
-		display: grid;
-		gap: 8px;
+		position: absolute;
+		inset: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		overflow: auto;
 	}
 	.field {
 		position: relative;
-		width: 100%;
-		aspect-ratio: 368/748;
+		width: 367.628px;
+		height: 748px;
+		flex-shrink: 0;
 		overflow: hidden;
 		border: 1px solid #424242;
 		background: var(--mg-base, #1f1f1f);
@@ -313,8 +348,8 @@
 		position: absolute;
 		left: 50%;
 		top: 50%;
-		width: 203.26%;
-		height: auto;
+		width: 748px;
+		height: 367.628px;
 		max-width: none;
 		transform: translate(-50%, -50%) rotate(90deg);
 		pointer-events: none;
@@ -328,11 +363,11 @@
 	.team-marker {
 		position: absolute;
 		transform: translate(-50%, -50%);
-		width: 44px;
-		height: 44px;
-		border: 2px solid #b59aff;
+		width: 54px;
+		height: 54px;
+		border: 5px solid #9e2c2c;
 		border-radius: 8px;
-		background: #292929;
+		background: #fff;
 		color: #e6e6e6;
 		font-size: 12px;
 		touch-action: none;
@@ -341,18 +376,27 @@
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
+		width: 100%;
+		height: 25px;
+		flex-shrink: 0;
 	}
 	.palette {
+		position: relative;
 		display: flex;
 		align-items: center;
-		gap: 5px;
-		flex-wrap: wrap;
+		justify-content: space-between;
+		width: 393px;
+		height: 65px;
+		padding: 8px 10px;
+		flex-shrink: 0;
 	}
 	.color,
 	.tool {
 		flex-shrink: 0;
-		width: 40px;
-		height: 40px;
+		position: relative;
+		width: 48px;
+		height: 48px;
+		background: transparent;
 		border-radius: 50%;
 		border: 2px solid transparent;
 	}
@@ -361,10 +405,15 @@
 		outline-offset: 1px;
 	}
 	.tool {
-		background: #353535;
+		background: transparent;
 		color: inherit;
 	}
 	.save-state {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
 		font:
 			400 12px/18px Roboto,
 			sans-serif;

@@ -5,7 +5,6 @@
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import type { ScheduledMatch } from '#lib/data/model.ts';
 	import Page from '#lib/shared/workspace/Page.svelte';
-	import TeamIdentity from '#lib/shared/components/TeamIdentity.svelte';
 	import {
 		getScoutReportsByLongMatchKey,
 		type MinimalScoutReportInfo,
@@ -85,7 +84,6 @@
 <Page
 	title={`${session.event?.name ?? 'Event'} · ${match?.label ?? 'Match'}`}
 	back={() => onaction({ type: 'navigation.back' })}
-	wash
 >
 	{#if loading}<p role="status">Loading match…</p>{/if}{#if error}<p
 			class="notice danger"
@@ -94,14 +92,9 @@
 			{error}
 		</p>
 		<Button variant="secondary" onclick={load}>Retry</Button>{/if}
-	{#if match}<p class="notice">
-			{match.phase === 'completed' ? 'Completed' : 'Upcoming'} · {match.startTime
-				? new Date(match.startTime * 1000).toLocaleTimeString([], {
-						hour: 'numeric',
-						minute: '2-digit',
-					})
-				: 'Start time unavailable'}
-		</p>
+	{#if match}<div class="match-score" aria-label="Official score unavailable">
+			— - —<small>Scores unavailable</small>
+		</div>
 		<div class="tabs" role="tablist" aria-label="Alliance">
 			{#each ['red', 'blue'] as color}<button
 					role="tab"
@@ -110,17 +103,31 @@
 					>{color === 'red' ? 'Red' : 'Blue'}</button
 				>{/each}
 		</div>
-		<p class="notice">Official scores are unavailable on this connection.</p>
 		<h2>{alliance === 'red' ? 'Red' : 'Blue'} alliance</h2>
 		{#each stations as slot, i}{@const team = session.roster?.find(
 				(t) => t.number === slot.team,
 			) ?? { number: slot.team, name: 'Team', branding: {} }}
-			<div class="card">
+			<div class="match-team">
 				<button
 					class="list-row"
 					onclick={() => (expanded = expanded === slot.team ? null : slot.team)}
-					><TeamIdentity {team} /><span
-						>{(reports[slot.team]?.length ?? 0) || (slot.submitted ? 1 : 0)} reports</span
+				>
+					{#if team.branding.logo}<img
+							src={team.branding.logo}
+							width="38"
+							height="38"
+							alt=""
+						/>{/if}<span class="identity"
+						><strong>{team.number}</strong><small
+							>{(reports[slot.team]?.length ?? 0) || (slot.submitted ? 1 : 0)} reports</small
+						></span
+					><strong class="team-score"
+						>—<img
+							src="/design-assets/ee233.svg"
+							width="16"
+							height="16"
+							alt=""
+						/></strong
 					></button
 				>{#if expanded === slot.team}
 					<Button
@@ -162,6 +169,65 @@
 </Page>
 
 <style>
+	.match-score {
+		border: 1px solid #666;
+		border-radius: 7px;
+		padding: 5px;
+		min-height: 41px;
+		text-align: center;
+		font:
+			500 28px/31px Heebo,
+			sans-serif;
+		margin: 7px -3px 10px;
+		background: linear-gradient(90deg, #793f3e, #364077);
+	}
+	.match-score small {
+		display: block;
+		font:
+			400 9px/12px Heebo,
+			sans-serif;
+	}
+	h2 {
+		margin: 10px 0;
+		font:
+			500 20px/32px Heebo,
+			sans-serif;
+	}
+	.match-team {
+		border: 1px solid #424242;
+		background: #262626;
+		border-radius: 7px;
+		margin: 10px 0;
+		overflow: hidden;
+	}
+	.match-team > .list-row {
+		min-height: 52px;
+		padding: 6px;
+		gap: 7px;
+	}
+	.identity {
+		flex: 1;
+		display: grid;
+	}
+	.identity strong {
+		font:
+			500 16px/20px Heebo,
+			sans-serif;
+	}
+	.identity small {
+		font:
+			400 12px/15px Heebo,
+			sans-serif;
+	}
+	.team-score {
+		display: flex;
+		gap: 6px;
+		align-items: center;
+		font:
+			500 24px/32px Heebo,
+			sans-serif;
+	}
+
 	.tabs {
 		display: flex;
 		gap: 8px;

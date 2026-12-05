@@ -155,8 +155,8 @@ test('API key secrets are shown once and excluded from device drafts', async ({
 		.getByRole('dialog')
 		.getByRole('textbox', { name: 'Name', exact: true })
 		.fill('Test integration');
-	await page.getByRole('button', { name: 'Create key', exact: true }).click();
-	const dialog = page.getByRole('dialog', { name: 'Copy your key now' });
+	await page.getByRole('button', { name: 'Create', exact: true }).click();
+	const dialog = page.getByRole('dialog', { name: 'API Key Created!' });
 	await expect(dialog).toBeVisible();
 	const secret = await dialog.locator('code').textContent();
 	expect(secret).toBeTruthy();
@@ -218,7 +218,10 @@ test('a local picklist can be weighted, unlocked, reordered and reopened', async
 		.getByRole('dialog')
 		.getByRole('button', { name: 'Unlock', exact: true })
 		.click();
-	await expect(page.getByText(/Manual order/)).toBeVisible();
+	await expect(page.locator('table.unlocked tbody tr').first()).toHaveAttribute(
+		'draggable',
+		'true',
+	);
 	const first = await page.locator('tbody tr').first().innerText();
 	await page
 		.getByRole('button', { name: /Move .* down/ })
@@ -228,7 +231,10 @@ test('a local picklist can be weighted, unlocked, reordered and reopened', async
 	await page.getByRole('button', { name: 'Save order', exact: true }).click();
 	await page.goto('/dashboard/picklists');
 	await page.getByRole('button', { name: /Finals partners/ }).click();
-	await expect(page.getByText(/Manual order/)).toBeVisible();
+	await expect(page.locator('table.unlocked tbody tr').first()).toHaveAttribute(
+		'draggable',
+		'true',
+	);
 });
 
 test('contact drafts survive reload and demo exports retain the requested grain', async ({

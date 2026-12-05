@@ -9,6 +9,11 @@
 		children,
 		footer,
 		wash = false,
+		library = false,
+		docked = false,
+		contentInset = 0,
+		fullscreen = false,
+		profileHeader = false,
 	}: {
 		title: string;
 		large?: boolean;
@@ -17,10 +22,23 @@
 		children: Snippet;
 		footer?: Snippet;
 		wash?: boolean;
+		library?: boolean;
+		docked?: boolean;
+		contentInset?: number;
+		fullscreen?: boolean;
+		profileHeader?: boolean;
 	} = $props();
 </script>
 
-<section class="workspace-page" class:wash>
+<section
+	class="workspace-page"
+	class:wash
+	class:library
+	class:docked
+	class:fullscreen
+	class:profileHeader
+	style:--content-inset={`${contentInset}px`}
+>
 	<header class:large>
 		<div class="bar">
 			{#if back}<IconButton label="Back" variant="tertiary" onclick={back}
@@ -44,6 +62,21 @@
 </section>
 
 <style>
+	.profileHeader header {
+		padding: 0 4px;
+		height: 44px;
+	}
+	.profileHeader .bar > :global(button),
+	.profileHeader .page-actions {
+		position: relative;
+		top: 12px;
+	}
+	.fullscreen header {
+		display: none;
+	}
+	.fullscreen .workspace-body {
+		padding: 0;
+	}
 	.workspace-page {
 		position: absolute;
 		inset: 0 0 var(--keyboard-inset, 0px);
@@ -53,15 +86,17 @@
 		color: var(--mg-fg-primary, #e6e6e6);
 	}
 	.wash {
-		background: linear-gradient(
-			175deg,
+		background: var(--mg-base, #1f1f1f);
+		background-image: linear-gradient(
 			var(--color-wash-accent, #2b2534),
-			var(--mg-base, #1f1f1f) 420px
+			transparent
 		);
+		background-size: 100% 400px;
+		background-repeat: no-repeat;
 	}
 	header {
 		flex-shrink: 0;
-		padding: 12px 4px 8px;
+		padding: 12px 4px 9px;
 	}
 	.bar {
 		display: flex;
@@ -79,8 +114,12 @@
 		text-align: center;
 		overflow-wrap: anywhere;
 	}
+	.large {
+		padding-top: 0;
+		padding-bottom: 8px;
+	}
 	.large h1 {
-		padding: 8px 12px;
+		padding: 0 12px;
 		text-align: start;
 		font:
 			500 var(--mg-text-title-lg, 28px)/var(--mg-text-title-lg-lh, 36px) Roboto,
@@ -103,18 +142,18 @@
 		min-height: 0;
 		overflow: auto;
 		overscroll-behavior: contain;
-		padding: 8px 26px calc(100px + env(safe-area-inset-bottom));
+		padding: var(--content-inset) 26px 26px;
 		scroll-padding-bottom: 100px;
 	}
 	.workspace-footer {
 		position: absolute;
-		bottom: calc(70px + env(safe-area-inset-bottom));
+		bottom: 26px;
 		left: 26px;
 		right: 26px;
 		z-index: 2;
 		display: grid;
 		gap: 8px;
-		padding: 8px 0;
+		padding: 0;
 		background: var(--mg-base, #1f1f1f);
 	}
 	.workspace-body :global(.list-row) {
@@ -133,7 +172,7 @@
 		flex: 1;
 		min-width: 0;
 		display: grid;
-		gap: 4px;
+		gap: 0;
 	}
 	.workspace-body :global(.list-row strong) {
 		font:
@@ -173,6 +212,28 @@
 		font:
 			500 17px/24px Roboto,
 			sans-serif;
+	}
+	.docked .workspace-body {
+		padding-top: 20px;
+		padding-bottom: 110px;
+	}
+	.docked .workspace-footer {
+		bottom: 74px;
+	}
+	.library .workspace-body {
+		padding: 4px 19px 85px 16px;
+	}
+	.library .workspace-body :global(.mg2-search) {
+		margin-bottom: 12px;
+	}
+	.library .workspace-body :global(.list-row) {
+		width: calc(100% + 24px);
+		margin-inline: -12px;
+		min-height: 56px;
+		padding: 8px 12px;
+	}
+	.workspace-body:has(+ .workspace-footer:not(:empty)) {
+		padding-bottom: 110px;
 	}
 	.workspace-body :global(.danger) {
 		color: var(--mg-danger, #ff9d9d);

@@ -91,6 +91,9 @@ test('no selected tournament can be recovered through the existing picker', asyn
 	await page
 		.getByRole('button', { name: /CA District San Francisco Event/ })
 		.click();
+	await page
+		.getByRole('button', { name: 'Apply changes', exact: true })
+		.click();
 	await expect(
 		page.getByText('CA District San Francisco Event', { exact: true }),
 	).toBeVisible();
@@ -134,9 +137,12 @@ test('Home keeps mobile geometry during refresh and search', async ({
 		await expect(
 			page.getByRole('heading', { name: 'Lovat', exact: true }),
 		).toBeVisible();
-		await page
-			.getByRole('button', { name: 'Refresh Home', exact: true })
-			.click();
+		await page.locator('.home-body').dispatchEvent('touchstart', {
+			touches: [{ identifier: 1, clientY: 100 }],
+		});
+		await page.locator('.home-body').dispatchEvent('touchend', {
+			changedTouches: [{ identifier: 1, clientY: 190 }],
+		});
 		await expect(page.locator('.home-body .team-row')).toHaveCount(4);
 		await expect
 			.poll(() =>

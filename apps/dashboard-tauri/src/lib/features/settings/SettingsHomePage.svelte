@@ -91,7 +91,7 @@
 		<span class="title">{title}</span>
 		<span class="value">{value}</span>
 		{#if route}<img
-				src="/design-assets/match-schedule/chevron-right.svg"
+				src="/design-assets/111c6.svg"
 				width="24"
 				height="24"
 				alt=""
@@ -100,7 +100,7 @@
 {/snippet}
 
 <section class="settings-page">
-	<header>
+	<header class="sr-only">
 		<IconButton
 			variant="tertiary"
 			label="Back"
@@ -125,12 +125,7 @@
 					<span class="name">{user.name}</span>
 					<span class="email">{user.email}</span>
 				</span>
-				<img
-					src="/design-assets/match-schedule/chevron-right.svg"
-					width="24"
-					height="24"
-					alt=""
-				/>
+				<img src="/design-assets/111c6.svg" width="16" height="16" alt="" />
 			</button>
 		{/if}
 
@@ -195,6 +190,14 @@
 </Dialog>
 
 <style>
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
 	.settings-page {
 		position: absolute;
 		inset: 0 0 var(--keyboard-inset, 0px);
@@ -223,7 +226,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
-		padding: 16px 26px calc(120px + env(safe-area-inset-bottom));
+		padding: 26px 26px calc(90px + env(safe-area-inset-bottom));
 	}
 	h2 {
 		margin: 12px 10px 0;
@@ -273,8 +276,8 @@
 	.avatar {
 		display: grid;
 		place-items: center;
-		width: 40px;
-		height: 40px;
+		width: 32px;
+		height: 32px;
 		flex-shrink: 0;
 		border-radius: 50%;
 		background: #424242;
@@ -284,11 +287,11 @@
 		flex: 1;
 		min-width: 0;
 		display: grid;
-		gap: 2px;
+		gap: 0;
 	}
 	.name {
-		font-size: 16px;
-		font-weight: 500;
+		font-size: 15px;
+		font-weight: 400;
 	}
 	.email {
 		color: #9a9a9a;

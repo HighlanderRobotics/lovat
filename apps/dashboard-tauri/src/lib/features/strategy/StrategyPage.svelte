@@ -270,7 +270,14 @@
 	});
 </script>
 
-<Page {title} large={home} back={home ? undefined : back} wash={true}>
+<Page
+	{title}
+	large={home}
+	back={home ? undefined : back}
+	wash={true}
+	docked={home}
+	fullscreen={route === 'strategy.board'}
+>
 	{#if error}<p class="notice danger" role="alert">
 			{error}
 		</p>{/if}{#if notice}<p class="notice" role="status">
@@ -279,83 +286,88 @@
 			Loading forecast…
 		</p>{/if}
 	{#if home}
-		<p class="notice">Match Strategy</p>
-		<button
-			class="list-row card"
-			disabled={!session.matchStatus?.next}
-			onclick={nextMatch}
-			><span class="text"
-				><strong
-					>{event?.team ? `${event.team}’s next match` : 'Next match'}</strong
-				><small>{session.matchStatus?.next?.label ?? 'No upcoming match'}</small
-				></span
-			><img
-				src="/design-assets/ee233.svg"
-				width="16"
-				height="16"
-				alt=""
-			/></button
-		>
-		<button
-			class="list-row card"
-			onclick={() =>
-				onaction({ type: 'navigation.open', route: 'strategy.plans' })}
-			><span class="text"
-				><strong>Match Plans</strong><small
-					>{plans
-						.filter((p) => !p.private)
-						.map((p) => p.label)
-						.slice(0, 6)
-						.join(', ') || 'No saved plans'}</small
-				></span
-			><img
-				src="/design-assets/ee233.svg"
-				width="16"
-				height="16"
-				alt=""
-			/></button
-		>
-		<p class="notice">Tools</p>
-		{#each [{ label: 'Predicted Qual Rankings', route: 'strategy.rankings', hint: 'Qualification forecast' }, { label: 'Match Predictor', route: 'strategy.predictor', hint: 'Custom teams' }, { label: 'Alliance Viewer', route: 'strategy.alliance', hint: 'Custom teams' }] as entry}<button
+		<div class="strategy-menu">
+			<p class="section-label">Match Strategy</p>
+			<button
 				class="list-row card"
-				onclick={() =>
-					onaction({
-						type: 'navigation.open',
-						route: entry.route as
-							'strategy.rankings' | 'strategy.predictor' | 'strategy.alliance',
-					})}
+				disabled={!session.matchStatus?.next}
+				onclick={nextMatch}
 				><span class="text"
-					><strong>{entry.label}</strong><small>{entry.hint}</small></span
-				><img
-					src="/design-assets/ee233.svg"
-					width="16"
-					height="16"
-					alt=""
-				/></button
-			>{/each}
-		{#if admin}<button
-				class="list-row card"
-				onclick={() =>
-					run(() => {
-						store.quick(event?.id ?? 'none');
-						store.tab = 'Whiteboards';
-						onaction({
-							type: 'navigation.open',
-							route: 'strategy.match',
-							params: { plan: store.planId },
-						});
-					})}
-				><span class="text"
-					><strong>Quick Whiteboard</strong><small
-						>Annotatable field map · On this device</small
+					><strong
+						>{event?.team ? `${event.team}’s next match` : 'Next match'}</strong
+					><small
+						>{session.matchStatus?.next?.label ?? 'No upcoming match'}</small
 					></span
 				><img
 					src="/design-assets/ee233.svg"
-					width="16"
-					height="16"
+					width="18"
+					height="18"
 					alt=""
 				/></button
-			>{/if}
+			>
+			<button
+				class="list-row card"
+				onclick={() =>
+					onaction({ type: 'navigation.open', route: 'strategy.plans' })}
+				><span class="text"
+					><strong>Match Plans</strong><small
+						>{plans
+							.filter((p) => !p.private)
+							.map((p) => p.label)
+							.slice(0, 6)
+							.join(', ') || 'No saved plans'}</small
+					></span
+				><img
+					src="/design-assets/ee233.svg"
+					width="18"
+					height="18"
+					alt=""
+				/></button
+			>
+			<p class="section-label">Tools</p>
+			{#each [{ label: 'Predicted Qual Rankings', route: 'strategy.rankings', hint: 'Qualification forecast' }, { label: 'Match Predictor', route: 'strategy.predictor', hint: 'Custom teams' }, { label: 'Alliance Viewer', route: 'strategy.alliance', hint: 'Custom teams' }] as entry}<button
+					class="list-row card"
+					onclick={() =>
+						onaction({
+							type: 'navigation.open',
+							route: entry.route as
+								| 'strategy.rankings'
+								| 'strategy.predictor'
+								| 'strategy.alliance',
+						})}
+					><span class="text"
+						><strong>{entry.label}</strong><small>{entry.hint}</small></span
+					><img
+						src="/design-assets/ee233.svg"
+						width="16"
+						height="16"
+						alt=""
+					/></button
+				>{/each}
+			{#if admin}<button
+					class="list-row card"
+					onclick={() =>
+						run(() => {
+							store.quick(event?.id ?? 'none');
+							store.tab = 'Whiteboards';
+							onaction({
+								type: 'navigation.open',
+								route: 'strategy.match',
+								params: { plan: store.planId },
+							});
+						})}
+					><span class="text"
+						><strong>Quick Whiteboard</strong><small
+							>Annotatable field map · On this device</small
+						></span
+					><img
+						src="/design-assets/ee233.svg"
+						width="16"
+						height="16"
+						alt=""
+					/></button
+				>{/if}
+		</div>
 	{:else if route === 'strategy.plans'}
 		<SearchField
 			label="Search match plans"
@@ -389,6 +401,7 @@
 			/>{/if}
 	{:else if route === 'strategy.board'}
 		{#if plan && (!plan.private || admin)}<Whiteboard
+				teams={session.roster ?? []}
 				markers={plan.markers?.[store.phase] ??
 					plan.participants.map((team, index) => ({
 						team,
@@ -453,7 +466,15 @@
 								});
 							}}
 							><span class="text"
-								><strong>{phase.label}</strong><small
+								><span class="board-preview"
+									><img
+										src="/design-assets/fcd7d.svg"
+										width="748"
+										height="367.628"
+										alt=""
+									/></span
+								>
+								<strong>{phase.label}</strong><small
 									>{plan.boards[phase.id as Phase].length} strokes · {admin
 										? 'On this device'
 										: 'Read-only'}</small
@@ -489,7 +510,7 @@
 			{/if}
 		{/if}
 		{#if tool || (route === 'strategy.match' && tab === 'Overview' && plan)}
-			{#if tool}<div class="alliances">
+			{#if tool}<div class="alliances" class:single={allianceOnly}>
 					{#each [0, ...(allianceOnly ? [] : [1])] as alliance}<div>
 							{#each [0, 1, 2] as station}{@const index =
 									alliance * 3 + station}{@const team = session.roster?.find(
@@ -501,7 +522,15 @@
 										picker = index;
 										query = '';
 									}}
-									>{#if team}<TeamIdentity {team} />{:else}Choose team{/if}</button
+									>{#if team}{#if team.branding.logo}<img
+												src={team.branding.logo}
+												width="38"
+												height="38"
+												alt=""
+											/>{/if}<span class="slot-label"
+											><strong>{team.number}</strong><small>{team.name}</small
+											></span
+										>{:else}Choose team{/if}</button
 								>{/each}
 						</div>{/each}
 				</div>{/if}
@@ -533,13 +562,19 @@
 							>{alliance === 'red' ? 'Red' : 'Blue'}</button
 						>{/each}
 				</div>{/if}
-			<h2>Predicted score</h2>
+			<h2>Predicted Fuel</h2>
 			{#each allianceOnly ? store.slots
 						.slice(0, 3)
 						.filter((n): n is number => n !== null) : shownTeams as number}<button
-					class="list-row card"
+					class="list-row card predicted-team"
 					onclick={() => onaction({ type: 'lookup.team', team: number })}
-					><span class="text"
+					>{#if session.roster?.find((t) => t.number === number)?.branding.logo}<img
+							src={session.roster?.find((t) => t.number === number)?.branding
+								.logo}
+							width="38"
+							height="38"
+							alt=""
+						/>{/if}<span class="text"
 						><strong>{number}</strong><small
 							>{session.roster?.find((t) => t.number === number)?.name ??
 								'Team'}</small
@@ -587,6 +622,99 @@
 >
 
 <style>
+	.board-preview {
+		position: relative;
+		display: block;
+		width: 100%;
+		height: 150px;
+		overflow: hidden;
+		background: #1f1f1f;
+	}
+	.board-preview img {
+		position: absolute;
+		top: 0;
+		left: 0;
+		max-width: none;
+		transform: scale(0.42);
+		transform-origin: top left;
+	}
+	.slot-label {
+		display: grid;
+		min-width: 0;
+		text-align: start;
+	}
+	.slot-label strong {
+		font:
+			500 16px/24px Heebo,
+			sans-serif;
+	}
+	.slot-label small {
+		font:
+			400 10px/15px Heebo,
+			sans-serif;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.single {
+		gap: 5px;
+	}
+	.single > div {
+		display: flex;
+		gap: 5px;
+	}
+	.single .slot {
+		width: calc((100% - 10px) / 3);
+	}
+	.predicted-team {
+		min-height: 52px;
+		padding: 6px;
+		border-radius: 7px;
+		margin: 10px 0;
+	}
+	.predicted-team .text {
+		gap: 0;
+	}
+	.predicted-team .text strong {
+		font:
+			500 16px/24px Heebo,
+			sans-serif;
+	}
+	.predicted-team small {
+		font:
+			400 10px/15px Heebo,
+			sans-serif;
+	}
+	.predicted-team > strong {
+		margin-left: auto;
+		font:
+			500 28px/36px Heebo,
+			sans-serif;
+	}
+
+	.strategy-menu :global(.list-row.card) {
+		min-height: 65px;
+		box-sizing: border-box;
+		margin: 0 0 12px;
+		padding: 9px 14px;
+		border-radius: 7px;
+	}
+	.strategy-menu :global(.list-row.card strong) {
+		font:
+			500 16px/24px Heebo,
+			sans-serif;
+	}
+	.strategy-menu :global(.list-row.card small) {
+		font:
+			400 14px/21px Heebo,
+			sans-serif;
+	}
+	.section-label {
+		font:
+			500 13px/16px Roboto,
+			sans-serif;
+		margin: 0 0 12px;
+	}
 	.tabs {
 		position: relative;
 		display: flex;
@@ -596,7 +724,7 @@
 		position: relative;
 		z-index: 1;
 		flex: 1;
-		min-height: 40px;
+		min-height: 36px;
 		padding: 8px;
 		border-radius: 8px;
 		background: transparent;
@@ -614,7 +742,7 @@
 	}
 	.alliances > div {
 		display: grid;
-		gap: 6px;
+		gap: 5px;
 		flex: 1;
 		min-width: 0;
 	}
@@ -622,10 +750,10 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		min-height: 56px;
+		min-height: 52px;
 		min-width: 0;
 		width: 100%;
-		padding: 8px;
+		padding: 6px;
 		background: var(--mg-surface, #292929);
 		color: inherit;
 		border: 1px solid var(--mg-primary, #b59aff);
@@ -641,8 +769,8 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 8px;
-		background: linear-gradient(90deg, #713638 0 31%, #303c72 31%);
-		padding: 10px;
+		background: linear-gradient(90deg, #793f3e 0 31%, #364077 31%);
+		padding: 5px 18px;
 		border: 1px solid #666;
 		border-radius: 6px;
 		margin: 14px 0;

@@ -6,7 +6,6 @@
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import { untrack } from 'svelte';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
-	import TeamRow from '#lib/shared/components/TeamRow.svelte';
 	import TeamSearch from '#lib/features/home/TeamSearch.svelte';
 	import { leadingTeams, matchCards } from '#lib/features/home/model.ts';
 	let { session, route, onaction }: FeaturePageProps = $props();
@@ -18,6 +17,7 @@
 	let refreshing = $state(false);
 	let failed = $state(false);
 	let body: HTMLDivElement;
+	let pullStart: number | undefined;
 
 	const initials = $derived(
 		(session.user?.name ?? '?')
@@ -86,43 +86,46 @@
 				}}
 			/>
 		{:else}
-			<div class="brand">
-				<img src="/favicon.png" width="32" height="32" alt="" />
-				<h1>Lovat</h1>
-			</div>
-			<div class="actions">
-				<IconButton
-					variant="tertiary"
-					label="search"
-					onclick={() => (searchOpen = true)}
-					>{#snippet icon()}<span
-							class="material-symbols-outlined"
-							aria-hidden="true">search</span
-						>{/snippet}</IconButton
-				>
-				<IconButton
-					variant="tertiary"
-					label="Refresh Home"
-					disabled={refreshing}
-					onclick={refresh}
-					>{#snippet icon()}<img
-							src="/design-assets/match-schedule/refresh.svg"
-							width="20"
-							height="20"
-							alt=""
-						/>{/snippet}</IconButton
-				>
-				<button
-					class="avatar"
-					aria-label="Settings"
-					onclick={() =>
-						onaction({ type: 'navigation.open', route: 'settings.home' })}
-					>{initials}</button
-				>
-			</div>
+			<button
+				class="avatar"
+				aria-label="Settings"
+				onclick={() =>
+					onaction({ type: 'navigation.open', route: 'settings.home' })}
+				>{initials}</button
+			>
+			<h1>Lovat</h1>
+			<IconButton
+				variant="tertiary"
+				label="search"
+				onclick={() => (searchOpen = true)}
+				>{#snippet icon()}<img
+						src="/design-assets/cc651.svg"
+						width="24"
+						height="24"
+						alt=""
+					/>{/snippet}</IconButton
+			>
 		{/if}
 	</header>
-	<div class="home-body" data-layout-role="body" bind:this={body}>
+	<div
+		class="home-body"
+		role="region"
+		aria-label="Tournament dashboard"
+		ontouchstart={(event) => {
+			pullStart = body.scrollTop === 0 ? event.touches[0]?.clientY : undefined;
+		}}
+		ontouchend={(event) => {
+			if (
+				pullStart !== undefined &&
+				event.changedTouches[0].clientY - pullStart > 70
+			)
+				void refresh();
+			pullStart = undefined;
+		}}
+		aria-busy={refreshing}
+		data-layout-role="body"
+		bind:this={body}
+	>
 		{#if refreshing}<p role="status">Refreshing Home…</p>{/if}
 		{#if failed}<p role="alert">
 				Couldn’t refresh Home. Showing the last loaded event data.
@@ -147,8 +150,11 @@
 				onclick={() =>
 					onaction({ type: 'navigation.open', route: 'settings.tournament' })}
 			>
-				<span class="eyebrow">AT TOURNAMENT</span><strong>{event.name}</strong
-				><span aria-hidden="true">⌄</span>
+				{#if event.id.includes('casnf') || /san francisco/i.test(event.name)}<div
+						class="event-image"
+					>
+						<img src="/design-assets/dfc39.png" alt="" />
+					</div>{/if}<strong>{event.name}</strong>
 			</button>
 			<section aria-labelledby="home-matches">
 				<button
@@ -157,7 +163,12 @@
 					onclick={() =>
 						onaction({ type: 'navigation.open', route: 'scouting.matches' })}
 					><h2 id="home-matches">Matches</h2>
-					<span aria-hidden="true">›</span></button
+					<img
+						src="/design-assets/3f77d.svg"
+						width="18"
+						height="18"
+						alt=""
+					/></button
 				>
 				{#each cards as card (card.match.key)}
 					<article
@@ -174,6 +185,17 @@
 							</h3>
 							<span class="badge" class:live={card.confirmed}>{card.label}</span
 							>
+							<button
+								class="open-match"
+								aria-label="View in schedule"
+								onclick={() => viewMatch(card.match.key)}
+								><img
+									src="/design-assets/afeb0.svg"
+									alt=""
+									width="18"
+									height="18"
+								/></button
+							>
 						</div>
 						<div class="alliance blue" aria-label="Blue alliance">
 							{#each card.match.blue as team}<button
@@ -188,15 +210,6 @@
 									onclick={() => onaction({ type: 'lookup.team', team })}
 									>{team}</button
 								>{/each}
-						</div>
-						<div class="match-footer">
-							<small
-								>{card.match.startTime === null
-									? 'Start time unavailable'
-									: `${new Date(card.match.startTime * 1000).toISOString().slice(11, 16)} UTC · scheduled`}</small
-							><button onclick={() => viewMatch(card.match.key)}
-								>View in schedule ›</button
-							>
 						</div>
 					</article>
 				{/each}
@@ -216,14 +229,32 @@
 					onclick={() =>
 						onaction({ type: 'navigation.open', route: 'scouting.rankings' })}
 					><h2 id="home-teams">Teams</h2>
-					<span aria-hidden="true">›</span></button
+					<img
+						src="/design-assets/3f77d.svg"
+						width="18"
+						height="18"
+						alt=""
+					/></button
 				>
-				{#each leaders as standing (standing.team.number)}<button
-						class="team-row"
-						onclick={() =>
-							onaction({ type: 'lookup.team', team: standing.team.number })}
-						><TeamRow team={standing.team} {standing} /></button
-					>{/each}
+				<div class="leaders">
+					{#each leaders as standing (standing.team.number)}<button
+							class="team-row"
+							aria-label={`${standing.team.number} - ${standing.team.name}`}
+							onclick={() =>
+								onaction({ type: 'lookup.team', team: standing.team.number })}
+						>
+							{#if standing.team.branding.logo}<img
+									src={standing.team.branding.logo}
+									alt=""
+									width="38"
+									height="38"
+								/>{/if}<span class="team-summary"
+								><strong>{standing.team.number}</strong><small
+									>{standing.rankingPoints ?? '—'} RP / {standing.played ?? '—'} QM</small
+								></span
+							><span class="rank">{standing.rank}</span>
+						</button>{/each}
+				</div>
 				{#if !leaders.length}<p class="notice">
 						Official rankings have not been published.
 					</p>{/if}
@@ -233,200 +264,250 @@
 				onclick={() =>
 					onaction({ type: 'navigation.open', route: 'alliances.home' })}
 				><h2>Alliances</h2>
-				<span aria-hidden="true">›</span></button
+				<img
+					src="/design-assets/3f77d.svg"
+					width="18"
+					height="18"
+					alt=""
+				/></button
 			>
 		{/if}
 	</div>
 </section>
 
 <style>
+	.match-card:last-of-type {
+		margin-bottom: 0;
+	}
 	.home-native {
 		position: absolute;
 		inset: 0 0 var(--keyboard-inset, 0px);
 		display: flex;
 		flex-direction: column;
-		background: var(--mg-base, #1f1f1f);
-		color: var(--mg-on-base, #e6e6e6);
+		background: #1f1f1f;
+		color: #e0e0e0;
 	}
 	header {
 		flex-shrink: 0;
 		position: relative;
 		z-index: 3;
-		padding: 16px 20px 8px;
-		min-height: 68px;
-	}
-	header,
-	.brand,
-	.actions,
-	.match-title,
-	.match-footer {
+		height: 52px;
+		padding: 0 15px;
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		justify-content: space-between;
 	}
 	header :global(.search-row) {
 		width: 100%;
 	}
-	.brand {
-		flex: 1;
-	}
 	h1 {
 		margin: 0;
 		font:
-			500 28px/36px Heebo,
+			500 30px/40px Heebo,
 			sans-serif;
-	}
-	.actions {
-		gap: 2px;
+		color: #b59aff;
 	}
 	.avatar {
-		min-width: 44px;
-		min-height: 44px;
-		padding: 8px;
+		width: 40px;
+		height: 40px;
+		padding: 0;
 		border-radius: 50%;
-		background: var(--mg-surface, #292929);
-		color: inherit;
+		border: 1px solid #ffffff14;
+		background: #353535;
+		color: #e6e6e6;
+		font:
+			500 15px/20px Roboto,
+			sans-serif;
 	}
 	.home-body {
 		flex: 1;
 		min-height: 0;
 		overflow: auto;
-		padding: 12px 26px calc(110px + env(safe-area-inset-bottom));
+		padding: 10px 26px 85px;
 	}
 	.event-header {
-		display: grid;
-		grid-template-columns: 1fr auto;
-		gap: 6px;
+		position: relative;
 		width: 100%;
-		min-height: 100px;
+		height: 186px;
+		padding: 13px;
+		border-radius: 7px;
+		overflow: hidden;
+		display: flex;
+		align-items: flex-end;
 		text-align: start;
-		padding: 18px;
-		border-radius: 12px;
-		background: var(--mg-surface, #292929);
+		background: #292929;
 		color: inherit;
 	}
-	.eyebrow {
-		grid-column: span 2;
-		font:
-			500 11px/16px Roboto,
-			sans-serif;
-		color: var(--mg-on-surface-variant, #aaa);
-		letter-spacing: 1px;
+	.event-image {
+		position: absolute;
+		inset: 0;
+		overflow: hidden;
+		opacity: 0.7;
 	}
-	strong {
+	.event-image img {
+		position: absolute;
+		width: 154.47%;
+		max-width: none;
+		height: 188.17%;
+		left: -23.3%;
+		top: -6.5%;
+	}
+	.event-header strong {
+		z-index: 1;
 		font:
-			500 20px/26px Roboto,
+			500 20px/32px Heebo,
 			sans-serif;
-		overflow-wrap: anywhere;
+		text-shadow: 0 1px 5px #000;
 	}
 	.section-title {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
+		gap: 3px;
 		width: 100%;
-		min-height: 52px;
+		min-height: 50px;
 		color: inherit;
 		background: transparent;
-		padding: 12px 0 8px;
+		padding: 8px 0;
+		text-align: start;
 	}
 	h2 {
 		margin: 0;
 		font:
-			500 20px/26px Roboto,
+			500 20px/32px Heebo,
 			sans-serif;
 	}
 	h3 {
-		flex: 1;
 		margin: 0;
 		font:
-			500 15px/20px Roboto,
+			500 14px/21px Heebo,
 			sans-serif;
 	}
 	.match-card {
-		margin-bottom: 12px;
-		padding: 12px;
-		border-radius: 10px;
-		background: var(--mg-surface, #292929);
+		margin-bottom: 14px;
+		padding: 0;
+		border-radius: 7px;
+		overflow: hidden;
+		background: #292929;
 	}
 	.match-title {
-		align-items: flex-start;
-		margin-bottom: 10px;
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		padding: 7px 10px;
+		min-height: 41px;
 	}
 	.badge {
-		max-width: 50%;
+		border-radius: 5px;
+		background: #424242;
+		padding: 3px 7px;
 		font:
-			500 11px/16px Roboto,
+			500 10px/16px Heebo,
 			sans-serif;
-		text-align: end;
-		color: var(--mg-on-surface-variant, #aaa);
+		text-transform: uppercase;
+		letter-spacing: 0.4px;
 	}
-	.badge.live {
-		color: var(--mg-primary, #bea1ef);
+	.open-match {
+		margin-left: auto;
+		flex-shrink: 0;
+		padding: 0;
+		width: 24px;
+		height: 27px;
+		background: transparent;
 	}
 	.alliance {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 4px;
-		margin-top: 4px;
-		border-radius: 6px;
-		padding: 2px;
+		padding: 0 10px;
 	}
 	.blue {
-		background: #243b53;
+		background: #364077;
 	}
 	.red {
-		background: #532a30;
+		background: #793f3e;
 	}
 	.alliance button {
 		min-width: 0;
-		min-height: 40px;
-		padding: 4px;
+		min-height: 38px;
+		padding: 7px 0;
+		text-align: center;
 		background: transparent;
 		color: inherit;
 		font:
-			500 16px/22px Roboto,
+			400 16px/24px Heebo,
 			sans-serif;
+	}
+	.alliance button:first-child {
+		text-align: start;
+	}
+	.alliance button:last-child {
+		text-align: end;
 	}
 	.followed {
 		text-decoration: underline;
 		text-underline-offset: 4px;
 	}
-	.match-footer {
-		margin-top: 8px;
-		flex-wrap: wrap;
-		justify-content: space-between;
+	.leaders {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px;
 	}
-	small,
+	.team-row {
+		display: flex;
+		gap: 6px;
+		align-items: center;
+		min-width: 0;
+		width: 100%;
+		min-height: 52px;
+		padding: 6px;
+		text-align: start;
+		border: 1px solid #424242;
+		border-radius: 7px;
+		color: inherit;
+		background: #292929;
+	}
+	.team-row img {
+		border-radius: 4px;
+		flex-shrink: 0;
+	}
+	.team-summary {
+		min-width: 0;
+		display: grid;
+	}
+	.team-summary strong {
+		font:
+			400 16px/21px Heebo,
+			sans-serif;
+	}
+	.team-summary small {
+		white-space: nowrap;
+		font:
+			400 10px/15px Heebo,
+			sans-serif;
+	}
+	.rank {
+		margin-left: auto;
+		font:
+			400 24px/32px Heebo,
+			sans-serif;
+	}
 	.notice,
 	[role='status'],
 	[role='alert'] {
 		font:
 			400 13px/20px Roboto,
 			sans-serif;
-		color: var(--mg-on-surface-variant, #aaa);
+		color: #aaa;
 	}
-	.match-footer button {
-		min-height: 44px;
-		padding: 4px 0;
-		color: var(--mg-primary, #bea1ef);
-		background: transparent;
-		font:
-			500 13px/18px Roboto,
-			sans-serif;
-	}
-	.team-row {
-		display: block;
-		width: 100%;
-		min-height: 64px;
-		padding: 12px;
-		margin-bottom: 8px;
-		text-align: start;
-		border-radius: 10px;
+	.section-heading {
+		display: flex;
+		gap: 3px;
+		align-items: center;
+		padding: 12px 0;
 		color: inherit;
-		background: var(--mg-surface, #292929);
+		background: transparent;
 	}
 	button:focus-visible {
-		outline: 2px solid var(--mg-primary, #bea1ef);
-		outline-offset: 2px;
+		outline: 2px solid #b59aff;
+		outline-offset: -2px;
 	}
 </style>
