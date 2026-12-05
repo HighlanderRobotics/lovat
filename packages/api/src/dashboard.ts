@@ -1,0 +1,195 @@
+import { z } from "zod";
+
+const id = z.string().min(1).max(128);
+const text = z.string().max(10000);
+const option = z
+  .object({ id, label: z.string().trim().min(1).max(120), hint: text })
+  .strict();
+export const question = z
+  .object({
+    id,
+    kind: z.enum([
+      "Rating",
+      "Photo",
+      "Single select",
+      "Multiple Select",
+      "Short Answer Text",
+    ]),
+    title: z.string().trim().min(1).max(120),
+    hint: z.string().max(280),
+    required: z.boolean(),
+    minimum: z.number().int().min(-1000).max(1000),
+    maximum: z.number().int().min(-1000).max(1000),
+    maxPhotos: z.number().int().min(1).max(10),
+    options: z.array(option).max(50),
+  })
+  .strict()
+  .superRefine((q, ctx) => {
+    if (
+      q.kind === "Rating" &&
+      (q.minimum >= q.maximum || q.maximum - q.minimum > 100)
+    )
+      ctx.addIssue({ code: "custom", message: "Invalid rating range" });
+    if (
+      ["Single select", "Multiple Select"].includes(q.kind) &&
+      (q.options.length < 2 ||
+        new Set(q.options.map((o) => o.id)).size !== q.options.length)
+    )
+      ctx.addIssue({ code: "custom", message: "Invalid choices" });
+    if (
+      q.kind === "Multiple Select" &&
+      (q.minimum < 0 || q.maximum < q.minimum || q.maximum > q.options.length)
+    )
+      ctx.addIssue({ code: "custom", message: "Invalid selection range" });
+  });
+const questions = z
+  .array(question)
+  .max(100)
+  .refine(
+    (q) => new Set(q.map((x) => x.id)).size === q.length,
+    "Duplicate question IDs",
+  );
+const slots = z.record(z.string().max(128), z.array(id).max(100));
+const shift = z
+  .object({
+    id,
+    name: z.string().max(200),
+    level: z.enum(["qualification", "elimination"]),
+    start: z.number().int().positive(),
+    end: z.number().int().positive(),
+    slots,
+  })
+  .strict()
+  .refine((s) => s.end >= s.start, "Invalid shift range");
+const response = z
+  .object({
+    id,
+    formId: id,
+    version: z.number().int().positive(),
+    team: z.number().int().positive().nullable(),
+    match: id.nullable(),
+    alliance: z.enum(["red", "blue"]).nullable(),
+    scouter: z.string().max(200),
+    receivedAt: z.iso.datetime(),
+    answers: z.record(
+      id,
+      z.union([text, z.number(), z.array(text).max(50), z.null()]),
+    ),
+    voided: z.boolean().optional(),
+    questions,
+  })
+  .strict();
+export const formSchema = z
+  .object({
+    id,
+    name: z.string().trim().min(1).max(80),
+    description: z.string().max(280),
+    target: z.enum(["team", "match", "alliance"]),
+    owner: z.string().max(200),
+    questions,
+    version: z.number().int().nonnegative(),
+    acceptResponses: z.boolean(),
+    committed: z.boolean(),
+    responses: z.array(response).max(1000),
+    assignments: slots,
+    shifts: z.array(shift).max(200),
+    local: z.boolean().optional(),
+  })
+  .strict()
+  .superRefine((f, c) => {
+    if (f.acceptResponses && (!f.committed || !f.questions.length))
+      c.addIssue({
+        code: "custom",
+        message: "Save a definition before opening intake",
+      });
+    if (f.responses.some((r) => r.formId !== f.id || r.version > f.version))
+      c.addIssue({ code: "custom", message: "Invalid response version" });
+    if (new Set(f.responses.map((r) => r.id)).size !== f.responses.length)
+      c.addIssue({ code: "custom", message: "Duplicate responses" });
+    for (const s of f.shifts) {
+      const people = Object.values(s.slots).flat();
+      if (new Set(people).size !== people.length)
+        c.addIssue({
+          code: "custom",
+          message: "A scouter cannot occupy multiple stations",
+        });
+    }
+  });
+const coordinate = z.number().min(0).max(1);
+const stroke = z
+  .object({
+    id,
+    color: z.string().regex(/^#[0-9a-fA-F]{3,8}$/),
+    width: z.number().positive().max(100),
+    points: z.array(z.tuple([coordinate, coordinate])).max(5000),
+  })
+  .strict();
+const board = z.array(stroke).max(500);
+const phases = z
+  .object({ auto: board, teleop: board, endgame: board })
+  .strict();
+const markers = z
+  .array(
+    z
+      .object({
+        team: z.number().int().positive(),
+        x: coordinate,
+        y: coordinate,
+      })
+      .strict(),
+  )
+  .max(6);
+export const strategySchema = z
+  .object({
+    id,
+    eventId: id,
+    matchKey: id.nullable(),
+    label: z.string().trim().min(1).max(200),
+    private: z.boolean(),
+    participants: z.array(z.number().int().positive()).max(6),
+    notes: z.record(z.string().max(128), text),
+    boards: phases,
+    markers: z
+      .object({
+        auto: markers.optional(),
+        teleop: markers.optional(),
+        endgame: markers.optional(),
+      })
+      .strict()
+      .optional(),
+    updatedAt: z.iso.datetime(),
+  })
+  .strict()
+  .superRefine((p, c) => {
+    if (new Set(p.participants).size !== p.participants.length)
+      c.addIssue({ code: "custom", message: "Duplicate participants" });
+    if (
+      Object.values(p.markers ?? {})
+        .flat()
+        .some((m) => !p.participants.includes(m.team))
+    )
+      c.addIssue({
+        code: "custom",
+        message: "Marker must belong to a participant",
+      });
+  });
+export const templateSchema = z
+  .object({
+    id,
+    name: z.string().trim().min(1).max(80),
+    target: z.enum(["team", "match", "alliance"]),
+    creator: z.string().max(200),
+    version: z.number().int().nonnegative(),
+    questions: questions.min(1),
+  })
+  .strict();
+export const resourceSchemas = {
+  forms: formSchema,
+  templates: templateSchema,
+  strategies: strategySchema,
+};
+export const kindSchema = z.enum(["forms", "templates", "strategies"]);
+
+export type DashboardForm = z.infer<typeof formSchema>;
+export type DashboardTemplate = z.infer<typeof templateSchema>;
+export type DashboardStrategy = z.infer<typeof strategySchema>;

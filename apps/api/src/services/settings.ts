@@ -6,6 +6,31 @@ import { HttpError } from "../errors.js";
 const storedRule = <S extends z.ZodType>(schema: S) =>
   z.object({ mode: z.enum(["INCLUDE", "EXCLUDE"]), items: z.array(schema) });
 export function registerSettings(router: ServiceRouter, website: string) {
+  const sources = z
+    .object({
+      teamSourceRule: storedRule(z.number().int().positive()).extend({
+        items: z.array(z.number().int().positive()).max(10000),
+      }),
+      tournamentSourceRule: storedRule(z.string().min(1).max(128)).extend({
+        items: z.array(z.string().min(1).max(128)).max(5000),
+      }),
+    })
+    .strict();
+  router.add("GET", "/v1/manager/settings/sources", "session", async (ctx) =>
+    input(sources, {
+      teamSourceRule: user(ctx).teamSourceRule,
+      tournamentSourceRule: user(ctx).tournamentSourceRule,
+    }),
+  );
+  router.add("PUT", "/v1/manager/settings/sources", "jwt", async (ctx) => {
+    const data = input(sources, ctx.body);
+    data.teamSourceRule.items = [...new Set(data.teamSourceRule.items)];
+    data.tournamentSourceRule.items = [
+      ...new Set(data.tournamentSourceRule.items),
+    ];
+    await ctx.db.user.update({ where: { id: user(ctx).id }, data });
+    return data;
+  });
   router.add("PUT", "/v1/manager/settings", "session", async (ctx) => {
     writable(ctx);
     const data = input(

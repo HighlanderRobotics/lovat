@@ -88,3 +88,23 @@ Build the legacy Server with its Node 22.20.0 toolchain, then run `bun run test:
 The API workflow also builds the pruned production image, starts it under a 512 MiB / one-CPU container limit, checks readiness/catalog/authentication and verifies clean shutdown. This is local/CI qualification; live Auth0, Slack, email and production traffic changes are separately deferred.
 
 The HTTP benchmark now measures a separate server process. BENCHMARK_MATCHES controls unique team/match groups; BENCHMARK_SOAK_SECONDS adds cold/warm soak and liveness checks. Fixture setup and the HTTP client are excluded from server RSS/CPU. See the qualification document for exact workloads and observed limits.
+
+## Dashboard compatibility resources
+
+The dashboard integration branch adds `/v1/manager/workspace/{forms|templates|strategies}` (paginated GET), with GET/PUT/DELETE on `/{id}`. These endpoints persist the existing Svelte Dashboard models; they are **not** the proposed `/v2/app` resource contracts. Reads derive the workspace from the current verified membership. Shared writes require the current Scouting Lead/Admin role; private boards require their owner. Unknown fields, invalid question/board shapes and payloads over 512 KiB are rejected.
+
+Conditional writes use `If-Match: "revision"` (`"new"` for a new document) and a UUID `Idempotency-Key`. A PostgreSQL transaction serializes team writes and commits the new document, immutable snapshot and retry receipt together. Stale edits return 412; key reuse with different content returns 409. Existing form targets and response answers/captured questions remain immutable. Read-only clients do not receive private boards. Each list page holds at most 20 documents. These snapshots are an additive staging persistence bridge; dedicated version/response resources, media authorization, retention and the complete v2 surface remain separate release work.
+
+Additional compatibility routes support team-scoped member rename/removal (including last-Admin protection and key revocation), exact INCLUDE/EXCLUDE preference rules, atomic event shift replacement using the preceding schedule hash, and source-scoped team/match CSV export. Existing legacy clients keep their old paths; the Flutter Dashboard has not adopted these additions.
+
+### Repeatable staging examples
+
+After applying reviewed migrations and building the API/database packages, run:
+
+```sh
+python3 apps/api/tools/seed-staging.py --bun /path/to/bun-1.4.4
+```
+
+The launcher verifies the linked Lovat project, resolves only the staging environment, compares its public database endpoint against production, and keeps credentials out of output/files. It reuses the worker's validated TBA importers for the 2026 catalog and `2026casnf` roster/matches, then adds deterministic, clearly labeled examples for team 8033. Existing records are not overwritten. `--only catalog` or `--only dashboard` restricts the run. No notification effects are created. Never run these tools as startup hooks.
+
+Verification includes `test/dashboard.integration.mjs` against a disposable loopback `lovat_test` database, in addition to the standard API suite. This staging work does not establish production release qualification or completion of the proposed 108-operation v2 specification.
