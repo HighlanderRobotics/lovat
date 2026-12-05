@@ -4,8 +4,8 @@ The rewrite Dashboard and its API integration run in **lovat / staging** (`19028
 
 | Service | Public URL | Source | Successful deployment |
 | --- | --- | --- | --- |
-| Dashboard | https://lovat-dashboard-staging.up.railway.app | `jackshim/dashboard-home-integration` at `9781822f` | `77f1838e-76c6-405e-b831-5fcfc23d95d6` |
-| API | https://lovat-server-staging.up.railway.app | `jackshim/lvt-243-dashboard-api` at `3ce78bbb`, based on Rohan’s `1cc5a17a` | `db3b7d85-b3e2-4004-8e68-c939a5a29081` |
+| Dashboard | https://lovat-dashboard-staging.up.railway.app | `jackshim/dashboard-home-integration` at `62ab65b1` | `e3f6629d-739c-4cec-88f6-71ace6a2481f` |
+| API | https://lovat-server-staging.up.railway.app | `jackshim/lvt-243-dashboard-api` at `ae1c9760`, based on Rohan’s `1cc5a17a` | `19718f17-9b23-4c38-96f3-0279be0f07a6` |
 
 The reviewed December 5 IaC plan changed only the staging API source branch. Its application succeeded with no other changes or diagnostics. Existing domains, volumes, production settings, Auth0 tenant and exact origin allowlist were retained. The CLI was used because the connected Railway plugin exposes a different workspace.
 
@@ -41,9 +41,9 @@ The existing importer marks 12 example reports `FLAGGED_SYSTEM`; 24 remain `UNVE
 
 ## Verification
 
-- Dashboard check: zero errors/warnings; 192 unit tests pass.
+- Dashboard check: zero errors/warnings; 195 unit tests pass.
 - Mock browser suite: 49 pass, two connected-only welcome checks skipped. New checks verify the original 341 × 125 Figma empty-state artwork and one bottom-safe-area reservation for navigation.
-- Staging-configured production and signed arm64 iOS builds pass; code signature verification passes. Final app installed on Jack’s paired iPhone 13 (installation sequence 2576).
+- Staging-configured production and signed arm64 iOS builds pass; code signature verification passes. Final app installed on Jack’s paired iPhone 13 (installation sequence 2584, followed by a successful launch).
 - API build, lint, formatting and legacy inventory checks pass; 46 unit/HTTP tests and three disposable-PostgreSQL integration suites pass.
 - Integration tests cover current roles, tenant boundaries, concurrent receipts, stale revisions, source rules, last-Admin protection and atomic schedule conflicts/rollback.
 - Worker typecheck and all nine Railway configuration tests pass. Repository structure passes in the clean API checkout; the native checkout’s ignored Swift dependency `.git` directories trigger the broad structure check.
@@ -58,3 +58,7 @@ Authenticated interactive phone flows still require user observation; synthetic 
 Dashboard draft PR: https://github.com/HighlanderRobotics/lovat/pull/171. API draft PR: https://github.com/HighlanderRobotics/lovat/pull/172, stacked on Rohan’s rewrite. Neither was merged.
 
 The pre-rewrite staging settings and deployment references remain in [.railway/README.md](../../.railway/README.md). Restore the previous staging source/settings and a retained deployment to roll back application traffic; additive database tables need not be dropped. Recheck readiness and public URLs. Never apply the production graph as a staging rollback.
+
+## Tournament picker follow-up
+
+The API defaults to the oldest 100 catalog entries. Default picker reads now fetch all bounded 500-event pages before global sorting, so the first 2024 page cannot hide 2026 events. Explicitly paginated callers retain their requested page. Empty pages before the reported count fail visibly instead of caching a partial catalog. Live authenticated verification fetched 1,044 events across three pages, including `2026casnf`; 367 keys start with 2026 because six older staging fixtures coexist with the 361 imported official tournaments. Three new regression tests pass. The updated signed app was installed and launched on the paired phone.
