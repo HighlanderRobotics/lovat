@@ -225,6 +225,9 @@ export function statusFromSchedule(
 		...match
 	}: ScheduledMatch) => match;
 	const now = schedule.matches.find((match) => match.phase === 'in-progress');
+	const last = schedule.matches
+		.filter((match) => match.phase === 'completed')
+		.at(-1);
 	const next = schedule.matches.find(
 		(match) =>
 			match.phase !== 'completed' &&
@@ -236,6 +239,7 @@ export function statusFromSchedule(
 		team,
 		nowConfirmed: false,
 		now: now ? strip(now) : null,
+		last: last ? strip(last) : null,
 		next: next ? strip(next) : null,
 	};
 }

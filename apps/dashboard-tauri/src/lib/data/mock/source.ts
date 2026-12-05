@@ -5,6 +5,7 @@ import { scheduledMatch } from '#lib/data/mock/scouting.ts';
 
 /** `success` serves the seeded event; `empty` an event with no data yet; `failure` rejects every call. */
 export type MockScenario =
+	| 'completed'
 	| 'success'
 	| 'empty'
 	| 'failure'
@@ -14,6 +15,7 @@ export type MockScenario =
 	| 'roster-failure';
 export const mockScenarios: readonly MockScenario[] = [
 	'success',
+	'completed',
 	'empty',
 	'failure',
 	'unranked',
@@ -135,6 +137,15 @@ export function createMockDataSource(
 			respond(() => {
 				const schedule = eventId === state.event.id ? state.schedule : [];
 				const team = state.event.team;
+				if (scenario === 'completed')
+					return {
+						eventId,
+						team,
+						now: null,
+						next: null,
+						last: schedule.at(-1) ?? null,
+						nowConfirmed: false,
+					};
 				return {
 					eventId,
 					team,

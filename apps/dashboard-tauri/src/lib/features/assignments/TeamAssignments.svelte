@@ -5,10 +5,12 @@
 	let {
 		teams,
 		people,
+		available = [],
 		onmove,
 		onadd,
 	}: {
 		people: string[];
+		available?: string[];
 		teams: AssignmentTeam[];
 		onmove: (id: string, assignee: string) => void;
 		onadd: (name: string) => void;
@@ -138,7 +140,7 @@
 				aria-label="Search scouters"
 				placeholder="Search scouters"
 				bind:value={query}
-			/>{#each ['Jack S', 'Collin C', 'Leo K', 'Ted E', 'Cassie C'].filter((name) => !scouters.includes(name) && name
+			/>{#each available.filter((name) => !scouters.includes(name) && name
 						.toLowerCase()
 						.includes(query.trim().toLowerCase())) as name}<button
 					onclick={() => {

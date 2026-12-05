@@ -42,3 +42,11 @@ The backend seed launcher verifies the Lovat project and staging database endpoi
 Empty artwork has 20px of top spacing. Team cards use the legacy FRC Colors primary-color blend and avatar tile. Member/profile washes include the top safe area. Manual picklists support touch drag handles, edge scrolling, cancellation and persisted selection/order across reloads. The focused polish/Figma/workspace browser run passes 19 checks; 195 unit tests pass.
 
 Staging contains team 8033’s 476 production reports and 14,996 events at `2026casnf`, copied through the guarded read-only production tool in the companion API branch. The 36 earlier synthetic reports remain as training fixtures, excluded from normal analysis. Production data is never bundled with the app or committed to the repository.
+
+## Schedule and scouting follow-up
+
+Coverage groups use the actual production shift ranges rather than fixed 12-match chunks. Each station shows up to two alliance-colored submission markers and a remaining count. Holding a row opens its match card over a blurred backdrop; the legend uses Figma’s exact 18px information asset. Staging’s eight `2026casnf` shifts and 17 scouters match production, verified through the read-only copy tool.
+
+Pit assignment boards start with explicitly selected roster members and retain that selection across reloads, with drag/drop assignment and team-scoped server validation. Member/profile color reaches the document and native top surface. Completed-event Home keeps the last match and a separate no-upcoming card.
+
+Individual flagged reports remain inspectable within source/training filters while staying excluded from team averages. Team Lookup reads use bounded concurrency and safe transient-read retries. Validation: 200 unit tests, zero Svelte diagnostics, staging production build, and 26 phone-sized browser cases covering scouting, assignments, Home, Team Lookup and Figma fidelity; API checks are recorded in PR 172.

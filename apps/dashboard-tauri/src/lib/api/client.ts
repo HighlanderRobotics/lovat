@@ -25,7 +25,7 @@ export function apiErrorFromBody(body: string | null | undefined): ApiError {
 			const message = value.displayError ?? value.message ?? value.error;
 			return {
 				code: typeof value.code === 'string' ? value.code : undefined,
-				message: typeof message === 'string' ? message : undefined
+				message: typeof message === 'string' ? message : undefined,
 			};
 		}
 	} catch {
@@ -53,7 +53,7 @@ function toResponse(status: number, body: string, headers: Headers): ApiResponse
 		ok: status >= 200 && status < 300,
 		json<T>() {
 			return JSON.parse(body) as T;
-		}
+		},
 	};
 }
 
@@ -70,6 +70,28 @@ export class LovatAPI {
 	private hasCacheIdentity = false;
 	private cacheGeneration = 0;
 	private fetchImpl: Promise<Fetch> | null = null;
+	private activeReads = 0;
+	private readWaiters: (() => void)[] = [];
+	private async limitedRead(fetch: Fetch, url: string, init: RequestInit): Promise<Response> {
+		await new Promise<void>((resolve) => {
+			if (this.activeReads < 3) {
+				this.activeReads++;
+				resolve();
+			} else this.readWaiters.push(resolve);
+		});
+		try {
+			for (let attempt = 0; ; attempt++) {
+				const response = await fetch(url, init);
+				if (![502, 503, 504].includes(response.status) || attempt >= 2) return response;
+				await response.body?.cancel();
+				await new Promise((resolve) => setTimeout(resolve, 200 * 2 ** attempt));
+			}
+		} finally {
+			const next = this.readWaiters.shift();
+			if (next) next();
+			else this.activeReads--;
+		}
+	}
 
 	constructor(
 		baseUrl: string,
@@ -128,13 +150,15 @@ export class LovatAPI {
 			...(token ? { Authorization: `Bearer ${token}` } : {}),
 			// The rewrite browser preflight permits Authorization and Content-Type.
 			// Native requests retain legacy client metadata without a browser preflight.
-			...(isTauri ? {
-				'X-Operating-System': operatingSystem(),
-				'X-App-Version': appVersion,
-				'X-Lovat-Error-Format': 'json-v1',
-				'X-Build-Number': buildNumber,
-			} : {}),
-			...(jsonBody ? { 'Content-Type': 'application/json' } : {})
+			...(isTauri
+				? {
+						'X-Operating-System': operatingSystem(),
+						'X-App-Version': appVersion,
+						'X-Lovat-Error-Format': 'json-v1',
+						'X-Build-Number': buildNumber,
+					}
+				: {}),
+			...(jsonBody ? { 'Content-Type': 'application/json' } : {}),
 		};
 	}
 
@@ -146,7 +170,7 @@ export class LovatAPI {
 		if (cached?.etag) headers['If-None-Match'] = cached.etag;
 
 		const fetch = await this.fetcher();
-		const response = await fetch(key, { headers });
+		const response = await this.limitedRead(fetch, key, { headers });
 		const body = response.status === 304 ? '' : await response.text();
 
 		if (response.status === 304 && cached && generation === this.cacheGeneration) {
@@ -158,13 +182,26 @@ export class LovatAPI {
 		return toResponse(response.status, body, response.headers);
 	}
 
-	private async send(method: string, path: string, body?: unknown, query?: Query, preconditions: Record<string, string> = {}) {
+	private async send(
+		method: string,
+		path: string,
+		body?: unknown,
+		query?: Query,
+		preconditions: Record<string, string> = {}
+	) {
 		const fetch = await this.fetcher();
-		const response = await fetch(this.url(path, query), {
+		const requestInit: RequestInit = {
 			method,
-			headers: { ...await this.headers(body !== undefined), ...preconditions },
-			body: body === undefined ? undefined : JSON.stringify(body)
-		});
+			headers: {
+				...(await this.headers(body !== undefined)),
+				...preconditions,
+			},
+			body: body === undefined ? undefined : JSON.stringify(body),
+		};
+		const response =
+			method === 'GET'
+				? await this.limitedRead(fetch, this.url(path, query), requestInit)
+				: await fetch(this.url(path, query), requestInit);
 		return toResponse(response.status, await response.text(), response.headers);
 	}
 

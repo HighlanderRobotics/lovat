@@ -86,6 +86,7 @@ export interface MatchStatus {
 	team: TeamNumber | null;
 	/** True only when the source confirms live play; legacy unfinished status is not live evidence. */
 	nowConfirmed?: boolean;
+	last?: MatchSummary | null;
 	now: MatchSummary | null;
 	next: MatchSummary | null;
 }

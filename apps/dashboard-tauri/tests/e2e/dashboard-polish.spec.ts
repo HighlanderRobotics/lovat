@@ -35,6 +35,15 @@ test('profile gradient extends through the top device safe area', async ({
 }) => {
 	await page.goto('/dashboard/members/profile/self');
 	await expect(page.locator('.workspace-page.wash')).toBeVisible();
+	await expect(page.locator('html')).toHaveCSS(
+		'background-color',
+		'rgb(43, 37, 52)',
+	);
+	await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
+		'content',
+		'#2b2534',
+	);
+
 	await page.addStyleTag({
 		content: '.design-viewport {padding-top:47px!important}',
 	});

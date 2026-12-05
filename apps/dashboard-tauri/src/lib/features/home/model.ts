@@ -60,5 +60,7 @@ export function matchCards(
 			label: `Up next for ${status.team}`,
 			confirmed: false,
 		});
+	if (!status.now && !status.next && status.last)
+		cards.push({ match: status.last, label: 'Last match', confirmed: false });
 	return cards;
 }

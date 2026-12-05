@@ -83,3 +83,16 @@ describe('Home projections', () => {
 		expect(matchCards({ ...status, team: null }, 'e')).toHaveLength(1);
 	});
 });
+
+it('shows the last completed match when no scheduled matches remain', () => {
+	const status: MatchStatus = {
+		eventId: 'e',
+		team: 8033,
+		now: null,
+		next: null,
+		last: match(91),
+	};
+	expect(matchCards(status, 'e')).toEqual([
+		{ match: status.last, label: 'Last match', confirmed: false },
+	]);
+});

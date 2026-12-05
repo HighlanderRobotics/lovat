@@ -630,7 +630,9 @@ export async function getScoutReportsByLongMatchKey(key: string): Promise<Minima
 export async function getScoutReportAnalysis(id: string): Promise<SingleScoutReportAnalysis> {
 	const r = await api.get(`/v1/analysis/metrics/scoutreport/${id}`);
 	if (r.status !== 200) raise(r, 'Failed to get scout report analysis');
-	return scoutReportAnalysisFromJson(r.json());
+	const value = r.json<any>();
+	if (!value?.autoPath) throw new LovatAPIException('This report is unavailable for your selected sources.');
+	return scoutReportAnalysisFromJson(value);
 }
 
 export async function getEventsForScoutReport(id: string): Promise<ScoutReportEvent[]> {
@@ -658,17 +660,20 @@ export async function updateNote(uuid: string, note: string) {
 
 export type CategoryMetrics = Record<string, unknown>;
 
+function categoryMetricsFromJson(value: unknown): CategoryMetrics {
+	if (value === 'NO_DATA_FOR_TEAM') return {};
+	if (value === 'TEAM_DOES_NOT_EXIST') throw new LovatAPIException('Team does not exist.');
+	return value as CategoryMetrics;
+}
+
 export function categoryMetricsQuery(team: number): CachedQuery<CategoryMetrics> {
 	const path = `/v1/analysis/category/team/${team}`;
-	return cachedQuery(['categoryMetrics', team], 'category metrics', path, undefined, (j) => j, async () => {
+	return cachedQuery(['categoryMetrics', team], 'category metrics', path, undefined, categoryMetricsFromJson, async () => {
 		const r = await api.get(path);
 		if (r.status !== 200) raise(r, 'Failed to get category metrics');
-		try {
-			return r.json<CategoryMetrics>();
-		} catch {
-			if (['TEAM_DOES_NOT_EXIST', 'NO_DATA_FOR_TEAM'].includes(r.body)) throw new LovatAPIException(r.body);
-			throw new Error('Failed to get category metrics');
-		}
+		let value: unknown;
+		try { value = r.json<unknown>(); } catch { value = r.body; }
+		return categoryMetricsFromJson(value);
 	});
 }
 
@@ -677,6 +682,8 @@ export type BreakdownMetrics = Record<string, Record<string, number>>;
 export function breakdownMetricsQuery(team: number): CachedQuery<BreakdownMetrics> {
 	const path = `/v1/analysis/breakdown/team/${team}`;
 	return cachedQuery(['breakdownMetrics', team], 'breakdown metrics', path, undefined, (json) => {
+		if (json === 'NO_DATA_FOR_TEAM') return {};
+		if (json === 'TEAM_DOES_NOT_EXIST') throw new LovatAPIException('Team does not exist.');
 		const out: BreakdownMetrics = {};
 		for (const [b, segments] of Object.entries(json as Record<string, Record<string, number | null>>)) {
 			out[b] = Object.fromEntries(Object.entries(segments ?? {}).map(([s, v]) => [s, v ?? 0]));

@@ -5,7 +5,10 @@
 		Dialog,
 		SearchField,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
-	import { untrack } from 'svelte';
+	import { untrack, onDestroy } from 'svelte';
+	import { scheduleGroups } from './scheduleGroups.ts';
+	import CoverageMarkers from './CoverageMarkers.svelte';
+	import MatchPreview from './MatchPreview.svelte';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import type { RouteName } from '#lib/app/routing/routes.ts';
 	import Page from '#lib/shared/workspace/Page.svelte';
@@ -67,20 +70,32 @@
 		),
 	);
 	const stations = ['R1', 'R2', 'R3', 'B1', 'B2', 'B3'];
-	const coverageGroups = $derived.by(() => {
-		const groups: { label: string; matches: MatchScheduleMatch[] }[] = [];
-		for (const type of [MatchType.qualifier, MatchType.elimination]) {
-			const list = matches.filter((match) => match.identity.type === type);
-			for (let index = 0; index < list.length; index += 12) {
-				const rows = list.slice(index, index + 12);
-				groups.push({
-					label: `${type === MatchType.qualifier ? 'Quals' : 'Eliminations'} ${rows[0].identity.number}–${rows.at(-1)!.identity.number}`,
-					matches: rows,
-				});
-			}
-		}
-		return groups;
-	});
+	const coverageGroups = $derived(scheduleGroups(matches, schedule.shifts));
+	let preview = $state<MatchScheduleMatch>();
+	let holdTimer: ReturnType<typeof setTimeout> | undefined;
+	let holdOrigin: { x: number; y: number } | undefined;
+	function cancelHold() {
+		clearTimeout(holdTimer);
+		holdOrigin = undefined;
+	}
+	function startHold(event: PointerEvent, match: MatchScheduleMatch) {
+		if (event.button !== 0) return;
+		cancelHold();
+		holdOrigin = { x: event.clientX, y: event.clientY };
+		holdTimer = setTimeout(() => {
+			preview = match;
+			holdOrigin = undefined;
+		}, 450);
+	}
+	function moveHold(event: PointerEvent) {
+		if (
+			holdOrigin &&
+			Math.hypot(event.clientX - holdOrigin.x, event.clientY - holdOrigin.y) > 8
+		)
+			cancelHold();
+	}
+	onDestroy(cancelHold);
+
 	async function load() {
 		const event = session.event;
 		if (!event) return;
@@ -314,8 +329,8 @@
 						<button aria-label="Coverage legend" onclick={() => (legend = true)}
 							><img
 								src="/design-assets/2f645.svg"
-								width="20"
-								height="20"
+								width="18"
+								height="18"
 								alt=""
 							/></button
 						>
@@ -329,6 +344,15 @@
 									></thead
 								><tbody
 									>{#each group.matches as match}<tr
+											onpointerdown={(e) => startHold(e, match)}
+											onpointermove={moveHold}
+											onpointerup={cancelHold}
+											onpointercancel={cancelHold}
+											oncontextmenu={(e) => {
+												e.preventDefault();
+												cancelHold();
+												preview = match;
+											}}
 											><th
 												>{match.identity.type === MatchType.qualifier
 													? 'Q'
@@ -341,16 +365,13 @@
 													><button
 														aria-label={`${match.identity.type === MatchType.qualifier ? 'Q' : 'E'}${match.identity.number}, ${stations[i]}, team ${slot.teamNumber}: ${stateLabel(slot, match.isFinished)}`}
 														onclick={() =>
-															(inspect = `${slot.teamNumber} · ${stations[i]} · ${stateLabel(slot, match.isFinished)} · ${slot.scouters.map((s) => s.name).join(', ') || 'No scouters assigned'}`)}
-														>{#each slot.scouters as scouter}<img
-																src={scouter.isScouted
-																	? '/design-assets/23808.svg'
-																	: '/design-assets/3fcc5.svg'}
-																width="12"
-																height="12"
-																alt=""
-															/>{:else}<span aria-hidden="true">—</span
-															>{/each}</button
+															preview
+																? undefined
+																: (inspect = `${slot.teamNumber} · ${stations[i]} · ${stateLabel(slot, match.isFinished)} · ${slot.scouters.map((s) => s.name).join(', ') || 'No scouters assigned'}`)}
+														><CoverageMarkers
+															scouters={slot.scouters}
+															blue={i >= 3}
+														/></button
 													></td
 												>{/each}</tr
 										>{/each}</tbody
@@ -449,10 +470,10 @@
 <Dialog bind:open={editing} title="Manage assignments"
 	><p>
 		{session.data.kind === 'api'
-			? 'Your current shift plan is readable. Atomic schedule editing is not available for this connection yet.'
+			? 'Changes are saved atomically for this event.'
 			: 'Use the shared shift editor to stage a plan for this event.'}
 	</p>
-	{#if session.data.kind === 'mock'}<Button
+	{#if admin}<Button
 			onclick={() => {
 				onaction({ type: 'navigation.open', route: 'scouting.shifts' });
 				editing = false;
@@ -463,9 +484,24 @@
 		>{/snippet}</Dialog
 >
 
+<Dialog
+	open={!!preview}
+	onclose={() => (preview = undefined)}
+	title="Match preview"
+	>{#if preview}<MatchPreview
+			match={preview}
+			onteam={(team) => {
+				preview = undefined;
+				onaction({ type: 'lookup.team', team });
+			}}
+		/>{/if}{#snippet actions()}<Button onclick={() => (preview = undefined)}
+			>Done</Button
+		>{/snippet}</Dialog
+>
+
 <style>
 	.coverage-card {
-		padding: 6px 15px 13px;
+		padding: 7px 7px 14px;
 		display: grid;
 		gap: 5px;
 		margin-bottom: 10px;
@@ -505,18 +541,27 @@
 			sans-serif;
 	}
 	.coverage-heading {
+		padding-inline: 10px;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 	}
 	.coverage-heading button {
 		position: relative;
-		min-width: 24px;
-		min-height: 24px;
-		padding: 2px;
+		width: 18px;
+		height: 18px;
+		min-width: 18px;
+		min-height: 18px;
+		padding: 0;
 		background: transparent;
 	}
+	.coverage-heading button::before {
+		content: '';
+		position: absolute;
+		inset: -10px;
+	}
 	.coverage-scroll {
+		margin-inline: 10px;
 		overflow: auto;
 	}
 	table {
@@ -537,11 +582,15 @@
 		text-align: center;
 		background: var(--mg-surface, #292929);
 	}
+	tbody tr {
+		user-select: none;
+		-webkit-touch-callout: none;
+	}
 	td.red {
-		background: #713e40;
+		background: #793f3e;
 	}
 	td.blue {
-		background: #363f72;
+		background: #364077;
 	}
 	td.submitted {
 		color: #e6e6e6;

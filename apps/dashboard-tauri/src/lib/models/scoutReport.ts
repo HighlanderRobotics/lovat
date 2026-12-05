@@ -6,7 +6,7 @@ export enum EndgameClimbResult {
 	failed,
 	l1,
 	l2,
-	l3
+	l3,
 }
 
 export const endgameClimbNames = ['None', 'Failed', 'L1', 'L2', 'L3'];
@@ -14,7 +14,7 @@ export const endgameClimbNames = ['None', 'Failed', 'L1', 'L2', 'L3'];
 export enum AutoClimbResult {
 	notAttempted,
 	failed,
-	succeeded
+	succeeded,
 }
 
 export const autoClimbNames = ['None', 'Failed', 'Succeeded'];
@@ -22,7 +22,7 @@ export const autoClimbNames = ['None', 'Failed', 'Succeeded'];
 export enum FeederType {
 	continuous,
 	stopToShoot,
-	dump
+	dump,
 }
 
 export const feederTypeNames = ['Continuous', 'Stop to Shoot', 'Dump'];
@@ -30,6 +30,7 @@ export const feederTypeNames = ['Continuous', 'Stop to Shoot', 'Dump'];
 export const accuracyBands = ['<50', '50-60', '60-70', '70-80', '80-90', '90-100'];
 
 export interface SingleScoutReportAnalysis {
+	reliability?: string;
 	totalPoints: number;
 	driverAbility: number;
 	robotRoles: RobotRole[];
@@ -73,6 +74,7 @@ export function scoutReportAnalysisFromJson(json: any): SingleScoutReportAnalysi
 	const autoClimbPoints = autoClimb === AutoClimbResult.succeeded ? 15 : 0;
 	return {
 		totalPoints,
+		reliability: json.reliability,
 		driverAbility: json.driverAbility,
 		robotRoles: json.robotRoles,
 		feederType: json.feederType,
@@ -95,7 +97,7 @@ export function scoutReportAnalysisFromJson(json: any): SingleScoutReportAnalysi
 		ballsPerFeed: json.volleys !== 0 ? json.totalBallsFed / json.volleys : 0,
 		fuelScore: totalPoints - endgamePoints - autoClimbPoints,
 		notes: json.note ? json.note : null,
-		robotBrokeDescription: json.robotBrokeDescription ?? null
+		robotBrokeDescription: json.robotBrokeDescription ?? null,
 	};
 }
 
@@ -113,7 +115,7 @@ const actionPastTense = [
 	'Crossed into the neutral zone',
 	'Started climbing',
 	'Started feeding',
-	'Finished feeding'
+	'Finished feeding',
 ];
 
 const positionNames = [
@@ -125,7 +127,7 @@ const positionNames = [
 	'the neutral zone',
 	'the depot',
 	'the outpost',
-	''
+	'',
 ];
 
 const POSITION_NONE = 8;
@@ -143,7 +145,7 @@ export function scoutReportEventFromList(list: number[]): ScoutReportEvent {
 		timestamp: Math.round(list[0] * 1000),
 		action: list[1],
 		position: list[2],
-		quantity: list.length >= 4 ? list[3] : 0
+		quantity: list.length >= 4 ? list[3] : 0,
 	};
 }
 

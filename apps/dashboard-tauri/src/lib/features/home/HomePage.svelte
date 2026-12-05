@@ -1,10 +1,7 @@
 <script lang="ts">
 	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
-	import {
-		Button,
-		IconButton,
-	} from '@highlanderrobotics/magnolia-svelte/v2';
+	import { Button, IconButton } from '@highlanderrobotics/magnolia-svelte/v2';
 	import { untrack } from 'svelte';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import TeamSearch from '#lib/features/home/TeamSearch.svelte';
@@ -219,9 +216,12 @@
 					</p>{/if}
 				{#if event.team === null}<p class="notice">
 						No competition team is associated with your account.
-					</p>{:else if !session.matchStatus?.next}<p class="notice">
-						No upcoming matches for {event.team}.
-					</p>{/if}
+					</p>{:else if !session.matchStatus?.next}<div
+						class="no-upcoming-card"
+						role="status"
+					>
+						<strong>Next Match</strong><span>No upcoming matches</span>
+					</div>{/if}
 			</section>
 			<section aria-labelledby="home-teams">
 				<button
@@ -278,6 +278,21 @@
 </section>
 
 <style>
+	.no-upcoming-card {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 12px;
+		padding: 14px 10px;
+		background: #292929;
+		border-radius: 7px;
+		font:
+			400 14px/20px Heebo,
+			sans-serif;
+	}
+	.no-upcoming-card span {
+		color: #b7b7b7;
+	}
 	.match-card:last-of-type {
 		margin-bottom: 0;
 	}
@@ -465,12 +480,16 @@
 		border: 1px solid #424242;
 		border-radius: 7px;
 		color: inherit;
-		background: linear-gradient(90deg, color-mix(in srgb, var(--team-primary, #292929) 45%, #292929), #292929);
+		background: linear-gradient(
+			90deg,
+			color-mix(in srgb, var(--team-primary, #292929) 45%, #292929),
+			#292929
+		);
 	}
 	.team-row img {
-		background:var(--team-primary, #292929);
-		padding:7px;
-		object-fit:contain;
+		background: var(--team-primary, #292929);
+		padding: 7px;
+		object-fit: contain;
 		border-radius: 4px;
 		flex-shrink: 0;
 	}

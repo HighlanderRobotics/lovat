@@ -29,6 +29,7 @@ export interface FormDefinition {
 	acceptResponses: boolean;
 	committed: boolean;
 	responses: FormResponse[];
+	eligibleScouterIds?: string[];
 	assignments: Record<string, string[]>;
 	shifts: FormShift[];
 	local?: boolean;

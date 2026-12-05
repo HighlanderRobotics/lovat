@@ -55,11 +55,19 @@
 		assignmentDraft = $state<Record<string, string[]>>({}),
 		shiftDraft = $state<FormShift[]>([]),
 		shift = $state<FormShift>(),
-		people = $state<string[]>([]),
+		availableScouters = $state<{ id: string; name: string }[]>([]),
 		limit = $state(6),
 		name = $state(''),
 		description = $state(''),
 		accept = $state(false);
+	const people = $derived(
+		(form?.target === 'team'
+			? availableScouters.filter((person) =>
+					(form.eligibleScouterIds ?? []).includes(person.id),
+				)
+			: availableScouters
+		).map((person) => person.name),
+	);
 	const isLibrary = $derived(
 		['forms.list', 'forms.empty', 'forms.search'].includes(route),
 	);
@@ -183,7 +191,7 @@
 		const kind = session.data.kind;
 		untrack(() => {
 			void (kind === 'mock' ? session.data.listScouters() : getScouts())
-				.then((rows) => (people = rows.map((item) => item.name)))
+				.then((rows) => (availableScouters = rows))
 				.catch(() => (error = 'Could not load available scouters.'));
 		});
 	});
@@ -330,7 +338,11 @@
 			{notice}
 		</p>{/if}{#if store.storageNotice}<p role="alert" class="notice">
 			{store.storageNotice}
-		</p>{#if admin && store.storageNotice !== 'Saving…'}<Button variant="secondary" onclick={() => store.retrySync()}>Retry saving</Button>{/if}{/if}
+		</p>
+		{#if admin && store.storageNotice !== 'Saving…'}<Button
+				variant="secondary"
+				onclick={() => store.retrySync()}>Retry saving</Button
+			>{/if}{/if}
 	{#if isLibrary}
 		<SearchField
 			label="Search forms"
@@ -778,6 +790,7 @@
 				><TeamAssignments
 					teams={assignmentTeams}
 					{people}
+					available={availableScouters.map((person) => person.name)}
 					onmove={(id, person) => {
 						const number = id.replace('team:', '');
 						assignmentDraft = {
@@ -785,7 +798,16 @@
 							[number]: person === 'Unassigned' ? [] : [person],
 						};
 					}}
-					onadd={(name) => (people = [...people, name])}
+					onadd={(name) => {
+						const person = availableScouters.find(
+							(person) => person.name === name,
+						);
+						if (person && form)
+							store.setEligibleScouters([
+								...(form.eligibleScouterIds ?? []),
+								person.id,
+							]);
+					}}
 				/><Button
 					onclick={() =>
 						run(() => {

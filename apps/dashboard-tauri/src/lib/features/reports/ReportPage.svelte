@@ -2,10 +2,7 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
-	import {
-		Button,
-		IconButton,
-	} from '@highlanderrobotics/magnolia-svelte/v2';
+	import { Button, IconButton } from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import Page from '#lib/shared/workspace/Page.svelte';
 	import {
@@ -141,6 +138,9 @@
 				body="Capture events will appear when the report provides them."
 			/>{/if}
 	{:else if analysis}
+		{#if analysis.reliability?.startsWith('FLAGGED')}<p class="notice">
+				This report is flagged and excluded from team analysis.
+			</p>{/if}
 		<div class="grid">
 			<div class="stat">
 				<strong>{number(analysis.totalPoints)}</strong><small>Score</small>
