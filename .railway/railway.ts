@@ -15,8 +15,13 @@ export default defineRailway((ctx) => {
   }
 
   const production = ctx.environment === "production";
+  const rewriteStaging = ctx.environment === "staging";
   const waitForCi = process.env.RAILWAY_WAIT_FOR_CI;
-  if (waitForCi !== undefined && waitForCi !== "true" && waitForCi !== "false") {
+  if (
+    waitForCi !== undefined &&
+    waitForCi !== "true" &&
+    waitForCi !== "false"
+  ) {
     throw new Error("RAILWAY_WAIT_FOR_CI must be true or false");
   }
   const branch = production
@@ -30,9 +35,9 @@ export default defineRailway((ctx) => {
     );
   }
 
-  const source = (rootDirectory: string) =>
+  const source = (rootDirectory: string, sourceBranch = branch) =>
     github("HighlanderRobotics/lovat", {
-      branch,
+      branch: sourceBranch,
       rootDirectory,
       checkSuites: waitForCi === "true",
     });
@@ -40,12 +45,18 @@ export default defineRailway((ctx) => {
     Object.fromEntries(names.map((name) => [name, preserve()]));
 
   const dashboard = service("dashboard", {
-    source: source("/apps/dashboard"),
+    source: source(
+      rewriteStaging ? "/apps/dashboard-tauri" : "/apps/dashboard",
+      rewriteStaging ? "jackshim/dashboard-home-integration" : branch,
+    ),
     env: keep("LOVAT_API_BASE", "LOVAT_WEBSITE_URL", "PORT"),
     build: {
       builder: "DOCKERFILE",
       dockerfilePath: "Dockerfile",
-      watchPatterns: ["/apps/dashboard/**", "/.railway/**"],
+      watchPatterns: [
+        rewriteStaging ? "/apps/dashboard-tauri/**" : "/apps/dashboard/**",
+        "/.railway/**",
+      ],
     },
     deploy: {
       healthcheckPath: "/healthz",
@@ -72,8 +83,14 @@ export default defineRailway((ctx) => {
   });
 
   const api = service("api", {
-    source: source("/"),
+    source: source(
+      "/",
+      rewriteStaging ? "rohanseshan/lvt-243-ground-up-server-rewrite" : branch,
+    ),
     env: keep(
+      ...(rewriteStaging
+        ? ["AUTH0_ISSUER", "AUTH0_AUDIENCE", "REDIS_KEY_PREFIX"]
+        : []),
       "AUTH0_DOMAIN",
       "BASE_URL",
       "DATABASE_PRIVATE_URL",
@@ -96,17 +113,28 @@ export default defineRailway((ctx) => {
     ),
     build: {
       builder: "DOCKERFILE",
-      dockerfilePath: "apps/server/Dockerfile",
+      dockerfilePath: rewriteStaging
+        ? "apps/api/Dockerfile"
+        : "apps/server/Dockerfile",
       // Retain inert inherited Nixpacks metadata; Dockerfile is the active builder.
       ...(!production
         ? { nixpacksPlan: { repo: "MangoSwirl/lovat-server" } }
         : {}),
-      watchPatterns: ["/apps/server/**", "/packages/db/**", "/.railway/**"],
+      watchPatterns: rewriteStaging
+        ? [
+            "/apps/api/**",
+            "/packages/api/**",
+            "/packages/games/**",
+            "/packages/db/**",
+            "/.railway/**",
+          ]
+        : ["/apps/server/**", "/packages/db/**", "/.railway/**"],
     },
     deploy: {
       runtime: "V2",
-      startCommand:
-        "sh -c 'export DATABASE_URL=\"$DATABASE_PRIVATE_URL\"; npm --prefix ../../packages/db run db:deploy && exec npm start'",
+      startCommand: rewriteStaging
+        ? "bun --smol dist/server.js"
+        : "sh -c 'export DATABASE_URL=\"$DATABASE_PRIVATE_URL\"; npm --prefix ../../packages/db run db:deploy && exec npm start'",
       useLegacyStacker: false,
       multiRegionConfig: {
         "us-west2": {
@@ -115,7 +143,7 @@ export default defineRailway((ctx) => {
       },
       restartPolicyMaxRetries: 20,
       sleepApplication: true,
-      healthcheckPath: "/status",
+      healthcheckPath: rewriteStaging ? "/health/ready" : "/status",
       healthcheckTimeout: 1200,
       ...(!production
         ? { limitOverride: { containers: { cpu: 2, memoryBytes: 2147483648 } } }
@@ -165,7 +193,9 @@ export default defineRailway((ctx) => {
     source: source("/"),
     env: {
       ...keep("DATABASE_URL", "TBA_KEY", "WORKER_CONCURRENCY"),
-      WORKER_MODE: workerCron ? cronMode : "continuous",
+      ...(!rewriteStaging
+        ? { WORKER_MODE: workerCron ? cronMode : "continuous" }
+        : {}),
     },
     build: {
       builder: "DOCKERFILE",

@@ -55,7 +55,14 @@ for (const environment of ["production", "staging"]) {
       );
       // Keep source connections and credential values during adoption.
       assert.equal(resource.source.repo, "HighlanderRobotics/lovat");
-      assert.equal(resource.source.branch, "main");
+      assert.equal(
+        resource.source.branch,
+        environment === "staging" && resource.name === "api"
+          ? "rohanseshan/lvt-243-ground-up-server-rewrite"
+          : environment === "staging" && resource.name === "dashboard"
+            ? "jackshim/dashboard-home-integration"
+            : "main",
+      );
       assert(Object.keys(resource.variables).length > 0);
       for (const [name, value] of Object.entries(resource.variables)) {
         assert.deepEqual(
@@ -71,11 +78,27 @@ for (const environment of ["production", "staging"]) {
       }
     }
     const api = service("api");
-    assert.equal(api.build.dockerfilePath, "apps/server/Dockerfile");
+    assert.equal(
+      api.build.dockerfilePath,
+      environment === "staging"
+        ? "apps/api/Dockerfile"
+        : "apps/server/Dockerfile",
+    );
     assert(api.build.watchPatterns.includes("/packages/db/**"));
-    assert(api.deploy.startCommand.includes("db:deploy && exec npm start"));
-    assert(api.deploy.startCommand.includes("$DATABASE_PRIVATE_URL"));
-    assert.equal(api.deploy.healthcheckPath, "/status");
+    if (environment === "production") {
+      assert(api.deploy.startCommand.includes("db:deploy && exec npm start"));
+      assert(api.deploy.startCommand.includes("$DATABASE_PRIVATE_URL"));
+    } else {
+      assert.equal(api.deploy.startCommand, "bun --smol dist/server.js");
+      assert.equal(
+        service("dashboard").source.rootDirectory,
+        "/apps/dashboard-tauri",
+      );
+    }
+    assert.equal(
+      api.deploy.healthcheckPath,
+      environment === "staging" ? "/health/ready" : "/status",
+    );
     assert.deepEqual(
       api.deploy.limitOverride,
       environment === "staging"
