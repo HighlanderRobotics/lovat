@@ -4,8 +4,8 @@ The rewrite Dashboard and its API integration run in **lovat / staging** (`19028
 
 | Service | Public URL | Source | Successful deployment |
 | --- | --- | --- | --- |
-| Dashboard | https://lovat-dashboard-staging.up.railway.app | `jackshim/dashboard-home-integration` at `62ab65b1` | `e3f6629d-739c-4cec-88f6-71ace6a2481f` |
-| API | https://lovat-server-staging.up.railway.app | `jackshim/lvt-243-dashboard-api` at `ae1c9760`, based on Rohan’s `1cc5a17a` | `19718f17-9b23-4c38-96f3-0279be0f07a6` |
+| Dashboard | https://lovat-dashboard-staging.up.railway.app | `jackshim/dashboard-home-integration` at `77174909` | `170f0c04-5d2c-411b-a0ca-8f2f54d84c05` |
+| API | https://lovat-server-staging.up.railway.app | `jackshim/lvt-243-dashboard-api` at `deeebaba`, based on Rohan’s `1cc5a17a` | `782d268f-9e78-41fe-8316-891d2eb61141` |
 
 The reviewed December 5 IaC plan changed only the staging API source branch. Its application succeeded with no other changes or diagnostics. Existing domains, volumes, production settings, Auth0 tenant and exact origin allowlist were retained. The CLI was used because the connected Railway plugin exposes a different workspace.
 
@@ -34,10 +34,10 @@ The seed launcher in API PR #172 verifies the linked Lovat project, selects stag
 
 - 361 official 2026 tournaments.
 - `2026casnf`: 38 official teams and 91 completed official matches.
-- Six explicitly named example scouts and 36 synthetic scouting reports for team 8033.
+- Six explicitly named example scouts and 36 synthetic scouting reports for team 8033, now retained as training fixtures.
 - Three example forms with 12 synthetic responses, one template, one shared Strategy board and one manual picklist.
 
-The existing importer marks 12 example reports `FLAGGED_SYSTEM`; 24 remain `UNVERIFIED` and eligible for normal analysis. Live scoped CSV verification returned those 24 rows. No reliability filter was weakened. Existing users’ source preferences were not changed.
+A guarded, explicitly read-only production connection copied team 8033’s 476 non-training `2026casnf` reports and 14,996 events into staging. In-memory hashes confirm report/event contents match production. Ownership, IDs and reliability are preserved; 421 copied reports are eligible for normal analysis, representing 399 team/match groups verified through the live scoped export. The earlier 36 synthetic reports are all training fixtures and are excluded from normal analysis. No reliability filter or existing user source preference was changed. Accounts and credentials were not copied, and notifications were not enqueued. Rerunning the copy skipped all 476 reports; dry-run preflight passes.
 
 ## Verification
 
@@ -62,3 +62,9 @@ The pre-rewrite staging settings and deployment references remain in [.railway/R
 ## Tournament picker follow-up
 
 The API defaults to the oldest 100 catalog entries. Default picker reads now fetch all bounded 500-event pages before global sorting, so the first 2024 page cannot hide 2026 events. Explicitly paginated callers retain their requested page. Empty pages before the reported count fail visibly instead of caching a partial catalog. Live authenticated verification fetched 1,044 events across three pages, including `2026casnf`; 367 keys start with 2026 because six older staging fixtures coexist with the 361 imported official tournaments. Three new regression tests pass. The updated signed app was installed and launched on the paired phone.
+
+## Card gradients, touch sorting and top wash
+
+Empty-state artwork sits 20px lower. Home team cards reuse the legacy Dashboard’s cached FRC primary color blended at 45% into `#292929`, with its primary-color avatar tile. The member/profile purple wash extends through the top safe area. Unlocked Admin picklists have touch drag handles with stable table capture, edge scrolling, cancellation restoration and saved selection/order recovery. Other roles retain read-only access.
+
+The current polish/Figma/workspace browser run passed 19 checks. The final focused three passed again after formatting and cancellation coverage; touch input tests verify reorder, reload and cancellation. Dashboard check reports zero errors/warnings and all 195 unit tests pass. The connected production build and final signed iPhone build succeeded. Both staging health endpoints return 200.

@@ -36,3 +36,9 @@ The Flutter Dashboard has not been changed; these native Svelte flows are an int
 The native navigation dock is 61px tall; the viewport reserves the device bottom safe area once. Empty states use the original Figma plants/windows asset at 341 × 125 with its intended title/body treatment, including legacy Team Lookup empty states.
 
 The backend seed launcher verifies the Lovat project and staging database endpoint before importing 2026 official event data and adding labeled examples for `2026casnf`. The examples cover standard scouting, Forms/responses, a template, a Strategy board and a manual picklist.
+
+## Touch and gradient polish
+
+Empty artwork has 20px of top spacing. Team cards use the legacy FRC Colors primary-color blend and avatar tile. Member/profile washes include the top safe area. Manual picklists support touch drag handles, edge scrolling, cancellation and persisted selection/order across reloads. The focused polish/Figma/workspace browser run passes 19 checks; 195 unit tests pass.
+
+Staging contains team 8033’s 476 production reports and 14,996 events at `2026casnf`, copied through the guarded read-only production tool in the companion API branch. The 36 earlier synthetic reports remain as training fixtures, excluded from normal analysis. Production data is never bundled with the app or committed to the repository.
