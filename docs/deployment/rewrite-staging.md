@@ -4,8 +4,8 @@ The rewrite Dashboard and its API integration run in **lovat / staging** (`19028
 
 | Service | Public URL | Source | Successful deployment |
 | --- | --- | --- | --- |
-| Dashboard | https://lovat-dashboard-staging.up.railway.app | `jackshim/dashboard-home-integration` at `77174909` | `170f0c04-5d2c-411b-a0ca-8f2f54d84c05` |
-| API | https://lovat-server-staging.up.railway.app | `jackshim/lvt-243-dashboard-api` at `deeebaba`, based on Rohan’s `1cc5a17a` | `782d268f-9e78-41fe-8316-891d2eb61141` |
+| Dashboard | https://lovat-dashboard-staging.up.railway.app | `jackshim/dashboard-home-integration` at `dcdcf1fe` | `932cf057-6260-43e9-af17-2a3b6324adfa` |
+| API | https://lovat-server-staging.up.railway.app | `jackshim/lvt-243-dashboard-api` at `f66d6920`, based on Rohan’s `1cc5a17a` | `d5fcb75b-2e8f-440d-bf43-4cbd54b7a39f` |
 
 The reviewed December 5 IaC plan changed only the staging API source branch. Its application succeeded with no other changes or diagnostics. Existing domains, volumes, production settings, Auth0 tenant and exact origin allowlist were retained. The CLI was used because the connected Railway plugin exposes a different workspace.
 
@@ -68,3 +68,14 @@ The API defaults to the oldest 100 catalog entries. Default picker reads now fet
 Empty-state artwork sits 20px lower. Home team cards reuse the legacy Dashboard’s cached FRC primary color blended at 45% into `#292929`, with its primary-color avatar tile. The member/profile purple wash extends through the top safe area. Unlocked Admin picklists have touch drag handles with stable table capture, edge scrolling, cancellation restoration and saved selection/order recovery. Other roles retain read-only access.
 
 The current polish/Figma/workspace browser run passed 19 checks. The final focused three passed again after formatting and cancellation coverage; touch input tests verify reorder, reload and cancellation. Dashboard check reports zero errors/warnings and all 195 unit tests pass. The connected production build and final signed iPhone build succeeded. Both staging health endpoints return 200.
+
+
+## Schedule, pit scouting and report follow-up
+
+The deployed schedule uses actual shift boundaries, two alliance-colored coverage markers plus a remainder count, a held-row match preview with background blur, and the exact 18px Figma information icon. Staging’s eight shift ranges (Q1–8, Q9–17, Q18–30, Q31–44, Q45–55, Q56–66, Q67–76, Q77) and 17 scouters hash-match production on a read-only dry run.
+
+Pit assignment boards use explicitly selected roster members and support drag/drop and saved selection/assignment reloads. The profile/member purple reaches the document/native top surface. Home retains the last completed match and a no-upcoming card. Team Lookup bounds parallel reads below the API admission limit and handles empty-team responses. Flagged individual report details/timelines remain inspectable within existing source/training boundaries while staying excluded from aggregate analysis.
+
+Dashboard validation: zero Svelte diagnostics, 200 unit tests, connected production build, and 26 phone-sized browser cases. API build/lint/format/inventory, 46 unit tests and three disposable-Postgres integration suites pass. Live reads verify all six Team Lookup sections, regular/flagged report details and timelines, and all eight shifts; temporary staging identities/keys were removed. Both staging health checks return 200.
+
+The signed arm64 iOS build and IPA export succeeded after clearing regenerable build caches to recover disk space. Signature verification passes. The updated app is installed on the paired iPhone 13 (installation sequence 2600). Automatic launch was denied because the phone is locked; authenticated on-device interaction still requires user observation.
