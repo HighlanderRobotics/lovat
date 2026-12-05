@@ -43,7 +43,7 @@ A guarded, explicitly read-only production connection copied team 8033’s 476 n
 
 - Dashboard check: zero errors/warnings; 195 unit tests pass.
 - Mock browser suite: 49 pass, two connected-only welcome checks skipped. New checks verify the original 341 × 125 Figma empty-state artwork and one bottom-safe-area reservation for navigation.
-- Staging-configured production and signed arm64 iOS builds pass; code signature verification passes. Final app installed on Jack’s paired iPhone 13 (installation sequence 2584, followed by a successful launch).
+- Staging-configured production and signed arm64 iOS builds pass; code signature verification passes. Final app installed on Jack’s paired iPhone 13 (installation sequence 2592; automatic launch blocked by the locked phone).
 - API build, lint, formatting and legacy inventory checks pass; 46 unit/HTTP tests and three disposable-PostgreSQL integration suites pass.
 - Integration tests cover current roles, tenant boundaries, concurrent receipts, stale revisions, source rules, last-Admin protection and atomic schedule conflicts/rollback.
 - Worker typecheck and all nine Railway configuration tests pass. Repository structure passes in the clean API checkout; the native checkout’s ignored Swift dependency `.git` directories trigger the broad structure check.
