@@ -237,3 +237,44 @@ Plan source: `jackshim415/server-dashboard-rewrite-spec`,
 `docs/rewrite/README.md` and `docs/rewrite/pages/home-and-events.md` (draft 3).
 The plan is a separate integration milestone; this slice does not declare LVT-398
 or the full rewrite complete and changes no shipping Flutter contracts.
+
+## Home integration slice
+
+`features/home/HomePage.svelte` registers Home and its existing search entry.
+It reads the shared event context, presents confirmed live play separately from
+unconfirmed scheduled matches, and shows explicit missing-team, no-next-match,
+unpublished-ranking and no-tournament states. Its full event directory comes
+from `DashboardDataSource.listTeams`, independently of rankings. Search uses the
+shared `TeamRow`/`TeamIdentity`, normalizes names, prioritizes exact team numbers,
+and supports clear, cancel, Escape and arrow/Enter selection without creating a
+results route. Directory failures never claim there are no matching teams.
+Complete previously loaded directories remain usable after a directory refresh
+failure. Match cards link to the existing Schedule, focused by opaque match key;
+full match detail integration remains separate work.
+
+Shared event reads commit together and carry a selection generation. Bootstrap,
+refresh, schedule and status responses from superseded selections cannot overwrite
+the current event. Home retains loaded content during refresh failure, and
+restores event-specific scroll on return. The session serializes tournament
+selection writes. This is an in-memory frontend boundary; persistent offline
+storage, server revision propagation and telemetry remain follow-up work.
+
+### API branch inspected (read only)
+
+Implementation follows the available routes on
+`rohanseshan/lvt-243-ground-up-server-rewrite` at `1cc5a17a`:
+`apps/api/src/services/catalog.ts` provides the session-authorized event roster
+(`GET /v1/manager/tournament/:tournament/teams`, capped at 1000 without a cursor);
+`services/events.ts` provides rankedTeams and team-verified matches. The client
+refuses to claim a complete directory at the cap and does not call the verified
+match endpoint for an account with no team. RankedTeams can be empty while the
+roster still contains teams. The legacy finished boolean does not confirm live
+play, so Home labels the first unfinished match as scheduled.
+
+Also inspected `rohanseshan/lvt-243-specification-api` at `ccb695e3`:
+`docs/rewrite/implementation-status.json` marks `events.home`, `events.teams`,
+`events.matches` and `events.rankings` as pending. The current frontend therefore
+uses implemented compatibility reads through the existing signed-in client,
+without inventing an event API or redirecting production traffic. Every change
+in this slice stays in `apps/dashboard-tauri`; neither API branch is modified.
+The shipping Flutter app retains its current Home behavior until migration.

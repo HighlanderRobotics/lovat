@@ -19,9 +19,9 @@
 .design-frame *::before,
 .design-frame *::after {
   box-sizing: border-box;
-  border-width: 0;
-  border-style: solid;
+
 }
+:where(.design-frame *) { border-width:0; border-style:solid; }
 .design-frame p {
   margin: 0;
 }
@@ -191,7 +191,8 @@ body { touch-action:pan-x pan-y; }
 .design-profile-action img, .design-profile-action svg {width:20px;height:20px;flex:none;}
 .responses-dock {visibility:hidden;pointer-events:none;}
 .design-profile-bar {background:transparent !important;}
-.design-viewport.profile-page {background:linear-gradient(180deg,#2d2638 0%,#1f1f1f 100%);}
+.design-viewport.profile-page {background:linear-gradient(180deg,var(--color-wash-accent,#2b2534) 0px,#1f1f1f calc(400px + env(safe-area-inset-top,0px)));}
+.design-viewport.profile-page:not(.reference-mode) .workspace-page.wash {background:transparent;}
 .design-profile-action img {width:24px;height:24px;max-width:none;}
 .design-profile-action .mg2-button-content {width:24px;height:24px;}
 .design-left-action .mg2-button-content {justify-content:flex-start;text-align:left;}

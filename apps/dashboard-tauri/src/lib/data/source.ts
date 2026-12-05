@@ -11,6 +11,7 @@ import type {
 	Scouter,
 	TeamAssignment,
 	TeamStanding,
+	TeamSummary,
 } from '#lib/data/model.ts';
 
 /**
@@ -30,6 +31,8 @@ export interface DashboardDataSource {
 	listApiKeys(): Promise<ApiKeySummary[]>;
 	/** Standings for one event, ordered by official rank. */
 	listStandings(eventId: string): Promise<TeamStanding[]>;
+	/** Complete authorized event roster, independent of published rankings. Rejects if unavailable. */
+	listTeams(eventId: string): Promise<TeamSummary[]>;
 	/** The match on the field and the event team's next match. */
 	matchStatus(eventId: string): Promise<MatchStatus>;
 	/** Every scheduled match with its scouting state, and the breaks between sessions. */

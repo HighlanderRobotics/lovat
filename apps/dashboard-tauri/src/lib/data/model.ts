@@ -10,7 +10,7 @@ export interface EventSummary {
 	id: string;
 	name: string;
 	/** The signed-in team, whose matches Home and the Live Activity follow. */
-	team: TeamNumber;
+	team: TeamNumber | null;
 }
 
 /** Visual identity for a team. Every field is optional; screens fall back to neutral styling. */
@@ -83,7 +83,9 @@ export interface MatchSummary {
 /** What is on the field now, and the followed team's next match. */
 export interface MatchStatus {
 	eventId: string;
-	team: TeamNumber;
+	team: TeamNumber | null;
+	/** True only when the source confirms live play; legacy unfinished status is not live evidence. */
+	nowConfirmed?: boolean;
 	now: MatchSummary | null;
 	next: MatchSummary | null;
 }

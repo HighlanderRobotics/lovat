@@ -22,10 +22,7 @@ import { roleFromLegacy } from '#lib/contracts/roles.ts';
 import type { LovatUserProfile } from '#lib/models/types.ts';
 import { teamSummary } from '#lib/data/mock/fixtures.ts';
 import { createMockDataSource } from '#lib/data/mock/source.ts';
-import {
-	DataSourceError,
-	type DashboardDataSource,
-} from '#lib/data/source.ts';
+import { DataSourceError, type DashboardDataSource } from '#lib/data/source.ts';
 import type {
 	ApiKeySummary,
 	DataSources,
@@ -218,7 +215,7 @@ export function scheduleFromApi(
 
 export function statusFromSchedule(
 	schedule: EventSchedule,
-	team: number,
+	team: number | null,
 ): MatchStatus {
 	const strip = ({
 		redStations: _red,
@@ -231,11 +228,13 @@ export function statusFromSchedule(
 	const next = schedule.matches.find(
 		(match) =>
 			match.phase !== 'completed' &&
+			team !== null &&
 			[...match.red, ...match.blue].includes(team),
 	);
 	return {
 		eventId: schedule.eventId,
 		team,
+		nowConfirmed: false,
 		now: now ? strip(now) : null,
 		next: next ? strip(next) : null,
 	};
@@ -258,12 +257,23 @@ export function createApiDataSource(
 				'not-found',
 			);
 		const team = await reads.teamNumber();
-		if (team === null)
-			throw new DataSourceError(
-				'Join a team to see its matches.',
-				'not-found',
-			);
 		return { id: tournament.key, name: tournament.name, team };
+	}
+	// Bootstrap asks for names and the full directory together; share that read,
+	// but do not retain successful responses as an unbounded/stale event cache.
+	const pendingTeams = new Map<
+		string,
+		Promise<{ number: number; name: string }[]>
+	>();
+	function teams(eventId: string) {
+		let pending = pendingTeams.get(eventId);
+		if (!pending) {
+			pending = reads
+				.teams(eventId)
+				.finally(() => pendingTeams.delete(eventId));
+			pendingTeams.set(eventId, pending);
+		}
+		return pending;
 	}
 	const schedule = async (eventId: string) =>
 		scheduleFromApi(eventId, await reads.matches(eventId));
@@ -306,15 +316,31 @@ export function createApiDataSource(
 			return sourcesFromApi(teams, tournaments);
 		},
 		listApiKeys: async () => (await reads.apiKeys()).map(apiKeyFromApi),
-		listStandings: async (eventId) => {
-			const [rankings, teams] = await Promise.all([
-				reads.rankings(eventId),
-				reads.teams(eventId).catch(() => []),
-			]);
-			return standingsFromApi(eventId, rankings, teams);
+		listTeams: async (eventId) => {
+			const roster = await teams(eventId);
+			// Rohan's catalog caps this legacy response at 1000 and supplies no cursor.
+			if (roster.length >= 1000)
+				throw new DataSourceError(
+					'The event directory may be incomplete.',
+					'unavailable',
+				);
+			return roster.map((team) => realTeam(team.number, team.name));
 		},
-		matchStatus: async (eventId) =>
-			statusFromSchedule(await schedule(eventId), (await event()).team),
+		listStandings: async (eventId) => {
+			const [rankings, roster] = await Promise.all([
+				reads.rankings(eventId),
+				teams(eventId).catch(() => []),
+			]);
+			return standingsFromApi(eventId, rankings, roster);
+		},
+		matchStatus: async (eventId) => {
+			const team = await reads.teamNumber();
+			// The replacement match endpoint requires a verified team. Browsing the
+			// session-authorized roster/rankings must still work without one.
+			return team === null
+				? { eventId, team, now: null, next: null, nowConfirmed: false }
+				: statusFromSchedule(await schedule(eventId), team);
+		},
 		listSchedule: schedule,
 		listForms: () => local.listForms(),
 		listScouters: () => local.listScouters(),

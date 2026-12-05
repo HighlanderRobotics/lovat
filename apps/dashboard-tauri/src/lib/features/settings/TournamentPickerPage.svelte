@@ -1,6 +1,8 @@
 <script lang="ts">
 	import {
 		IconButton,
+		Button,
+		Radio,
 		SearchField,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
@@ -8,6 +10,8 @@
 
 	let { session, onaction }: FeaturePageProps = $props();
 	let query = $state('');
+	let searching = $state(false);
+	let selected = $state<TournamentSummary | null | undefined>();
 	let tournaments = $state<TournamentSummary[]>();
 	let failed = $state(false);
 	let choosing = $state<string | null>();
@@ -37,19 +41,12 @@
 
 	// While a choice loads, show it as selected rather than the cleared event.
 	const current = $derived(
-		choosing !== undefined ? choosing : (session.event?.id ?? null),
+		selected !== undefined
+			? (selected?.key ?? null)
+			: (session.event?.id ?? null),
 	);
 	const yours = $derived((tournaments ?? []).filter((t) => t.participant));
 	const others = $derived((tournaments ?? []).filter((t) => !t.participant));
-
-	const date = (seconds: number | null) =>
-		seconds === null
-			? ''
-			: new Intl.DateTimeFormat('en-US', {
-					month: 'short',
-					day: 'numeric',
-					year: 'numeric',
-				}).format(new Date(seconds * 1000));
 
 	async function choose(tournament: TournamentSummary | null) {
 		choosing = tournament?.key ?? null;
@@ -70,23 +67,16 @@
 		class="option"
 		aria-pressed={current === tournament.key}
 		disabled={choosing !== undefined}
-		onclick={() => choose(tournament)}
+		onclick={() => (selected = tournament)}
 	>
-		<span class="text">
-			<span class="name">{tournament.name}</span>
-			<span class="detail"
-				>{[tournament.location, date(tournament.startDate)]
-					.filter(Boolean)
-					.join(' · ')}</span
-			>
-		</span>
-		{#if choosing === tournament.key}<span class="status">Loading…</span
-			>{:else if current === tournament.key}<img
-				src="/design-assets/match-schedule/check-blue.svg"
-				width="18"
-				height="18"
-				alt="Selected"
-			/>{/if}
+		<span class="indicator"
+			><Radio
+				label=""
+				aria-label={tournament.name}
+				value={tournament.key}
+				group={current}
+			/></span
+		><span class="name">{tournament.name}</span>
 	</button>
 {/snippet}
 
@@ -104,17 +94,27 @@
 					alt=""
 				/>{/snippet}
 		</IconButton>
-		<h1>At tournament</h1>
-		<span></span>
+		<h1>At Tournament</h1>
+		<IconButton
+			label="Search tournaments"
+			variant="tertiary"
+			onclick={() => (searching = !searching)}
+			>{#snippet icon()}<img
+					src="/design-assets/cc651.svg"
+					width="24"
+					height="24"
+					alt=""
+				/>{/snippet}</IconButton
+		>
 	</header>
 
-	<div class="search">
-		<SearchField
-			label="Search tournaments"
-			placeholder="Search tournaments"
-			bind:value={query}
-		/>
-	</div>
+	{#if searching}<div class="search">
+			<SearchField
+				label="Search tournaments"
+				placeholder="Search tournaments"
+				bind:value={query}
+			/>
+		</div>{/if}
 
 	<div class="picker-body" data-layout-role="body">
 		{#if chooseFailed}
@@ -136,36 +136,54 @@
 				class="option"
 				aria-pressed={current === null}
 				disabled={choosing !== undefined}
-				onclick={() => choose(null)}
+				onclick={() => (selected = null)}
+				><span class="indicator"
+					><Radio
+						label=""
+						aria-label="None"
+						value=""
+						group={current ?? ''}
+					/></span
+				><span class="name">None</span></button
 			>
-				<span class="text"><span class="name">None</span></span>
-				{#if current === null}<img
-						src="/design-assets/match-schedule/check-blue.svg"
-						width="18"
-						height="18"
-						alt="Selected"
-					/>{/if}
-			</button>
-			{#if yours.length}
-				<h2>Your team’s events</h2>
-				{#each yours as tournament (tournament.key)}{@render option(
-						tournament,
-					)}{/each}
-			{/if}
-			{#if others.length}
-				<h2>{yours.length ? 'Other events' : 'Events'}</h2>
-				{#each others as tournament (tournament.key)}{@render option(
-						tournament,
-					)}{/each}
-			{/if}
+			{#each [...yours, ...others] as tournament (tournament.key)}{@render option(
+					tournament,
+				)}{/each}
 			{#if !yours.length && !others.length}
 				<p class="notice">No tournaments match “{query}”.</p>
 			{/if}
 		{/if}
 	</div>
+	<div class="picker-footer">
+		<Button
+			disabled={choosing !== undefined || selected === undefined}
+			onclick={() => choose(selected ?? null)}>Apply changes</Button
+		>
+	</div>
 </section>
 
 <style>
+	.indicator {
+		width: 20px;
+		flex-shrink: 0;
+		pointer-events: none;
+	}
+	.indicator :global(.mg2-choice) {
+		min-height: 20px;
+		padding: 0;
+		width: 20px;
+		gap: 0;
+	}
+	.picker-footer {
+		position: absolute;
+		bottom: 26px;
+		left: 26px;
+		right: 26px;
+	}
+	.picker-footer :global(.mg2-button) {
+		width: 100%;
+	}
+
 	.picker-page {
 		position: absolute;
 		inset: 0 0 var(--keyboard-inset, 0px);
@@ -178,7 +196,7 @@
 		display: grid;
 		grid-template-columns: 44px 1fr 44px;
 		align-items: center;
-		padding: 12px 4px 0;
+		padding: 12px 4px 9px;
 	}
 	h1 {
 		margin: 0;
@@ -196,52 +214,36 @@
 		overflow: auto;
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: 5px;
 		padding: 0 26px calc(120px + env(safe-area-inset-bottom));
 	}
-	h2 {
-		margin: 12px 10px 0;
-		color: #9a9a9a;
-		font:
-			500 13px/18px Roboto,
-			sans-serif;
-	}
+
 	.option {
 		display: flex;
 		align-items: center;
 		gap: 10px;
 		width: 100%;
-		min-height: 56px;
-		padding: 10px 14px;
-		border-radius: 10px;
+		min-height: 44px;
+		flex-shrink: 0;
+		padding: 10px 8px;
+		border-radius: 7px;
 		background: #292929;
 		color: inherit;
 		text-align: start;
 	}
 	.option[aria-pressed='true'] {
-		outline: 1px solid #615279;
-		outline-offset: -1px;
-		background: #2e2a38;
+		background: #292929;
 	}
 	.option:disabled {
 		opacity: 1;
 	}
-	.text {
-		flex: 1;
-		min-width: 0;
-		display: grid;
-		gap: 2px;
-	}
+
 	.name {
 		font:
 			400 15px/20px Roboto,
 			sans-serif;
 	}
-	.detail,
-	.status {
-		color: #9a9a9a;
-		font-size: 13px;
-	}
+
 	.skeleton {
 		animation: pulse 1.2s ease-in-out infinite alternate;
 	}

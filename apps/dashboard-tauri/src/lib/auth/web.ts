@@ -1,45 +1,67 @@
+import { SignInRequiredError, type LoginOptions } from './errors.ts';
 import type { Auth0Client } from '@auth0/auth0-spa-js';
 import { authScopes, webAuth } from '#lib/config.ts';
 
 let clientPromise: Promise<Auth0Client> | null = null;
 
 function client(): Promise<Auth0Client> {
-	clientPromise ??= import('@auth0/auth0-spa-js').then(async ({ createAuth0Client }) => {
-		const auth0 = await createAuth0Client({
-			domain: webAuth.domain,
-			clientId: webAuth.clientId,
-			cacheLocation: 'localstorage',
-			useRefreshTokens: true,
-			authorizationParams: {
-				audience: webAuth.audience,
-				scope: authScopes,
-				redirect_uri: window.location.origin
+	clientPromise ??= import('@auth0/auth0-spa-js').then(
+		async ({ createAuth0Client }) => {
+			const auth0 = await createAuth0Client({
+				domain: webAuth.domain,
+				clientId: webAuth.clientId,
+				cacheLocation: 'localstorage',
+				useRefreshTokens: true,
+				authorizationParams: {
+					audience: webAuth.audience,
+					scope: authScopes,
+					redirect_uri: window.location.origin,
+				},
+			});
+			// Complete a redirect login if Auth0 sent us back with a code.
+			const params = new URLSearchParams(window.location.search);
+			if (params.has('code') && params.has('state')) {
+				try {
+					await auth0.handleRedirectCallback();
+				} finally {
+					window.history.replaceState(
+						{},
+						document.title,
+						window.location.pathname,
+					);
+				}
 			}
-		});
-		// Complete a redirect login if Auth0 sent us back with a code.
-		const params = new URLSearchParams(window.location.search);
-		if (params.has('code') && params.has('state')) {
-			try {
-				await auth0.handleRedirectCallback();
-			} finally {
-				window.history.replaceState({}, document.title, window.location.pathname);
-			}
-		}
-		return auth0;
-	});
+			return auth0;
+		},
+	);
 	return clientPromise;
 }
 
 let loginInFlight: Promise<void> | null = null;
 
-export async function login(): Promise<void> {
+export async function login(options: LoginOptions = {}): Promise<void> {
 	const auth0 = await client();
 	loginInFlight ??= auth0
-		.loginWithPopup({ authorizationParams: { audience: webAuth.audience, scope: authScopes } })
+		.loginWithPopup({
+			authorizationParams: {
+				audience: webAuth.audience,
+				scope: authScopes,
+				...(options.screenHint ? { screen_hint: options.screenHint } : {}),
+			},
+		})
 		.catch(async (error: unknown) => {
 			// Browsers that block the popup fall back to a full-page redirect.
-			if (error instanceof Error && /popup/i.test(error.message)) {
-				await auth0.loginWithRedirect();
+			if (
+				error &&
+				typeof error === 'object' &&
+				'error' in error &&
+				error.error === 'popup_open'
+			) {
+				await auth0.loginWithRedirect({
+					authorizationParams: options.screenHint
+						? { screen_hint: options.screenHint }
+						: {},
+				});
 				return;
 			}
 			throw error;
@@ -55,8 +77,7 @@ export async function getAccessToken(): Promise<string> {
 	try {
 		return (await auth0.getTokenSilently()) as string;
 	} catch {
-		await login();
-		return (await auth0.getTokenSilently()) as string;
+		throw new SignInRequiredError();
 	}
 }
 

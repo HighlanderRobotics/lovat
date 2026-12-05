@@ -1,0 +1,1352 @@
+<script lang="ts">
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import { page } from '$app/state';
+	import {
+		Button,
+		Dialog,
+		TextField,
+		NumberField,
+		TextArea,
+		SearchField,
+		Radio,
+		Switch,
+		Checkbox,
+		Select,
+		IconButton,
+	} from '@highlanderrobotics/magnolia-svelte/v2';
+	import { getScouts } from '#lib/api/endpoints.ts';
+	import { untrack } from 'svelte';
+	import type { FeaturePageProps } from '#lib/app/screens.ts';
+	import Page from '#lib/shared/workspace/Page.svelte';
+	import {
+		formTargets,
+		validateShifts,
+		copy,
+		type FormShift,
+		type FormQuestion,
+	} from '#lib/features/forms/domain.ts';
+	import SavedQuestionPreview from '#lib/features/questions/SavedQuestionPreview.svelte';
+	import { questionIcons } from '#lib/features/questions/model.ts';
+	import { tabFocus } from '#lib/shared/motion/tabFocus.ts';
+	import TeamAssignments from '#lib/features/assignments/TeamAssignments.svelte';
+	import {
+		loadDraft,
+		saveDraft,
+		downloadText,
+	} from '#lib/shared/workspace/storage.ts';
+	let { session, route, onaction }: FeaturePageProps = $props();
+	const store = $derived(session.forms),
+		form = $derived(store.current),
+		admin = $derived(session.user?.role === 'admin');
+	let coverageOpen = $state(true),
+		scheduleOpen = $state(true),
+		coverageFilter = $state('All');
+	let holdTimer: ReturnType<typeof setTimeout>;
+	let ignoreQuestionClick = false;
+	let query = $state(''),
+		error = $state(''),
+		notice = $state(''),
+		selected = $state<string[]>([]),
+		confirmDelete = $state(false),
+		confirmVoid = $state(false),
+		photo = $state<string>(),
+		previewQuestion = $state<FormQuestion>(),
+		confirmQuestions = $state(false),
+		assignmentDraft = $state<Record<string, string[]>>({}),
+		shiftDraft = $state<FormShift[]>([]),
+		shift = $state<FormShift>(),
+		people = $state<string[]>([]),
+		limit = $state(6),
+		name = $state(''),
+		description = $state(''),
+		accept = $state(false);
+	const isLibrary = $derived(
+		['forms.list', 'forms.empty', 'forms.search'].includes(route),
+	);
+	const isTemplates = $derived(route === 'forms.templates');
+	const isPreview = $derived(route === 'forms.template');
+	const isResponse = $derived(route === 'forms.response.detail');
+	const activeTab = $derived(
+		route.includes('responses') || isResponse
+			? 'Responses'
+			: route.includes('assignments') || route.startsWith('assignments.')
+				? 'Assignments'
+				: 'Questions',
+	);
+	const responses = $derived(
+		(form?.responses ?? [])
+			.filter((item) =>
+				`${item.team ?? item.alliance ?? ''} ${item.match ?? ''} ${item.scouter}`
+					.toLowerCase()
+					.includes(query.toLowerCase()),
+			)
+			.slice()
+			.sort(
+				(a, b) =>
+					b.receivedAt.localeCompare(a.receivedAt) || a.id.localeCompare(b.id),
+			),
+	);
+	const response = $derived(
+		form?.responses.find((item) => item.id === store.responseId),
+	);
+	const rows = $derived(
+		store.definitions.filter((item) =>
+			`${item.name} ${item.owner}`.toLowerCase().includes(query.toLowerCase()),
+		),
+	);
+	const templates = $derived(
+		store.templates.filter(
+			(item) =>
+				item.name.toLowerCase().includes(query.toLowerCase()) &&
+				(!store.draft.target || item.target === store.draft.target),
+		),
+	);
+	const back = () => onaction({ type: 'navigation.back' });
+	function open(
+		target: Parameters<typeof onaction>[0] & { type: 'navigation.open' },
+	) {
+		query = '';
+		error = '';
+		onaction({
+			...target,
+			params: {
+				...(form &&
+				![
+					'forms.list',
+					'forms.create',
+					'forms.templates',
+					'forms.template',
+				].includes(target.route)
+					? { form: form.id }
+					: {}),
+				...target.params,
+			},
+		});
+	}
+	function run(fn: () => void) {
+		error = '';
+		notice = '';
+		try {
+			fn();
+		} catch (e) {
+			error = e instanceof Error ? e.message : 'Could not save.';
+		}
+	}
+	function choose(id: string) {
+		store.openDefinition(id);
+		session.questions.savedQuestions = copy(store.current?.questions ?? []);
+		open({ type: 'navigation.open', route: 'forms.questions' });
+	}
+	function tab(value: 'Questions' | 'Assignments' | 'Responses') {
+		store.formTab = value;
+		open({
+			type: 'navigation.open',
+			route:
+				value === 'Questions'
+					? 'forms.questions'
+					: value === 'Responses'
+						? `forms.responses.${store.formKind}`
+						: `forms.assignments.${store.formKind}`,
+			replace: true,
+		});
+	}
+	$effect(() => {
+		const id = (page.shallow?.url ?? page.url).searchParams.get('form');
+		if (id)
+			untrack(() => {
+				store.openDefinition(id);
+				store.formId = id;
+			});
+	});
+	$effect(() => {
+		const id = form?.id;
+		untrack(() => {
+			if (id && form) {
+				name = form.name;
+				description = form.description;
+				accept = form.acceptResponses;
+				assignmentDraft = loadDraft(
+					store.partition,
+					`form:${id}:assignments`,
+					copy(form.assignments),
+				);
+				shiftDraft = loadDraft(
+					store.partition,
+					`form:${id}:shifts`,
+					copy(form.shifts),
+				);
+				selected = [];
+			}
+		});
+	});
+	$effect(() => {
+		const kind = session.data.kind;
+		untrack(() => {
+			void (kind === 'mock' ? session.data.listScouters() : getScouts())
+				.then((rows) => (people = rows.map((item) => item.name)))
+				.catch(() => (error = 'Could not load available scouters.'));
+		});
+	});
+	$effect(() => {
+		const id = form?.id;
+		const assignments = assignmentDraft;
+		const shifts = shiftDraft;
+		if (id && admin)
+			untrack(() => {
+				saveDraft(store.partition, `form:${id}:assignments`, assignments);
+				saveDraft(store.partition, `form:${id}:shifts`, shifts);
+			});
+	});
+	function newShift() {
+		const last = Math.max(
+			0,
+			...shiftDraft
+				.filter((item) => item.level === 'qualification')
+				.map((item) => item.end),
+		);
+		shift = {
+			id: crypto.randomUUID(),
+			name: '',
+			level: 'qualification',
+			start: last + 1,
+			end: last + 12,
+			slots: {},
+		};
+	}
+	function saveQuestions() {
+		run(() => {
+			store.commitQuestions(
+				(form?.questions ?? []).filter((q) => !selected.includes(q.id)),
+			);
+			selected = [];
+			confirmQuestions = false;
+		});
+	}
+	const assignmentTeams = $derived(
+		(session.roster ?? []).map((team) => ({
+			id: `team:${team.number}`,
+			number: String(team.number),
+			name: team.name,
+			logo: team.branding.logo,
+			assignee: assignmentDraft[String(team.number)]?.[0] ?? 'Unassigned',
+		})),
+	);
+	function autoAssign() {
+		run(() => {
+			if (!people.length) throw new Error('Choose eligible scouters first.');
+			const draft = copy(assignmentDraft);
+			for (const team of assignmentTeams) {
+				if (draft[team.number]?.length) continue;
+				const eligible = people
+					.map((name) => ({
+						name,
+						count: Object.values(draft).filter((list) => list.includes(name))
+							.length,
+					}))
+					.filter((p) => p.count < limit)
+					.sort((a, b) => a.count - b.count || a.name.localeCompare(b.name));
+				if (eligible.length) draft[team.number] = [eligible[0].name];
+			}
+			assignmentDraft = draft;
+			notice = `${assignmentTeams.filter((team) => !draft[team.number]?.length).length} teams remain unassigned. Save to apply.`;
+		});
+	}
+	function formatAnswer(answer: unknown, question?: FormQuestion) {
+		return Array.isArray(answer)
+			? answer.length
+				? answer
+						.map(
+							(value) =>
+								question?.options.find((option) => option.id === value)
+									?.label ?? value,
+						)
+						.join(', ')
+				: 'No selections'
+			: answer === null || answer === undefined
+				? 'Not answered'
+				: (question?.options.find((option) => option.id === answer)?.label ??
+					String(answer));
+	}
+</script>
+
+<Page
+	title={isLibrary
+		? 'Forms'
+		: route === 'forms.create'
+			? 'Create a form'
+			: isTemplates
+				? 'Find a template'
+				: isPreview
+					? `${store.template?.name ?? 'Template'} - ${store.template?.creator ?? ''}`
+					: isResponse
+						? `${response?.team ?? response?.alliance ?? ''}${response?.match ? ' in ' + response.match : ''} - ${form?.name ?? 'Response'}`
+						: route === 'forms.settings'
+							? (form?.name ?? 'Form Settings')
+							: (form?.name ?? 'Form unavailable')}
+	large={isLibrary}
+	library={isLibrary}
+	docked={isLibrary}
+	contentInset={route === 'forms.create' ? 20 : 0}
+	back={isLibrary ? undefined : back}
+>
+	{#snippet actions()}{#if isLibrary && admin}<IconButton
+				variant="tertiary"
+				label="Create form"
+				onclick={() => open({ type: 'navigation.open', route: 'forms.create' })}
+				>{#snippet icon()}<img
+						src="/design-assets/6a11d.svg"
+						width="20"
+						height="20"
+						alt=""
+					/>{/snippet}</IconButton
+			>{:else if route === 'forms.settings' && form && admin}<IconButton
+				variant="tertiary"
+				label="Duplicate form"
+				onclick={() =>
+					run(() => {
+						store.duplicate();
+						notice =
+							'Copied definition only. Responses and assignments were not copied.';
+					})}
+				>{#snippet icon()}<img
+						src="/design-assets/27a90.svg"
+						width="24"
+						height="24"
+						alt=""
+					/>{/snippet}</IconButton
+			>{:else if form && !route.startsWith('forms.create') && !isTemplates && !isPreview}<IconButton
+				variant="tertiary"
+				label="Form settings"
+				onclick={() =>
+					open({ type: 'navigation.open', route: 'forms.settings' })}
+				>{#snippet icon()}<span
+						class="material-symbols-outlined"
+						aria-hidden="true">settings</span
+					>{/snippet}</IconButton
+			>{/if}{/snippet}
+	{#if error}<p role="alert" class="notice danger">
+			{error}
+		</p>{/if}{#if notice}<p role="status" class="notice">
+			{notice}
+		</p>{/if}{#if store.storageNotice}<p role="alert" class="notice">
+			{store.storageNotice}
+		</p>{#if admin && store.storageNotice !== 'Saving…'}<Button variant="secondary" onclick={() => store.retrySync()}>Retry saving</Button>{/if}{/if}
+	{#if isLibrary}
+		<SearchField
+			label="Search forms"
+			placeholder="Search forms"
+			bind:value={query}
+		/>
+		{#each rows as item}<button class="list-row" onclick={() => choose(item.id)}
+				><span class="text"
+					><strong>{item.name}</strong><small
+						>Created by {item.owner} · {item.responses.filter((r) => !r.voided)
+							.length} responses{item.local ? ' · On this device' : ''}</small
+					></span
+				><img
+					src="/design-assets/111c6.svg"
+					width="16"
+					height="16"
+					alt=""
+				/></button
+			>{/each}
+		{#if !rows.length}<EmptyState
+				title={query ? 'No matching forms' : 'No forms yet'}
+				body={query
+					? 'Try another name.'
+					: admin
+						? 'Create a form to organize your scouting.'
+						: 'Forms shared with your team will appear here.'}
+			/>{/if}
+	{:else if route === 'forms.create'}
+		{#if admin}<div class="fields">
+				<TextField
+					label="Name"
+					placeholder="Name"
+					bind:value={store.draft.name}
+				/>
+				<fieldset>
+					<legend>Source</legend
+					>{#each [{ value: 'own', label: 'Create your own', hint: 'Make your own form from scratch' }, { value: 'template', label: 'Find a template', hint: 'Search our collection of templates' }] as source}<label
+							class="choice"
+							class:chosen={store.draft.source === source.value}
+							><Radio
+								name="creation-source"
+								label=""
+								aria-label={source.label}
+								value={source.value}
+								group={store.draft.source}
+								onchange={() => {
+									store.draft.source = source.value as 'own' | 'template';
+									if (source.value === 'own') store.draft.templateId = null;
+								}}
+							/><span
+								><strong>{source.label}</strong><small>{source.hint}</small
+								></span
+							></label
+						>{/each}
+				</fieldset>
+				<fieldset>
+					<legend>Target</legend>{#each formTargets as target}<label
+							class="choice"
+							class:chosen={store.draft.target === target.value}
+							><Radio
+								name="form-target"
+								label=""
+								aria-label={target.label}
+								value={target.value}
+								group={store.draft.target}
+								onchange={() => {
+									if (
+										store.draft.templateId &&
+										store.templates.find((t) => t.id === store.draft.templateId)
+											?.target !== target.value
+									)
+										store.draft.templateId = null;
+									store.draft.target = target.value;
+								}}
+							/><span
+								><strong>{target.label}</strong><small>{target.hint}</small
+								></span
+							></label
+						>{/each}
+				</fieldset>
+				{#if store.draft.templateId}<p class="notice">
+						Template selected: {store.templates.find(
+							(t) => t.id === store.draft.templateId,
+						)?.name}
+					</p>{/if}
+			</div>{:else}<EmptyState
+				title="Read-only access"
+				body="Only an Admin can create forms."
+			/>{/if}
+	{:else if isTemplates}
+		<SearchField
+			label="Search templates"
+			placeholder="Search templates"
+			bind:value={query}
+		/>{#each templates as template}<button
+				class="list-row"
+				onclick={() => {
+					store.templateId = template.id;
+					open({ type: 'navigation.open', route: 'forms.template' });
+				}}
+				><span class="text"
+					><strong>{template.name}</strong><small
+						>{template.creator} · {formTargets.find(
+							(t) => t.value === template.target,
+						)?.label}</small
+					></span
+				><img
+					src="/design-assets/111c6.svg"
+					width="16"
+					height="16"
+					alt=""
+				/></button
+			>{/each}{#if !templates.length}<EmptyState
+				title="No templates found"
+				body="Try another target or create your own form."
+			/>{/if}
+	{:else if isPreview}
+		{#each store.template?.questions ?? [] as question}<div
+				class="question-card"
+			>
+				<img
+					src={questionIcons[question.kind || 'Single select']}
+					alt=""
+					width="24"
+					height="24"
+				/><span
+					><strong>{question.title}</strong><small
+						>{question.kind}{question.kind === 'Rating'
+							? ` ${question.minimum}–${question.maximum}`
+							: ''}</small
+					></span
+				>
+			</div>{/each}
+	{:else if !form}<EmptyState
+			title="Form unavailable"
+			body="This form was removed or is not shared with your team."
+		/>
+	{:else if route === 'forms.settings'}
+		<div class="form-settings-fields">
+			<TextField
+				label="Name"
+				bind:value={name}
+				disabled={!admin}
+				onblur={() => {
+					if (admin) run(() => store.updateSettings(name, description, accept));
+				}}
+			/>
+			<TextArea
+				label="Description"
+				bind:value={description}
+				maxlength={280}
+				characterLimit={280}
+				rows={7}
+				disabled={!admin}
+				onblur={() => {
+					if (admin) run(() => store.updateSettings(name, description, accept));
+				}}
+			/>
+			<fieldset class="target-tabs" disabled>
+				<legend>Target</legend
+				>{#each ['team', 'match', 'alliance'] as target}<button
+						class:chosen={form.target === target}
+						disabled>{target[0].toUpperCase() + target.slice(1)}</button
+					>{/each}
+			</fieldset>
+			<Switch
+				label="Accept responses"
+				bind:checked={accept}
+				disabled={!admin}
+				onchange={(event) => {
+					accept = event.currentTarget.checked;
+					run(() => store.updateSettings(name, description, accept));
+				}}
+			/>
+			{#if form.local}<p class="notice">
+					This draft is on this device. Publishing is not available yet.
+				</p>{/if}
+		</div>
+	{:else if isResponse && response}
+		<h2>{response.team ?? response.alliance} {response.match ?? ''}</h2>
+		<p class="notice">
+			{response.scouter} ·
+			<time datetime={response.receivedAt}
+				>{new Date(response.receivedAt).toLocaleString()}</time
+			>
+			· Version {response.version}{response.voided ? ' · Voided' : ''}
+		</p>
+		{#each response.questions as question}{@const answer =
+				response.answers[question.id]}
+			<div
+				class="response-card"
+				class:missing={answer === null || answer === undefined}
+			>
+				<div class="response-heading">
+					<img
+						src={questionIcons[question.kind || 'Single select']}
+						width="24"
+						height="24"
+						alt=""
+					/><strong>{question.title}</strong
+					>{#if question.kind === 'Rating' || question.kind === 'Single select'}<span
+							>{formatAnswer(answer, question)}{question.kind === 'Rating'
+								? `/${question.maximum}`
+								: ''}</span
+						>{/if}
+				</div>
+				{#if question.kind === 'Short Answer Text'}<p>
+						{formatAnswer(answer, question)}
+					</p>{:else if question.kind === 'Multiple Select'}<div
+						class="response-chips"
+					>
+						{#each Array.isArray(answer) ? answer : [] as item}<span
+								>{question.options.find((option) => option.id === item)
+									?.label ?? item}</span
+							>{/each}
+					</div>{:else if question.kind === 'Photo'}{#each Array.isArray(answer) ? (answer as string[]) : [] as url}{#if url.startsWith('/robot-photos/') || url.startsWith('/design-assets/')}<button
+								class="response-photo"
+								aria-label="Open response photo"
+								onclick={() => (photo = url)}
+								><img src={url} alt="Response attachment" /></button
+							>{/if}{/each}{/if}
+			</div>{/each}{#if admin && !response.voided}<Button
+				variant="danger"
+				onclick={() => (confirmVoid = true)}>Void response</Button
+			>{/if}
+	{:else}
+		<div
+			class="form-tabs"
+			use:tabFocus={{ key: 'form-native', active: activeTab, variant: 'tabs' }}
+		>
+			{#each ['Questions', 'Assignments', 'Responses'] as title}<button
+					data-motion-tab={title}
+					aria-pressed={activeTab === title}
+					onclick={() =>
+						tab(title as 'Questions' | 'Assignments' | 'Responses')}
+					>{title}</button
+				>{/each}
+		</div>
+		{#if activeTab === 'Questions'}
+			{#each form.questions as question}<div class="question-card">
+					{#if admin && selected.length}<Checkbox
+							label={`Select ${question.title}`}
+							checked={selected.includes(question.id)}
+							onchange={(e) =>
+								(selected = (e.currentTarget as HTMLInputElement).checked
+									? [...selected, question.id]
+									: selected.filter((id) => id !== question.id))}
+						/>{/if}<button
+						class="question-link"
+						title="Hold or press Shift+Space to select this question"
+						oncontextmenu={(event) => {
+							if (admin) {
+								event.preventDefault();
+								selected = [question.id];
+							}
+						}}
+						onpointerdown={() => {
+							if (admin)
+								holdTimer = setTimeout(() => {
+									selected = [question.id];
+									ignoreQuestionClick = true;
+								}, 500);
+						}}
+						onpointerup={() => clearTimeout(holdTimer)}
+						onpointercancel={() => clearTimeout(holdTimer)}
+						onkeydown={(event) => {
+							if (admin && event.shiftKey && event.code === 'Space') {
+								event.preventDefault();
+								selected = [question.id];
+							}
+						}}
+						onclick={() => {
+							if (ignoreQuestionClick) {
+								ignoreQuestionClick = false;
+								return;
+							}
+							if (selected.length) {
+								selected = selected.includes(question.id)
+									? selected.filter((id) => id !== question.id)
+									: [...selected, question.id];
+								return;
+							}
+							if (!admin) {
+								previewQuestion = question;
+								return;
+							}
+							session.questions.savedQuestions = copy(form.questions);
+							onaction({ type: 'questions.edit', id: question.id });
+						}}
+						><img
+							src={questionIcons[question.kind || 'Single select']}
+							alt=""
+							width="24"
+							height="24"
+						/><span
+							><strong>{question.title}</strong><small
+								>{question.kind}{question.required
+									? ' · Required'
+									: ' · Optional'}</small
+							></span
+						></button
+					>
+				</div>{/each}
+			{#if !form.questions.length}<EmptyState
+					title="No questions yet"
+					body={admin
+						? 'Add a question to start this form.'
+						: 'This form has no questions yet.'}
+				/>{/if}{#if selected.length}<Button
+					variant="danger"
+					onclick={() => (confirmQuestions = true)}
+					>Delete {selected.length} questions</Button
+				>{/if}
+		{:else if activeTab === 'Responses'}
+			<SearchField
+				label="Search responses"
+				placeholder="Search responses"
+				bind:value={query}
+			/>{#each responses as response}<button
+					class="list-row"
+					onclick={() => {
+						store.responseId = response.id;
+						open({ type: 'navigation.open', route: 'forms.response.detail' });
+					}}
+					><span class="text"
+						><strong
+							>{response.team ?? response.alliance}
+							{response.match ? `in ${response.match}` : ''}{response.voided
+								? ' · Voided'
+								: ''}</strong
+						><small
+							>{response.scouter} · Uploaded {new Date(
+								response.receivedAt,
+							).toLocaleString()}</small
+						></span
+					><img
+						src="/design-assets/111c6.svg"
+						width="16"
+						height="16"
+						alt=""
+					/></button
+				>{/each}{#if !responses.length}<EmptyState
+					title="No responses"
+					body="Received responses matching your filters appear here."
+				/>{/if}
+		{:else if form.target === 'team' && route === 'forms.assignments.team'}
+			{@const submitted = new Set(
+				form.responses
+					.filter((response) => !response.voided)
+					.map((response) => response.team),
+			)}
+			{@const assigned = assignmentTeams.filter(
+				(team) => team.assignee !== 'Unassigned',
+			).length}
+			<button
+				class="coverage-section"
+				aria-expanded={coverageOpen}
+				onclick={() => (coverageOpen = !coverageOpen)}
+				>Coverage<img
+					src="/design-assets/427e3.svg"
+					width="20"
+					height="20"
+					alt=""
+				/></button
+			>
+			{#if coverageOpen}<div class="coverage-summary">
+					<span class="coverage-tracks"
+						><span
+							><i
+								style:width={`${assignmentTeams.length ? (submitted.size / assignmentTeams.length) * 100 : 0}%`}
+							></i></span
+						><span
+							><i
+								style:width={`${assignmentTeams.length ? (assigned / assignmentTeams.length) * 100 : 0}%`}
+							></i></span
+						></span
+					><small
+						>{submitted.size}/{assignmentTeams.length} teams scouted<br
+						/>{assigned}/{assignmentTeams.length} teams assigned</small
+					>
+				</div>{/if}
+			<button
+				class="coverage-section"
+				aria-expanded={scheduleOpen}
+				onclick={() => (scheduleOpen = !scheduleOpen)}
+				>Schedule<img
+					src="/design-assets/427e3.svg"
+					width="20"
+					height="20"
+					alt=""
+				/></button
+			>
+			{#if scheduleOpen}<div class="coverage-filters">
+					{#each ['All', 'Assigned', 'Submitted', 'Unassigned'] as filter}<button
+							aria-pressed={coverageFilter === filter}
+							onclick={() => (coverageFilter = filter)}
+							>{#if coverageFilter === filter}<img
+									src="/design-assets/e1d2e.svg"
+									width="16"
+									height="16"
+									alt=""
+								/>{/if}{filter}</button
+						>{/each}
+				</div>
+				{#each assignmentTeams.filter((team) => coverageFilter === 'All' || (coverageFilter === 'Submitted' ? submitted.has(Number(team.number)) : coverageFilter === 'Assigned' ? team.assignee !== 'Unassigned' : team.assignee === 'Unassigned')) as team}{@const brand =
+						session.roster?.find(
+							(entry) => entry.number === Number(team.number),
+						)?.branding}<button
+						class="assignment-summary"
+						onclick={() => {
+							open({ type: 'navigation.open', route: 'assignments.teams' });
+						}}
+						>{#if brand?.logo}<img
+								src={brand.logo}
+								width="38"
+								height="38"
+								alt=""
+							/>{/if}<span
+							><strong
+								>{team.number}
+								<img
+									src={submitted.has(Number(team.number))
+										? '/design-assets/0026c.svg'
+										: team.assignee !== 'Unassigned'
+											? '/design-assets/a82d2.svg'
+											: '/design-assets/9d1a2.svg'}
+									width="16"
+									height="16"
+									alt=""
+								/></strong
+							><small>{team.name}</small></span
+						><small class="assignee">{team.assignee}</small></button
+					>{/each}{/if}
+		{:else if form.target === 'team'}
+			<p class="notice">
+				{assignmentTeams.filter((t) => t.assignee !== 'Unassigned').length} / {assignmentTeams.length}
+				teams assigned · {form.responses.filter((r) => !r.voided).length} submitted
+			</p>
+			{#if admin}<NumberField
+					label="Maximum teams per scouter"
+					value={limit}
+					oninput={(e) => (limit = Number(e.currentTarget.value))}
+				/><Button variant="secondary" onclick={autoAssign}
+					>Auto assignment</Button
+				><TeamAssignments
+					teams={assignmentTeams}
+					{people}
+					onmove={(id, person) => {
+						const number = id.replace('team:', '');
+						assignmentDraft = {
+							...assignmentDraft,
+							[number]: person === 'Unassigned' ? [] : [person],
+						};
+					}}
+					onadd={(name) => (people = [...people, name])}
+				/><Button
+					onclick={() =>
+						run(() => {
+							store.saveAssignments(assignmentDraft);
+							notice = 'Assignments saved';
+						})}>Save assignments</Button
+				>{:else}{#each assignmentTeams as team}<div class="list-row">
+						<span class="text"
+							><strong>{team.number} - {team.name}</strong><small
+								>{team.assignee}</small
+							></span
+						>
+					</div>{/each}{/if}
+		{:else}
+			{#each shiftDraft as item}<div class="card">
+					<strong
+						>{item.name ||
+							`${item.level === 'qualification' ? 'Quals' : 'Eliminations'} ${item.start}–${item.end}`}</strong
+					>
+					<div class="shift-grid">
+						{#each form.target === 'alliance' ? ['red', 'blue'] : ['R1', 'R2', 'R3', 'B1', 'B2', 'B3'] as station}<div
+							>
+								<strong>{station}</strong><small
+									>{item.slots[station]?.join(', ') || 'Unassigned'}</small
+								>
+							</div>{/each}
+					</div>
+					{#if admin}<Button
+							variant="tertiary"
+							onclick={() => (shift = copy(item))}>Edit shift</Button
+						><Button
+							variant="tertiary"
+							onclick={() => {
+								const duplicate = copy(item);
+								const last = Math.max(
+									...shiftDraft
+										.filter((s) => s.level === item.level)
+										.map((s) => s.end),
+								);
+								duplicate.id = crypto.randomUUID();
+								duplicate.start = last + 1;
+								duplicate.end = last + 1 + item.end - item.start;
+								shift = duplicate;
+							}}>Duplicate</Button
+						><Button
+							variant="danger"
+							onclick={() =>
+								(shiftDraft = shiftDraft.filter((s) => s.id !== item.id))}
+							>Delete shift</Button
+						>{/if}
+				</div>{/each}
+			{#if !shiftDraft.length}<EmptyState
+					title="No shifts yet"
+					body="Assignments will appear in the six stations or two alliances for each match."
+				/>{/if}{#if admin}<Button variant="secondary" onclick={newShift}
+					>Add shift</Button
+				><Button
+					onclick={() =>
+						run(() => {
+							store.saveShifts(shiftDraft);
+							notice = 'Shifts saved';
+						})}>Save assignments</Button
+				>{/if}
+		{/if}
+	{/if}
+	{#snippet footer()}{#if route === 'forms.assignments.team' && admin}<Button
+				onclick={() =>
+					open({ type: 'navigation.open', route: 'assignments.teams' })}
+				>Manage assignments</Button
+			>{:else if route === 'forms.settings' && form && admin}<Button
+				variant="secondary"
+				onclick={() =>
+					downloadText(`${form.name}.json`, JSON.stringify(form, null, 2))}
+				>Export form data</Button
+			><Button
+				variant="secondary"
+				disabled={session.data.kind !== 'mock'}
+				onclick={() =>
+					run(() => {
+						store.publishTemplate();
+						notice = 'Template published in this demo workspace';
+					})}
+				><img
+					src="/design-assets/6fef1.svg"
+					width="24"
+					height="24"
+					alt=""
+				/>Publish form as a template</Button
+			><Button variant="danger" onclick={() => (confirmDelete = true)}
+				><img
+					src="/design-assets/534ef.svg"
+					width="24"
+					height="24"
+					alt=""
+				/>Delete form</Button
+			>{:else if form && activeTab === 'Questions' && route !== 'forms.settings' && !isLibrary && !isTemplates && !isPreview && route !== 'forms.create' && admin}<Button
+				onclick={() => {
+					session.questions.savedQuestions = copy(form.questions);
+					onaction({ type: 'questions.create' });
+				}}>Add new question</Button
+			>{:else if route === 'forms.create' && admin}<Button
+				onclick={() =>
+					run(() => {
+						if (store.draft.source === 'template' && !store.draft.templateId) {
+							open({ type: 'navigation.open', route: 'forms.templates' });
+							return;
+						}
+						const created = store.createDefinition(
+							session.user?.name ?? 'Me',
+							session.data.kind === 'api',
+						);
+						choose(created.id);
+					})}>Create form</Button
+			>{:else if isPreview && admin}<Button
+				onclick={() => {
+					if (store.template) {
+						store.draft.templateId = store.template.id;
+						store.draft.target = store.template.target;
+						store.draft.name ||= store.template.name;
+						open({ type: 'navigation.open', route: 'forms.create' });
+					}
+				}}>Use template</Button
+			>{/if}{/snippet}
+</Page>
+<Dialog bind:open={confirmDelete} title="Delete form?"
+	><p>This removes this form and its local responses. This cannot be undone.</p>
+	{#snippet actions()}<Button
+			variant="tertiary"
+			onclick={() => (confirmDelete = false)}>Cancel</Button
+		><Button
+			variant="danger"
+			onclick={() =>
+				run(() => {
+					store.remove();
+					confirmDelete = false;
+					open({ type: 'navigation.open', route: 'forms.list' });
+				})}>Delete form</Button
+		>{/snippet}</Dialog
+>
+<Dialog bind:open={confirmQuestions} title="Delete selected questions?"
+	><p>
+		Remove {selected.length} questions? Existing responses keep their original definition.
+	</p>
+	{#snippet actions()}<Button
+			variant="tertiary"
+			onclick={() => (confirmQuestions = false)}>Cancel</Button
+		><Button variant="danger" onclick={saveQuestions}>Delete questions</Button
+		>{/snippet}</Dialog
+>
+<Dialog open={!!shift} onclose={() => (shift = undefined)} title="Edit shift"
+	>{#if shift}<div class="fields">
+			<TextField label="Shift name" bind:value={shift.name} /><NumberField
+				label="Start match"
+				value={shift.start}
+				oninput={(e) => {
+					if (shift) shift.start = Number(e.currentTarget.value);
+				}}
+			/><NumberField
+				label="End match"
+				value={shift.end}
+				oninput={(e) => {
+					if (shift) shift.end = Number(e.currentTarget.value);
+				}}
+			/><Select
+				label="Competition level"
+				items={[
+					{ value: 'qualification', label: 'Qualifications' },
+					{ value: 'elimination', label: 'Eliminations' },
+				]}
+				bind:value={
+					() => shift?.level ?? null,
+					(value) => {
+						if (shift) shift.level = value as 'qualification' | 'elimination';
+					}
+				}
+			/>{#each form?.target === 'alliance' ? ['red', 'blue'] : ['R1', 'R2', 'R3', 'B1', 'B2', 'B3'] as station}<fieldset
+				>
+					<legend>{station}</legend>{#each people as person}<Checkbox
+							label={person}
+							checked={shift.slots[station]?.includes(person) ?? false}
+							onchange={(e) => {
+								if (shift)
+									shift.slots[station] = (e.currentTarget as HTMLInputElement)
+										.checked
+										? [...(shift.slots[station] ?? []), person]
+										: (shift.slots[station] ?? []).filter((p) => p !== person);
+							}}
+						/>{/each}
+				</fieldset>{/each}
+		</div>{/if}{#snippet actions()}<Button
+			variant="tertiary"
+			onclick={() => (shift = undefined)}>Cancel</Button
+		><Button
+			onclick={() => {
+				if (shift)
+					run(() => {
+						const next = [
+							...shiftDraft.filter((item) => item.id !== shift!.id),
+							copy(shift!),
+						];
+						const issue = validateShifts(next, form?.target ?? 'match');
+						if (issue) throw new Error(issue);
+						shiftDraft = next;
+						shift = undefined;
+						notice = 'Shift saved';
+					});
+			}}>Save shift</Button
+		>{/snippet}</Dialog
+>
+
+<Dialog bind:open={confirmVoid} title="Void this response?"
+	><p>
+		The original answers remain available for historical review. This response
+		will be marked void.
+	</p>
+	{#snippet actions()}<Button
+			variant="tertiary"
+			onclick={() => (confirmVoid = false)}>Cancel</Button
+		><Button
+			variant="danger"
+			onclick={() =>
+				run(() => {
+					if (response) store.voidResponse(response.id);
+					confirmVoid = false;
+				})}>Void response</Button
+		>{/snippet}</Dialog
+>
+
+<Dialog
+	open={!!photo}
+	onclose={() => (photo = undefined)}
+	title="Response photo"
+	>{#if photo}<img
+			src={photo}
+			alt="Public demo robot"
+			style="display:block;width:100%;height:auto"
+		/>{/if}{#snippet actions()}<Button onclick={() => (photo = undefined)}
+			>Close photo</Button
+		>{/snippet}</Dialog
+>
+
+{#if previewQuestion}<SavedQuestionPreview
+		question={previewQuestion}
+		onclose={() => (previewQuestion = undefined)}
+	/>{/if}
+
+<style>
+	.response-card {
+		padding: 14px 16px;
+		border: 1px solid #424242;
+		border-radius: 12px;
+		margin: 10px 0;
+		background: #262626;
+	}
+	.response-card.missing {
+		opacity: 0.5;
+	}
+	.response-heading {
+		display: flex;
+		gap: 12px;
+		align-items: center;
+		min-height: 24px;
+	}
+	.response-heading strong {
+		flex: 1;
+		font:
+			500 15px/22px Roboto,
+			sans-serif;
+	}
+	.response-heading > span {
+		font:
+			500 18px/26px Heebo,
+			sans-serif;
+	}
+	.response-card p {
+		margin: 8px 0 0 36px;
+		color: #b8b8b8;
+		font:
+			400 14px/20px Roboto,
+			sans-serif;
+	}
+	.response-chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin-top: 8px;
+	}
+	.response-chips span {
+		padding: 8px 12px;
+		border: 1px solid #4a4a4a;
+		border-radius: 7px;
+		background: #333;
+		font:
+			400 13px/18px Roboto,
+			sans-serif;
+	}
+	.response-photo {
+		display: block;
+		padding: 0;
+		background: transparent;
+		margin-top: 10px;
+	}
+	.response-photo img {
+		max-height: 180px;
+		object-fit: cover;
+		border-radius: 7px;
+	}
+
+	.coverage-section {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		width: 100%;
+		min-height: 45px;
+		padding: 12px;
+		margin: 6px 0;
+		background: transparent;
+		color: inherit;
+		text-align: start;
+		font:
+			500 15px/22px Roboto,
+			sans-serif;
+	}
+	.coverage-summary {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		border: 1px solid #424242;
+		border-radius: 12px;
+		padding: 14px;
+		background: #262626;
+	}
+	.coverage-tracks {
+		display: grid;
+		gap: 15px;
+		flex: 1;
+	}
+	.coverage-tracks > span {
+		height: 4px;
+		border-radius: 2px;
+		background: #424242;
+		overflow: hidden;
+	}
+	.coverage-tracks i {
+		display: block;
+		height: 100%;
+		background: #b59aff;
+		border-radius: 2px;
+	}
+	.coverage-tracks > span + span i {
+		background: #b8b8b8;
+	}
+	.coverage-summary small {
+		font:
+			400 13px/18px Roboto,
+			sans-serif;
+		white-space: nowrap;
+	}
+	.coverage-filters {
+		display: flex;
+		gap: 8px;
+		margin: 8px 4px 18px;
+	}
+	.coverage-filters button {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		padding: 8px 12px;
+		min-height: 36px;
+		background: #333;
+		border: 1px solid #424242;
+		border-radius: 8px;
+		color: inherit;
+		font:
+			400 13px/18px Roboto,
+			sans-serif;
+	}
+	.coverage-filters button[aria-pressed='true'] {
+		background: #40356a;
+		color: #e6dcff;
+	}
+	.assignment-summary {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		width: 100%;
+		min-height: 52px;
+		padding: 6px;
+		margin: 10px 0;
+		background: #292929;
+		border: 1px solid #424242;
+		border-radius: 7px;
+		color: inherit;
+		text-align: start;
+	}
+	.assignment-summary > span {
+		flex: 1;
+		display: grid;
+	}
+	.assignment-summary strong {
+		font:
+			500 16px/24px Heebo,
+			sans-serif;
+	}
+	.assignment-summary small {
+		font:
+			400 10px/15px Heebo,
+			sans-serif;
+	}
+	.assignment-summary .assignee {
+		font:
+			400 12px/18px Roboto,
+			sans-serif;
+		padding-right: 10px;
+	}
+
+	.form-settings-fields {
+		display: grid;
+		gap: 10px;
+		padding-top: 5px;
+	}
+	.form-settings-fields :global(.mg2-field) {
+		gap: 4px;
+	}
+	.form-settings-fields :global(textarea) {
+		min-height: 174px;
+		max-height: 174px;
+		resize: none;
+	}
+	.target-tabs {
+		display: flex;
+		gap: 6px;
+		padding-top: 10px;
+	}
+	.target-tabs button {
+		flex: 1;
+		height: 36px;
+		background: transparent;
+		color: #b7b7b7;
+		font:
+			400 15px/22px Roboto,
+			sans-serif;
+		border-radius: 8px;
+		opacity: 1;
+	}
+	.target-tabs button.chosen {
+		background: #292929;
+		color: #848484;
+	}
+
+	.choice :global(.mg2-choice-field) {
+		flex-shrink: 0;
+		width: 20px;
+	}
+	.choice :global(.mg2-choice) {
+		padding: 0;
+		min-height: 22px;
+		width: 20px;
+		gap: 0;
+		align-items: center;
+	}
+	.fields :global(.mg2-field) {
+		gap: 10px;
+	}
+
+	fieldset {
+		border: 0;
+		padding: 0;
+		margin: 0;
+		display: grid;
+		gap: 10px;
+	}
+	legend {
+		font:
+			500 13px/18px Roboto,
+			sans-serif;
+		margin-bottom: 10px;
+	}
+	.choice {
+		display: flex;
+		gap: 12px;
+		padding: 15px 16px 14px;
+		border: 1px solid var(--mg-line-subtle, #424242);
+		border-radius: 12px;
+		background: var(--mg-surface, #292929);
+	}
+	.choice.chosen {
+		border-color: var(--mg-primary, #b59aff);
+		background: var(--mg-selected, #35313e);
+	}
+	.choice span,
+	.question-card span {
+		display: grid;
+		gap: 2px;
+		min-width: 0;
+	}
+	.choice strong,
+	.question-card strong {
+		font:
+			500 15px/22px Roboto,
+			sans-serif;
+	}
+	.question-card {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 15px 16px 14px;
+		border: 1px solid var(--mg-line-subtle, #424242);
+		border-radius: 12px;
+		background: #262626;
+		margin: 0 0 10px;
+	}
+	.question-link {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		flex: 1;
+		min-width: 0;
+		padding: 0;
+		background: transparent;
+		color: inherit;
+		text-align: start;
+	}
+	.question-link:disabled {
+		opacity: 1;
+	}
+	.form-tabs {
+		display: flex;
+		position: relative;
+		margin-bottom: 20px;
+	}
+	.form-tabs button {
+		flex: 1;
+		min-height: 36px;
+		position: relative;
+		z-index: 1;
+		background: transparent;
+		color: inherit;
+		font:
+			400 15px/20px Roboto,
+			sans-serif;
+	}
+	.shift-grid {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 6px;
+		margin: 12px 0;
+	}
+	.shift-grid > div {
+		display: grid;
+		gap: 4px;
+		padding: 8px;
+		background: var(--mg-base, #1f1f1f);
+		border-radius: 6px;
+	}
+	.fields {
+		display: grid;
+		gap: 20px;
+	}
+	p {
+		overflow-wrap: anywhere;
+	}
+</style>

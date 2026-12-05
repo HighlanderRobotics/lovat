@@ -11,6 +11,73 @@ interface RouteDefinitionBase {
 	formTab?: 'Questions' | 'Assignments' | 'Responses';
 }
 const definitions = {
+	'forms.response.detail': {
+		path: '/dashboard/forms/responses/detail',
+		feature: 'forms',
+		parent: 'forms.responses.team',
+		title: 'Response detail',
+	},
+	'scouting.home': {
+		path: '/dashboard/scouting',
+		feature: 'scouting',
+		parent: 'home',
+		title: 'Scouting',
+		tab: 'Scouting',
+	},
+	'scouting.scouters': {
+		path: '/dashboard/scouting/scouters',
+		feature: 'scouting',
+		parent: 'scouting.home',
+		title: 'Scouters',
+		tab: 'Scouting',
+	},
+	'scouting.responses': {
+		path: '/dashboard/scouting/responses',
+		feature: 'scouting',
+		parent: 'scouting.home',
+		title: 'Responses',
+		tab: 'Scouting',
+	},
+	'scouting.shifts': {
+		path: '/dashboard/scouting/shifts',
+		feature: 'scouting',
+		parent: 'scouting.home',
+		title: 'Manage scouting assignments',
+	},
+	'strategy.plans': {
+		path: '/dashboard/strategy/plans',
+		feature: 'strategy',
+		parent: 'strategy.home',
+		title: 'Match Plans',
+		tab: 'Strategy',
+	},
+	'strategy.predictor': {
+		path: '/dashboard/strategy/predictor',
+		feature: 'strategy',
+		parent: 'strategy.home',
+		title: 'Match Predictor',
+		tab: 'Strategy',
+	},
+	'strategy.alliance': {
+		path: '/dashboard/strategy/alliance',
+		feature: 'strategy',
+		parent: 'strategy.home',
+		title: 'Alliance Viewer',
+		tab: 'Strategy',
+	},
+	'strategy.rankings': {
+		path: '/dashboard/strategy/rankings',
+		feature: 'strategy',
+		parent: 'strategy.home',
+		title: 'Predicted Qual Rankings',
+		tab: 'Strategy',
+	},
+	'strategy.board': {
+		path: '/dashboard/strategy/board',
+		feature: 'strategy',
+		parent: 'strategy.match',
+		title: 'Whiteboard',
+	},
 	'match.post.blue': {
 		path: '/dashboard/matches/post/blue',
 		feature: 'match',

@@ -2,8 +2,16 @@ import { describe, it, expect, vi } from 'vitest';
 import { dispatch, type ActionContext } from '#lib/app/actions.ts';
 import { DashboardSession } from '#lib/app/session.svelte.ts';
 function context(): ActionContext {
+	const session = new DashboardSession();
+	session.user = {
+		name: 'Demo Admin',
+		email: 'admin@example.test',
+		team: 8033,
+		teamName: 'Demo team',
+		role: 'admin',
+	};
 	return {
-		session: new DashboardSession(),
+		session,
 		route: 'home',
 		open: vi.fn(),
 		back: vi.fn(),

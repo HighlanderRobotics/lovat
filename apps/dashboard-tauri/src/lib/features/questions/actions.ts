@@ -80,6 +80,7 @@ export function handleQuestionAction(a: AppAction, c: ActionContext): boolean {
 			c.open(c.returnRoute ?? 'questions.options.single', false);
 			break;
 		case 'questions.saved':
+			if (s.forms.current) s.forms.commitQuestions(q.savedQuestions);
 			c.notify('Question saved');
 			c.open('forms.questions');
 			break;
