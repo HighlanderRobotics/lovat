@@ -178,8 +178,8 @@ export async function getSourceTeamSettings(): Promise<{ mode: SourceTeamMode; t
 }
 
 export async function setSourceTeams(mode: SourceTeamMode, teams?: number[]) {
-	const r = await api.post('/v1/manager/settings/teamsource', { mode, teams: teams ?? null });
-	if (r.status !== 200) throw new Error('Failed to set source teams');
+	const r = await api.post('/v1/manager/settings/teamsource', { mode, teams: teams ?? [] });
+	if (r.status !== 200) raise(r, 'Could not save source teams. Please retry.');
 }
 
 export async function getSourceTournamentKeys(): Promise<string[]> {
@@ -190,7 +190,7 @@ export async function getSourceTournamentKeys(): Promise<string[]> {
 
 export async function setSourceTournamentKeys(tournaments: string[]) {
 	const r = await api.post('/v1/manager/settings/tournamentsource', { tournaments });
-	if (r.status !== 200) throw new Error('Failed to set source tournaments');
+	if (r.status !== 200) raise(r, 'Could not save source tournaments. Please retry.');
 }
 
 // ── API keys ─────────────────────────────────────────────────────────────

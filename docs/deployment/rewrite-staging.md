@@ -48,3 +48,9 @@ The browser client sends only the Authorization/Content-Type headers supported b
 The welcome page's extra outer gutters were removed and its title, image, button geometry and colors matched to Figma frame `5884:5608`. Interactive sign-in is now owned by the explicit Sign in/Create account action. Missing credentials, failed silent refresh and cancelled popups cannot trigger another login UI. Concurrent native refresh requests share one renewal. Profile errors retain their server message and can be retried without signing in again; onboarding completion opens the native Home route.
 
 Frontend verification after this fix: clean typecheck, 181 unit tests, production build, and two connected-browser checks for Figma geometry and small-phone action visibility. Native authentication tests use deterministic provider/store mocks; a successful authenticated phone session still needs user verification.
+
+## Source-team save correction
+
+Authenticated native profile and registration-status reads succeeded, but source-team saves returned 400. The frontend sent `teams: null` for THIS_TEAM/ALL_TEAMS; the replacement API validates `teams` as an array before applying the mode. The client now sends `[]` when no explicit team list is needed, preserving specific-team lists and explicit empty selections. This remains compatible with the old server's mode handling. Source-team and source-tournament save errors retain the API's display message; the specific-team picker preserves selection for retry.
+
+Verification: clean frontend typecheck, 186 unit tests including all three team modes, explicit empty selection, error propagation and the following tournament-save payload; staging-connected production build passed. No backend implementation or user preference was changed directly.
