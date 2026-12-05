@@ -75,6 +75,10 @@
 	scale: 0.98;
 }
 .design-viewport:not(.reference-mode) .mg2-dialog {
+	width: 358px;
+	margin-inline-start: max(16px, calc((100vw - 393px) / 2 + 16px));
+	transform: translateY(calc(-1 * min(34px, 4dvh)));
+	max-height: calc(100dvh - 100px);
 	animation: dialog-enter 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .design-viewport:not(.reference-mode) .mg2-dialog::backdrop {

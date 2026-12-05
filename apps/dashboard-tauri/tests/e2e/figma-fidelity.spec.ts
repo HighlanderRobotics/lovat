@@ -88,3 +88,29 @@ test('main libraries and strategy use Figma typography and spacing', async ({
 	});
 	await page.screenshot({ path: '/tmp/lovat-figma-strategy.png' });
 });
+
+test('key dialog uses the Figma modal width, placement and body type', async ({
+	page,
+}) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.goto('/dashboard/api-keys');
+	await page
+		.getByRole('button', { name: 'Create a new key', exact: true })
+		.click();
+	const dialog = page.getByRole('dialog', {
+		name: 'Create an API key',
+		exact: true,
+	});
+	await expect(dialog).toBeVisible();
+	await page.evaluate(() => document.fonts.ready);
+	const box = await dialog.boundingBox();
+	expect(box!.x).toBe(16);
+	expect(box!.width).toBe(358);
+	expect(box!.y).toBeCloseTo(241, 0);
+	expect(
+		await dialog
+			.locator('.key-description')
+			.evaluate((el) => getComputedStyle(el).fontSize),
+	).toBe('15px');
+	await page.screenshot({ path: '/tmp/lovat-figma-modal-final.png' });
+});

@@ -809,7 +809,7 @@
 		margin: 0;
 		color: #b8b8b8;
 		font:
-			400 16px/22px Roboto,
+			400 15px/22px Roboto,
 			sans-serif;
 	}
 	:global(.key-create-name > label) {
@@ -839,7 +839,7 @@
 		text-overflow: ellipsis;
 		color: #9a9a9a;
 		font:
-			400 16px/22px Roboto,
+			400 15px/22px Roboto,
 			sans-serif;
 	}
 
