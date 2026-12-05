@@ -48,6 +48,7 @@ export class StrategyStore {
 		}
 		this.planId = this.plans.find((plan) => plan.eventId === eventId)?.id ?? '';
 	}
+	retrySync() { this.remote?.retry(JSON.parse(JSON.stringify(this.plans))); }
 	get plan() {
 		return this.plans.find((plan) => plan.id === this.planId);
 	}

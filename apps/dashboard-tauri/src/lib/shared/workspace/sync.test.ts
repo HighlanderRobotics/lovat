@@ -65,3 +65,13 @@ it('retains edits made after a failed command when reloading the device draft',a
  expect(await reloaded.load([{id:'one',name:'Latest draft'}])).toEqual([{id:'one',name:'Latest draft'}]);
  expect(resource.mock.calls.filter(c=>c[0]==='PUT')).toHaveLength(1);
 });
+it('keeps a newly deleted offline form out of the library after reload',async()=>{
+ vi.spyOn(lovatAPI,'resource').mockImplementation(async method=>method==='GET'?response({items:[],nextSkip:null}):response({message:'Offline'},503));
+ const notices:string[]=[];
+ const first=new WorkspaceSync<{id:string}>('admin','forms',m=>notices.push(m),()=>true);
+ await first.load([]);first.save([{id:'one'}]);
+ await vi.waitFor(()=>expect(notices.at(-1)).toContain('Offline'));
+ first.save([]);
+ const reloaded=new WorkspaceSync<{id:string}>('admin','forms',()=>{},()=>true);
+ expect(await reloaded.load([])).toEqual([]);
+});

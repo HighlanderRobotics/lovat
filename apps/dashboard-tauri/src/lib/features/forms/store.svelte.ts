@@ -153,6 +153,10 @@ export class FormsStore {
 		});
 		return this.loading;
 	}
+	retrySync() {
+		this.remote?.retry(copy(this.definitions));
+		this.remoteTemplates?.retry(copy(this.templates));
+	}
 	get current() {
 		return this.definitions.find((item) => item.id === this.formId);
 	}

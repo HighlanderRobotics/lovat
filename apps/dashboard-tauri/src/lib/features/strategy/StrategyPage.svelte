@@ -278,7 +278,7 @@
 	docked={home}
 	fullscreen={route === 'strategy.board'}
 >
-	{#if store.storageNotice}<p role="status" class="notice">{store.storageNotice}</p>{/if}
+	{#if store.storageNotice}<p role="status" class="notice">{store.storageNotice}</p>{#if admin && store.storageNotice !== 'Saving…'}<Button variant="secondary" onclick={() => store.retrySync()}>Retry saving</Button>{/if}{/if}
 	{#if error}<p class="notice danger" role="alert">
 			{error}
 		</p>{/if}{#if notice}<p class="notice" role="status">

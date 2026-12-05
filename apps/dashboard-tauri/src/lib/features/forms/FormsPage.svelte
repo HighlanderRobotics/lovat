@@ -330,7 +330,7 @@
 			{notice}
 		</p>{/if}{#if store.storageNotice}<p role="alert" class="notice">
 			{store.storageNotice}
-		</p>{/if}
+		</p>{#if admin && store.storageNotice !== 'Saving…'}<Button variant="secondary" onclick={() => store.retrySync()}>Retry saving</Button>{/if}{/if}
 	{#if isLibrary}
 		<SearchField
 			label="Search forms"

@@ -52,7 +52,10 @@ export class WorkspaceSync<T extends { id: string }> {
 			}
 		}
 		// Preserve later local edits made after the command that first failed.
-		for (const item of local) if (this.state.pending.some(c=>c.id===item.id && c.value!==null)) values.set(item.id,item);
+		for (const command of this.state.pending) {
+			const latest=local.find(item=>item.id===command.id);
+			if (latest && command.value!==null) values.set(command.id,latest); else values.delete(command.id);
+		}
 		// Device-only drafts from the previous release are retained until explicitly edited.
 		for (const item of local) if (!values.has(item.id) && !known.has(item.id) && !this.state.pending.some(c=>c.id===item.id && c.value===null)) values.set(item.id,item);
 		this.ready = true; this.persist(); this.requested = clone([...values.values()]);
@@ -65,6 +68,11 @@ export class WorkspaceSync<T extends { id: string }> {
 		if (!this.canWrite()) { this.notice('Read-only access. Pending changes require Admin review.'); return; }
 		if (this.blocked) { this.notice(this.failure); return; }
 		void this.flush();
+	}
+	retry(items:T[]) {
+		if(!this.ready){this.notice('Reload shared data before retrying. Your draft is kept.');return;}
+		if(!this.canWrite()){this.notice('Pending changes require Admin review.');return;}
+		this.blocked=false; this.failure=''; this.requested=clone(items); void this.flush();
 	}
 	private flush(): Promise<void> {
 		if (this.draining) return this.draining;
