@@ -15,6 +15,10 @@
     "./effects": {
       "import": "./dist/effects.js",
       "types": "./dist/effects.d.ts"
+    },
+    "./dashboard": {
+      "types": "./dist/dashboard.d.ts",
+      "import": "./dist/dashboard.js"
     }
   },
   "files": [

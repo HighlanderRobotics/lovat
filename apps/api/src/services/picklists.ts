@@ -75,7 +75,7 @@ export function registerPicklists(router: ServiceRouter) {
         : await ctx.db.sharedPicklist.findFirst({ where });
       return row ?? notFound("Picklist not found");
     });
-    router.add("POST", path, "verified", async (ctx) => {
+    router.add("POST", path, "lead", async (ctx) => {
       writable(ctx);
       team(ctx);
       if (mutable)
@@ -91,7 +91,7 @@ export function registerPicklists(router: ServiceRouter) {
       }
       return label + " added";
     });
-    router.add("PUT", path + "/:uuid", "verified", async (ctx) => {
+    router.add("PUT", path + "/:uuid", "lead", async (ctx) => {
       writable(ctx);
       const where = { uuid: ctx.params.uuid, ...scope(ctx) };
       if (mutable) {
@@ -112,7 +112,7 @@ export function registerPicklists(router: ServiceRouter) {
       }
       return label + " updated";
     });
-    router.add("DELETE", path + "/:uuid", "verified", async (ctx) => {
+    router.add("DELETE", path + "/:uuid", "lead", async (ctx) => {
       writable(ctx);
       const where = { uuid: ctx.params.uuid, ...scope(ctx) };
       if (mutable) await ctx.db.mutablePicklist.delete({ where });

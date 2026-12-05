@@ -71,6 +71,7 @@ export function createApi(deps: Dependencies) {
           );
         c.header("Access-Control-Allow-Origin", origin);
         c.header("Vary", "Origin");
+        c.header("Access-Control-Expose-Headers", "ETag, X-Request-ID");
       }
       if (c.req.method === "OPTIONS") {
         c.header(
@@ -79,7 +80,7 @@ export function createApi(deps: Dependencies) {
         );
         c.header(
           "Access-Control-Allow-Headers",
-          "Authorization, Content-Type, X-Team-Code, X-Scouter-Uuid, X-Device-Id, X-Timestamp, X-Signature",
+          "Authorization, Content-Type, If-Match, Idempotency-Key, X-Team-Code, X-Scouter-Uuid, X-Device-Id, X-Timestamp, X-Signature",
         );
         return c.body(null, 204);
       }

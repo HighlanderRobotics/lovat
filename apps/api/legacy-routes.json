@@ -677,7 +677,7 @@
     ],
     "replacement": {
       "source": "apps/api/src/services/apiKeys.ts",
-      "policy": "verified",
+      "policy": "lead",
       "coverage": "registration"
     }
   },
@@ -696,7 +696,7 @@
     ],
     "replacement": {
       "source": "apps/api/src/services/apiKeys.ts",
-      "policy": "verified",
+      "policy": "lead",
       "coverage": "registration"
     }
   },
@@ -715,7 +715,7 @@
     ],
     "replacement": {
       "source": "apps/api/src/services/apiKeys.ts",
-      "policy": "verified",
+      "policy": "lead",
       "coverage": "registration"
     }
   },
@@ -734,7 +734,7 @@
     ],
     "replacement": {
       "source": "apps/api/src/services/apiKeys.ts",
-      "policy": "verified",
+      "policy": "lead",
       "coverage": "registration"
     }
   },
@@ -918,7 +918,7 @@
     ],
     "replacement": {
       "source": "apps/api/src/services/picklists.ts",
-      "policy": "verified",
+      "policy": "lead",
       "coverage": "registration"
     }
   },
@@ -937,7 +937,7 @@
     ],
     "replacement": {
       "source": "apps/api/src/services/picklists.ts",
-      "policy": "verified",
+      "policy": "lead",
       "coverage": "registration"
     }
   },
@@ -975,7 +975,7 @@
     ],
     "replacement": {
       "source": "apps/api/src/services/picklists.ts",
-      "policy": "verified",
+      "policy": "lead",
       "coverage": "registration"
     }
   },
@@ -1176,7 +1176,7 @@
     ],
     "replacement": {
       "source": "apps/api/src/services/picklists.ts",
-      "policy": "verified",
+      "policy": "lead",
       "coverage": "registration"
     }
   },
@@ -1195,7 +1195,7 @@
     ],
     "replacement": {
       "source": "apps/api/src/services/picklists.ts",
-      "policy": "verified",
+      "policy": "lead",
       "coverage": "registration"
     }
   },
@@ -1233,7 +1233,7 @@
     ],
     "replacement": {
       "source": "apps/api/src/services/picklists.ts",
-      "policy": "verified",
+      "policy": "lead",
       "coverage": "registration"
     }
   },

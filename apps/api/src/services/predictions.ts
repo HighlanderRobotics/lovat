@@ -439,6 +439,57 @@ export function registerPredictions(
       },
     );
   });
+  router.add("GET", "/v1/analysis/matchcsv", "verified", async (ctx) =>
+    analysisBudget(async () => {
+      const event = input(identifier, ctx.query.tournamentKey);
+      const reports = await loadDetailedReports(
+        ctx.db,
+        accessScope(user(ctx)),
+        { teamMatchData: { tournamentKey: event } },
+      );
+      const groups = new Map<string, typeof reports>();
+      for (const report of reports) {
+        const list = groups.get(report.teamMatchKey) ?? [];
+        list.push(report);
+        groups.set(report.teamMatchKey, list);
+      }
+      if (groups.size > 1000)
+        throw new HttpError(413, "TOO_MANY_MATCHES", "Select a smaller event");
+      const rows = [...groups.entries()]
+        .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
+        .map(([match, group]) => {
+          const team = group[0]!.teamMatchData.teamNumber;
+          const data = analyzeReports(
+            group.map((report) => ({
+              ...report,
+              teamNumber: team,
+              matchKey: report.teamMatchKey,
+              tournamentKey: event,
+              tournamentDate: report.teamMatchData.tournament.date ?? "",
+            })),
+            { teams: [team], metrics: numeric, season: 2026, timeline: false },
+            season2026,
+          );
+          return {
+            teamNumber: team,
+            match,
+            reportCount: group.length,
+            ...Object.fromEntries(
+              numeric.map((id) => [id, value(data, team, id)]),
+            ),
+          };
+        });
+      return new Reply(
+        csv(rows, ["teamNumber", "match", "reportCount", ...numeric]),
+        200,
+        {
+          "Content-Type": "text/csv",
+          "Content-Disposition":
+            'attachment; filename="teamMatchDataDownload.csv"',
+        },
+      );
+    }),
+  );
   router.add("GET", "/v1/analysis/reportcsv", "verified", async (ctx) =>
     analysisBudget(async () => {
       const event = input(identifier, ctx.query.tournamentKey);

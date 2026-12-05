@@ -4,6 +4,7 @@ import type { GameCatalog } from "@lovat/games";
 import { createLegacyOpenApiDocument } from "@lovat/api/legacy";
 import { createOfficialReader, type OfficialReader } from "../official.js";
 import { ServiceRouter } from "../http/router.js";
+import { registerDashboard } from "./dashboard.js";
 import { registerAccounts } from "./accounts.js";
 import { registerAnalysis, type Analyze } from "./analysis.js";
 import { registerApiKeys } from "./apiKeys.js";
@@ -35,6 +36,7 @@ export function createServices(options: ServiceOptions) {
     options.analyze(scope, { ...request, gameVersion: 1 });
   const modules: [string, () => void][] = [
     ["accounts", () => registerAccounts(router)],
+    ["dashboard", () => registerDashboard(router)],
     ["apiKeys", () => registerApiKeys(router)],
     ["catalog", () => registerCatalog(router)],
     ["collection", () => registerCollection(router)],

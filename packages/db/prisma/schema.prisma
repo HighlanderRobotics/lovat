@@ -523,6 +523,7 @@ model SharedPicklist {
 }
 
 model RegisteredTeam {
+  dashboardResources DashboardResource[]
   reportsInProgress     ScoutReportInProgress[]
   trainingSessions      TrainingSession[]
   number                Int                     @id
@@ -764,4 +765,36 @@ model GameReport {
   @@index([scouterUuid])
   @@index([teamMatchKey])
   @@index([seasonYear, gameId, gameVersion])
+}
+
+// Rewrite Dashboard documents. Scope is always derived from the authenticated team.
+model DashboardResource {
+  teamNumber Int
+  kind String
+  id String
+  ownerId String
+  private Boolean @default(false)
+  revision String @default(uuid())
+  payload Json
+  deleted Boolean @default(false)
+  updatedAt DateTime @updatedAt
+  team RegisteredTeam @relation(fields: [teamNumber], references: [number], onDelete: Cascade)
+  @@id([teamNumber, kind, id])
+  @@index([teamNumber, kind, updatedAt])
+}
+
+// Immutable snapshots double as idempotency receipts and the edit audit trail.
+model DashboardResourceRevision {
+  teamNumber Int
+  commandId String
+  kind String
+  resourceId String
+  actorId String
+  requestHash String
+  revision String
+  payload Json
+  deleted Boolean @default(false)
+  createdAt DateTime @default(now())
+  @@id([teamNumber, commandId])
+  @@index([teamNumber, kind, resourceId, createdAt])
 }

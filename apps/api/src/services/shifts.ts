@@ -103,6 +103,152 @@ async function saveShift(ctx: Context, tournamentKey: string, uuid?: string) {
 }
 export function registerShifts(router: ServiceRouter) {
   router.add(
+    "PUT",
+    "/v1/manager/tournament/:tournament/scoutershifts",
+    "lead",
+    async (ctx) => {
+      const data = input(
+        z
+          .object({
+            expectedHash: z.string().regex(/^[a-f0-9]{64}$/),
+            shifts: z
+              .array(z.object({ uuid: z.string().uuid(), ...shiftShape }))
+              .max(200),
+          })
+          .strict(),
+        ctx.body,
+      );
+      const rows = [...data.shifts].sort(
+        (a, b) => a.startMatchOrdinalNumber - b.startMatchOrdinalNumber,
+      );
+      if (new Set(rows.map((s) => s.uuid)).size !== rows.length)
+        throw new HttpError(400, "DUPLICATE_SHIFT", "Shift IDs must be unique");
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i]!;
+        const scouts = stationFields.flatMap((f) => row[f]);
+        if (
+          row.endMatchOrdinalNumber < row.startMatchOrdinalNumber ||
+          (i &&
+            rows[i - 1]!.endMatchOrdinalNumber >=
+              row.startMatchOrdinalNumber) ||
+          new Set(scouts).size !== scouts.length
+        )
+          throw new HttpError(
+            400,
+            "INVALID_SHIFT_PLAN",
+            "Check shift ranges and station assignments",
+          );
+      }
+      const allScouts = [
+        ...new Set(rows.flatMap((s) => stationFields.flatMap((f) => s[f]))),
+      ];
+      return ctx.db.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT "number" FROM "RegisteredTeam" WHERE "number" = ${team(ctx)} FOR UPDATE`;
+        if (
+          (await tx.scouter.count({
+            where: {
+              uuid: { in: allScouts },
+              sourceTeamNumber: team(ctx),
+              archived: false,
+            },
+          })) !== allScouts.length
+        )
+          throw new HttpError(
+            403,
+            "INVALID_SCOUTER",
+            "Use active scouters from this team",
+          );
+        const current = await shiftsFor(
+          { ...ctx, db: tx as Context["db"] },
+          team(ctx),
+          ctx.params.tournament,
+        );
+        const hash = createHash("sha256")
+          .update(JSON.stringify(current))
+          .digest("hex");
+        const normalize = (
+          s: {
+            uuid: string;
+            startMatchOrdinalNumber: number;
+            endMatchOrdinalNumber: number;
+          },
+          stations: readonly string[][],
+        ) =>
+          JSON.stringify({
+            uuid: s.uuid,
+            start: s.startMatchOrdinalNumber,
+            end: s.endMatchOrdinalNumber,
+            stations: stations.map((ids) => [...ids].sort()),
+          });
+        const same =
+          JSON.stringify(
+            rows.map((s) =>
+              normalize(
+                s,
+                stationFields.map((f) => s[f]),
+              ),
+            ),
+          ) ===
+          JSON.stringify(
+            current.map((s) =>
+              normalize(
+                s,
+                stationFields.map((f) => s[f].map((p) => p.uuid)),
+              ),
+            ),
+          );
+        if (same) return { hash };
+        if (hash !== data.expectedHash)
+          throw new HttpError(
+            412,
+            "REVISION_CONFLICT",
+            "The event plan changed. Reload before saving.",
+          );
+        if (
+          !(await tx.tournament.findUnique({
+            where: { key: ctx.params.tournament },
+            select: { key: true },
+          }))
+        )
+          notFound("Tournament not found");
+        await tx.scouterScheduleShift.deleteMany({
+          where: {
+            sourceTeamNumber: team(ctx),
+            tournamentKey: ctx.params.tournament,
+          },
+        });
+        for (const row of rows) {
+          const { uuid, startMatchOrdinalNumber, endMatchOrdinalNumber } = row;
+          await tx.scouterScheduleShift.create({
+            data: {
+              uuid,
+              startMatchOrdinalNumber,
+              endMatchOrdinalNumber,
+              sourceTeamNumber: team(ctx),
+              tournamentKey: ctx.params.tournament,
+              ...Object.fromEntries(
+                stationFields.map((f) => [
+                  f,
+                  { connect: row[f].map((uuid) => ({ uuid })) },
+                ]),
+              ),
+            },
+          });
+        }
+        const saved = await shiftsFor(
+          { ...ctx, db: tx as Context["db"] },
+          team(ctx),
+          ctx.params.tournament,
+        );
+        return {
+          hash: createHash("sha256")
+            .update(JSON.stringify(saved))
+            .digest("hex"),
+        };
+      });
+    },
+  );
+  router.add(
     "GET",
     "/v1/manager/scoutershifts/generate",
     "lead",
