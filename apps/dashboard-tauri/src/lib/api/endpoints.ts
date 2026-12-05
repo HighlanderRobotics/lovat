@@ -213,11 +213,7 @@ export async function getApiKeys(): Promise<ApiKeyRecord[]> {
 
 // ── Tournaments & teams ──────────────────────────────────────────────────
 
-export async function getTournaments(opts: { take?: number; skip?: number; filter?: string } = {}) {
-	const r = await api.get('/v1/manager/tournaments', { take: opts.take, skip: opts.skip, filter: opts.filter ?? '' });
-	if (r.status !== 200) throw new Error('Failed to get tournaments');
-	const json = r.json<any>();
-	const tournaments: Tournament[] = json.tournaments.map(tournamentFromJson);
+function sortTournaments(tournaments: Tournament[]) {
 	const now = Date.now();
 	const distance = (t: Tournament) => (t.date ? Math.abs(Math.trunc((t.date.getTime() - now) / 86_400_000)) : null);
 	tournaments.sort((a, b) => {
@@ -229,7 +225,27 @@ export async function getTournaments(opts: { take?: number; skip?: number; filte
 		if (db === null) return -1;
 		return da - db;
 	});
-	return { tournaments, total: json.count as number };
+	return tournaments;
+}
+
+/** No options means the complete catalog; explicit paging remains available to list consumers. */
+export async function getTournaments(opts?: { take?: number; skip?: number; filter?: string }): Promise<{tournaments:Tournament[];total:number}> {
+	if (opts === undefined) {
+		const tournaments:Tournament[]=[];
+		let skip=0, total=Infinity;
+		while(skip<total) {
+			const page=await getTournaments({take:500,skip});
+			if(!Number.isSafeInteger(page.total)||page.total<0)throw new Error('Invalid tournament catalog count');
+			total=page.total;
+			if(!page.tournaments.length && skip<total)throw new Error('Tournament catalog is incomplete. Try again.');
+			tournaments.push(...page.tournaments);skip+=page.tournaments.length;
+		}
+		return {tournaments:sortTournaments(tournaments),total};
+	}
+	const r=await api.get('/v1/manager/tournaments',{take:opts.take,skip:opts.skip,filter:opts.filter??''});
+	if(r.status!==200)raise(r,'Failed to get tournaments');
+	const json=r.json<{tournaments:unknown[];count:number}>();
+	return {tournaments:sortTournaments(json.tournaments.map(tournamentFromJson)),total:json.count};
 }
 
 export async function getTeams(opts: { take?: number; skip?: number; filter?: string } = {}) {
