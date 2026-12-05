@@ -158,14 +158,19 @@ export class LovatAPI {
 		return toResponse(response.status, body, response.headers);
 	}
 
-	private async send(method: string, path: string, body?: unknown, query?: Query) {
+	private async send(method: string, path: string, body?: unknown, query?: Query, preconditions: Record<string, string> = {}) {
 		const fetch = await this.fetcher();
 		const response = await fetch(this.url(path, query), {
 			method,
-			headers: await this.headers(body !== undefined),
+			headers: { ...await this.headers(body !== undefined), ...preconditions },
 			body: body === undefined ? undefined : JSON.stringify(body)
 		});
 		return toResponse(response.status, await response.text(), response.headers);
+	}
+
+	/** Uncached workspace requests with authenticated conditional writes. */
+	resource(method: 'GET' | 'PUT' | 'DELETE', path: string, body?: unknown, preconditions: Record<string, string> = {}) {
+		return this.send(method, path, body, undefined, preconditions);
 	}
 
 	post(path: string, body?: unknown, query?: Query) {

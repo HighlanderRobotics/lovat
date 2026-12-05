@@ -85,7 +85,7 @@ export default defineRailway((ctx) => {
   const api = service("api", {
     source: source(
       "/",
-      rewriteStaging ? "rohanseshan/lvt-243-ground-up-server-rewrite" : branch,
+      rewriteStaging ? "jackshim/lvt-243-dashboard-api" : branch,
     ),
     env: keep(
       ...(rewriteStaging

@@ -1,9 +1,9 @@
 <script lang="ts">
+	import EmptyState from '#lib/components/EmptyState.svelte';
 	import {
 		Button,
 		Dialog,
 		SearchField,
-		EmptyState,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import { untrack } from 'svelte';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';

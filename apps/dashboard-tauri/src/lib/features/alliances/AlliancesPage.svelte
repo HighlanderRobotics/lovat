@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Button, EmptyState } from '@highlanderrobotics/magnolia-svelte/v2';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import { Button } from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import Page from '#lib/shared/workspace/Page.svelte';
 	let { session, onaction }: FeaturePageProps = $props();

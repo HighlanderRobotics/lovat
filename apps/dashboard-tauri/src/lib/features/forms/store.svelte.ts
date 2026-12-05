@@ -1,6 +1,7 @@
 import { publicRobotPhoto } from '#lib/features/team-lookup/public-results.ts';
 import type { DashboardDataSource } from '#lib/data/source.ts';
 import type { UserSummary } from '#lib/data/model.ts';
+import { WorkspaceSync } from '#lib/shared/workspace/sync.ts';
 import { loadDraft, saveDraft } from '#lib/shared/workspace/storage.ts';
 import {
 	copy,
@@ -33,6 +34,8 @@ export class FormsStore {
 	partition = '';
 	storageNotice = $state('');
 	private loading?: Promise<void>;
+	private remote?: WorkspaceSync<FormDefinition>;
+	private remoteTemplates?: WorkspaceSync<FormTemplate>;
 	async load(data: DashboardDataSource, user: UserSummary | undefined) {
 		this.role = user?.role ?? null;
 		if (this.loaded) return;
@@ -132,6 +135,12 @@ export class FormsStore {
 						]
 					: [];
 			this.templates = loadDraft(this.partition, 'templates', this.templates);
+			if (data.kind === 'api') {
+				this.remote = new WorkspaceSync(this.partition, 'forms', message => { this.storageNotice = message; }, this.canManage);
+				this.remoteTemplates = new WorkspaceSync(this.partition, 'templates', message => { this.storageNotice = message; }, this.canManage);
+				this.definitions = await this.remote.load(this.definitions);
+				this.templates = await this.remoteTemplates.load(this.templates);
+			}
 			this.formId = loadDraft(this.partition, 'selected-form', this.formId);
 			const selected =
 				this.definitions.find((form) => form.id === this.formId) ??
@@ -157,6 +166,7 @@ export class FormsStore {
 	persist() {
 		this.storageNotice =
 			saveDraft(this.partition, 'forms', copy(this.definitions)) ?? '';
+		this.remote?.save(copy(this.definitions));
 	}
 	openDefinition(id: string) {
 		const form = this.definitions.find((item) => item.id === id);
@@ -173,6 +183,7 @@ export class FormsStore {
 	createDefinition(owner: string, local: boolean) {
 		this.assertWrite();
 		if (!this.draft.name.trim()) throw new Error('Enter a form name.');
+		if (this.draft.name.trim().length > 80) throw new Error('Keep the form name within 80 characters.');
 		const template = this.draft.templateId
 			? this.templates.find((item) => item.id === this.draft.templateId)
 			: undefined;
@@ -197,7 +208,7 @@ export class FormsStore {
 			responses: [],
 			assignments: {},
 			shifts: [],
-			local,
+			local: this.remote ? false : local,
 		};
 		this.definitions = [...this.definitions, form];
 		this.openDefinition(id);
@@ -225,6 +236,7 @@ export class FormsStore {
 		const form = this.current;
 		if (!form) return;
 		if (!name.trim()) throw new Error('Enter a form name.');
+		if (name.trim().length > 80 || description.length > 280) throw new Error('Keep the name within 80 and description within 280 characters.');
 		if (acceptResponses && !form.questions.length)
 			throw new Error('Add a question before accepting responses.');
 		form.name = name.trim();
@@ -277,6 +289,7 @@ export class FormsStore {
 			questions: copy(form.questions),
 		});
 		saveDraft(this.partition, 'templates', this.templates);
+		this.remoteTemplates?.save(copy(this.templates));
 	}
 	saveAssignments(assignments: Record<string, string[]>) {
 		this.assertWrite();

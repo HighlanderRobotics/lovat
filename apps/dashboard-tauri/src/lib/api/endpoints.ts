@@ -1065,7 +1065,7 @@ export async function deleteMutablePicklist(id: string) {
 
 // ── CSV export ───────────────────────────────────────────────────────────
 
-export type CSVExportFormat = 'csvplain' | 'reportcsv';
+export type CSVExportFormat = 'csvplain' | 'reportcsv' | 'matchcsv';
 export type CSVExportFilter = '' | 'auto' | 'teleop';
 
 export async function getCSVExport(tournamentKey: string, format: CSVExportFormat, filter: CSVExportFilter) {

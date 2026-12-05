@@ -1,7 +1,7 @@
 <script lang="ts">
+	import EmptyState from '#lib/components/EmptyState.svelte';
 	import {
 		Button,
-		EmptyState,
 		IconButton,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import { untrack } from 'svelte';

@@ -1,7 +1,8 @@
 <script lang="ts">
+	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
-	import { Button, EmptyState } from '@highlanderrobotics/magnolia-svelte/v2';
+	import { Button } from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import type { ScheduledMatch } from '#lib/data/model.ts';
 	import Page from '#lib/shared/workspace/Page.svelte';

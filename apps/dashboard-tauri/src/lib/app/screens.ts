@@ -200,7 +200,7 @@ for (const route of [
 		component: StrategyPage,
 		preload: async (session) => {
 			await session.ensureLoaded();
-			session.strategy.load(
+			await session.strategy.load(
 				session.data.kind,
 				session.user,
 				session.event?.id ?? 'none',

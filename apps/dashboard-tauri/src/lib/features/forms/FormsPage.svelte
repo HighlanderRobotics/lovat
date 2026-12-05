@@ -1,4 +1,5 @@
 <script lang="ts">
+	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { page } from '$app/state';
 	import {
 		Button,
@@ -11,7 +12,6 @@
 		Switch,
 		Checkbox,
 		Select,
-		EmptyState,
 		IconButton,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import { getScouts } from '#lib/api/endpoints.ts';

@@ -1,10 +1,10 @@
 <script lang="ts">
+	import EmptyState from '#lib/components/EmptyState.svelte';
 	import {
 		Button,
 		Dialog,
 		TextField,
 		SearchField,
-		EmptyState,
 		IconButton,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';

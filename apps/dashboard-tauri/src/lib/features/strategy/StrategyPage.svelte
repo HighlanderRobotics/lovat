@@ -1,10 +1,10 @@
 <script lang="ts">
+	import EmptyState from '#lib/components/EmptyState.svelte';
 	import {
 		Button,
 		Dialog,
 		SearchField,
 		TextArea,
-		EmptyState,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
@@ -278,6 +278,7 @@
 	docked={home}
 	fullscreen={route === 'strategy.board'}
 >
+	{#if store.storageNotice}<p role="status" class="notice">{store.storageNotice}</p>{/if}
 	{#if error}<p class="notice danger" role="alert">
 			{error}
 		</p>{/if}{#if notice}<p class="notice" role="status">
@@ -358,7 +359,7 @@
 						})}
 					><span class="text"
 						><strong>Quick Whiteboard</strong><small
-							>Annotatable field map · On this device</small
+							>Annotatable field map</small
 						></span
 					><img
 						src="/design-assets/ee233.svg"
@@ -387,7 +388,7 @@
 				}}
 				><span class="text"
 					><strong>{item.label}</strong><small
-						>{new Date(item.updatedAt).toLocaleString()} · On this device</small
+						>{new Date(item.updatedAt).toLocaleString()}</small
 					></span
 				><img
 					src="/design-assets/ee233.svg"
@@ -476,7 +477,7 @@
 								>
 								<strong>{phase.label}</strong><small
 									>{plan.boards[phase.id as Phase].length} strokes · {admin
-										? 'On this device'
+										? (session.data.kind === 'api' ? 'Synced with your team' : 'On this device')
 										: 'Read-only'}</small
 								></span
 							><img
@@ -505,7 +506,7 @@
 							/>
 						</div>{/each}
 					<p class="notice">
-						{admin ? 'Saved on this device' : 'Read-only strategy notes'}
+						{admin ? (session.data.kind === 'api' ? 'Changes sync with your team' : 'Saved on this device') : 'Read-only strategy notes'}
 					</p>{/if}
 			{/if}
 		{/if}

@@ -58,7 +58,7 @@ for (const environment of ["production", "staging"]) {
       assert.equal(
         resource.source.branch,
         environment === "staging" && resource.name === "api"
-          ? "rohanseshan/lvt-243-ground-up-server-rewrite"
+          ? "jackshim/lvt-243-dashboard-api"
           : environment === "staging" && resource.name === "dashboard"
             ? "jackshim/dashboard-home-integration"
             : "main",

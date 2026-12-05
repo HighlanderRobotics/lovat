@@ -8,8 +8,6 @@ import {
 	deleteAccount,
 	editTeamEmail,
 	getCSVExport,
-	setSourceTeams,
-	setSourceTournamentKeys,
 } from '#lib/api/endpoints.ts';
 import {
 	loadDraft,
@@ -126,6 +124,11 @@ export class AdministrationStore {
 					tournamentSourceRule: { mode: 'INCLUDE', items: sources.tournaments },
 				};
 			if (this.demo) this.rules = loadDraft('demo', 'sources', this.rules);
+			else {
+				const response=await api.get('/v1/manager/settings/sources');
+				if(!response.ok)raise(response,'Could not load data sources.');
+				this.rules=response.json<SourcePreferences>();
+			}
 			this.loaded = true;
 		})().catch((error) => {
 			this.loading = undefined;
@@ -207,11 +210,11 @@ export class AdministrationStore {
 		if (!name.trim()) throw new Error('Enter a name.');
 		if (!member.self) this.admin();
 		if (!this.demo) {
-			if (!member.self)
-				throw new Error(
-					'Renaming other members is not available on this connection.',
-				);
-			await setUsername(name.trim());
+			if (member.self) await setUsername(name.trim());
+			else {
+				const response=await api.put('/v1/manager/users/'+encodeURIComponent(id),{username:name.trim()});
+				if(!response.ok)raise(response,'Could not rename this member.');
+			}
 		}
 		member.name = name.trim();
 		if (member.self && this.user()) this.user()!.name = name.trim();
@@ -247,10 +250,10 @@ export class AdministrationStore {
 			this.members.filter((item) => item.role === 'admin').length <= 1
 		)
 			throw new Error('Keep at least one Admin on the team.');
-		if (!this.demo)
-			throw new Error(
-				'Removing other memberships is not available on this connection.',
-			);
+		if (!this.demo) {
+			const response=await api.delete('/v1/manager/users/'+encodeURIComponent(id));
+			if(!response.ok)raise(response,'Could not remove this membership.');
+		}
 		this.members = this.members.filter((item) => item.id !== id);
 		this.persistMembers();
 	}
@@ -284,30 +287,9 @@ export class AdministrationStore {
 	}
 	async applySources(rules: SourcePreferences, scope: 'team' | 'tournament') {
 		if (!this.demo) {
-			if (
-				scope === 'team' &&
-				rules.teamSourceRule.mode === 'EXCLUDE' &&
-				rules.teamSourceRule.items.length
-			)
-				throw new Error(
-					'Excluding individual teams is not available on this connection.',
-				);
-			if (scope === 'team')
-				await setSourceTeams(
-					rules.teamSourceRule.mode === 'EXCLUDE'
-						? 'ALL_TEAMS'
-						: 'SPECIFIC_TEAMS',
-					rules.teamSourceRule.items,
-				);
-			if (
-				scope === 'tournament' &&
-				rules.tournamentSourceRule.mode !== 'INCLUDE'
-			)
-				throw new Error(
-					'All-events rules are not available on this connection. Select events explicitly.',
-				);
-			if (scope === 'tournament')
-				await setSourceTournamentKeys(rules.tournamentSourceRule.items);
+			const merged={...this.rules,[scope === 'team' ? 'teamSourceRule' : 'tournamentSourceRule']:rules[scope === 'team' ? 'teamSourceRule' : 'tournamentSourceRule']};
+			const response=await api.put('/v1/manager/settings/sources',merged);
+			if(!response.ok)raise(response,'Could not save data sources.');
 		}
 		this.rules = JSON.parse(JSON.stringify(rules));
 		if (this.demo) saveDraft('demo', 'sources', this.rules);
@@ -319,13 +301,10 @@ export class AdministrationStore {
 	): Promise<string> {
 		this.admin();
 		if (!this.demo) {
-			if (grain === 'team-match')
-				throw new Error(
-					'Team-and-match export is not available on this connection.',
-				);
+
 			return getCSVExport(
 				event,
-				grain === 'report' ? 'reportcsv' : 'csvplain',
+				grain === 'report' ? 'reportcsv' : grain === 'team-match' ? 'matchcsv' : 'csvplain',
 				'',
 			);
 		}

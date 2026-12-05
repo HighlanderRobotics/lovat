@@ -1,4 +1,5 @@
 import type { UserSummary, MatchSummary } from '#lib/data/model.ts';
+import { WorkspaceSync } from '#lib/shared/workspace/sync.ts';
 import { loadDraft, saveDraft } from '#lib/shared/workspace/storage.ts';
 import type {
 	StrategyPlan,
@@ -17,8 +18,10 @@ export class StrategyStore {
 	slots = $state<(number | null)[]>([null, null, null, null, null, null]);
 	private partition = '';
 	private context = '';
+	storageNotice = $state('');
+	private remote?: WorkspaceSync<StrategyPlan>;
 	canEdit = () => false;
-	load(kind: 'mock' | 'api', user: UserSummary | undefined, eventId: string) {
+	async load(kind: 'mock' | 'api', user: UserSummary | undefined, eventId: string) {
 		const context = `${kind}:${user?.email ?? 'anonymous'}:${eventId}`;
 		if (this.context === context) return;
 		this.context = context;
@@ -38,6 +41,11 @@ export class StrategyStore {
 						(!plan.private || user?.role === 'admin'),
 				)
 			: [];
+		if (kind === 'api') {
+			this.remote = new WorkspaceSync(this.partition, 'strategies', message => { this.storageNotice = message; }, () => this.canEdit());
+			try { this.plans = await this.remote.load(this.plans); }
+			catch (error) { this.storageNotice = error instanceof Error ? error.message : 'Could not load shared strategies.'; }
+		}
 		this.planId = this.plans.find((plan) => plan.eventId === eventId)?.id ?? '';
 	}
 	get plan() {
@@ -140,5 +148,6 @@ export class StrategyStore {
 	persist() {
 		const warning = saveDraft(this.partition, 'strategy', this.plans);
 		if (warning) throw new Error(warning);
+		this.remote?.save(JSON.parse(JSON.stringify(this.plans)));
 	}
 }

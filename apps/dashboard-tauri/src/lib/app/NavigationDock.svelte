@@ -48,8 +48,9 @@
 		display: flex;
 		align-items: flex-start;
 		justify-content: space-between;
-		height: calc(61px + env(safe-area-inset-bottom));
-		padding: 4px 0 env(safe-area-inset-bottom);
+		/* The viewport already reserves the device bottom safe area. */
+		height: 61px;
+		padding: 4px 0;
 		background: var(--mg-base, #1f1f1f);
 		border-top: 1px solid var(--mg-line-subtle, #424242);
 	}

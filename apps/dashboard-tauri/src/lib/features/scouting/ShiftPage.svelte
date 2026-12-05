@@ -1,4 +1,5 @@
 <script lang="ts">
+	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { untrack } from 'svelte';
 	import {
 		Button,
@@ -6,7 +7,6 @@
 		TextField,
 		NumberField,
 		Checkbox,
-		EmptyState,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import Page from '#lib/shared/workspace/Page.svelte';
@@ -16,6 +16,7 @@
 		type FormShift,
 	} from '#lib/features/forms/domain.ts';
 	import { loadDraft, saveDraft } from '#lib/shared/workspace/storage.ts';
+	import { lovatAPI, raise } from '#lib/api/client.ts';
 	import { getScouts, scouterScheduleQuery } from '#lib/api/endpoints.ts';
 	let { session, onaction }: FeaturePageProps = $props();
 	let shifts = $state<FormShift[]>([]),
@@ -27,7 +28,7 @@
 		dirty = $state(false);
 	const stations = ['R1', 'R2', 'R3', 'B1', 'B2', 'B3'];
 	const admin = $derived(session.user?.role === 'admin'),
-		editable = $derived(admin && session.data.kind === 'mock');
+		editable = $derived(admin && !loading);
 	const partition = $derived(
 		session.data.kind === 'mock'
 			? 'demo'
@@ -35,6 +36,8 @@
 	);
 	const key = $derived(`standard-scouting:${session.event?.id}`);
 	let generation = 0;
+	let serverHash = '';
+	let saving = $state(false);
 	$effect(() => {
 		const event = session.event?.id;
 		untrack(() => {
@@ -58,6 +61,7 @@
 						]);
 						if (id !== generation) return;
 						people = roster;
+						serverHash = plan.hash;
 						shifts = plan.shifts.map((shift, index) => ({
 							id: shift.id ?? String(index),
 							name: `Shift ${index + 1}`,
@@ -104,19 +108,28 @@
 			slots: {},
 		};
 	}
-	function save() {
+	async function save() {
 		if (!editable) return;
 		const issue = validateShifts(shifts, 'match');
 		if (issue) {
 			error = issue;
 			return;
 		}
+		saving = true;
+		try {
+		if(session.data.kind === 'api') {
+			const body={expectedHash:serverHash,shifts:shifts.map(shift=>({uuid:shift.id,startMatchOrdinalNumber:shift.start,endMatchOrdinalNumber:shift.end,...Object.fromEntries(stations.map((station,index)=>['team'+(index+1),shift.slots[station]??[]]))}))};
+			const response=await lovatAPI.put('/v1/manager/tournament/'+encodeURIComponent(session.event!.id)+'/scoutershifts',body);
+			if(!response.ok)raise(response,'Could not save the event plan.');
+			serverHash=response.json<{hash:string}>().hash;
+		}
 		error = saveDraft(partition, key, shifts) ?? '';
 		if (!error) {
 			saveDraft(partition, `${key}:draft`, shifts);
 			dirty = false;
-			notice = 'Event shift plan saved on this device.';
+			notice = session.data.kind === 'api' ? 'Event shift plan saved for your team.' : 'Event shift plan saved on this device.';
 		}
+		} catch (e) { error=e instanceof Error ? e.message : 'Could not save the event plan.'; } finally { saving=false; }
 	}
 </script>
 
@@ -127,8 +140,8 @@
 	<p class="notice">{session.event?.name ?? 'No event selected'}</p>
 	<p class="notice">
 		{editable
-			? 'On this device · Changes are staged until you save the whole event plan.'
-			: 'Read-only shift plan. Atomic schedule updates are pending on this connection.'}
+			? 'Changes are staged until you save the whole event plan.'
+			: 'Read-only shift plan.'}
 	</p>
 	{#if loading}<p role="status">Loading shifts…</p>{/if}{#if error}<p
 			role="alert"
@@ -170,7 +183,7 @@
 			body="Scouting stations remain unassigned until an event plan is saved."
 		/>{/each}
 	{#if editable}<Button variant="secondary" onclick={create}>Add shift</Button
-		><Button disabled={!dirty} onclick={save}>Save event plan</Button>{/if}
+		><Button disabled={!dirty || saving} onclick={save}>Save event plan</Button>{/if}
 </Page>
 <Dialog
 	open={!!editing}

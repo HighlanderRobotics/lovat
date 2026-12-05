@@ -114,3 +114,26 @@ test('key dialog uses the Figma modal width, placement and body type', async ({
 	).toBe('15px');
 	await page.screenshot({ path: '/tmp/lovat-figma-modal-final.png' });
 });
+
+test('empty states render the supplied Figma artwork at its native proportions', async ({ page }) => {
+	await page.goto('/dashboard/forms');
+	await page.getByRole('searchbox', { name: 'Search forms' }).fill('No such form 49254');
+	const art=page.locator('.illustrated-empty-state img');
+	await expect(art).toHaveAttribute('src','/design-assets/7c677.png');
+	expect(await art.evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBeGreaterThan(0);
+	const box=await art.boundingBox();
+	expect(box!.width).toBe(341);expect(box!.height).toBe(125);
+	await page.screenshot({path:'/tmp/lovat-empty-state-artwork.png'});
+});
+
+test('navigation reserves the iPhone bottom safe area once',async({page})=>{
+	await page.goto('/dashboard/home');
+	await page.addStyleTag({content:'.design-viewport { padding-top:47px !important; padding-bottom:34px !important; }'});
+	await page.evaluate(()=>window.dispatchEvent(new Event('resize')));
+	const nav=page.getByRole('navigation',{name:'Dashboard navigation'});
+	await expect(nav).toBeVisible();
+	const box=await nav.boundingBox();
+	expect(box!.height).toBe(61);
+	expect(box!.y+box!.height).toBe(818);
+	await page.screenshot({path:'/tmp/lovat-navbar-safe-area.png'});
+});

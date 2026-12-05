@@ -1,4 +1,5 @@
 <script lang="ts">
+	import EmptyState from '#lib/components/EmptyState.svelte';
 	import {
 		Button,
 		IconButton,
@@ -8,7 +9,6 @@
 		SearchField,
 		Checkbox,
 		Radio,
-		EmptyState,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import { clearAnalysisCaches } from '#lib/sourceSettings.ts';
 	import { getTeams } from '#lib/api/endpoints.ts';
@@ -248,7 +248,7 @@
 	wash={memberPage}
 	profileHeader={memberPage && route.startsWith('members.profile')}
 >
-	{#snippet actions()}{#if memberPage && route.startsWith('members.profile') && member && (member.self || (admin && store.demo))}<IconButton
+	{#snippet actions()}{#if memberPage && route.startsWith('members.profile') && member && (member.self || admin)}<IconButton
 				label="Rename"
 				variant="tertiary"
 				onclick={() => {
@@ -599,7 +599,6 @@
 						}}>Promote to Admin</Button
 					>{/if}<Button
 					variant="danger"
-					disabled={!store.demo}
 					onclick={() => showDialog('remove')}>Remove from team</Button
 				>{/if}{:else if keysPage && admin}<Button
 				onclick={() => showDialog('create')}>Create a new key</Button

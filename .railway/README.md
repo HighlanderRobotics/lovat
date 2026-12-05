@@ -145,7 +145,7 @@ independent evidence.
 
 Only `staging` switches the two application services to the rewrite:
 
-- `api`: `rohanseshan/lvt-243-ground-up-server-rewrite`, repository root, `apps/api/Dockerfile`, `bun --smol dist/server.js`, readiness `/health/ready`.
+- `api`: `jackshim/lvt-243-dashboard-api` (based on Rohan’s rewrite), repository root, `apps/api/Dockerfile`, `bun --smol dist/server.js`, readiness `/health/ready`.
 - `dashboard`: `jackshim/dashboard-home-integration`, `/apps/dashboard-tauri`, existing Caddy image and `/healthz`.
 
 Existing staging public domains are retained. API `DATABASE_URL` references staging `Postgres.DATABASE_PRIVATE_URL`; `REDIS_URL` references staging `Redis.REDIS_URL`, with `REDIS_KEY_PREFIX=lovat:rewrite:staging:`. The API needs `AUTH0_ISSUER` and `AUTH0_AUDIENCE`; its existing Auth0 tenant is retained. Dashboard retains its explicit staging API and website URLs. Production and the other staging services retain their current code sources and settings. Preserve the staging worker's unset mode rather than introducing an unrelated variable change.

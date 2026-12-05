@@ -1,6 +1,6 @@
 # Dashboard rewrite frontend
 
-Continue on `jackshim/dashboard-home-integration`, based on the rewrite-plan branch. The backend remains Rohan's work. All changes are confined to this application.
+Continue on `jackshim/dashboard-home-integration`, based on the rewrite-plan branch. The staging backend uses `jackshim/lvt-243-dashboard-api`, based on Rohan's rewrite. Its additive compatibility endpoints persist the existing Dashboard models; they do not implement the complete proposed `/v2/app` specification.
 
 ## Run
 
@@ -23,10 +23,16 @@ Use Node 22.20.0 and `npm ci`. `npm run dev:mock` starts the interactive synthet
 
 The inspected branches are `origin/rohanseshan/lvt-243-ground-up-server-rewrite` and `origin/rohanseshan/lvt-243-specification-api`. The existing configured session uses legacy `/v1` routes. The newer `/v2/app` bootstrap and preferences require the new session contract; feature endpoints for the rewrite are still pending.
 
-- Forms, shared strategy plans, template publication and atomic standard shift saves run as **device drafts** until the corresponding resource APIs exist. They never claim to be synchronized.
+- Forms, templates and Strategy plans synchronize individual team-scoped documents through conditional API writes. Failed or conflicting commands retain account-scoped drafts and their original retry key/base revision. After a reload, pending changes require review and an explicit save. Standard event shift plans save atomically against the previously read schedule hash.
 - Official alliance selections/results are unavailable if the connected source does not supply them. Submission coverage does not invent report metrics, received timestamps or missed-report counts.
-- Other-member rename/removal, support submission, and unsupported source-rule modes show an explicit unavailable state on the legacy connection. Existing own-name updates, promotion and account deletion use supported routes.
-- Legacy report/team CSV exports work; team-and-match export requires its new endpoint. The demo exports submission evidence with unknown analytical values left blank.
-- Models are read through existing prediction endpoints; demo predictions are labelled synthetic. Missing inputs/data remain unavailable. No API implementation or migrations are included.
+- Member rename/removal and exact INCLUDE/EXCLUDE source rules use scoped compatibility endpoints. Support submission remains explicitly unavailable; drafts are retained. Existing own-name updates, promotion and account deletion continue to use supported routes.
+- Report, team and team-and-match CSV exports use authenticated, source-scoped API endpoints. The demo exports submission evidence with unknown analytical values left blank.
+- Models are read through existing prediction endpoints; demo predictions are labelled synthetic. Missing inputs/data remain unavailable. The companion API branch contains the tested additive resource migration and deterministic staging seeds.
 
 The Flutter Dashboard has not been changed; these native Svelte flows are an intentional rewrite parity gap until the replacement is adopted. Collection/capture, ingestion, bracket, Sessions, MDEF and AnalysisStudio remain outside this frontend scope.
+
+## December 5 integration
+
+The native navigation dock is 61px tall; the viewport reserves the device bottom safe area once. Empty states use the original Figma plants/windows asset at 341 × 125 with its intended title/body treatment, including legacy Team Lookup empty states.
+
+The backend seed launcher verifies the Lovat project and staging database endpoint before importing 2026 official event data and adding labeled examples for `2026casnf`. The examples cover standard scouting, Forms/responses, a template, a Strategy board and a manual picklist.
