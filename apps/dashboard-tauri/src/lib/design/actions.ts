@@ -59,7 +59,7 @@ export function destination(
 			(
 				{
 					Home: 'home',
-					Scouting: 'scouting.rankings',
+					Scouting: 'scouting.home',
 					Forms: 'forms.list',
 					Picklists: 'picklists.list',
 					Strategy: 'strategy.home',

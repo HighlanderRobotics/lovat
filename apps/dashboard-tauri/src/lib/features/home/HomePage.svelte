@@ -228,6 +228,13 @@
 						Official rankings have not been published.
 					</p>{/if}
 			</section>
+			<button
+				class="section-heading"
+				onclick={() =>
+					onaction({ type: 'navigation.open', route: 'alliances.home' })}
+				><h2>Alliances</h2>
+				<span aria-hidden="true">›</span></button
+			>
 		{/if}
 	</div>
 </section>

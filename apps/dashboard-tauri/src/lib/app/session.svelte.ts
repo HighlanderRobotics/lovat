@@ -1,3 +1,4 @@
+import { AdministrationStore } from '#lib/features/administration/store.svelte.ts';
 import { PicklistsStore } from '#lib/features/picklists/store.svelte.ts';
 import { StrategyStore } from '#lib/features/strategy/store.svelte.ts';
 import { TeamLookupStore } from '#lib/features/team-lookup/store.svelte.ts';
@@ -40,8 +41,12 @@ export class DashboardSession {
 	readonly strategy = new StrategyStore();
 	/** Every feature reads and writes through this boundary. */
 	readonly data: DashboardDataSource;
+	readonly administration: AdministrationStore;
 	constructor(data: DashboardDataSource = defaultDataSource()) {
 		this.data = data;
+		this.forms.canManage = () => this.user?.role === 'admin';
+		this.strategy.canEdit = () => this.user?.role === 'admin';
+		this.administration = new AdministrationStore(data, () => this.user);
 	}
 	event = $state<EventSummary>();
 	/** Current-event standings, shared by Home, Rankings and Team Lookup. */
@@ -142,9 +147,15 @@ export class DashboardSession {
 			this.data.dataSources().catch(() => undefined),
 			this.data.listApiKeys().catch(() => undefined),
 		]);
-		this.user = user;
+		const own =
+			this.administration.demo && this.administration.loaded
+				? this.administration.members.find((member) => member.self)
+				: undefined;
+		this.user = own ? { ...user, name: own.name } : user;
 		this.sources = sources;
-		this.apiKeyCount = keys?.length;
+		this.apiKeyCount = this.administration.loaded
+			? this.administration.keys.length
+			: keys?.length;
 		await this.ensureLoaded().catch(() => {});
 	}
 	/** Switches the event every screen reads, then reloads its data. */

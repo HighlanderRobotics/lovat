@@ -1,0 +1,29 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="393" height="65" viewBox="0 0 393 65" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Frame 26085681">
+<circle id="Ellipse 15" cx="34" cy="32.5" r="24" fill="#D9D9D9"/>
+<circle id="Ellipse 17" cx="88.1667" cy="32.5" r="24" fill="#FF383C"/>
+<circle id="Ellipse 18" cx="142.333" cy="32.5" r="24" fill="#FFCC00"/>
+<circle id="Ellipse 19" cx="196.5" cy="32.5" r="24" fill="#34C759"/>
+<circle id="Ellipse 20" cx="250.667" cy="32.5" r="24" fill="#0088FF"/>
+<g id="Frame 26085682" clip-path="url(#clip0_0_4)">
+<circle id="Ellipse 20_2" cx="304.833" cy="32.5" r="24" fill="#D9D9D9" fill-opacity="0.1"/>
+<g id="lucide/eraser">
+<path id="Vector" d="M318.333 46H306.084M306.084 46H298.833C298.438 46.0009 298.046 45.9236 297.68 45.7725C297.315 45.6214 296.983 45.3994 296.703 45.1195L290.712 39.121C290.15 38.5584 289.834 37.7955 289.834 37C289.834 36.2045 290.15 35.4416 290.712 34.879L305.712 19.879C305.991 19.6003 306.322 19.3792 306.686 19.2284C307.05 19.0775 307.44 18.9999 307.834 18.9999C308.228 18.9999 308.618 19.0775 308.982 19.2284C309.346 19.3792 309.677 19.6003 309.956 19.879L318.954 28.879C319.517 29.4416 319.833 30.2045 319.833 31C319.833 31.7955 319.517 32.5584 318.954 33.121L306.084 46ZM294.456 31.135L307.698 44.377" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
+</g>
+</g>
+<g id="Frame 26085683" clip-path="url(#clip1_0_4)">
+<circle id="Ellipse 20_3" cx="359" cy="32.5" r="24" fill="#D9D9D9" fill-opacity="0.1"/>
+<g id="lucide/x">
+<path id="Vector_2" d="M368 24L350 42M350 24L368 42" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke="#E6E6E6"/>
+</g>
+</g>
+</g>
+<defs>
+<clipPath id="clip0_0_4">
+<rect width="48" height="48" fill="white" transform="translate(280.833 8.5)"/>
+</clipPath>
+<clipPath id="clip1_0_4">
+<rect width="48" height="48" fill="white" transform="translate(335 8.5)"/>
+</clipPath>
+</defs>
+</svg>

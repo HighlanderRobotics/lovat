@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Welcome from '#lib/features/onboarding/Welcome.svelte';
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import {
@@ -16,7 +17,7 @@
 		setSourceTournamentKeys,
 		setTeamWebsite,
 		setUsername,
-		type SourceTeamMode
+		type SourceTeamMode,
 	} from '#lib/api/endpoints.ts';
 	import { auth } from '#lib/auth/index.ts';
 	import Dialog from '#lib/components/Dialog.svelte';
@@ -31,7 +32,11 @@
 	import { clearAnalysisCaches } from '#lib/sourceSettings.ts';
 	import { prefs } from '#lib/storage.ts';
 	import { toast } from '#lib/toast.svelte.ts';
-	import { currentTournament, tournamentLabel, type Tournament } from '#lib/tournament.svelte.ts';
+	import {
+		currentTournament,
+		tournamentLabel,
+		type Tournament,
+	} from '#lib/tournament.svelte.ts';
 
 	type Phase =
 		| 'welcome'
@@ -132,7 +137,10 @@
 		try {
 			await fn();
 		} catch (e) {
-			error = e instanceof Error && e.name === 'LovatAPIException' ? e.message : message;
+			error =
+				e instanceof Error && e.name === 'LovatAPIException'
+					? e.message
+					: message;
 		} finally {
 			busy = false;
 		}
@@ -140,7 +148,9 @@
 
 	function complete() {
 		prefs.setInt('onboardingVersion', 1);
-		void goto(currentTournament.value ? '/match_schedule' : '/team_lookup', { replace: true });
+		void goto(currentTournament.value ? '/match_schedule' : '/team_lookup', {
+			replace: true,
+		});
 	}
 
 	// ── Field state ──
@@ -169,7 +179,10 @@
 		if (phase !== 'teamSelection') return;
 		void teamFilter;
 		clearTimeout(teamTimer);
-		teamTimer = setTimeout(() => untrack(() => void searchTeams().catch(() => (teamTotal = 0))), 200);
+		teamTimer = setTimeout(
+			() => untrack(() => void searchTeams().catch(() => (teamTotal = 0))),
+			200,
+		);
 	});
 
 	// ── Tournaments ──
@@ -197,7 +210,9 @@
 
 {#snippet header(title: string, back?: () => void)}
 	<div class="header">
-		{#if back}<button class="icon-btn" aria-label="Back" onclick={back}><Icon name="arrow_back" /></button>{/if}
+		{#if back}<button class="icon-btn" aria-label="Back" onclick={back}
+				><Icon name="arrow_back" /></button
+			>{/if}
 		<h1 class="headline-small">{title}</h1>
 	</div>
 {/snippet}
@@ -206,7 +221,9 @@
 	<!-- Pinned to the viewport so long lists never push it off screen. -->
 	<div class="actions">
 		{#if error}<p class="error">{error}</p>{/if}
-		<button class="btn btn-filled" disabled={disabled || busy} onclick={run}>{busy ? '…' : label}</button>
+		<button class="btn btn-filled" disabled={disabled || busy} onclick={run}
+			>{busy ? '…' : label}</button
+		>
 	</div>
 {/snippet}
 
@@ -216,52 +233,86 @@
 	{:else if phase === 'error'}
 		<ErrorView onRetry={() => toRegistrationStatus(team)} />
 	{:else if phase === 'welcome'}
-		<div class="welcome fill">
-			<div class="brand">
-				<span class="welcome-to">Welcome to</span>
-				<span class="lovat lovat-wordmark">Lovat</span>
-			</div>
-			<button class="btn btn-filled btn-block" onclick={login}>Sign in</button>
-		</div>
+		<Welcome onlogin={login} />
 	{:else if phase === 'username'}
-		<form class="step" onsubmit={(e) => (e.preventDefault(), username && attempt(async () => (await setUsername(username), go('teamSelection')), 'Error setting username'))}>
+		<form
+			class="step"
+			onsubmit={(e) => (
+				e.preventDefault(),
+				username &&
+					attempt(
+						async () => (await setUsername(username), go('teamSelection')),
+						'Error setting username',
+					)
+			)}
+		>
 			{@render header('Choose a name')}
 			<!-- svelte-ignore a11y_autofocus -->
-			<label class="field"><span>Username</span><input class="input filled" bind:value={username} autofocus autocapitalize="words" /></label>
-			{@render next('Next', !username, () => attempt(async () => (await setUsername(username), go('teamSelection')), 'Error setting username'))}
+			<label class="field"
+				><span>Username</span><input
+					class="input filled"
+					bind:value={username}
+					autofocus
+					autocapitalize="words"
+				/></label
+			>
+			{@render next('Next', !username, () =>
+				attempt(
+					async () => (await setUsername(username), go('teamSelection')),
+					'Error setting username',
+				),
+			)}
 		</form>
 	{:else if phase === 'teamSelection'}
 		<div class="step fill">
 			{@render header('Choose your team')}
 			<!-- svelte-ignore a11y_autofocus -->
-			<input class="input filled" placeholder="Search" bind:value={teamFilter} autofocus aria-label="Search teams" />
+			<input
+				class="input filled"
+				placeholder="Search"
+				bind:value={teamFilter}
+				autofocus
+				aria-label="Search teams"
+			/>
 			<div class="results">
 				{#if teamTotal === 0}
 					<p class="title-large center" style="padding: 32px">No teams found</p>
 				{:else if teamTotal === null}
-					{#each [0, 1, 2, 3, 4, 5] as i (i)}<div class="skeleton" style="height: 56px; margin-bottom: 4px"></div>{/each}
+					{#each [0, 1, 2, 3, 4, 5] as i (i)}<div
+							class="skeleton"
+							style="height: 56px; margin-bottom: 4px"
+						></div>{/each}
 				{:else}
 					{#each teamResults as t (t.number)}
 						<button class="list-item" onclick={() => toRegistrationStatus(t)}>
-							<span class="grow"><span class="body-large">{t.name}</span><br /><span class="subtitle">{t.number}</span></span>
+							<span class="grow"
+								><span class="body-large">{t.name}</span><br /><span
+									class="subtitle">{t.number}</span
+								></span
+							>
 							<Icon name="chevron_right" />
 						</button>
 					{/each}
 					{#if teamResults.length < teamTotal}
-						<button class="btn btn-text btn-block" onclick={() => searchTeams(false)}>Load more</button>
+						<button
+							class="btn btn-text btn-block"
+							onclick={() => searchTeams(false)}>Load more</button
+						>
 					{/if}
 				{/if}
 			</div>
-			<div class="actions"><button
-				class="btn btn-tonal"
-				disabled={busy}
-				onclick={() =>
-					attempt(async () => {
-						await setNotOnTeam();
-						team = null;
-						go('teamDataSettings');
-					}, 'Error setting not on team')}>I'm not on a team</button
-			></div>
+			<div class="actions">
+				<button
+					class="btn btn-tonal"
+					disabled={busy}
+					onclick={() =>
+						attempt(async () => {
+							await setNotOnTeam();
+							team = null;
+							go('teamDataSettings');
+						}, 'Error setting not on team')}>I'm not on a team</button
+				>
+			</div>
 		</div>
 	{:else if phase === 'registerTeamChoice'}
 		<div class="step fill">
@@ -269,27 +320,44 @@
 			<span class="grow"></span>
 			<h2 class="headline-medium">Register<br />{team?.name}?</h2>
 			<p>
-				You are the first person on {team?.number} to sign up for Lovat. Would you like to register on behalf of your team? You should only
-				do this if you're in charge of your team's scouting. You will only have to do this once.
+				You are the first person on {team?.number} to sign up for Lovat. Would you
+				like to register on behalf of your team? You should only do this if you're
+				in charge of your team's scouting. You will only have to do this once.
 			</p>
 			<span class="grow"></span>
-			<button class="btn btn-filled" onclick={() => go('teamEmail')}>Register {team?.number}</button>
-			<button class="btn btn-text" onclick={() => ((team = null), go('teamDataSettings'))}>Not now</button>
+			<button class="btn btn-filled" onclick={() => go('teamEmail')}
+				>Register {team?.number}</button
+			>
+			<button
+				class="btn btn-text"
+				onclick={() => ((team = null), go('teamDataSettings'))}>Not now</button
+			>
 		</div>
 	{:else if phase === 'teamEmail'}
 		{@const valid = /^[a-zA-Z0-9.]+@[a-zA-Z0-9]+\.[a-zA-Z]+/.test(email)}
 		<div class="step">
-			{@render header("Enter your team's email address", () => go('registerTeamChoice'))}
+			{@render header("Enter your team's email address", () =>
+				go('registerTeamChoice'),
+			)}
 			<!-- svelte-ignore a11y_autofocus -->
-			<label class="field"><span>Email</span><input class="input filled" type="email" bind:value={email} autofocus autocapitalize="none" />
-				{#if email && !valid}<span class="error-text">Please enter a valid email</span>{/if}</label
+			<label class="field"
+				><span>Email</span><input
+					class="input filled"
+					type="email"
+					bind:value={email}
+					autofocus
+					autocapitalize="none"
+				/>
+				{#if email && !valid}<span class="error-text"
+						>Please enter a valid email</span
+					>{/if}</label
 			>
 			{@render next('Next', !email, () =>
 				attempt(async () => {
 					await registerTeam(team!.number, email);
 					teamEmail = email;
 					go('emailVerification');
-				}, 'Error setting email')
+				}, 'Error setting email'),
 			)}
 		</div>
 	{:else if phase === 'emailVerification'}
@@ -297,15 +365,26 @@
 			{@render header('', () => go('teamSelection'))}
 			<span class="grow"></span>
 			<h2 class="headline-medium">Check your team's inbox</h2>
-			<p>We've sent an email to {teamEmail ?? 'your team'} with a link to verify that it belongs to your team.</p>
-			<button class="btn btn-tonal" style="align-self: flex-start" onclick={() => ((changedEmail = ''), (changingEmail = true))}><Icon name="edit" /> Change address</button>
+			<p>
+				We've sent an email to {teamEmail ?? 'your team'} with a link to verify that
+				it belongs to your team.
+			</p>
+			<button
+				class="btn btn-tonal"
+				style="align-self: flex-start"
+				onclick={() => ((changedEmail = ''), (changingEmail = true))}
+				><Icon name="edit" /> Change address</button
+			>
 			<span class="grow"></span>
 			{@render next("I've verified the email", false, () =>
 				attempt(async () => {
 					const status = await getRegistrationStatus(team!.number);
-					if (status.status === 'PENDING_EMAIL_VERIFICATION') throw Object.assign(new Error("No, you haven't"), { name: 'LovatAPIException' });
+					if (status.status === 'PENDING_EMAIL_VERIFICATION')
+						throw Object.assign(new Error("No, you haven't"), {
+							name: 'LovatAPIException',
+						});
 					await toRegistrationStatus(team);
-				}, "No, you haven't")
+				}, "No, you haven't"),
 			)}
 			<button
 				class="btn btn-text"
@@ -321,17 +400,33 @@
 			{@render header("Enter your team's website")}
 			<!-- svelte-ignore a11y_autofocus -->
 			<label class="field"
-				><span>Website</span><input class="input filled" type="url" bind:value={website} autofocus autocapitalize="none" /><span class="helper-text"
-					>We'll use this to verify your team.</span
+				><span>Website</span><input
+					class="input filled"
+					type="url"
+					bind:value={website}
+					autofocus
+					autocapitalize="none"
+				/><span class="helper-text">We'll use this to verify your team.</span
 				></label
 			>
-			{@render next('Next', !website, () => attempt(async () => (await setTeamWebsite(website), await toRegistrationStatus(team)), 'Error setting website'))}
+			{@render next('Next', !website, () =>
+				attempt(
+					async () => (
+						await setTeamWebsite(website),
+						await toRegistrationStatus(team)
+					),
+					'Error setting website',
+				),
+			)}
 		</div>
 	{:else if phase === 'teamVerification'}
 		<div class="step fill center-col">
 			<img src="/images/awaiting_verification.png" alt="" class="art" />
 			<h2 class="headline-medium">Awaiting verification</h2>
-			<p>Please wait while we verify your team. We'll send updates to {teamEmail}. If we don't verify you soon, get help at {websiteBaseUrl}/support/.</p>
+			<p>
+				Please wait while we verify your team. We'll send updates to {teamEmail}.
+				If we don't verify you soon, get help at {websiteBaseUrl}/support/.
+			</p>
 		</div>
 	{:else if phase === 'teamCode'}
 		<div class="step">
@@ -350,19 +445,34 @@
 			>
 			{@render next('Next', !code, () =>
 				attempt(async () => {
-					if (!(await joinTeamByCode(team!.number, code))) throw Object.assign(new Error('Invalid code'), { name: 'LovatAPIException' });
+					if (!(await joinTeamByCode(team!.number, code)))
+						throw Object.assign(new Error('Invalid code'), {
+							name: 'LovatAPIException',
+						});
 					await toRegistrationStatus(team);
-				}, 'Error joining team')
+				}, 'Error joining team'),
 			)}
-			<button class="btn btn-text" onclick={() => ((codeSentTo = null), (codeSendFailed = false), (lostCode = true))}>Where do I find my team's code?</button>
+			<button
+				class="btn btn-text"
+				onclick={() => (
+					(codeSentTo = null),
+					(codeSendFailed = false),
+					(lostCode = true)
+				)}>Where do I find my team's code?</button
+			>
 		</div>
 	{:else if phase === 'otherUserRegistering'}
 		<div class="step fill">
 			<span class="grow"></span>
 			<h2 class="headline-medium">Another user is registering</h2>
-			<p>Another user is currently registering this team. Please wait for them to finish.</p>
+			<p>
+				Another user is currently registering this team. Please wait for them to
+				finish.
+			</p>
 			<span class="grow"></span>
-			<button class="btn btn-filled" onclick={() => go('teamSelection')}>Back</button>
+			<button class="btn btn-filled" onclick={() => go('teamSelection')}
+				>Back</button
+			>
 		</div>
 	{:else if phase === 'teamDataSettings'}
 		<div class="step">
@@ -381,7 +491,10 @@
 		<div class="step fill">
 			<TeamMultiSelect
 				submit={async (teams) => {
-					await setSourceTeams('SPECIFIC_TEAMS', teams.map((t) => t.number));
+					await setSourceTeams(
+						'SPECIFIC_TEAMS',
+						teams.map((t) => t.number),
+					);
 					clearAnalysisCaches();
 					go('tournamentSettings');
 				}}
@@ -392,16 +505,26 @@
 			{@render header('Source tournaments')}
 			<p style="margin: 0">Which tournaments should we source data from?</p>
 			{#if tournaments}
-				<TournamentMultiSelect {tournaments} bind:selected={sourceTournaments} />
+				<TournamentMultiSelect
+					{tournaments}
+					bind:selected={sourceTournaments}
+				/>
 				{@render next(sourceTournaments.size ? 'Next' : 'Use all', false, () =>
 					attempt(async () => {
-						await setSourceTournamentKeys(sourceTournaments.size ? [...sourceTournaments] : tournaments!.map((t) => t.key));
+						await setSourceTournamentKeys(
+							sourceTournaments.size
+								? [...sourceTournaments]
+								: tournaments!.map((t) => t.key),
+						);
 						clearAnalysisCaches();
 						go('atTournament');
-					}, 'Error setting source tournaments')
+					}, 'Error setting source tournaments'),
 				)}
 			{:else if !error}
-				{#each [0, 1, 2, 3] as i (i)}<div class="skeleton" style="height: 56px"></div>{/each}
+				{#each [0, 1, 2, 3] as i (i)}<div
+						class="skeleton"
+						style="height: 56px"
+					></div>{/each}
 			{:else}
 				<p class="error">{error}</p>
 			{/if}
@@ -410,15 +533,25 @@
 		<div class="step">
 			{@render header('At tournament')}
 			<p style="margin: 0">Which tournament are you at?</p>
-			<input class="input filled" placeholder="Search" bind:value={atFilter} aria-label="Search tournaments" />
+			<input
+				class="input filled"
+				placeholder="Search"
+				bind:value={atFilter}
+				aria-label="Search tournaments"
+			/>
 			<div class="results">
-				{#each (tournaments ?? []).filter((t) => tournamentLabel(t).toLowerCase().includes(atFilter.toLowerCase())) as t (t.key)}
+				{#each (tournaments ?? []).filter((t) => tournamentLabel(t)
+						.toLowerCase()
+						.includes(atFilter.toLowerCase())) as t (t.key)}
 					<button
 						class="list-item"
 						onclick={() => {
 							currentTournament.set(t);
 							complete();
-						}}><span class="grow body-large">{tournamentLabel(t)}</span><Icon name="chevron_right" /></button
+						}}
+						><span class="grow body-large">{tournamentLabel(t)}</span><Icon
+							name="chevron_right"
+						/></button
 					>
 				{/each}
 			</div>
@@ -437,10 +570,20 @@
 </div>
 
 <Dialog bind:open={changingEmail} title="Change team email">
-	<label class="field"><span>Email</span><input class="input filled" type="email" bind:value={changedEmail} /></label>
+	<label class="field"
+		><span>Email</span><input
+			class="input filled"
+			type="email"
+			bind:value={changedEmail}
+		/></label
+	>
 	{#if error}<p class="error">{error}</p>{/if}
 	{#snippet actions()}
-		<button class="btn btn-text" disabled={busy} onclick={() => (changingEmail = false)}>Cancel</button>
+		<button
+			class="btn btn-text"
+			disabled={busy}
+			onclick={() => (changingEmail = false)}>Cancel</button
+		>
 		<button
 			class="btn btn-text"
 			disabled={busy || !changedEmail}
@@ -454,9 +597,19 @@
 	{/snippet}
 </Dialog>
 
-<Dialog bind:open={lostCode} title={codeSentTo ? 'Code sent' : codeSendFailed ? 'An error occured' : "Where do I find my team's code?"}>
+<Dialog
+	bind:open={lostCode}
+	title={codeSentTo
+		? 'Code sent'
+		: codeSendFailed
+			? 'An error occured'
+			: "Where do I find my team's code?"}
+>
 	{#if codeSentTo}
-		<p style="margin: 0">We sent your team's code to {codeSentTo}. If you're still unable to get access, please let us know.</p>
+		<p style="margin: 0">
+			We sent your team's code to {codeSentTo}. If you're still unable to get
+			access, please let us know.
+		</p>
 	{:else}
 		<p style="margin: 0">
 			{codeSendFailed
@@ -465,8 +618,15 @@
 		</p>
 	{/if}
 	{#snippet actions()}
-		{#if codeSentTo || codeSendFailed}<a class="btn btn-text" href="{websiteBaseUrl}/support" target="_blank" rel="noreferrer">Get support</a>{/if}
-		<button class="btn btn-text" onclick={() => (lostCode = false)}>{codeSentTo ? 'Done' : 'Cancel'}</button>
+		{#if codeSentTo || codeSendFailed}<a
+				class="btn btn-text"
+				href="{websiteBaseUrl}/support"
+				target="_blank"
+				rel="noreferrer">Get support</a
+			>{/if}
+		<button class="btn btn-text" onclick={() => (lostCode = false)}
+			>{codeSentTo ? 'Done' : 'Cancel'}</button
+		>
 		{#if !codeSentTo}
 			<button
 				class="btn btn-filled"
@@ -481,7 +641,12 @@
 					} finally {
 						busy = false;
 					}
-				}}>{busy ? 'Sending...' : codeSendFailed ? 'Try again' : 'Send us the code'}</button
+				}}
+				>{busy
+					? 'Sending...'
+					: codeSendFailed
+						? 'Try again'
+						: 'Send us the code'}</button
 			>
 		{/if}
 	{/snippet}
@@ -509,27 +674,6 @@
 		align-items: center;
 		gap: 8px;
 		min-height: 40px;
-	}
-	.welcome {
-		display: flex;
-		flex-direction: column;
-		justify-content: center;
-		padding-bottom: 50px;
-	}
-	.brand {
-		flex: 1;
-		display: flex;
-		flex-direction: column;
-		justify-content: center;
-	}
-	.welcome-to {
-		font-size: 20px;
-		line-height: 1;
-	}
-	.lovat {
-		font-size: clamp(64px, 25vw, 100px);
-		line-height: 1;
-		font-weight: 500;
 	}
 	.results {
 		flex: 1;

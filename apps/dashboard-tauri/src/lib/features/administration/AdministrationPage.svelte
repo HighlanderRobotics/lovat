@@ -1,0 +1,788 @@
+<script lang="ts">
+	import {
+		Button,
+		Dialog,
+		TextField,
+		TextArea,
+		SearchField,
+		Checkbox,
+		Radio,
+		EmptyState,
+	} from '@highlanderrobotics/magnolia-svelte/v2';
+	import { clearAnalysisCaches } from '#lib/sourceSettings.ts';
+	import { getTeams } from '#lib/api/endpoints.ts';
+	import type { TournamentSummary, TeamSummary } from '#lib/data/model.ts';
+	import { onDestroy, untrack } from 'svelte';
+	import type { FeaturePageProps } from '#lib/app/screens.ts';
+	import Page from '#lib/shared/workspace/Page.svelte';
+	import type { SourcePreferences } from '#lib/contracts/sourceRules.ts';
+	import {
+		downloadText,
+		loadDraft,
+		saveDraft,
+	} from '#lib/shared/workspace/storage.ts';
+	import { signOut } from '#lib/features/settings/signOut.ts';
+	let { session, route, onaction }: FeaturePageProps = $props();
+	const store = $derived(session.administration),
+		admin = $derived(session.user?.role === 'admin'),
+		keysPage = $derived(route.startsWith('apiKeys.')),
+		memberPage = $derived(route.startsWith('members.')),
+		selfPage = $derived(route.includes('.self')),
+		sourcePage = $derived(route.includes('source')),
+		exportPage = $derived(route === 'settings.export'),
+		contactPage = $derived(route === 'settings.contact'),
+		teamPage = $derived(route === 'settings.team');
+	let query = $state(''),
+		name = $state(''),
+		email = $state(''),
+		secret = $state(''),
+		selected = $state<string[]>([]),
+		error = $state(''),
+		notice = $state(''),
+		busy = $state(false),
+		dialog = $state<
+			| 'create'
+			| 'rename'
+			| 'revoke'
+			| 'promote'
+			| 'remove'
+			| 'rename-member'
+			| 'delete-self'
+			| null
+		>(null),
+		subject = $state(''),
+		message = $state(''),
+		grain = $state<'report' | 'team' | 'team-match'>('report'),
+		rules = $state<SourcePreferences>({
+			teamSourceRule: { mode: 'EXCLUDE', items: [] },
+			tournamentSourceRule: { mode: 'INCLUDE', items: [] },
+		});
+	let sourceTeams = $state<TeamSummary[]>([]),
+		sourceEvents = $state<TournamentSummary[]>([]),
+		sourceLoading = $state(false),
+		sourceTotal = $state(0);
+	let searchGeneration = 0;
+	$effect(() => {
+		const search = query;
+		const scope = route;
+		if (!scope.includes('source')) return;
+		const request = ++searchGeneration;
+		const timer = setTimeout(
+			() =>
+				untrack(async () => {
+					sourceLoading = true;
+					try {
+						if (scope.includes('team-source')) {
+							if (session.data.kind === 'mock') {
+								sourceTeams = (session.roster ?? []).filter((team) =>
+									`${team.number} ${team.name}`
+										.toLowerCase()
+										.includes(search.toLowerCase()),
+								);
+								sourceTotal = sourceTeams.length;
+							} else {
+								const result = await getTeams({ take: 100, filter: search });
+								if (request !== searchGeneration) return;
+								sourceTeams = result.teams.map((team) => ({
+									...team,
+									branding: {},
+								}));
+								sourceTotal = result.total;
+							}
+						} else {
+							const result = await session.data.listTournaments(search);
+							if (request !== searchGeneration) return;
+							sourceEvents = result;
+						}
+					} catch (e) {
+						if (request === searchGeneration)
+							error =
+								e instanceof Error ? e.message : 'Could not search sources.';
+					} finally {
+						if (request === searchGeneration) sourceLoading = false;
+					}
+				}),
+			150,
+		);
+		return () => {
+			clearTimeout(timer);
+			searchGeneration++;
+		};
+	});
+	const member = $derived(
+		selfPage ? store.members.find((item) => item.self) : store.member,
+	);
+	const listedMembers = $derived(
+		store.members.filter(
+			(item) =>
+				(route.startsWith('members.promote') ? item.role === 'member' : true) &&
+				`${item.name} ${item.email}`
+					.toLowerCase()
+					.includes(query.toLowerCase()),
+		),
+	);
+	const title = $derived(
+		keysPage
+			? 'Manage API Keys'
+			: sourcePage
+				? route.includes('team-source')
+					? 'Use Data From Teams'
+					: 'Use Data From Tournaments'
+				: contactPage
+					? 'Contact Us'
+					: exportPage
+						? 'Export Data'
+						: teamPage
+							? 'Manage my Team'
+							: memberPage
+								? selfPage
+									? 'My Account'
+									: route.startsWith('members.profile')
+										? (member?.name ?? 'Member')
+										: 'Members'
+								: 'Settings',
+	);
+	const back = () => onaction({ type: 'navigation.back' });
+	async function run(action: () => void | Promise<void>) {
+		if (busy) return;
+		busy = true;
+		error = '';
+		try {
+			await action();
+		} catch (e) {
+			error =
+				e instanceof Error
+					? e.message
+					: 'Could not save. Your changes are still here.';
+		} finally {
+			busy = false;
+		}
+	}
+	function toggle(id: string, checked: boolean) {
+		selected = checked
+			? [...new Set([...selected, id])]
+			: selected.filter((item) => item !== id);
+	}
+	$effect(() => {
+		const id = route;
+		untrack(() => {
+			secret = '';
+			selected = [];
+			name = '';
+			error = '';
+			if (id.includes('source'))
+				rules = JSON.parse(JSON.stringify(store.rules));
+			if (id === 'settings.team') email = store.email;
+			if (id === 'settings.contact') {
+				const draft = loadDraft(
+					session.data.kind === 'mock'
+						? 'demo'
+						: (session.user?.email ?? 'anonymous'),
+					'contact',
+					{ subject: '', message: '' },
+				);
+				subject = draft.subject;
+				message = draft.message;
+			}
+		});
+	});
+	$effect(() => {
+		if (contactPage)
+			saveDraft(
+				session.data.kind === 'mock'
+					? 'demo'
+					: (session.user?.email ?? 'anonymous'),
+				'contact',
+				{ subject, message },
+			);
+	});
+	onDestroy(() => {
+		secret = '';
+	});
+	async function send() {
+		await run(async () => {
+			if (!subject.trim()) throw new Error('Enter a subject.');
+			if (!message.trim()) throw new Error('Enter a message.');
+			if (subject.length > 120 || message.length > 280)
+				throw new Error(
+					'Keep subject within 120 and message within 280 characters.',
+				);
+			if (session.data.kind !== 'mock')
+				throw new Error(
+					'Messaging is not available on this connection yet. Your draft is kept.',
+				);
+			subject = '';
+			message = '';
+			notice = 'Message sent';
+			onaction({
+				type: 'navigation.open',
+				route: 'settings.message-sent',
+				replace: true,
+			});
+		});
+	}
+	function showDialog(value: typeof dialog) {
+		name = '';
+		error = '';
+		dialog = value;
+	}
+</script>
+
+<Page {title} {back} wash={memberPage}>
+	{#if error}<p role="alert" class="notice danger">
+			{error}
+		</p>{/if}{#if notice}<p role="status" class="notice">{notice}</p>{/if}
+	{#if keysPage}
+		{#if !admin}<EmptyState
+				title="Admin access required"
+				body="API keys can only be managed by an Admin."
+			/>{:else}
+			<Button
+				variant="tertiary"
+				disabled={busy}
+				onclick={() => run(() => store.refreshKeys())}>Refresh keys</Button
+			>
+			<div class="key-table">
+				<div class="key-row heading">
+					<Checkbox
+						label="Select all keys"
+						checked={store.keys.length > 0 &&
+							selected.length === store.keys.length}
+						onchange={(e) =>
+							(selected = (e.currentTarget as HTMLInputElement).checked
+								? store.keys.map((k) => k.id)
+								: [])}
+					/><span>Name</span><span>Last used</span><span>Requests</span>
+				</div>
+				{#each store.keys as key}<div class="key-row">
+						<Checkbox
+							label={`Select ${key.name}`}
+							checked={selected.includes(key.id)}
+							onchange={(e) =>
+								toggle(key.id, (e.currentTarget as HTMLInputElement).checked)}
+						/><span>{key.name}</span><small
+							>{key.lastUsed
+								? new Date(key.lastUsed * 1000).toLocaleDateString()
+								: 'Never'}</small
+						><span>{key.requests}</span>
+					</div>{/each}
+			</div>
+			{#if !store.keys.length}<EmptyState
+					title="No keys"
+					body="Create a key for an integration."
+				/>{/if}{#if selected.length === 1}<Button
+					variant="secondary"
+					onclick={() => showDialog('rename')}>Rename key</Button
+				>{/if}{#if selected.length}<Button
+					variant="danger"
+					onclick={() => showDialog('revoke')}
+					>Revoke {selected.length} keys</Button
+				>{/if}
+		{/if}
+	{:else if sourcePage}
+		<SearchField
+			label={route.includes('team-source')
+				? 'Search teams'
+				: 'Search tournaments'}
+			bind:value={query}
+		/>
+		{#if route.includes('team-source')}
+			<p class="notice">
+				{rules.teamSourceRule.mode === 'EXCLUDE'
+					? 'All authorized teams'
+					: 'Selected teams'} · {rules.teamSourceRule.items.length} explicit selections
+			</p>
+			<div class="source-actions">
+				<Button
+					variant="secondary"
+					onclick={() =>
+						(rules.teamSourceRule = {
+							mode: 'INCLUDE',
+							items: session.user?.team ? [session.user.team] : [],
+						})}>Just my team</Button
+				><Button
+					variant="secondary"
+					onclick={() =>
+						(rules.teamSourceRule = { mode: 'EXCLUDE', items: [] })}
+					>Select all</Button
+				><Button
+					variant="tertiary"
+					onclick={() =>
+						(rules.teamSourceRule = { mode: 'INCLUDE', items: [] })}
+					>Select none</Button
+				>
+			</div>
+			{#if sourceLoading}<p role="status">Searching sources…</p>{/if}
+			{#each sourceTeams as team}<label class="source-row"
+					><Checkbox
+						label={`Team ${team.number}`}
+						checked={rules.teamSourceRule.mode === 'EXCLUDE'
+							? !rules.teamSourceRule.items.includes(team.number)
+							: rules.teamSourceRule.items.includes(team.number)}
+						onchange={(e) => {
+							const checked = (e.currentTarget as HTMLInputElement).checked;
+							const items = new Set(rules.teamSourceRule.items);
+							if (rules.teamSourceRule.mode === 'EXCLUDE' ? !checked : checked)
+								items.add(team.number);
+							else items.delete(team.number);
+							rules.teamSourceRule = {
+								...rules.teamSourceRule,
+								items: [...items],
+							};
+						}}
+					/></label
+				>{/each}
+			{#if sourceTeams.length < sourceTotal}<Button
+					variant="tertiary"
+					disabled={busy}
+					onclick={() =>
+						run(async () => {
+							const request = searchGeneration;
+							const result = await getTeams({
+								take: 100,
+								skip: sourceTeams.length,
+								filter: query,
+							});
+							if (request === searchGeneration) {
+								sourceTeams = [
+									...sourceTeams,
+									...result.teams
+										.filter(
+											(team) =>
+												!sourceTeams.some(
+													(existing) => existing.number === team.number,
+												),
+										)
+										.map((team) => ({ ...team, branding: {} })),
+								];
+								sourceTotal = result.total;
+							}
+						})}>Load more teams</Button
+				>{/if}
+		{:else}
+			<div class="source-actions">
+				<Button
+					variant="secondary"
+					onclick={() =>
+						(rules.tournamentSourceRule = {
+							mode: 'INCLUDE',
+							items: session.event ? [session.event.id] : [],
+						})}>Just this tournament</Button
+				><Button
+					variant="tertiary"
+					onclick={() =>
+						(rules.tournamentSourceRule = { mode: 'INCLUDE', items: [] })}
+					>Select none</Button
+				>
+			</div>
+			{#each [...new Set( [...sourceEvents.map((event) => event.key), ...rules.tournamentSourceRule.items] )].filter((id) => !query || sourceEvents.some((event) => event.key === id)) as id}<label
+					class="source-row"
+					><Checkbox
+						label={sourceEvents.find((event) => event.key === id)?.name ?? id}
+						checked={rules.tournamentSourceRule.items.includes(id)}
+						onchange={(e) => {
+							rules.tournamentSourceRule.items = (
+								e.currentTarget as HTMLInputElement
+							).checked
+								? [...new Set([...rules.tournamentSourceRule.items, id])]
+								: rules.tournamentSourceRule.items.filter((key) => key !== id);
+						}}
+					/></label
+				>{/each}
+		{/if}
+	{:else if contactPage}
+		<div class="fields">
+			<TextField
+				label="Subject"
+				bind:value={subject}
+				maxlength={120}
+			/><TextArea
+				label="Message"
+				bind:value={message}
+				maxlength={280}
+				rows={5}
+			/><small>{message.length} / 280</small><Button
+				disabled={busy}
+				onclick={send}>Send Message</Button
+			>
+		</div>
+	{:else if exportPage}
+		{#if admin}<p class="notice">
+				{session.event?.name ?? 'Choose a tournament first'}
+			</p>
+			<fieldset>
+				{#each [{ value: 'report', label: 'By report', hint: 'Each row is one report’s data' }, { value: 'team', label: 'By team', hint: 'Each row is one team’s data' }, { value: 'team-match', label: 'By team and match', hint: 'Each row is one team’s data from one match' }] as item}<label
+						class="choice"
+						><Radio
+							label=""
+							aria-label={item.label}
+							value={item.value}
+							group={grain}
+							onchange={() => (grain = item.value as typeof grain)}
+						/><span
+							><strong>{item.label}</strong><small>{item.hint}</small></span
+						></label
+					>{/each}
+			</fieldset>{:else}<EmptyState
+				title="Admin access required"
+				body="Only an Admin can export team data."
+			/>{/if}
+	{:else if teamPage}
+		{#if !admin}<EmptyState
+				title="Admin access required"
+				body="Only an Admin can manage this team."
+			/>{:else}<div class="fields">
+				<h2>FRC {session.user?.team} · {session.user?.teamName}</h2>
+				<TextField label="Team email" bind:value={email} />
+				<p class="notice">
+					{store.verified ? 'Verified email' : 'Verification required'}
+				</p>
+				<Button
+					disabled={busy}
+					onclick={() => run(() => store.requestEmail(email))}
+					>Change team email</Button
+				>{#if store.pendingEmail}<div class="card">
+						<h2>Check your inbox</h2>
+						<p>{store.pendingEmail}</p>
+						<p class="notice">Your pending address is not verified yet.</p>
+						{#if store.demo}<Button
+								onclick={() => run(() => store.verifyDemoEmail())}
+								>Simulate verification</Button
+							>{/if}<Button
+							variant="tertiary"
+							onclick={() => (store.pendingEmail = '')}>Dismiss</Button
+						>
+					</div>{/if}<Button
+					variant="secondary"
+					onclick={() =>
+						onaction({ type: 'navigation.open', route: 'members.list' })}
+					>View all members</Button
+				><Button
+					variant="secondary"
+					onclick={() =>
+						onaction({ type: 'navigation.open', route: 'members.promote' })}
+					>Promote Members</Button
+				>
+			</div>{/if}
+	{:else if memberPage && route.startsWith('members.profile')}
+		{#if member}<div class="profile">
+				<span class="avatar"
+					>{member.name
+						.split(/\s+/)
+						.map((p) => p[0])
+						.slice(0, 2)
+						.join('')}</span
+				>
+				<h2>{member.name}</h2>
+				<p>FRC {session.user?.team}</p>
+				<p>
+					{member.role === 'admin'
+						? 'Admin'
+						: member.role === 'member'
+							? 'Member'
+							: 'Role unavailable'}
+				</p>
+			</div>
+			{#if member.self || (admin && store.demo)}<Button
+					variant="secondary"
+					onclick={() => {
+						name = member.name;
+						dialog = 'rename-member';
+					}}>Rename</Button
+				>{/if}{#if member.self}<Button
+					onclick={() =>
+						run(() =>
+							session.data.kind === 'mock'
+								? onaction({ type: 'navigation.open', route: 'home' })
+								: signOut(),
+						)}>Log out</Button
+				><Button variant="danger" onclick={() => showDialog('delete-self')}
+					>Delete my Account</Button
+				>{:else if admin}{#if member.role === 'member'}<Button
+						onclick={() => {
+							selected = [member.id];
+							dialog = 'promote';
+						}}>Promote to Admin</Button
+					>{/if}<Button
+					variant="danger"
+					disabled={!store.demo}
+					onclick={() => showDialog('remove')}>Remove from team</Button
+				>{/if}{:else}<EmptyState
+				title="Member unavailable"
+				body="This membership is no longer visible."
+			/>{/if}
+	{:else if memberPage}
+		<SearchField
+			label="Search members"
+			placeholder="Search members"
+			bind:value={query}
+		/>{#each listedMembers as person}<button
+				class="list-row card"
+				onclick={() => {
+					store.selectedMember = person.id;
+					onaction({
+						type: 'navigation.open',
+						route: person.self
+							? 'members.profile.self'
+							: admin
+								? 'members.profile.admin'
+								: 'members.profile.viewer',
+					});
+				}}
+				><span class="avatar small"
+					>{person.name
+						.split(/\s+/)
+						.map((p) => p[0])
+						.slice(0, 2)
+						.join('')}</span
+				><span class="text"
+					><strong>{person.name}</strong><small>{person.email}</small></span
+				><small
+					>{person.role === 'admin'
+						? 'Admin'
+						: person.role === 'member'
+							? 'Member'
+							: 'Unknown'}</small
+				></button
+			>{#if route.startsWith('members.promote') && person.role === 'member' && admin}<Checkbox
+					label={`Promote ${person.name}`}
+					checked={selected.includes(person.id)}
+					onchange={(e) =>
+						toggle(person.id, (e.currentTarget as HTMLInputElement).checked)}
+				/>{/if}{/each}{#if !listedMembers.length}<EmptyState
+				title="No members found"
+				body="Try another search."
+			/>{/if}
+	{/if}
+	{#snippet footer()}{#if keysPage && admin}<Button
+				onclick={() => showDialog('create')}>Create a new key</Button
+			>{:else if sourcePage}<Button
+				disabled={busy}
+				onclick={() =>
+					run(async () => {
+						await store.applySources(
+							rules,
+							route.includes('team-source') ? 'team' : 'tournament',
+						);
+						session.sources = {
+							teams:
+								rules.teamSourceRule.mode === 'EXCLUDE'
+									? 'all-teams'
+									: rules.teamSourceRule.items,
+							tournaments: rules.tournamentSourceRule.items,
+						};
+						clearAnalysisCaches();
+						session.dataRevision++;
+						notice = 'Sources saved';
+						back();
+					})}>Apply changes</Button
+			>{:else if exportPage && admin}<Button
+				disabled={busy || !session.event}
+				onclick={() =>
+					run(async () => {
+						if (!session.event) return;
+						const text = await store.exportData(
+							session.event.id,
+							grain,
+							session.standings.map((row) => ({
+								team: row.team.number,
+								name: row.team.name,
+								rank: row.rank,
+							})),
+						);
+						downloadText(
+							`lovat-${session.event.id}-${grain}.csv`,
+							text,
+							'text/csv',
+						);
+						notice = 'Export downloaded';
+					})}>Export Data</Button
+			>{:else if route.startsWith('members.promote') && admin}<Button
+				disabled={!selected.length}
+				onclick={() => (dialog = 'promote')}
+				>Promote {selected.length} Members</Button
+			>{/if}{/snippet}
+</Page>
+<Dialog
+	open={!!dialog}
+	onclose={() => (dialog = null)}
+	title={dialog === 'create'
+		? 'Create API key'
+		: dialog === 'rename'
+			? 'Rename key'
+			: dialog === 'revoke'
+				? 'Revoke selected keys?'
+				: dialog === 'promote'
+					? 'Promote to Admin?'
+					: dialog === 'remove'
+						? 'Remove from team?'
+						: dialog === 'delete-self'
+							? 'Delete your account?'
+							: 'Rename member'}
+>
+	{#if dialog === 'create' || dialog === 'rename' || dialog === 'rename-member'}<TextField
+			label="Name"
+			bind:value={name}
+			maxlength={200}
+		/>{:else}<p>
+			{dialog === 'revoke'
+				? `Revoke ${selected.length} keys? Integrations using them will stop working.`
+				: dialog === 'promote'
+					? 'Promotion gives full workspace management access and cannot be undone here.'
+					: dialog === 'remove'
+						? 'This removes this membership, preserving historical report attribution.'
+						: 'This deletes your account. Keep another Admin on the team before continuing.'}
+		</p>{/if}{#if error}<p role="alert">{error}</p>{/if}
+	{#snippet actions()}<Button
+			variant="tertiary"
+			disabled={busy}
+			onclick={() => (dialog = null)}>Cancel</Button
+		><Button
+			disabled={busy}
+			variant={['revoke', 'remove', 'delete-self'].includes(dialog ?? '')
+				? 'danger'
+				: 'primary'}
+			onclick={() =>
+				run(async () => {
+					if (dialog === 'create') {
+						secret = await store.createKey(name);
+					}
+					if (dialog === 'rename') await store.renameKey(selected[0], name);
+					if (dialog === 'revoke') await store.revokeKeys(selected);
+					if (dialog === 'promote') await store.promote(selected);
+					if (dialog === 'remove' && member)
+						await store.removeMember(member.id);
+					if (dialog === 'rename-member' && member)
+						await store.renameMember(member.id, name);
+					if (dialog === 'delete-self') {
+						await store.removeSelf();
+						if (!store.demo) await signOut();
+						else onaction({ type: 'navigation.open', route: 'home' });
+					}
+					dialog = null;
+					selected = [];
+					notice = 'Changes saved';
+				})}
+			>{dialog === 'create'
+				? 'Create key'
+				: dialog === 'rename' || dialog === 'rename-member'
+					? 'Save'
+					: dialog === 'promote'
+						? 'Promote'
+						: dialog === 'revoke'
+							? 'Revoke'
+							: dialog === 'remove'
+								? 'Remove'
+								: 'Delete account'}</Button
+		>{/snippet}
+</Dialog>
+<Dialog open={!!secret} onclose={() => (secret = '')} title="Copy your key now"
+	><p>This secret is shown once. It will not be saved on this device.</p>
+	<code class="secret">{secret}</code>{#snippet actions()}<Button
+			variant="secondary"
+			onclick={() =>
+				navigator.clipboard
+					.writeText(secret)
+					.catch(() => (notice = 'Select the secret and copy it manually.'))}
+			>Copy key</Button
+		><Button onclick={() => (secret = '')}>Done</Button>{/snippet}</Dialog
+>
+
+<style>
+	.key-table {
+		width: 100%;
+		font:
+			400 13px/18px Roboto,
+			sans-serif;
+	}
+	.key-row {
+		display: grid;
+		grid-template-columns: 24px minmax(0, 1fr) 84px 62px;
+		align-items: center;
+		gap: 10px;
+		min-height: 44px;
+		padding: 10px 4px;
+		border-bottom: 1px solid var(--mg-line-subtle, #424242);
+		overflow-wrap: anywhere;
+	}
+	.heading {
+		color: var(--mg-fg-secondary, #b7b7b7);
+	}
+	.source-row {
+		display: flex;
+		min-height: 44px;
+		align-items: center;
+		padding: 10px 12px;
+		margin: 6px 0;
+		border-radius: 8px;
+		background: var(--mg-surface, #292929);
+	}
+	.source-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin: 12px 0;
+	}
+	.fields,
+	fieldset {
+		display: grid;
+		gap: 14px;
+	}
+	fieldset {
+		padding: 0;
+		border: 0;
+	}
+	.choice {
+		display: flex;
+		align-items: flex-start;
+		gap: 12px;
+		padding: 16px;
+		border: 1px solid var(--mg-line-subtle, #424242);
+		border-radius: 12px;
+		background: var(--mg-surface, #292929);
+	}
+	.choice span {
+		display: grid;
+		gap: 5px;
+	}
+	.choice strong {
+		font:
+			500 15px/22px Roboto,
+			sans-serif;
+	}
+	.avatar {
+		display: grid;
+		place-items: center;
+		border-radius: 50%;
+		background: var(--mg-surface, #353535);
+		width: 100px;
+		height: 100px;
+		font:
+			500 36px/44px Roboto,
+			sans-serif;
+		margin: auto;
+	}
+	.avatar.small {
+		width: 34px;
+		height: 34px;
+		font:
+			500 12px/18px Roboto,
+			sans-serif;
+		margin: 0;
+	}
+	.profile {
+		text-align: center;
+		padding: 12px 0 40px;
+	}
+	.secret {
+		display: block;
+		overflow-wrap: anywhere;
+		user-select: text;
+		padding: 12px;
+		background: var(--mg-surface, #292929);
+		border-radius: 8px;
+	}
+	p {
+		overflow-wrap: anywhere;
+	}
+</style>

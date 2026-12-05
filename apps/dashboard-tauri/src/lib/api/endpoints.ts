@@ -207,7 +207,8 @@ export interface ApiKeyRecord {
 export async function getApiKeys(): Promise<ApiKeyRecord[]> {
 	const r = await api.get('/v1/manager/apikey');
 	if (r.status !== 200) throw new Error('Failed to get API keys');
-	return r.json<{ apiKeys: ApiKeyRecord[] }>().apiKeys;
+	const result = r.json<ApiKeyRecord[] | { apiKeys: ApiKeyRecord[] }>();
+	return Array.isArray(result) ? result : result.apiKeys;
 }
 
 // ── Tournaments & teams ──────────────────────────────────────────────────

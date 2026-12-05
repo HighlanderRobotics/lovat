@@ -65,7 +65,7 @@
 		onaction({
 			type: 'navigation.open',
 			route: destination === 'results' ? 'match.post.blue' : 'match.pre.blue',
-			params: { match: String(match.number) },
+			params: { match: match.key },
 		});
 	}
 

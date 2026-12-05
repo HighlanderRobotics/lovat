@@ -47,6 +47,7 @@
 	import { screenFor } from '#lib/app/screens.ts';
 	import { preloadSceneAssets } from '#lib/shared/loading/sceneAssets.ts';
 	import { submitMock } from '#lib/shared/forms/submission.svelte.ts';
+	import NavigationDock from '#lib/app/NavigationDock.svelte';
 	import { PageMotion } from '#lib/app/routing/pageMotion.ts';
 	import '#lib/design/design.css';
 	import '#lib/shared/motion/motion.css';
@@ -89,11 +90,18 @@
 	/** Data every page needs before its first render, read through the session's data source. */
 	async function prepareData(target: RouteName) {
 		await runtime.ensureLoaded();
-		if (assignmentRoutes.includes(target) && !runtime.assignments.loaded)
+		if (
+			assignmentRoutes.includes(target) &&
+			!runtime.assignments.loaded &&
+			!screenFor(target, runtime)
+		)
 			await runtime.loadAssignments();
 	}
+	function sceneCacheKey(target: RouteName) {
+		return `${reference ? 'reference:' : screenFor(target, runtime) ? `native:${runtime.dataRevision}:` : ''}${target}`;
+	}
 	function load(target: RouteName): DesignNode | Promise<DesignNode> {
-		const key = `${reference ? 'reference:' : ''}${target}`;
+		const key = sceneCacheKey(target);
 		const isReference = reference;
 		const cached = cache.get(key);
 		if (cached) return cached;
@@ -101,7 +109,7 @@
 		if (inFlight) return inFlight;
 		const source =
 			sources[sceneKey(target).replace('./scenes/', '../design/scenes/')];
-		if (!source) {
+		if (!source || (!isReference && screenFor(target, runtime))) {
 			const screen = screenFor(target, runtime);
 			if (!screen)
 				return Promise.reject(new Error('This page is unavailable.'));
@@ -188,7 +196,7 @@
 				runtime.picklists.picklists.some((item) => item.id === list)
 			)
 				runtime.picklists.picklistId = list;
-			if (route === 'strategy.match')
+			if (route === 'strategy.match' && reference)
 				runtime.strategy.tab =
 					page.url.searchParams.get('tab') === 'whiteboards'
 						? 'Whiteboards'
@@ -201,9 +209,7 @@
 	const presentations = new WeakMap<DesignNode, Presentation>();
 	function parts(node: DesignNode, frameId: RouteName): Presentation {
 		const origin = page.state.modalOrigin;
-		const base = origin
-			? cache.get(`${reference ? 'reference:' : ''}${origin}`)
-			: undefined;
+		const base = origin ? cache.get(sceneCacheKey(origin)) : undefined;
 		if (
 			base &&
 			base !== node &&
@@ -729,6 +735,14 @@
 				{#if runtime.members.promotionNotice}{#key runtime.members.promotionNotice}<SuccessToast
 							message={runtime.members.promotionNotice}
 						/>{/key}{/if}
+				{#if !reference && nativeScreen && (Object.values(referenceLayout(id)).some((anchor) => anchor.kind === 'nav') || ['home', 'home.search', 'forms.list', 'picklists.list', 'scouting.home', 'scouting.scouters', 'scouting.responses', 'strategy.home'].includes(id))}
+					<NavigationDock
+						active={navbarLabel(id) ?? runtime.currentTab}
+						hidden={keyboardInset > 80}
+						onselect={(route) =>
+							act({ type: 'navigation.open', route, navbar: true })}
+					/>
+				{/if}
 				<div
 					class="design-motion-host"
 					bind:this={motionHost}
@@ -740,7 +754,7 @@
 					class:responses-dock={runtime.forms.formTab === 'Responses' &&
 						['forms.questions', 'forms.assignments.team'].includes(id)}
 				>
-					{#each docks as dock (dock.key)}<NodeView
+					{#each nativeScreen && !reference ? [] : docks as dock (dock.key)}<NodeView
 							node={dock.node}
 							{reference}
 							root={false}

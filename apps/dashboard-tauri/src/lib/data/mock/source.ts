@@ -23,6 +23,7 @@ export const mockScenarios: readonly MockScenario[] = [
 ];
 
 export interface MockOptions {
+	role?: 'admin' | 'member';
 	scenario?: MockScenario;
 	/** Delay before every response, to exercise loading states. */
 	latencyMs?: number;
@@ -55,6 +56,7 @@ export function createMockDataSource(
 	const latency = Math.max(0, options.latencyMs ?? 0);
 	const seed = () => {
 		const fixtures = scenario === 'empty' ? emptyFixtures() : createFixtures();
+		if (options.role) fixtures.user.role = options.role;
 		if (scenario === 'unranked') fixtures.standings = [];
 		if (scenario === 'no-team') {
 			fixtures.event.team = null;

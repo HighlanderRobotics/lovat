@@ -21,7 +21,6 @@ export class QuestionsStore {
 	draft = $state<QuestionDraft>(emptyQuestion());
 	editingQuestionId = $state<string>();
 	savedQuestions = $state<(QuestionDraft & { id: string })[]>([]);
-	private questionSequence = 0;
 	editQuestion(id: string) {
 		const saved = this.savedQuestions.find((question) => question.id === id);
 		if (saved) {
@@ -34,12 +33,16 @@ export class QuestionsStore {
 	saveDraft() {
 		const question = {
 			...JSON.parse(JSON.stringify(this.draft)),
-			id: this.editingQuestionId ?? `question:${++this.questionSequence}`,
+			id: this.editingQuestionId ?? `question:${crypto.randomUUID()}`,
 		};
-		this.savedQuestions = [
-			...this.savedQuestions.filter((item) => item.id !== question.id),
-			question,
-		];
+		const index = this.savedQuestions.findIndex(
+			(item) => item.id === question.id,
+		);
+		if (index < 0) this.savedQuestions = [...this.savedQuestions, question];
+		else
+			this.savedQuestions = this.savedQuestions.map((item, at) =>
+				at === index ? question : item,
+			);
 		this.editingQuestionId = question.id;
 	}
 
@@ -55,8 +58,8 @@ export class QuestionsStore {
 	startQuestion() {
 		this.creatingQuestion = true;
 		this.editingQuestionId = undefined;
-		this.draft = emptyQuestion();
-		this.questionType = '';
+		this.draft = { ...emptyQuestion(), kind: 'Single select' };
+		this.questionType = 'Single select';
 		this.typeDirty = false;
 	}
 }

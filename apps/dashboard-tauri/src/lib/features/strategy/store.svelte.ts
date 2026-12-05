@@ -1,5 +1,144 @@
+import type { UserSummary, MatchSummary } from '#lib/data/model.ts';
+import { loadDraft, saveDraft } from '#lib/shared/workspace/storage.ts';
+import type {
+	StrategyPlan,
+	Phase,
+	Stroke,
+	TeamMarker,
+} from '#lib/features/strategy/model.ts';
 export class StrategyStore {
 	tab = $state('Overview');
 	notes = $state('');
 	lines = $state<string[]>([]);
+	plans = $state<StrategyPlan[]>([]);
+	planId = $state('');
+	phase = $state<Phase>('auto');
+	selectedAlliance = $state<'red' | 'blue'>('blue');
+	slots = $state<(number | null)[]>([null, null, null, null, null, null]);
+	private partition = '';
+	private context = '';
+	canEdit = () => false;
+	load(kind: 'mock' | 'api', user: UserSummary | undefined, eventId: string) {
+		const context = `${kind}:${user?.email ?? 'anonymous'}:${eventId}`;
+		if (this.context === context) return;
+		this.context = context;
+		this.partition =
+			kind === 'mock'
+				? 'demo'
+				: `${user?.team ?? 'none'}:${user?.email ?? 'anonymous'}`;
+		const saved = loadDraft<StrategyPlan[]>(this.partition, 'strategy', []);
+		this.plans = Array.isArray(saved)
+			? saved.filter(
+					(plan) =>
+						plan &&
+						typeof plan.id === 'string' &&
+						plan.boards &&
+						plan.notes &&
+						Array.isArray(plan.participants) &&
+						(!plan.private || user?.role === 'admin'),
+				)
+			: [];
+		this.planId = this.plans.find((plan) => plan.eventId === eventId)?.id ?? '';
+	}
+	get plan() {
+		return this.plans.find((plan) => plan.id === this.planId);
+	}
+	openMatch(eventId: string, match: MatchSummary) {
+		const existing = this.plans.find(
+			(plan) => plan.eventId === eventId && plan.matchKey === match.key,
+		);
+		if (existing) {
+			this.planId = existing.id;
+			return existing;
+		}
+		if (!this.canEdit())
+			throw new Error('No strategy plan has been shared for this match.');
+		return this.create(
+			eventId,
+			match.key,
+			match.label,
+			[...match.red, ...match.blue],
+			false,
+		);
+	}
+	quick(eventId: string) {
+		if (!this.canEdit())
+			throw new Error('Quick Whiteboard is only available to an Admin.');
+		const existing = this.plans.find(
+			(plan) => plan.private && plan.eventId === eventId,
+		);
+		if (existing) {
+			this.planId = existing.id;
+			return existing;
+		}
+		return this.create(eventId, null, 'Quick Whiteboard', [], true);
+	}
+	private create(
+		eventId: string,
+		matchKey: string | null,
+		label: string,
+		participants: number[],
+		isPrivate: boolean,
+	) {
+		const plan: StrategyPlan = {
+			id: `local:${crypto.randomUUID()}`,
+			eventId,
+			matchKey,
+			label,
+			private: isPrivate,
+			participants,
+			notes: {},
+			boards: { auto: [], teleop: [], endgame: [] },
+			updatedAt: new Date().toISOString(),
+		};
+		this.plans.push(plan);
+		this.planId = plan.id;
+		this.persist();
+		return plan;
+	}
+	saveNote(team: string, text: string) {
+		if (!this.canEdit()) throw new Error('Read-only strategy access.');
+		if (!this.plan) return;
+		this.plan.notes[team] = text;
+		this.plan.updatedAt = new Date().toISOString();
+		this.persist();
+	}
+	saveBoard(strokes: Stroke[]) {
+		if (!this.canEdit()) throw new Error('Read-only strategy access.');
+		if (!this.plan) return;
+		if (
+			strokes.length > 500 ||
+			strokes.some(
+				(stroke) =>
+					stroke.points.length > 4096 ||
+					stroke.points.some((point) =>
+						point.some((n) => !Number.isFinite(n) || n < 0 || n > 1),
+					),
+			)
+		)
+			throw new Error('The board exceeds its drawing limits.');
+		this.plan.boards[this.phase] = JSON.parse(JSON.stringify(strokes));
+		this.plan.updatedAt = new Date().toISOString();
+		this.persist();
+	}
+	saveMarkers(markers: TeamMarker[]) {
+		if (!this.canEdit()) throw new Error('Read-only strategy access.');
+		if (!this.plan) return;
+		if (
+			markers.some(
+				(m) =>
+					!this.plan!.participants.includes(m.team) ||
+					![m.x, m.y].every((n) => Number.isFinite(n) && n >= 0 && n <= 1),
+			)
+		)
+			throw new Error('Invalid team position.');
+		this.plan.markers ??= {};
+		this.plan.markers[this.phase] = JSON.parse(JSON.stringify(markers));
+		this.persist();
+	}
+
+	persist() {
+		const warning = saveDraft(this.partition, 'strategy', this.plans);
+		if (warning) throw new Error(warning);
+	}
 }

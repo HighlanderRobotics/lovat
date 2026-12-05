@@ -168,6 +168,10 @@ export class LovatAPI {
 		return this.send('POST', path, body, query);
 	}
 
+	patch(path: string, body?: unknown, query?: Query) {
+		return this.send('PATCH', path, body, query);
+	}
+
 	put(path: string, body?: unknown, query?: Query) {
 		return this.send('PUT', path, body, query);
 	}

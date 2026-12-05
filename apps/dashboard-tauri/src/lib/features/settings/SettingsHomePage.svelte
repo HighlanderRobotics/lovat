@@ -9,7 +9,7 @@
 	import type { DataSources } from '#lib/data/model.ts';
 	import { signOut } from '#lib/features/settings/signOut.ts';
 
-	let { session, onaction }: FeaturePageProps = $props();
+	let { session, route, onaction }: FeaturePageProps = $props();
 	const user = $derived(session.user);
 	const admin = $derived(user?.role === 'admin');
 	let confirmingLogout = $state(false);
@@ -25,6 +25,16 @@
 			.join('') || '?';
 
 	function teamSummary(sources: DataSources | undefined) {
+		if (session.administration.loaded) {
+			const rule = session.administration.rules.teamSourceRule;
+			return rule.mode === 'EXCLUDE'
+				? rule.items.length
+					? `All except ${rule.items.length} teams`
+					: 'All'
+				: rule.items.length === 1
+					? `Team ${rule.items[0]}`
+					: `${rule.items.length} teams`;
+		}
 		if (!sources) return 'Unavailable';
 		if (sources.teams === 'this-team')
 			return user?.team ? `Just ${user.team}` : 'Just my team';
@@ -34,6 +44,18 @@
 			: `${sources.teams.length} teams`;
 	}
 	function tournamentSummary(sources: DataSources | undefined) {
+		if (session.administration.loaded) {
+			const rule = session.administration.rules.tournamentSourceRule;
+			if (rule.mode === 'EXCLUDE')
+				return rule.items.length
+					? `All except ${rule.items.length} tournaments`
+					: 'All';
+			return rule.items.length === 1
+				? `Just ${rule.items[0]}`
+				: rule.items.length
+					? `${rule.items.length} tournaments`
+					: 'None';
+		}
 		if (!sources) return 'Unavailable';
 		const count = sources.tournaments.length;
 		return count === 0
@@ -122,17 +144,17 @@
 		{@render row(
 			'Team Source',
 			teamSummary(session.sources),
-			admin ? 'settings.team-source' : null,
+			'settings.team-source',
 		)}
 		{@render row(
 			'Tournament Source',
 			tournamentSummary(session.sources),
-			admin ? 'settings.tournament-source' : null,
+			'settings.tournament-source',
 		)}
 
 		<h2>Integrations</h2>
-		{@render row('Lovat API', keys, 'apiKeys.list')}
-		{@render row('Export data', 'Not available yet', null)}
+		{@render row('Lovat API', keys, admin ? 'apiKeys.list' : null)}
+		{#if admin}{@render row('Export data', '', 'settings.export')}{/if}
 
 		{#if admin}
 			<h2>Team</h2>
@@ -144,6 +166,10 @@
 		{/if}
 
 		<h2>Account</h2>
+		{@render row('Contact us', '', 'settings.contact')}
+		{#if route === 'settings.message-sent'}<p role="status">
+				Message sent
+			</p>{/if}
 		<button class="row" onclick={() => (confirmingLogout = true)}>
 			<span class="title">Log out</span>
 		</button>

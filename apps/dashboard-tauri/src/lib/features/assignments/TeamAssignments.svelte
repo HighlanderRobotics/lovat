@@ -15,8 +15,6 @@
 	} = $props();
 	const scouters = $derived([
 		...new Set([
-			'Jack S',
-			'Collin C',
 			...people,
 			...teams
 				.map((team) => team.assignee)
