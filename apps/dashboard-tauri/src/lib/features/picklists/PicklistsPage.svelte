@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
+	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import {
 		Button,
@@ -28,6 +30,89 @@
 		settings = $state(false),
 		confirmation = $state<'unlock' | 'reset' | 'delete' | null>(null),
 		dragged = $state<number>();
+	let pointerId: number | null = null;
+	let originalOrder: number[] = [];
+	let dragX = 0,
+		dragY = 0,
+		scrollFrame = 0;
+	let dragBody: HTMLElement | null = null;
+	function moveAtPointer() {
+		if (
+			pointerId === null ||
+			dragged === undefined ||
+			!current ||
+			!admin ||
+			!current.unlocked
+		)
+			return;
+		const row = document
+			.elementFromPoint(dragX, dragY)
+			?.closest<HTMLTableRowElement>('tr[data-team]');
+		const target = Number(row?.dataset.team);
+		if (
+			Number.isSafeInteger(target) &&
+			target > 0 &&
+			current.teams.includes(target)
+		)
+			store.moveTeam(dragged, target);
+	}
+	function scrollWhileDragging() {
+		if (pointerId === null) return;
+		if (dragBody) {
+			const rect = dragBody.getBoundingClientRect();
+			const delta =
+				dragY < rect.top + 44 ? -8 : dragY > rect.bottom - 44 ? 8 : 0;
+			if (delta) {
+				dragBody.scrollTop += delta;
+				moveAtPointer();
+			}
+		}
+		scrollFrame = requestAnimationFrame(scrollWhileDragging);
+	}
+	function startDrag(number: number, e: PointerEvent) {
+		if (
+			!admin ||
+			!current?.unlocked ||
+			busy ||
+			e.button !== 0 ||
+			pointerId !== null
+		)
+			return;
+		e.preventDefault();
+		pointerId = e.pointerId;
+		dragged = number;
+		originalOrder = [...current.teams];
+		dragX = e.clientX;
+		dragY = e.clientY;
+		const handle = e.currentTarget as HTMLButtonElement;
+		dragBody = handle.closest<HTMLElement>('.workspace-body');
+		handle.closest('table')!.setPointerCapture(e.pointerId);
+		scrollFrame = requestAnimationFrame(scrollWhileDragging);
+	}
+	function moveDrag(e: PointerEvent) {
+		if (e.pointerId !== pointerId) return;
+		e.preventDefault();
+		dragX = e.clientX;
+		dragY = e.clientY;
+		moveAtPointer();
+	}
+	function finishDrag(e: PointerEvent, cancel = false) {
+		if (e.pointerId !== pointerId) return;
+		cancelAnimationFrame(scrollFrame);
+		const number = dragged;
+		pointerId = null;
+		dragged = undefined;
+		dragBody = null;
+		if (cancel && current) current.teams = [...originalOrder];
+		else if (current && number !== undefined) {
+			store.persist();
+			notice = `Team ${number} moved to position ${current.teams.indexOf(number) + 1}. Save order to sync.`;
+		}
+	}
+	onDestroy(() => {
+		cancelAnimationFrame(scrollFrame);
+		if (pointerId !== null && current) current.teams = [...originalOrder];
+	});
 	const rows = $derived(
 		store.picklists.filter((item) =>
 			item.name.toLowerCase().includes(query.toLowerCase()),
@@ -59,6 +144,7 @@
 		void run(async () => {
 			store.picklistId = id;
 			await store.loadSelected(session.data);
+			store.persist();
 			onaction({
 				type: 'navigation.open',
 				route: store.picklist?.unlocked
@@ -237,7 +323,13 @@
 				Per-metric contribution details are unavailable for this snapshot.
 			</p>{/if}
 	{:else if current}
-		<table class:unlocked={current?.unlocked}>
+		<table
+			class:unlocked={current?.unlocked}
+			onpointermove={moveDrag}
+			onpointerup={(e) => finishDrag(e)}
+			onpointercancel={(e) => finishDrag(e, true)}
+			onlostpointercapture={(e) => finishDrag(e, true)}
+		>
 			<thead
 				><tr
 					><th>Rank</th><th>Team</th><th>Score</th
@@ -245,8 +337,21 @@
 				></thead
 			><tbody
 				>{#each current.teams as number, index (number)}<tr
+						data-team={number}
+						class:dragging={dragged === number}
 						draggable={!!current.unlocked && admin}
-						ondragstart={() => (dragged = number)}
+						ondragstart={(e) => {
+							if (!admin || !current.unlocked) {
+								e.preventDefault();
+								return;
+							}
+							dragged = number;
+							e.dataTransfer?.setData('text/plain', String(number));
+							if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+						}}
+						ondragend={() => {
+							if (pointerId === null) dragged = undefined;
+						}}
 						ondragover={(e) => {
 							if (admin && current.unlocked) e.preventDefault();
 						}}
@@ -274,6 +379,7 @@
 						><td>{index + 1}</td><td
 							><button
 								class="team-button"
+								use:teamColor={number}
 								onclick={() => {
 									store.picklistTeam = number;
 									onaction({
@@ -298,17 +404,30 @@
 								alt=""
 							/></td
 						>{#if current.unlocked && admin}<td
-								><button
-									aria-label={`Move ${number} up`}
-									disabled={index === 0}
-									onclick={() =>
-										store.moveTeam(number, current.teams[index - 1])}>↑</button
-								><button
-									aria-label={`Move ${number} down`}
-									disabled={index === current.teams.length - 1}
-									onclick={() =>
-										store.moveTeam(number, current.teams[index + 1])}>↓</button
-								></td
+								><div class="move-controls">
+									<button
+										class="drag-handle"
+										aria-label={`Drag team ${number} to reorder`}
+										aria-pressed={dragged === number}
+										onpointerdown={(e) => startDrag(number, e)}
+										ondragstart={(e) => {
+											e.preventDefault();
+											e.stopPropagation();
+										}}><span aria-hidden="true">⠿</span></button
+									><button
+										aria-label={`Move ${number} up`}
+										disabled={index === 0}
+										onclick={() =>
+											store.moveTeam(number, current.teams[index - 1])}
+										>↑</button
+									><button
+										aria-label={`Move ${number} down`}
+										disabled={index === current.teams.length - 1}
+										onclick={() =>
+											store.moveTeam(number, current.teams[index + 1])}
+										>↓</button
+									>
+								</div></td
 							>{/if}</tr
 					>{/each}</tbody
 			>
@@ -353,7 +472,11 @@
 						store.persist();
 						await store.analyze(session.data);
 						store.persist();
-						onaction({ type: 'navigation.open', route: 'picklists.detail' });
+						onaction({
+							type: 'navigation.open',
+							route: 'picklists.detail',
+							params: { list: store.picklistId },
+						});
 					})}
 				>{store.editingPicklist ? 'Save changes' : 'Create Picklist'}</Button
 			>{/if}{/snippet}
@@ -458,6 +581,8 @@
 									: current.unlocked
 										? 'picklists.unlocked'
 										: 'picklists.detail',
+							params:
+								confirmation === 'delete' ? {} : { list: store.picklistId },
 						});
 					}
 					confirmation = null;
@@ -471,6 +596,44 @@
 >
 
 <style>
+	.move-controls {
+		display: grid;
+		grid-template-columns: 28px 24px;
+		grid-template-rows: 22px 22px;
+		width: 52px;
+	}
+	.move-controls button {
+		color: inherit;
+		background: transparent;
+		min-width: 24px;
+		padding: 0;
+	}
+	.move-controls .drag-handle {
+		grid-row: 1 / 3;
+		min-width: 28px;
+	}
+	.drag-handle {
+		touch-action: none;
+		user-select: none;
+		-webkit-user-select: none;
+		cursor: grab;
+		min-width: 32px;
+		min-height: 44px;
+		font-size: 24px;
+	}
+	.drag-handle[aria-pressed='true'] {
+		cursor: grabbing;
+		color: var(--mg-primary, #b59aff);
+	}
+	tr.dragging {
+		outline: 1px solid var(--mg-primary, #b59aff);
+		outline-offset: -1px;
+		background: #b59aff14;
+	}
+	.team-button {
+		border-radius: 7px;
+	}
+
 	.picked-team {
 		display: flex;
 		align-items: center;
@@ -677,7 +840,11 @@
 		min-width: 90px;
 		text-align: start;
 		padding: 6px;
-		background: transparent;
+		background: linear-gradient(
+			90deg,
+			color-mix(in srgb, var(--team-primary, #292929) 45%, #292929),
+			#292929
+		);
 		color: inherit;
 	}
 	td > button {

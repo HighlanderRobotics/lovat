@@ -686,7 +686,7 @@
 	<main
 		class="design-viewport"
 		class:reference-mode={reference}
-		class:profile-page={routes[id].profile}
+		class:profile-page={routes[id].profile || routes[id].feature === 'members'}
 		class:keyboard-open={keyboardInset > 80}
 		class:creating-question={newQuestionPage}
 		class:home-page={['home', 'home.search'].includes(id)}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import {
 		Button,
@@ -239,6 +240,7 @@
 				<div class="leaders">
 					{#each leaders as standing (standing.team.number)}<button
 							class="team-row"
+							use:teamColor={standing.team.number}
 							aria-label={`${standing.team.number} - ${standing.team.name}`}
 							onclick={() =>
 								onaction({ type: 'lookup.team', team: standing.team.number })}
@@ -463,9 +465,12 @@
 		border: 1px solid #424242;
 		border-radius: 7px;
 		color: inherit;
-		background: #292929;
+		background: linear-gradient(90deg, color-mix(in srgb, var(--team-primary, #292929) 45%, #292929), #292929);
 	}
 	.team-row img {
+		background:var(--team-primary, #292929);
+		padding:7px;
+		object-fit:contain;
 		border-radius: 4px;
 		flex-shrink: 0;
 	}

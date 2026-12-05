@@ -83,6 +83,14 @@ export class PicklistsStore {
 				})),
 			];
 		}
+		const selected = loadDraft(
+			this.partition,
+			'selected-picklist',
+			this.picklistId,
+		);
+		if (this.picklists.some((item) => item.id === selected))
+			this.picklistId = selected;
+		await this.loadSelected(data);
 		this.loaded = true;
 	}
 	async loadSelected(data: DashboardDataSource) {
@@ -122,6 +130,7 @@ export class PicklistsStore {
 			current.teams = results.map((item) => item.teamNumber);
 	}
 	persist() {
+		saveDraft(this.partition, 'selected-picklist', this.picklistId);
 		saveDraft(
 			this.partition,
 			'picklists',
