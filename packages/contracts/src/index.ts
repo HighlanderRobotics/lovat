@@ -319,6 +319,54 @@ const Freshness = Type.Object(
   },
   { additionalProperties: false },
 );
+const RankingMode = Type.Union([
+  Type.Literal("official"),
+  Type.Literal("average_score"),
+  Type.Literal("record"),
+]);
+const RankingRecord = Type.Object(
+  {
+    wins: Type.Integer({ minimum: 0 }),
+    losses: Type.Integer({ minimum: 0 }),
+    ties: Type.Integer({ minimum: 0 }),
+  },
+  { additionalProperties: false },
+);
+const RankingIdentity = { participantId: Id, team: TeamRef };
+const nullableNumber = Type.Union([Type.Number(), Type.Null()]);
+const OfficialRanking = Type.Object(
+  {
+    ...RankingIdentity,
+    rank: Type.Integer({ minimum: 1 }),
+    qualificationMatchesPlayed: Type.Integer({ minimum: 0 }),
+    rankingPoints: nullableNumber,
+    record: Type.Union([RankingRecord, Type.Null()]),
+    criteria: Type.Array(
+      Type.Object(
+        {
+          id: Id,
+          label: Type.String(),
+          value: nullableNumber,
+          unit: Type.Union([Type.String(), Type.Null()]),
+        },
+        { additionalProperties: false },
+      ),
+    ),
+  },
+  { additionalProperties: false },
+);
+const ComputedRanking = Type.Object(
+  {
+    ...RankingIdentity,
+    rank: Type.Union([Type.Integer({ minimum: 1 }), Type.Null()]),
+    value: nullableNumber,
+    unit: Type.Union([Type.Literal("points"), Type.Literal("win_fraction")]),
+    record: RankingRecord,
+    includedMatches: Type.Integer({ minimum: 0 }),
+    excludedMatches: Type.Integer({ minimum: 0 }),
+  },
+  { additionalProperties: false },
+);
 export const FavoriteState = Type.Object(
   {
     teamId: Id,
@@ -634,6 +682,43 @@ export const operations = {
           { maxItems: 100 },
         ),
         nextCursor: Type.Union([Type.String(), Type.Null()]),
+      },
+      { additionalProperties: false },
+    ),
+    statuses: [200],
+  },
+  "events.rankings": {
+    method: "GET",
+    path: "/v2/app/events/{eventId}/rankings",
+    output: Type.Object(
+      {
+        event: EventRef,
+        mode: RankingMode,
+        status: Type.Union([
+          Type.Literal("available"),
+          Type.Literal("not_published"),
+          Type.Literal("insufficient_data"),
+          Type.Literal("unavailable"),
+        ]),
+        definition: Type.Object(
+          {
+            id: Id,
+            version: Id,
+            label: Type.String(),
+            population: Type.String(),
+            eligibleLevels: Type.Array(Type.Literal("qualification")),
+            surrogatePolicy: Type.String(),
+            disqualificationPolicy: Type.String(),
+            scoreKind: Type.String(),
+          },
+          { additionalProperties: false },
+        ),
+        items: Type.Union([
+          Type.Array(OfficialRanking, { maxItems: 100 }),
+          Type.Array(ComputedRanking, { maxItems: 100 }),
+        ]),
+        nextCursor: Type.Union([Type.String(), Type.Null()]),
+        freshness: Freshness,
       },
       { additionalProperties: false },
     ),

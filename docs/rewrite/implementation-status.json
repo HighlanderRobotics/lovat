@@ -147,7 +147,7 @@
       "method": "GET",
       "path": "/v2/app/events/{eventId}/rankings",
       "specification": "api/events.md#eventsrankings",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "events.alliances",

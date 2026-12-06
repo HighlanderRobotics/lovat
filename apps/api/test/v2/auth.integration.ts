@@ -978,6 +978,112 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
       const roster = await call(rosterPath, "GET", undefined, headers);
       expect(roster.response.status).toBe(200);
       expect(roster.body.data.items[0].team.teamNumber).toBe(teamNumbers[0]);
+      const rankingPath = "/events/" + event.eventId + "/rankings";
+      const absentRanking = await call(rankingPath, "GET", undefined, headers);
+      expect(absentRanking.response.status).toBe(200);
+      expect(absentRanking.body.data.status).toBe("unavailable");
+      await db.tournament.update({
+        where: { key: eventKey },
+        data: {
+          rankingsUpdatedAt: instant,
+          officialRankings: {
+            labels: ["Average Ranking Points"],
+            extraLabels: ["Total RP"],
+            rankings: teamNumbers.map((teamNumber, index) => ({
+              teamNumber,
+              rank: index + 1,
+              matchesPlayed: 2,
+              record: { wins: 1, losses: 0, ties: 1 },
+              sortOrders: [2],
+              extras: [4],
+            })),
+          },
+        },
+      });
+      const ranked = await call(
+        rankingPath + "?limit=1",
+        "GET",
+        undefined,
+        headers,
+      );
+      expect(ranked.response.status).toBe(200);
+      expect(ranked.body.data.items[0]).toMatchObject({
+        rank: 1,
+        rankingPoints: 4,
+        qualificationMatchesPlayed: 2,
+      });
+      const secondRank = await call(
+        rankingPath + "?limit=1&cursor=" + ranked.body.data.nextCursor,
+        "GET",
+        undefined,
+        headers,
+      );
+      expect(secondRank.body.data.items[0].rank).toBe(2);
+      expect(
+        (
+          await call(rankingPath + "?limit=1", "GET", undefined, {
+            ...headers,
+            "If-None-Match": ranked.response.headers.get("etag")!,
+          })
+        ).response.status,
+      ).toBe(304);
+      const competition = eventKey + "_qm1";
+      await db.match.create({
+        data: {
+          key: competition,
+          tournamentKey: eventKey,
+          competitionLevel: "QUALIFICATION",
+          setNumber: 1,
+          matchNumber: 1,
+          status: "COMPLETED",
+          winningAlliance: "RED",
+          alliances: {
+            create: [
+              { color: "RED", score: 68 },
+              { color: "BLUE", score: 62 },
+            ],
+          },
+        },
+      });
+      await db.teamMatchData.createMany({
+        data: teamNumbers.map((teamNumber, index) => ({
+          key: competition + "_" + index,
+          tournamentKey: eventKey,
+          matchKey: competition,
+          teamNumber,
+          matchType: "QUALIFICATION",
+          matchNumber: 1,
+          alliance: index ? "BLUE" : "RED",
+          station: 1,
+          surrogate: false,
+          disqualified: false,
+        })),
+      });
+      const scores = await call(
+        rankingPath + "?mode=average_score",
+        "GET",
+        undefined,
+        headers,
+      );
+      expect(
+        scores.body.data.items.map((row: { value: number }) => row.value),
+      ).toEqual([68, 62]);
+      await db.teamMatchData.update({
+        where: { key: competition + "_1" },
+        data: { disqualified: true },
+      });
+      const record = await call(
+        rankingPath + "?mode=record",
+        "GET",
+        undefined,
+        headers,
+      );
+      expect(
+        record.body.data.items.map(
+          (row: { value: number | null }) => row.value,
+        ),
+      ).toEqual([1, null]);
+
       const alliancePath = "/events/" + event.eventId + "/alliances";
       const unknown = await call(alliancePath, "GET", undefined, headers);
       expect(unknown.response.status).toBe(200);

@@ -315,6 +315,8 @@ model Tournament {
 
   // Validated official snapshots; selection order and backup participants are preserved.
   allianceSelections Json?
+  officialRankings   Json?
+  rankingsUpdatedAt  DateTime?
   awards             Json?
 
   officialDataUpdatedAt DateTime?

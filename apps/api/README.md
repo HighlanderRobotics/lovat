@@ -16,9 +16,11 @@ All 137 inventoried HTTP routes have registered replacement handlers, plus v3 an
 
 ## App API v2
 
-The same Bun listener can serve the Elysia app API under `/v2/app`. The [operation inventory](../../docs/rewrite/implementation-status.json) tracks implemented routes against the 129-operation mobile specification. The current slice covers challenge and session lifecycle, saved source preferences and options, profile get/update, onboarding search, skip, join and source-introduction completion, event rosters and alliance selections, team favorites, workspace and member management reads, member renaming, team-code requests, and support request intake.
+The same Bun listener can serve the Elysia app API under `/v2/app`. The [operation inventory](../../docs/rewrite/implementation-status.json) tracks implemented routes against the 129-operation mobile specification. The current slice covers challenge and session lifecycle, saved source preferences and options, profile get/update, onboarding search, skip, join and source-introduction completion, event rosters, standings and alliance selections, team favorites, workspace and member management reads, member renaming, team-code requests, and support request intake.
 
 Apply the additive App API migrations before setting `LOVAT_V2_ENABLED=1`. Configure the Auth0 public client allowlist, versioned session-binding HMAC keys, and a separate revision HMAC key. The v2 API uses the same configured issuer and audience as the existing API. Its Redis connection must support `INFO server` and `CONFIG GET maxmemory-policy`, with `noeviction` protecting session state and fences. Rotate binding keys by retaining the previous versions until affected sessions expire or are revoked.
+
+Official standings come from the worker's stored event ranking snapshot. The API computes average-score and record rankings from stored qualification results, excludes surrogate appearances, and leaves unresolved results unranked. All modes preserve their own pagination revision.
 
 The support endpoint requires a server-set `LOVAT_V2_CONTACT_RECIPIENT`. Contact messages and team-code guidance use the existing delivery outbox. Enable email effects on the continuous worker with its approved `RESEND_KEY` and `EMAIL_FROM`. The worker drops expired team-code requests and rechecks the original verified team contact before delivery. Staging currently has email effects disabled and does not have a support recipient configured.
 

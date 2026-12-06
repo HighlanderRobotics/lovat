@@ -15,6 +15,7 @@ import { requestTeamCode } from "./modules/onboarding/request-code.js";
 import { joinTeam } from "./modules/onboarding/join.js";
 import { eventAlliances } from "./modules/events/alliances.js";
 import { favoriteRoutes } from "./modules/team/favorites.js";
+import { eventRankings } from "./modules/events/rankings.js";
 import { eventRoster } from "./modules/events/roster.js";
 import { contactRoute } from "./modules/profile/contact.js";
 import { memberRoutes } from "./modules/workspace/members.js";
@@ -80,6 +81,7 @@ export function createApp(deps: Dependencies) {
       deps.initialSeason ?? 2026,
     ),
     eventRoster(deps.db, deps.preferences, deps.revisionKey),
+    eventRankings(deps.db, deps.preferences, deps.revisionKey),
     eventAlliances(deps.db, deps.preferences),
     ...favoriteRoutes(deps.db, deps.authorizer),
     workspaceSummary(deps.db, deps.authorizer, deps.preferences),
