@@ -95,6 +95,7 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
     rateLimit: new RateLimit(redis, namespace),
     origins: ["https://dashboard.example.invalid"],
     revisionKey: bindingKey,
+    contactRecipient: "support@example.invalid",
     ready: () => true,
   });
   const combined = startApi(
@@ -365,6 +366,82 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
         )
       ).response.status,
     ).toBe(409);
+    const contactHeaders = {
+      ...first.headers,
+      "Idempotency-Key": crypto.randomUUID(),
+    };
+    const privateMessage = {
+      subject: " Synthetic support request ",
+      message: "Message from fixture.",
+    };
+    const contact = await call(
+      "/contact",
+      "POST",
+      privateMessage,
+      contactHeaders,
+    );
+    expect(contact.response.status).toBe(202);
+    const contactKey = "app-contact:" + contact.body.data.contactId;
+    const queued = await db.apiOutbox.findUniqueOrThrow({
+      where: { dedupeKey: contactKey },
+    });
+    expect(queued.payload).toMatchObject({
+      kind: "email.send",
+      to: "support@example.invalid",
+      subject: "Synthetic support request",
+    });
+    const contactReplay = await call(
+      "/contact",
+      "POST",
+      privateMessage,
+      contactHeaders,
+    );
+    expect(contactReplay.response.headers.get("Idempotency-Replayed")).toBe(
+      "true",
+    );
+    expect(contactReplay.body).toEqual(contact.body);
+    expect(
+      (
+        await call(
+          "/contact",
+          "POST",
+          { ...privateMessage, to: "other@example.invalid" },
+          contactHeaders,
+        )
+      ).response.status,
+    ).toBe(400);
+    const mismatch = await call(
+      "/contact",
+      "POST",
+      { ...privateMessage, message: "Different" },
+      contactHeaders,
+    );
+    expect(mismatch.response.status).toBe(409);
+    const tooLong = await call(
+      "/contact",
+      "POST",
+      { ...privateMessage, message: "🤖".repeat(281) },
+      {
+        ...contactHeaders,
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+    );
+    expect(tooLong.response.status).toBe(422);
+    for (let index = 0; index < 4; index++) {
+      const result = await call("/contact", "POST", privateMessage, {
+        ...contactHeaders,
+        "Idempotency-Key": crypto.randomUUID(),
+      });
+      expect(result.response.status).toBe(202);
+    }
+    expect(
+      (
+        await call("/contact", "POST", privateMessage, {
+          ...contactHeaders,
+          "Idempotency-Key": crypto.randomUUID(),
+        })
+      ).response.status,
+    ).toBe(429);
     queries = 0;
     expect(
       (await call("/auth/bootstrap", "GET", undefined, first.headers)).response
@@ -751,6 +828,58 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
       );
       expect(catalog.response.status).toBe(200);
       expect(catalog.body.data.items[0].teamNumber).toBe(teamNumbers[0]);
+      const codeHeaders = {
+        ...headers,
+        "Idempotency-Key": crypto.randomUUID(),
+      };
+      const codeRequest = { teamId: catalog.body.data.items[0].teamId };
+      const acceptedCode = await call(
+        "/onboarding/code-requests",
+        "POST",
+        codeRequest,
+        codeHeaders,
+      );
+      expect(acceptedCode.response.status).toBe(202);
+      expect(acceptedCode.body.data).toEqual({ status: "accepted" });
+      const replayedCode = await call(
+        "/onboarding/code-requests",
+        "POST",
+        codeRequest,
+        codeHeaders,
+      );
+      expect(replayedCode.body).toEqual(acceptedCode.body);
+      const codeEffects = await db.apiOutbox.findMany({
+        where: {
+          kind: "email.team-code-request",
+          payload: { path: ["teamNumber"], equals: teamNumbers[0] },
+        },
+      });
+      expect(codeEffects).toHaveLength(1);
+      expect(codeEffects[0].payload).not.toHaveProperty("code");
+      const unknownCode = await call(
+        "/onboarding/code-requests",
+        "POST",
+        { teamId: crypto.randomUUID() },
+        {
+          ...codeHeaders,
+          "Idempotency-Key": crypto.randomUUID(),
+        },
+      );
+      expect(unknownCode.response.status).toBe(202);
+      expect(unknownCode.body.data).toEqual(acceptedCode.body.data);
+      expect(
+        (
+          await call(
+            "/onboarding/code-requests",
+            "POST",
+            {
+              ...codeRequest,
+              email: "attacker@example.invalid",
+            },
+            codeHeaders,
+          )
+        ).response.status,
+      ).toBe(400);
       const joined = await call(
         "/onboarding/join",
         "POST",
@@ -996,6 +1125,25 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
       select: { id: true },
     });
     const identityIds = identities.map((item) => item.id);
+    const contacts = await db.appAudit.findMany({
+      where: { actorId: { in: identityIds }, operationId: "contact.create" },
+      select: { resourceId: true },
+    });
+    await db.apiOutbox.deleteMany({
+      where: {
+        dedupeKey: {
+          in: contacts.map(({ resourceId }) => "app-contact:" + resourceId),
+        },
+      },
+    });
+    await db.apiOutbox.deleteMany({
+      where: {
+        kind: "email.team-code-request",
+        OR: teamNumbers.map((number) => ({
+          payload: { path: ["teamNumber"], equals: number },
+        })),
+      },
+    });
     await db.appAudit.deleteMany({ where: { actorId: { in: identityIds } } });
     const workspaces = await db.appWorkspace.findMany({
       where: { legacyTeamNumber: { in: teamNumbers } },

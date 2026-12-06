@@ -62,6 +62,29 @@ export function createOutboxDelivery(
       .replaceAll("&", "&amp;")
       .replaceAll("<", "&lt;")
       .replaceAll(">", "&gt;");
+  async function sendEmail(
+    email: { to: string; subject: string; text: string },
+    id: string,
+  ) {
+    if (!options.resendKey || !options.emailFrom)
+      throw new Error("Email delivery is not configured");
+    const response = await fetcher("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + options.resendKey,
+        "Content-Type": "application/json",
+        "Idempotency-Key": id,
+      },
+      body: JSON.stringify({
+        from: options.emailFrom,
+        to: [email.to],
+        subject: email.subject,
+        text: email.text,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) throw new Error("Email delivery failed");
+  }
   return {
     close: () => redis.close(),
     async deliver(effect, id) {
@@ -74,24 +97,28 @@ export function createOutboxDelivery(
           effect.revision,
         ]);
       } else if (effect.kind === "email.send") {
-        if (!options.resendKey || !options.emailFrom)
-          throw new Error("Email delivery is not configured");
-        const response = await fetcher("https://api.resend.com/emails", {
-          method: "POST",
-          headers: {
-            Authorization: "Bearer " + options.resendKey,
-            "Content-Type": "application/json",
-            "Idempotency-Key": id,
-          },
-          body: JSON.stringify({
-            from: options.emailFrom,
-            to: [effect.to],
-            subject: effect.subject,
-            text: effect.text,
-          }),
-          signal: AbortSignal.timeout(10000),
+        await sendEmail(effect, id);
+      } else if (effect.kind === "email.team-code-request") {
+        if (Date.now() - Date.parse(effect.requestedAt) > 3600000) return;
+        const team = await db.registeredTeam.findUnique({
+          where: { number: effect.teamNumber },
+          select: { email: true, teamApproved: true, emailVerified: true },
         });
-        if (!response.ok) throw new Error("Email delivery failed");
+        if (
+          !team?.teamApproved ||
+          !team.emailVerified ||
+          team.email.trim().toLowerCase() !==
+            effect.expectedContact.toLowerCase()
+        )
+          return;
+        await sendEmail(
+          {
+            to: team.email.trim(),
+            subject: "Lovat team code request",
+            text: "Someone requested to join your team in Lovat Dashboard. Share your team code directly with people you recognize and want to add to your team. You can manage your team code in Lovat Dashboard.",
+          },
+          id,
+        );
       } else if (effect.kind === "slack.registration") {
         if (!options.slackWebhook)
           throw new Error("Registration notification is not configured");

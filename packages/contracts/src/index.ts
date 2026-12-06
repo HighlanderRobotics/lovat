@@ -544,6 +544,16 @@ export const operations = {
     output: Profile,
     statuses: [200],
   },
+  "onboarding.requestCode": {
+    method: "POST",
+    path: "/v2/app/onboarding/code-requests",
+    input: Type.Object({ teamId: Id }, { additionalProperties: false }),
+    output: Type.Object(
+      { status: Type.Literal("accepted") },
+      { additionalProperties: false },
+    ),
+    statuses: [202],
+  },
   "onboarding.skipTeam": {
     method: "POST",
     path: "/v2/app/onboarding/skip-team",
@@ -694,6 +704,19 @@ export const operations = {
     ),
     output: Member,
     statuses: [200],
+  },
+  "contact.create": {
+    method: "POST",
+    path: "/v2/app/contact",
+    input: Type.Object(
+      { subject: Type.String(), message: Type.String() },
+      { additionalProperties: false },
+    ),
+    output: Type.Object(
+      { contactId: Id, status: Type.Literal("accepted") },
+      { additionalProperties: false },
+    ),
+    statuses: [202],
   },
   "workspace.get": {
     method: "GET",

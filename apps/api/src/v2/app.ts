@@ -11,10 +11,12 @@ import { profileRoutes } from "./modules/profile/routes.js";
 import { onboardingRoutes } from "./modules/onboarding/routes.js";
 import type { Database } from "./platform/database.js";
 import { onboardingCatalog } from "./modules/onboarding/catalog.js";
+import { requestTeamCode } from "./modules/onboarding/request-code.js";
 import { joinTeam } from "./modules/onboarding/join.js";
 import { eventAlliances } from "./modules/events/alliances.js";
 import { favoriteRoutes } from "./modules/team/favorites.js";
 import { eventRoster } from "./modules/events/roster.js";
+import { contactRoute } from "./modules/profile/contact.js";
 import { memberRoutes } from "./modules/workspace/members.js";
 import { workspaceSummary } from "./modules/workspace/summary.js";
 import {
@@ -41,6 +43,7 @@ export type Dependencies = {
   origins: readonly string[];
   revisionKey: string;
   initialSeason?: number;
+  contactRecipient?: string;
   ready: () => boolean;
   clientAddress?: (request: Request) => string;
   telemetry?: (event: {
@@ -66,8 +69,10 @@ export function createApp(deps: Dependencies) {
     ...preferenceRoutes(deps.preferences, deps.revisionKey),
     preferenceOptions(deps.db, deps.preferences, deps.revisionKey),
     ...profileRoutes(deps.authorizer),
+    contactRoute(deps.db, deps.authorizer, deps.contactRecipient),
     ...onboardingRoutes(deps.authorizer),
     onboardingCatalog(deps.db, deps.revisionKey),
+    requestTeamCode(deps.db, deps.authorizer, deps.rateLimit),
     joinTeam(
       deps.authorizer,
       deps.rateLimit,

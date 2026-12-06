@@ -70,7 +70,7 @@
       "method": "POST",
       "path": "/v2/app/onboarding/code-requests",
       "specification": "api/onboarding.md#onboardingrequestcode",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "onboarding.skipTeam",
@@ -672,7 +672,7 @@
       "method": "POST",
       "path": "/v2/app/contact",
       "specification": "api/settings-and-administration.md#contactcreate",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "media.get",

@@ -96,3 +96,53 @@ test("Slack delivery validates success and rechecks workspace access on retry", 
     delivery.close();
   }
 });
+
+test("team code requests only deliver to the original still-verified contact", async () => {
+  let contact = "team@example.invalid";
+  let verified = true;
+  const calls: unknown[] = [];
+  const db = {
+    registeredTeam: {
+      findUnique: async () => ({
+        email: contact,
+        teamApproved: true,
+        emailVerified: verified,
+      }),
+    },
+  } as unknown as PrismaClient;
+  const delivery = createOutboxDelivery(db, {
+    redisUrl: "redis://127.0.0.1:6379",
+    prefix: "lovat:provider-fixture:",
+    resendKey: "synthetic-key",
+    emailFrom: "fixture@example.invalid",
+    fetcher: (async (_url, init) => {
+      calls.push(JSON.parse(String(init?.body)));
+      return Response.json({ id: "fixture" });
+    }) as typeof fetch,
+  });
+  const effect = {
+    kind: "email.team-code-request" as const,
+    teamNumber: 8033,
+    expectedContact: contact,
+    requestedAt: new Date().toISOString(),
+  };
+  try {
+    await delivery.deliver(effect, "code-fixture-id");
+    await delivery.deliver(
+      { ...effect, requestedAt: "2020-01-01T00:00:00Z" },
+      "expired-fixture-id",
+    );
+    contact = "new@example.invalid";
+    await delivery.deliver(effect, "code-fixture-id");
+    contact = effect.expectedContact;
+    verified = false;
+    await delivery.deliver(effect, "code-fixture-id");
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      to: [effect.expectedContact],
+      subject: "Lovat team code request",
+    });
+  } finally {
+    delivery.close();
+  }
+});

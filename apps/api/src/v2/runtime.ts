@@ -146,6 +146,7 @@ export async function startV2(options: {
     origins: options.origins,
     revisionKey,
     initialSeason,
+    contactRecipient: env.LOVAT_V2_CONTACT_RECIPIENT,
     ready: () => ready,
     telemetry: (event) =>
       console.log(JSON.stringify({ event: "v2_request", ...event })),
