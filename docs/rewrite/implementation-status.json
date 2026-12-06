@@ -126,7 +126,7 @@
       "method": "GET",
       "path": "/v2/app/events/{eventId}/home",
       "specification": "api/events.md#eventshome",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "events.teams",
@@ -140,7 +140,7 @@
       "method": "GET",
       "path": "/v2/app/events/{eventId}/matches",
       "specification": "api/events.md#eventsmatches",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "events.rankings",

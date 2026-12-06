@@ -123,10 +123,27 @@ export async function readJson(request: Request, maxBytes: number) {
   }
 }
 
-export function query(request: Request, allowed: readonly string[]) {
+export function query(
+  request: Request,
+  allowed: readonly string[],
+  limits: Readonly<Record<string, number>> = {},
+  repeated: Record<string, string[]> = Object.create(null),
+) {
   const url = new URL(request.url);
   const result: Record<string, string> = {};
   for (const [name, value] of url.searchParams) {
+    if (Object.hasOwn(limits, name)) {
+      const list = (repeated[name] ??= []);
+      if (
+        !value ||
+        value.length > 128 ||
+        list.includes(value) ||
+        list.length >= limits[name]!
+      )
+        fail(400, "invalid_query");
+      list.push(value);
+      continue;
+    }
     if (!allowed.includes(name) || name in result) fail(400, "invalid_request");
     result[name] = value;
   }

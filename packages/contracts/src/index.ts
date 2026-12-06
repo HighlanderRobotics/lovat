@@ -424,6 +424,185 @@ const CoverageSlot = Type.Object(
   },
   { additionalProperties: false },
 );
+const ReportAttribution = Type.Object(
+  {
+    sourceWorkspace: Type.Object(
+      {
+        workspaceId: Id,
+        displayName: Type.String(),
+        teamNumber: Type.Union([Type.Integer(), Type.Null()]),
+      },
+      { additionalProperties: false },
+    ),
+    scouter: Type.Object(
+      {
+        displayName: Type.String(),
+        attributionKind: Type.Union([
+          Type.Literal("named"),
+          Type.Literal("shared_alias"),
+          Type.Literal("unknown"),
+        ]),
+      },
+      { additionalProperties: false },
+    ),
+    observedAt: nullableTimestamp,
+    submittedAt: Timestamp,
+  },
+  { additionalProperties: false },
+);
+const MatchLevel = Type.Union([
+  Type.Literal("practice"),
+  Type.Literal("qualification"),
+  Type.Literal("playoff"),
+]);
+const MatchAlliance = Type.Object(
+  {
+    stations: Type.Array(
+      Type.Object(
+        {
+          station: Type.Integer({ minimum: 1 }),
+          participant: Type.Union([ParticipantRef, Type.Null()]),
+          coverage: Type.Object(
+            {
+              ownReportCount: Type.Integer({ minimum: 0 }),
+              sharedReportCount: Type.Integer({ minimum: 0 }),
+              displayReport: Type.Union([
+                Type.Null(),
+                Type.Object(
+                  {
+                    reportId: Id,
+                    attribution: ReportAttribution,
+                  },
+                  { additionalProperties: false },
+                ),
+              ]),
+            },
+            { additionalProperties: false },
+          ),
+        },
+        { additionalProperties: false },
+      ),
+      { minItems: 3, maxItems: 3 },
+    ),
+    result: Type.Object(
+      {
+        score: Type.Union([Type.Number(), Type.Null()]),
+        rankingPoints: Type.Union([
+          Type.Null(),
+          Type.Object(
+            {
+              total: Type.Union([Type.Number(), Type.Null()]),
+              components: Type.Array(
+                Type.Object(
+                  {
+                    id: Id,
+                    label: Type.String(),
+                    points: Type.Union([Type.Number(), Type.Null()]),
+                    achieved: Type.Union([Type.Boolean(), Type.Null()]),
+                  },
+                  { additionalProperties: false },
+                ),
+              ),
+              definitionVersion: Id,
+            },
+            { additionalProperties: false },
+          ),
+        ]),
+      },
+      { additionalProperties: false },
+    ),
+  },
+  { additionalProperties: false },
+);
+export const MatchSummary = Type.Object(
+  {
+    matchId: Id,
+    eventId: Id,
+    label: Type.String(),
+    displayOrder: Type.Integer({ minimum: 0 }),
+    level: MatchLevel,
+    setNumber: Type.Union([Type.Integer(), Type.Null()]),
+    matchNumber: Type.Integer(),
+    status: Type.Union([
+      Type.Literal("scheduled"),
+      Type.Literal("in_progress"),
+      Type.Literal("awaiting_result"),
+      Type.Literal("completed"),
+      Type.Literal("cancelled"),
+    ]),
+    scheduledAt: nullableTimestamp,
+    predictedStartAt: nullableTimestamp,
+    actualStartAt: nullableTimestamp,
+    alliances: Type.Object(
+      { red: MatchAlliance, blue: MatchAlliance },
+      { additionalProperties: false },
+    ),
+    resultStatus: Type.Union([
+      Type.Literal("unpublished"),
+      Type.Literal("provisional"),
+      Type.Literal("final"),
+      Type.Literal("corrected"),
+    ]),
+    winningAlliance: Type.Union([
+      Type.Literal("red"),
+      Type.Literal("blue"),
+      Type.Literal("tie"),
+      Type.Null(),
+    ]),
+    prediction: Type.Union([
+      Type.Null(),
+      Type.Object(
+        {
+          redScore: Type.Union([Type.Number(), Type.Null()]),
+          blueScore: Type.Union([Type.Number(), Type.Null()]),
+          modelVersion: Id,
+          computedAt: Timestamp,
+          inputRevision: Id,
+        },
+        { additionalProperties: false },
+      ),
+    ]),
+    coverage: Type.Object(
+      {
+        ownReportCount: Type.Integer({ minimum: 0 }),
+        sharedReportCount: Type.Integer({ minimum: 0 }),
+        coveredParticipantCount: Type.Integer({ minimum: 0 }),
+        expectedParticipantCount: Type.Integer({ minimum: 0 }),
+        state: Type.Union([
+          Type.Literal("none"),
+          Type.Literal("partial"),
+          Type.Literal("complete"),
+        ]),
+      },
+      { additionalProperties: false },
+    ),
+    revision: Id,
+  },
+  { additionalProperties: false },
+);
+const ScheduleItem = Type.Union([
+  Type.Object(
+    { kind: Type.Literal("match"), match: MatchSummary },
+    { additionalProperties: false },
+  ),
+  Type.Object(
+    {
+      kind: Type.Literal("gap"),
+      id: Id,
+      displayOrder: Type.Integer({ minimum: 0 }),
+      label: Type.String(),
+      startsAt: nullableTimestamp,
+      endsAt: nullableTimestamp,
+      afterMatchId: nullableId,
+      beforeMatchId: nullableId,
+      evidence: Type.Union([
+        Type.Literal("official"),
+        Type.Literal("inferred"),
+      ]),
+    },
+    { additionalProperties: false },
+  ),
+]);
 const CoverageCount = Type.Integer({ minimum: 0 });
 const Freshness = Type.Object(
   {
@@ -800,6 +979,73 @@ export const operations = {
           { maxItems: 100 },
         ),
         nextCursor: Type.Union([Type.String(), Type.Null()]),
+      },
+      { additionalProperties: false },
+    ),
+    statuses: [200],
+  },
+  "events.home": {
+    method: "GET",
+    path: "/v2/app/events/{eventId}/home",
+    output: Type.Object(
+      {
+        event: EventRef,
+        selectedTeam: Type.Union([TeamRef, Type.Null()]),
+        currentMatch: Type.Union([
+          Type.Null(),
+          Type.Object(
+            {
+              reason: Type.Union([
+                Type.Literal("observed_live"),
+                Type.Literal("next_scheduled"),
+                Type.Literal("latest_result"),
+              ]),
+              match: MatchSummary,
+            },
+            { additionalProperties: false },
+          ),
+        ]),
+        nextTeamMatch: Type.Union([MatchSummary, Type.Null()]),
+        nextTeamMatchState: Type.Union([
+          Type.Literal("available"),
+          Type.Literal("no_team_selected"),
+          Type.Literal("not_scheduled"),
+          Type.Literal("all_complete"),
+        ]),
+        leadingTeams: Type.Array(OfficialRanking, { maxItems: 4 }),
+        rankingStatus: Type.Union([
+          Type.Literal("published"),
+          Type.Literal("not_published"),
+          Type.Literal("unavailable"),
+        ]),
+        freshness: Freshness,
+      },
+      { additionalProperties: false },
+    ),
+    statuses: [200],
+  },
+  "events.matches": {
+    method: "GET",
+    path: "/v2/app/events/{eventId}/matches",
+    output: Type.Object(
+      {
+        event: EventRef,
+        scheduleStatus: Type.Union([
+          Type.Literal("not_published"),
+          Type.Literal("partial"),
+          Type.Literal("published"),
+        ]),
+        items: Type.Array(ScheduleItem, { maxItems: 100 }),
+        nextCursor: Type.Union([Type.String(), Type.Null()]),
+        filterOptions: Type.Object(
+          {
+            teamDirectoryEventId: Id,
+            rosterRevision: Id,
+            levels: Type.Array(MatchLevel),
+          },
+          { additionalProperties: false },
+        ),
+        freshness: Freshness,
       },
       { additionalProperties: false },
     ),

@@ -16,6 +16,8 @@ import { joinTeam } from "./modules/onboarding/join.js";
 import { eventAlliances } from "./modules/events/alliances.js";
 import { favoriteRoutes } from "./modules/team/favorites.js";
 import { eventRankings } from "./modules/events/rankings.js";
+import { eventHome } from "./modules/events/home.js";
+import { eventSchedule } from "./modules/events/schedule.js";
 import { eventRoster } from "./modules/events/roster.js";
 import { contactRoute } from "./modules/profile/contact.js";
 import { memberRoutes } from "./modules/workspace/members.js";
@@ -86,6 +88,8 @@ export function createApp(deps: Dependencies) {
       deps.initialSeason ?? 2026,
     ),
     eventRoster(deps.db, deps.preferences, deps.revisionKey),
+    eventSchedule(deps.db, deps.authorizer, deps.preferences, deps.revisionKey),
+    eventHome(deps.db, deps.authorizer, deps.preferences, deps.revisionKey),
     eventRankings(deps.db, deps.preferences, deps.revisionKey),
     eventAlliances(deps.db, deps.preferences),
     ...favoriteRoutes(deps.db, deps.authorizer),
@@ -159,7 +163,13 @@ export function createApp(deps: Dependencies) {
         )
       : undefined;
     const key = request.headers.get("idempotency-key") ?? "";
-    const options = query(request, binding.queries ?? []);
+    const repeatedQuery: Record<string, string[]> = Object.create(null);
+    const options = query(
+      request,
+      binding.queries ?? [],
+      binding.repeatedQueries,
+      repeatedQuery,
+    );
     if (request.headers.has("x-lovat-min-revision") && !binding.minimumRevision)
       fail(400, "invalid_revision");
     let state: Authorization | undefined;
@@ -189,6 +199,7 @@ export function createApp(deps: Dependencies) {
       request,
       params,
       query: options,
+      repeatedQuery,
       input,
       key,
       clientAddress:

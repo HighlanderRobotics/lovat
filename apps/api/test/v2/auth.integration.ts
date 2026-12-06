@@ -1587,6 +1587,126 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
           })
         ).response.status,
       ).toBe(304);
+      // Start a separate read window for the event schedule projections.
+      await redis.del(
+        namespace + ":rate:" + digest("read:" + fresh.body.data.user.id),
+      );
+      const eventSchedulePath = "/events/" + event.eventId + "/matches";
+      const permitted = "sourceWorkspaceIds=" + grant.sourceWorkspaceId;
+      const published = await call(
+        eventSchedulePath + "?limit=1&" + permitted,
+        "GET",
+        undefined,
+        headers,
+      );
+      expect(published.response.status).toBe(200);
+      expect(published.body.data.filterOptions.rosterRevision).toBe(
+        roster.body.data.rosterRevision,
+      );
+      const official = published.body.data.items[0].match;
+      expect(official).toMatchObject({
+        label: "Q1",
+        resultStatus: "final",
+        winningAlliance: "red",
+        coverage: { sharedReportCount: 1, ownReportCount: 0 },
+        alliances: {
+          red: { result: { score: 68 } },
+          blue: { result: { score: 62 } },
+        },
+      });
+      expect(
+        official.alliances.red.stations[0].coverage.displayReport,
+      ).toBeNull();
+      const permittedTwice = await call(
+        eventSchedulePath + "?" + permitted + "&" + permitted,
+        "GET",
+        undefined,
+        headers,
+      );
+      expect(permittedTwice.response.status).toBe(400);
+      expect(
+        (
+          await call(
+            eventSchedulePath +
+              "?" +
+              permitted +
+              "&sourceWorkspaceIds=" +
+              grant.viewerWorkspaceId,
+            "GET",
+            undefined,
+            headers,
+          )
+        ).response.status,
+      ).toBe(200);
+      const scheduleNext = await call(
+        eventSchedulePath +
+          "?limit=1&" +
+          permitted +
+          "&cursor=" +
+          published.body.data.nextCursor,
+        "GET",
+        undefined,
+        headers,
+      );
+      expect(scheduleNext.body.data.items[0].match.label).toBe("Q2");
+      await db.appSourceGrant.update({
+        where: { viewerWorkspaceId_sourceWorkspaceId: grantKey },
+        data: { revokedAt: new Date() },
+      });
+      expect(
+        (
+          await call(
+            eventSchedulePath + "?" + permitted,
+            "GET",
+            undefined,
+            headers,
+          )
+        ).response.status,
+      ).toBe(403);
+      const publicFacts = await call(
+        eventSchedulePath + "?limit=1",
+        "GET",
+        undefined,
+        headers,
+      );
+      expect(publicFacts.body.data.items[0].match).toMatchObject({
+        label: "Q1",
+        coverage: { ownReportCount: 0, sharedReportCount: 0 },
+        alliances: {
+          red: { result: { score: 68 } },
+          blue: { result: { score: 62 } },
+        },
+      });
+
+      const homePath = "/events/" + event.eventId + "/home";
+      const home = await call(homePath, "GET", undefined, owner);
+      expect(home.response.status).toBe(200);
+      expect(home.body.data).toMatchObject({
+        selectedTeam: { teamNumber: teamNumbers[1] },
+        currentMatch: { reason: "latest_result", match: { label: "Q1" } },
+        nextTeamMatch: null,
+        nextTeamMatchState: "all_complete",
+        rankingStatus: "published",
+        leadingTeams: [{ rank: 1 }, { rank: 2 }],
+      });
+      await db.match.update({
+        where: { key: nextMatch },
+        data: { status: "IN_PROGRESS", actualTime: new Date() },
+      });
+      const observed = await call(homePath, "GET", undefined, owner);
+      expect(observed.body.data.currentMatch).toMatchObject({
+        reason: "observed_live",
+        match: { label: "Q2", status: "in_progress" },
+      });
+      expect(
+        (await call(homePath + "?" + permitted, "GET", undefined, headers))
+          .response.status,
+      ).toBe(403);
+      await db.match.update({
+        where: { key: nextMatch },
+        data: { status: "COMPLETED" },
+      });
+
       const alliancePath = "/events/" + event.eventId + "/alliances";
       const unknown = await call(alliancePath, "GET", undefined, headers);
       expect(unknown.response.status).toBe(200);

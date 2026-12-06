@@ -7,6 +7,7 @@ export type RouteContext = {
   request: Request;
   params: Record<string, string>;
   query: Record<string, string>;
+  repeatedQuery?: Record<string, string[]>;
   input: unknown;
   key: string;
   clientAddress: string;
@@ -25,6 +26,7 @@ export type RouteBinding = {
   operationId: OperationId;
   authentication: "anonymous" | "proof" | "session";
   queries?: readonly string[];
+  repeatedQueries?: Readonly<Record<string, number>>;
   maxBodyBytes?: number;
   validator?: boolean;
   finalAuthorization?: "current" | "refresh" | "revocation-acknowledgement";
