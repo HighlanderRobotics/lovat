@@ -19,6 +19,9 @@ import { eventRankings } from "./modules/events/rankings.js";
 import { eventRoster } from "./modules/events/roster.js";
 import { contactRoute } from "./modules/profile/contact.js";
 import { memberRoutes } from "./modules/workspace/members.js";
+import { reportAnnotationRoutes } from "./modules/reports/annotations.js";
+import { reportTimeline } from "./modules/reports/timeline.js";
+import { scoutingDirectory } from "./modules/scouting/directory.js";
 import { workspaceSummary } from "./modules/workspace/summary.js";
 import {
   schema,
@@ -84,6 +87,14 @@ export function createApp(deps: Dependencies) {
     eventRankings(deps.db, deps.preferences, deps.revisionKey),
     eventAlliances(deps.db, deps.preferences),
     ...favoriteRoutes(deps.db, deps.authorizer),
+    ...reportAnnotationRoutes(deps.db, deps.authorizer, deps.revisionKey),
+    reportTimeline(deps.db, deps.authorizer, deps.revisionKey),
+    ...scoutingDirectory(
+      deps.db,
+      deps.authorizer,
+      deps.preferences,
+      deps.revisionKey,
+    ),
     workspaceSummary(deps.db, deps.authorizer, deps.preferences),
     ...memberRoutes(
       deps.db,

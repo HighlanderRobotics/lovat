@@ -252,35 +252,35 @@
       "method": "GET",
       "path": "/v2/app/reports/{reportId}/timeline",
       "specification": "api/matches-and-reports.md#reportstimeline",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "reports.flag.get",
       "method": "GET",
       "path": "/v2/app/reports/{reportId}/flag",
       "specification": "api/matches-and-reports.md#reportsflagget",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "reports.flag.set",
       "method": "PUT",
       "path": "/v2/app/reports/{reportId}/flag",
       "specification": "api/matches-and-reports.md#reportsflagset",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "reports.notes.get",
       "method": "GET",
       "path": "/v2/app/reports/{reportId}/notes",
       "specification": "api/matches-and-reports.md#reportsnotesget",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "reports.notes.update",
       "method": "PATCH",
       "path": "/v2/app/reports/{reportId}/notes",
       "specification": "api/matches-and-reports.md#reportsnotesupdate",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "scouting.coverage",
@@ -301,14 +301,14 @@
       "method": "GET",
       "path": "/v2/app/scouting/{eventId}/responses",
       "specification": "api/scouting.md#scoutingresponses",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "scouting.assignees",
       "method": "GET",
       "path": "/v2/app/scouting/{eventId}/assignees",
       "specification": "api/scouting.md#scoutingassignees",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "scouting.shifts.get",

@@ -22,6 +22,7 @@ export function capabilities(role: "admin" | "member" | null) {
     "forms:read",
     "picklists:read",
     "strategy:read",
+    "scouting:read",
     "reports:flag",
   ];
   return role === "member"

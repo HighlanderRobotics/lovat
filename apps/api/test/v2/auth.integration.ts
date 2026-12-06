@@ -4,6 +4,7 @@ import { Redis } from "ioredis";
 import { SignJWT, generateKeyPair, exportJWK, createLocalJWKSet } from "jose";
 import { createApp } from "../../src/v2/app.ts";
 import { createTokens } from "../../src/v2/platform/tokens.ts";
+import { digest } from "../../src/v2/platform/crypto.ts";
 import { Authorizer } from "../../src/v2/platform/authorization.ts";
 import { AuthService } from "../../src/v2/modules/auth/service.ts";
 import { PreferencesService } from "../../src/v2/modules/preferences/service.ts";
@@ -1084,6 +1085,283 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
         ),
       ).toEqual([1, null]);
 
+      // Start a fresh read window for the independent report workflow.
+      await redis.del(
+        namespace + ":rate:" + digest("read:" + fresh.body.data.user.id),
+      );
+      const reportId = crypto.randomUUID();
+      const reportScouter = await db.scouter.create({
+        data: {
+          name: "Report fixture source",
+          sourceTeamNumber: teamNumbers[1],
+        },
+      });
+      await db.gameReport.create({
+        data: {
+          uuid: reportId,
+          scouterUuid: reportScouter.uuid,
+          teamMatchKey: competition + "_0",
+          seasonYear: 2026,
+          gameId: "fixture",
+          gameVersion: 1,
+          reportVersion: 1,
+          startTime: instant,
+          endTime: new Date(instant.getTime() + 1000),
+          data: {
+            notes: "Captured note",
+            events: [
+              { type: "fixture", elapsedMs: 200 },
+              { type: "fixture", elapsedMs: 200 },
+              { type: "fixture", elapsedMs: -100 },
+            ],
+          },
+        },
+      });
+      const owner = sessions[1].headers;
+      const notesPath = "/reports/" + reportId + "/notes";
+      const flagsPath = "/reports/" + reportId + "/flag";
+      const timelinePath = "/reports/" + reportId + "/timeline?limit=2";
+      const initialNotes = await call(notesPath, "GET", undefined, owner);
+      expect(initialNotes.response.status).toBe(200);
+      expect(initialNotes.body.data).toMatchObject({
+        text: "Captured note",
+        canEdit: true,
+        correctedBy: null,
+      });
+      expect(
+        (await call(notesPath, "GET", undefined, headers)).response.status,
+      ).toBe(404);
+      const grantKey = {
+        viewerWorkspaceId: grant.viewerWorkspaceId,
+        sourceWorkspaceId: grant.sourceWorkspaceId,
+      };
+      await db.appSourceGrant.update({
+        where: { viewerWorkspaceId_sourceWorkspaceId: grantKey },
+        data: { revokedAt: null },
+      });
+      const sharedNote = await call(notesPath, "GET", undefined, headers);
+      expect(sharedNote.body.data).toMatchObject({
+        text: "Captured note",
+        canEdit: false,
+      });
+      const edit = (value: typeof initialNotes, portion = owner) => ({
+        ...portion,
+        "Idempotency-Key": crypto.randomUUID(),
+        "If-Match": value.response.headers.get("etag")!,
+      });
+      expect(
+        (
+          await call(
+            notesPath,
+            "PATCH",
+            { text: "Foreign edit" },
+            edit(sharedNote, headers),
+          )
+        ).response.status,
+      ).toBe(403);
+      const noteEdit = edit(initialNotes);
+      expect(
+        (await call(notesPath, "PATCH", { text: "bad\u0000value" }, noteEdit))
+          .response.status,
+      ).toBe(422);
+      const noteChanged = await call(
+        notesPath,
+        "PATCH",
+        { text: "Updated\r\nline" },
+        noteEdit,
+      );
+      expect(noteChanged.response.status).toBe(200);
+      expect(noteChanged.body.data).toMatchObject({
+        text: "Updated\nline",
+        canEdit: true,
+        revision: "1",
+      });
+      const noteReplay = await call(
+        notesPath,
+        "PATCH",
+        { text: "Updated\nline" },
+        noteEdit,
+      );
+      expect(noteReplay.response.headers.get("Idempotency-Replayed")).toBe(
+        "true",
+      );
+      expect(noteReplay.body).toEqual(noteChanged.body);
+      expect(
+        await db.appReportNoteCorrection.count({ where: { reportId } }),
+      ).toBe(1);
+      expect(
+        (
+          await db.appReportNoteCorrection.findFirstOrThrow({
+            where: { reportId },
+          })
+        ).originalText,
+      ).toBe("Captured note");
+      expect(
+        (await call(notesPath, "PATCH", { text: "Stale" }, edit(initialNotes)))
+          .response.status,
+      ).toBe(412);
+      const externalNotes = await call(notesPath, "GET", undefined, headers);
+      expect(externalNotes.body.data).toMatchObject({
+        text: "Updated\nline",
+        correctedBy: null,
+        canEdit: false,
+      });
+      expect(
+        (
+          await call(notesPath, "GET", undefined, {
+            ...owner,
+            "X-Lovat-Min-Revision": noteChanged.body.meta.dataRevision,
+          })
+        ).body.data.revision,
+      ).toBe("1");
+      expect(
+        (
+          await call(notesPath, "GET", undefined, {
+            ...headers,
+            "X-Lovat-Min-Revision": noteChanged.body.meta.dataRevision,
+          })
+        ).response.status,
+      ).toBe(409);
+
+      const timeline = await call(timelinePath, "GET", undefined, headers);
+      expect(timeline.response.status).toBe(200);
+      expect(timeline.body.data.items).toMatchObject([
+        { sequence: 0, elapsedMs: 200 },
+        { sequence: 1, elapsedMs: 200 },
+      ]);
+      const timelineMore = await call(
+        timelinePath + "&cursor=" + timeline.body.data.nextCursor,
+        "GET",
+        undefined,
+        headers,
+      );
+      expect(timelineMore.body.data.items[0]).toMatchObject({
+        sequence: 2,
+        elapsedMs: -100,
+        anomalies: ["clock_before_start", "clock_out_of_order", "unknown_type"],
+      });
+
+      const sharedFlag = await call(flagsPath, "GET", undefined, headers);
+      expect(sharedFlag.body.data.isFlagged).toBe(false);
+      const flagEdit = edit(sharedFlag, headers);
+      const flagged = await call(
+        flagsPath,
+        "PUT",
+        { isFlagged: true },
+        flagEdit,
+      );
+      expect(flagged.response.status).toBe(200);
+      expect(flagged.body.data).toMatchObject({
+        isFlagged: true,
+        revision: "1",
+      });
+      expect(
+        (await call(flagsPath, "GET", undefined, owner)).body.data.isFlagged,
+      ).toBe(false);
+      expect(
+        (await db.gameReport.findUniqueOrThrow({ where: { uuid: reportId } }))
+          .reliability,
+      ).toBe("UNVERIFIED");
+      await db.appSourceGrant.update({
+        where: { viewerWorkspaceId_sourceWorkspaceId: grantKey },
+        data: { revokedAt: new Date() },
+      });
+      expect(
+        (
+          await call(flagsPath, "GET", undefined, {
+            ...headers,
+            "If-None-Match": flagged.response.headers.get("etag")!,
+          })
+        ).response.status,
+      ).toBe(404);
+      expect(
+        (await call(flagsPath, "PUT", { isFlagged: true }, flagEdit)).response
+          .status,
+      ).toBe(404);
+      expect(
+        (await call(timelinePath, "GET", undefined, headers)).response.status,
+      ).toBe(404);
+
+      const operational = "/scouting/" + event.eventId;
+      const assigned = await call(
+        operational + "/assignees",
+        "GET",
+        undefined,
+        owner,
+      );
+      expect(assigned.response.status).toBe(200);
+      expect(assigned.body.data.items).toContainEqual({
+        scouterId: reportScouter.uuid,
+        displayName: "Report fixture source",
+        eligible: true,
+        archived: false,
+      });
+      const ownResponses = await call(
+        operational + "/responses?q=report%20fixture&station=R1",
+        "GET",
+        undefined,
+        owner,
+      );
+      expect(ownResponses.response.status).toBe(200);
+      expect(ownResponses.body.data.items).toHaveLength(1);
+      expect(ownResponses.body.data.items[0]).toMatchObject({
+        reportId,
+        station: "R1",
+        matchLabel: "Q1",
+        captureRevision: timeline.body.data.captureRevision,
+      });
+      expect(ownResponses.body.data.items[0]).not.toHaveProperty("notes");
+      expect(
+        (
+          await call(
+            operational + "/responses?q=Captured%20note",
+            "GET",
+            undefined,
+            owner,
+          )
+        ).body.data.items,
+      ).toHaveLength(0);
+      await db.appSourceGrant.update({
+        where: { viewerWorkspaceId_sourceWorkspaceId: grantKey },
+        data: { revokedAt: null },
+      });
+      const foreignResponses = await call(
+        operational + "/responses",
+        "GET",
+        undefined,
+        headers,
+      );
+      expect(foreignResponses.body.data.items).toHaveLength(0);
+      expect(
+        (
+          await call(
+            operational + "/responses?scouterId=" + reportScouter.uuid,
+            "GET",
+            undefined,
+            headers,
+          )
+        ).response.status,
+      ).toBe(422);
+      await db.scouter.update({
+        where: { uuid: reportScouter.uuid },
+        data: { archived: true },
+      });
+      expect(
+        (await call(operational + "/assignees", "GET", undefined, owner)).body
+          .data.items,
+      ).not.toContainEqual(
+        expect.objectContaining({ scouterId: reportScouter.uuid }),
+      );
+      expect(
+        (await call(operational + "/responses", "GET", undefined, owner)).body
+          .data.items[0].reportId,
+      ).toBe(reportId);
+      const reportMatchIds = ownResponses.body.data.items.map(
+        (item: { matchId: string }) => item.matchId,
+      );
+      await db.appResourceMapping.deleteMany({
+        where: { id: { in: reportMatchIds }, kind: "match" },
+      });
       const alliancePath = "/events/" + event.eventId + "/alliances";
       const unknown = await call(alliancePath, "GET", undefined, headers);
       expect(unknown.response.status).toBe(200);
@@ -1278,6 +1556,14 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
       where: { identityId: { in: identityIds } },
       select: { id: true },
     });
+    const fixtureReports = await db.gameReport.findMany({
+      where: { teamMatchData: { tournamentKey: eventKey } },
+      select: { uuid: true },
+    });
+    const fixtureReportIds = fixtureReports.map((row) => row.uuid);
+    await db.appResourceMapping.deleteMany({
+      where: { id: { in: fixtureReportIds }, kind: "report" },
+    });
     await db.appOutbox.deleteMany({
       where: {
         OR: [
@@ -1287,6 +1573,10 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
                 ...sessionRows.map((item) => item.id),
                 ...intents.map((item) => item.id),
                 ...memberships.map((item) => item.id),
+                ...fixtureReportIds,
+                ...fixtureReportIds.flatMap((reportId) =>
+                  identityIds.map((identityId) => reportId + ":" + identityId),
+                ),
               ],
             },
           },

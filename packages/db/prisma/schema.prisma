@@ -25,6 +25,7 @@ model AppIdentity {
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
   favorites     AppTeamFavorite[]
+  reportFlags   AppReportFlag[]
   sessions      AppSession[]
   memberships   AppMembership[]
   preferences   AppPreferences[]
@@ -50,7 +51,38 @@ model AppResourceMapping {
   kind      String
   legacyKey String
 
+  reportFlags AppReportFlag[]
+  reportCorrections AppReportNoteCorrection[]
+
   @@unique([kind, legacyKey])
+}
+
+model AppReportFlag {
+  reportId   String
+  identityId String
+  isFlagged  Boolean
+  revision   Int @default(1)
+  updatedAt  DateTime @updatedAt
+  report     AppResourceMapping @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  identity   AppIdentity @relation(fields: [identityId], references: [id], onDelete: Cascade)
+
+  @@id([reportId, identityId])
+  @@index([identityId])
+}
+
+model AppReportNoteCorrection {
+  reportId         String
+  revision         Int
+  baseRevision     String
+  actorId          String
+  actorDisplayName String
+  originalText     String
+  originalSubmittedAt DateTime
+  text             String
+  createdAt        DateTime @default(now())
+  report           AppResourceMapping @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@id([reportId, revision])
 }
 
 model AppWorkspace {
@@ -201,6 +233,7 @@ model AppAudit {
 model Event {
   eventUuid       String      @id @default(uuid())
   time            Float
+  captureSequence Int?
   action          EventAction
   position        Position
   points          Int
@@ -625,6 +658,7 @@ model ScoutReport {
   uuid                  String                 @id @default(uuid())
   teamMatchKey          String
   startTime             DateTime
+  submittedAt           DateTime?
   notes                 String
   robotRoles            RobotRole[]
   driverAbility         Int

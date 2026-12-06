@@ -295,6 +295,52 @@ export const Member = Type.Object(
   },
   { additionalProperties: false },
 );
+export const ReportFlag = Type.Object(
+  {
+    reportId: Id,
+    isFlagged: Type.Boolean(),
+    revision: Id,
+  },
+  { additionalProperties: false },
+);
+export const ReportNotes = Type.Object(
+  {
+    reportId: Id,
+    text: Type.String(),
+    revision: Id,
+    originalSubmittedAt: Timestamp,
+    correctedAt: Type.Union([Timestamp, Type.Null()]),
+    correctedBy: Type.Union([
+      Type.Object(
+        { displayName: Type.String() },
+        { additionalProperties: false },
+      ),
+      Type.Null(),
+    ]),
+    canEdit: Type.Boolean(),
+  },
+  { additionalProperties: false },
+);
+const TimelineItem = Type.Object(
+  {
+    reportEventId: Id,
+    sequence: Type.Integer({ minimum: 0 }),
+    eventType: Type.String(),
+    elapsedMs: Type.Union([Type.Number(), Type.Null()]),
+    phaseId: Type.Union([Id, Type.Null()]),
+    label: Type.String(),
+    rendering: Type.Union([Type.Literal("known"), Type.Literal("unknown")]),
+    anomalies: Type.Array(
+      Type.Union([
+        Type.Literal("clock_before_start"),
+        Type.Literal("clock_out_of_order"),
+        Type.Literal("missing_time"),
+        Type.Literal("unknown_type"),
+      ]),
+    ),
+  },
+  { additionalProperties: false },
+);
 const nullableId = Type.Union([Id, Type.Null()]);
 const nullableTimestamp = Type.Union([Timestamp, Type.Null()]);
 const ParticipantRef = Type.Object(
@@ -802,6 +848,116 @@ export const operations = {
       { additionalProperties: false },
     ),
     statuses: [202],
+  },
+  "reports.flag.get": {
+    method: "GET",
+    path: "/v2/app/reports/{reportId}/flag",
+    output: ReportFlag,
+    statuses: [200],
+  },
+  "reports.flag.set": {
+    method: "PUT",
+    path: "/v2/app/reports/{reportId}/flag",
+    input: Type.Object(
+      { isFlagged: Type.Boolean() },
+      { additionalProperties: false },
+    ),
+    output: ReportFlag,
+    statuses: [200],
+  },
+  "reports.notes.get": {
+    method: "GET",
+    path: "/v2/app/reports/{reportId}/notes",
+    output: ReportNotes,
+    statuses: [200],
+  },
+  "reports.notes.update": {
+    method: "PATCH",
+    path: "/v2/app/reports/{reportId}/notes",
+    input: Type.Object(
+      { text: Type.String() },
+      { additionalProperties: false },
+    ),
+    output: ReportNotes,
+    statuses: [200],
+  },
+  "reports.timeline": {
+    method: "GET",
+    path: "/v2/app/reports/{reportId}/timeline",
+    output: Type.Object(
+      {
+        reportId: Id,
+        captureRevision: Id,
+        seasonDefinitionVersion: Id,
+        timingStatus: Type.Union([
+          Type.Literal("available"),
+          Type.Literal("partial"),
+          Type.Literal("unavailable"),
+        ]),
+        items: Type.Array(TimelineItem, { maxItems: 100 }),
+        nextCursor: Type.Union([Type.String(), Type.Null()]),
+      },
+      { additionalProperties: false },
+    ),
+    statuses: [200],
+  },
+  "scouting.assignees": {
+    method: "GET",
+    path: "/v2/app/scouting/{eventId}/assignees",
+    output: Type.Object(
+      {
+        items: Type.Array(
+          Type.Object(
+            {
+              scouterId: Id,
+              displayName: Type.String(),
+              eligible: Type.Boolean(),
+              archived: Type.Boolean(),
+            },
+            { additionalProperties: false },
+          ),
+          { maxItems: 100 },
+        ),
+        nextCursor: Type.Union([Type.String(), Type.Null()]),
+      },
+      { additionalProperties: false },
+    ),
+    statuses: [200],
+  },
+  "scouting.responses": {
+    method: "GET",
+    path: "/v2/app/scouting/{eventId}/responses",
+    output: Type.Object(
+      {
+        items: Type.Array(
+          Type.Object(
+            {
+              reportId: Id,
+              matchId: Id,
+              matchLabel: Type.String(),
+              participantId: Id,
+              team: TeamRef,
+              station: Type.Union([Type.String(), Type.Null()]),
+              scouter: Type.Object(
+                { scouterId: Id, displayName: Type.String() },
+                { additionalProperties: false },
+              ),
+              receivedAt: Type.Union([Timestamp, Type.Null()]),
+              capturedAt: Type.Union([Timestamp, Type.Null()]),
+              captureRevision: Id,
+              reportSchemaVersion: Id,
+              isFlaggedByMe: Type.Boolean(),
+            },
+            { additionalProperties: false },
+          ),
+          { maxItems: 100 },
+        ),
+        reportRevision: Id,
+        nextCursor: Type.Union([Type.String(), Type.Null()]),
+      },
+      { additionalProperties: false },
+    ),
+    statuses: [200],
   },
   "workspace.get": {
     method: "GET",

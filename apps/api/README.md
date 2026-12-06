@@ -22,6 +22,8 @@ Apply the additive App API migrations before setting `LOVAT_V2_ENABLED=1`. Confi
 
 Official standings come from the worker's stored event ranking snapshot. The API computes average-score and record rankings from stored qualification results, excludes surrogate appearances, and leaves unresolved results unranked. All modes preserve their own pagination revision.
 
+Report notes and personal flags recheck current source grants, and corrections preserve captured note text in their history. The timeline uses capture sequence for new submissions. Older reports use the retained capture when available, or stable event-time ordering with partial timing status. For legacy reports without a recorded submission time, the original note timestamp uses the capture start time.
+
 The support endpoint requires a server-set `LOVAT_V2_CONTACT_RECIPIENT`. Contact messages and team-code guidance use the existing delivery outbox. Enable email effects on the continuous worker with its approved `RESEND_KEY` and `EMAIL_FROM`. The worker drops expired team-code requests and rechecks the original verified team contact before delivery. Staging currently has email effects disabled and does not have a support recipient configured.
 
 Warm authenticated preference and profile reads return `X-Lovat-Cache: hit` after Redis validates the current identity, preference revision and session fences. The integration suite exercises these reads with Prisma configured to reject queries. Other v2 routes do not advertise this header. The current Dashboard build still uses the compatibility API and keeps its existing session behavior.
