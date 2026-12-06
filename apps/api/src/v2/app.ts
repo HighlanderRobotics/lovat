@@ -95,7 +95,12 @@ export function createApp(deps: Dependencies) {
     eventRankings(deps.db, deps.preferences, deps.revisionKey),
     eventAlliances(deps.db, deps.preferences),
     ...favoriteRoutes(deps.db, deps.authorizer),
-    ...reportAnnotationRoutes(deps.db, deps.authorizer, deps.revisionKey),
+    ...reportAnnotationRoutes(
+      deps.db,
+      deps.authorizer,
+      deps.revisionKey,
+      deps.preferences,
+    ),
     reportTimeline(
       deps.db,
       deps.authorizer,

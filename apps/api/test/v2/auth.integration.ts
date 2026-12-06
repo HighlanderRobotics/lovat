@@ -1152,6 +1152,83 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
         text: "Captured note",
         canEdit: false,
       });
+      const overviewPath = "/reports/" + reportId;
+      const ownOverview = await call(overviewPath, "GET", undefined, owner);
+      expect(ownOverview.response.status).toBe(200);
+      expect(ownOverview.body.data).toMatchObject({
+        reportId,
+        match: { label: "Q1", alliances: { red: { result: { score: 68 } } } },
+        metricsStatus: "unsupported",
+        groups: [],
+        notes: { resourceEtag: initialNotes.response.headers.get("etag") },
+        capabilities: { canFlag: true, canEditNotes: true },
+      });
+      const sharedOverview = await call(
+        overviewPath,
+        "GET",
+        undefined,
+        headers,
+      );
+      expect(sharedOverview.response.status).toBe(200);
+      expect(sharedOverview.body.data).toMatchObject({
+        attribution: { scouter: { attributionKind: "unknown" } },
+        notes: { resourceEtag: sharedNote.response.headers.get("etag") },
+        capabilities: { canEditNotes: false },
+      });
+      const knownReportId = crypto.randomUUID();
+      await db.gameReport.create({
+        data: {
+          uuid: knownReportId,
+          scouterUuid: reportScouter.uuid,
+          teamMatchKey: competition + "_0",
+          seasonYear: 2026,
+          gameId: "frc-2026",
+          gameVersion: 1,
+          reportVersion: 1,
+          startTime: instant,
+          endTime: new Date(instant.getTime() + 1000),
+          data: {
+            notes: "",
+            robotRoles: ["SCORING"],
+            mobility: "BOTH",
+            beached: "NEITHER",
+            feederTypes: [],
+            intakeType: "GROUND",
+            driverAbility: 3,
+            accuracy: 100,
+            disrupts: false,
+            defenseEffectiveness: 0,
+            scoresWhileMoving: false,
+            autoClimb: "NOT_ATTEMPTED",
+            endgameClimb: "NOT_ATTEMPTED",
+            events: [
+              [0, 2, 8],
+              [1, 0, 2],
+              [2, 1, 2, 8],
+            ],
+          },
+        },
+      });
+      const known = await call(
+        "/reports/" + knownReportId,
+        "GET",
+        undefined,
+        owner,
+      );
+      expect(known.response.status).toBe(200);
+      expect(known.body.data.roles).toEqual([
+        { optionId: "scoring", label: "Scoring" },
+      ]);
+      expect(known.body.data.groups[0].items).toContainEqual(
+        expect.objectContaining({
+          descriptor: expect.objectContaining({ metricId: "autoPoints" }),
+          result: expect.objectContaining({
+            value: 8,
+            availability: "available",
+          }),
+        }),
+      );
+      await db.gameReport.delete({ where: { uuid: knownReportId } });
       const edit = (value: typeof initialNotes, portion = owner) => ({
         ...portion,
         "Idempotency-Key": crypto.randomUUID(),
@@ -1183,6 +1260,16 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
         text: "Updated\nline",
         canEdit: true,
         revision: "1",
+      });
+      const readAfterEdit = await call(overviewPath, "GET", undefined, {
+        ...owner,
+        "If-None-Match": ownOverview.response.headers.get("etag")!,
+        "X-Lovat-Min-Revision": noteChanged.body.meta.dataRevision,
+      });
+      expect(readAfterEdit.response.status).toBe(200);
+      expect(readAfterEdit.body.data.notes).toMatchObject({
+        text: "Updated\nline",
+        resourceEtag: noteChanged.response.headers.get("etag"),
       });
       const noteReplay = await call(
         notesPath,
@@ -1305,6 +1392,14 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
           await call(timelinePath, "GET", undefined, {
             ...headers,
             "If-None-Match": timeline.response.headers.get("etag")!,
+          })
+        ).response.status,
+      ).toBe(404);
+      expect(
+        (
+          await call(overviewPath, "GET", undefined, {
+            ...headers,
+            "If-None-Match": sharedOverview.response.headers.get("etag")!,
           })
         ).response.status,
       ).toBe(404);
@@ -1728,6 +1823,13 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
         where: { tournamentKey: eventKey, teamNumber: teamOnlyInSecondMatch },
       });
 
+      const ownerIdentity = await db.appIdentity.findUniqueOrThrow({
+        where: { issuer_subject: { issuer, subject: subjects[1] } },
+        select: { id: true },
+      });
+      await redis.del(
+        namespace + ":rate:" + digest("read:" + ownerIdentity.id),
+      );
       const homePath = "/events/" + event.eventId + "/home";
       const home = await call(homePath, "GET", undefined, owner);
       expect(home.response.status).toBe(200);

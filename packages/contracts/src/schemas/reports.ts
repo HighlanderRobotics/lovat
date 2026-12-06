@@ -76,3 +76,11 @@ export const ReportAttribution = Type.Object(
   },
   { additionalProperties: false },
 );
+
+export const ReportReliability = Type.Union([
+  Type.Literal("unverified"),
+  Type.Literal("verified"),
+  Type.Literal("flagged"),
+  Type.Literal("bad_report"),
+  Type.Literal("unknown"),
+]);

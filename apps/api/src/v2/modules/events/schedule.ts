@@ -2,7 +2,11 @@ import type { OperationOutput } from "@lovat/contracts";
 import type { Prisma } from "@lovat/db";
 import type { Authorizer } from "../../platform/authorization.js";
 import { canonical, digest } from "../../platform/crypto.js";
-import { transaction, type Database } from "../../platform/database.js";
+import {
+  transaction,
+  type Database,
+  type Transaction,
+} from "../../platform/database.js";
 import { cursorCodec } from "../../platform/http.js";
 import { resourceIds } from "../../platform/mapping.js";
 import { allows } from "../../platform/sources.js";
@@ -48,6 +52,7 @@ export function eventSchedule(
   preferences: PreferencesService,
   revisionKey: string,
   matchKeys?: readonly string[],
+  publicMatchTransaction?: Transaction,
 ): RouteBinding {
   const cursor = cursorCodec(revisionKey);
   return {
@@ -58,7 +63,7 @@ export function eventSchedule(
     repeatedQueries: { sourceWorkspaceIds: 50 },
     async handle(context) {
       const state = session(context),
-        prefs = preferences.get(state);
+        prefs = publicMatchTransaction ? null : preferences.get(state);
       const { eventId } = context.params;
       const { teamId, limit: rawLimit } = context.query;
       const level = (context.query.level ?? "qualification") as Level;
@@ -72,8 +77,8 @@ export function eventSchedule(
         (teamId !== undefined && (!teamId || teamId.length > 128))
       )
         fail(400, "invalid_query");
-      return transaction(db, async (tx) => {
-        await authorizer.lockCurrent(tx, state);
+      const read = async (tx: Transaction) => {
+        if (!publicMatchTransaction) await authorizer.lockCurrent(tx, state);
         const workspace = state.workspace!;
         const mapping = await tx.appResourceMapping.findUnique({
           where: { id: eventId },
@@ -124,9 +129,9 @@ export function eventSchedule(
         )
           fail(422, "team_not_at_event");
 
-        const grants = await tx.$queryRaw<
-          { id: string; team: number; name: string }[]
-        >`
+        const grants = publicMatchTransaction
+          ? []
+          : await tx.$queryRaw<{ id: string; team: number; name: string }[]>`
           SELECT w.id, w."legacyTeamNumber" AS team, w.name
           FROM "AppSourceGrant" g JOIN "AppWorkspace" w ON w.id = g."sourceWorkspaceId"
           WHERE g."viewerWorkspaceId" = ${workspace.id} AND g."revokedAt" IS NULL
@@ -145,13 +150,14 @@ export function eventSchedule(
           explicit?.some((id) => !authorized.some((source) => source.id === id))
         )
           fail(403, "source_scope_denied");
-        const sources = allows(prefs.tournamentSourceRule, mapping.legacyKey)
-          ? authorized.filter((source) =>
-              explicit
-                ? explicit.includes(source.id)
-                : allows(prefs.teamSourceRule, source.team),
-            )
-          : [];
+        const sources =
+          prefs && allows(prefs.tournamentSourceRule, mapping.legacyKey)
+            ? authorized.filter((source) =>
+                explicit
+                  ? explicit.includes(source.id)
+                  : allows(prefs.teamSourceRule, source.team),
+              )
+            : [];
         const sourcesByNumber = new Map(
           sources.map((source) => [source.team, source]),
         );
@@ -645,7 +651,10 @@ export function eventSchedule(
           generatedAt: date.toISOString(),
           dataRevision: revision,
         };
-      });
+      };
+      return publicMatchTransaction
+        ? read(publicMatchTransaction)
+        : transaction(db, read);
     },
   };
 }

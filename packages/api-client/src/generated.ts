@@ -31,6 +31,7 @@ export function generateMethods(request: RequestOperation) {
     membersGet: (options: RequestOptions<"members.get">) => request("members.get", options),
     membersUpdate: (options: RequestOptions<"members.update">) => request("members.update", options),
     contactCreate: (options: RequestOptions<"contact.create">) => request("contact.create", options),
+    reportsDetail: (options: RequestOptions<"reports.detail">) => request("reports.detail", options),
     reportsFlagGet: (options: RequestOptions<"reports.flag.get">) => request("reports.flag.get", options),
     reportsFlagSet: (options: RequestOptions<"reports.flag.set">) => request("reports.flag.set", options),
     reportsNotesGet: (options: RequestOptions<"reports.notes.get">) => request("reports.notes.get", options),

@@ -3,6 +3,7 @@ import {
   ReportNotes,
   Timestamp,
   type OperationInput,
+  type OperationOutput,
 } from "@lovat/contracts";
 import { Type, type Static } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
@@ -26,6 +27,9 @@ import {
   type RouteContext,
 } from "../../platform/routes.js";
 import { registerReportId, visibleReport } from "./source.js";
+import { eventSchedule } from "../events/schedule.js";
+import type { PreferencesService } from "../preferences/service.js";
+import { projectReport } from "./detail.js";
 
 type Source = Awaited<ReturnType<typeof visibleReport>>;
 const FlagResult = Type.Object({
@@ -44,6 +48,7 @@ export function reportAnnotationRoutes(
   db: Database,
   authorizer: Authorizer,
   revisionKey: string,
+  preferences: PreferencesService,
 ): RouteBinding[] {
   function result<
     T extends { data: unknown; generatedAt: string; version: number },
@@ -201,6 +206,85 @@ export function reportAnnotationRoutes(
   }
 
   return [
+    {
+      operationId: "reports.detail",
+      authentication: "session",
+      validator: true,
+      minimumRevision: true,
+      async handle(context) {
+        const state = session(context);
+        const reportId = context.params.reportId;
+        return transaction(db, async (tx) => {
+          await authorizer.lockCurrent(tx, state);
+          const source = await visibleReport(tx, state, reportId);
+          const [overview, latestFlag, latestNotes] = await Promise.all([
+            projectReport(tx, source, context, async (matchContext, key) => {
+              const schedule = await eventSchedule(
+                db,
+                authorizer,
+                preferences,
+                revisionKey,
+                [key],
+                tx,
+              ).handle(matchContext);
+              return schedule.data as OperationOutput<"events.matches">;
+            }),
+            flag(tx, state, source, reportId),
+            note(tx, source, reportId),
+          ]);
+          const minimum = context.request.headers.get("x-lovat-min-revision");
+          if (minimum) {
+            const flagScope = result(
+              latestFlag,
+              context,
+              state,
+              "flag",
+            ).dataRevision.split(".")[0];
+            if (minimum.split(".")[0] === flagScope)
+              result(latestFlag, context, state, "flag", true);
+            else result(latestNotes, context, state, "notes", true);
+          }
+          const makeTag = <
+            T extends { data: unknown; generatedAt: string; version: number },
+          >(
+            annotation: T,
+            kind: "notes" | "flag",
+          ) => {
+            const canonicalState = result(annotation, context, state, kind);
+            return etag(
+              representation(
+                canonicalState.data,
+                canonicalState.generatedAt,
+                canonicalState.dataRevision,
+              ),
+            );
+          };
+          const data: OperationOutput<"reports.detail"> = {
+            ...overview,
+            notes: {
+              ...latestNotes.data,
+              resourceEtag: makeTag(latestNotes, "notes"),
+            },
+            flag: {
+              ...latestFlag.data,
+              resourceEtag: makeTag(latestFlag, "flag"),
+            },
+            capabilities: { canFlag: true, canEditNotes: source.canEdit },
+          };
+          return {
+            data,
+            generatedAt: [
+              latestNotes.generatedAt,
+              latestFlag.generatedAt,
+              source.submittedAt.toISOString(),
+            ]
+              .sort()
+              .at(-1),
+            dataRevision: digest(canonical(data)),
+          };
+        });
+      },
+    },
     {
       operationId: "reports.flag.get",
       authentication: "session",

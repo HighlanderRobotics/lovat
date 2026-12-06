@@ -1,3 +1,6 @@
+import { EventRef, MatchSummary, ParticipantRef } from "../schemas/events.js";
+import { MetricDescriptor, MetricValue } from "../schemas/metrics.js";
+import { ReportAttribution, ReportReliability } from "../schemas/reports.js";
 import type { OperationDefinition } from "./http.js";
 import { pagination } from "./http.js";
 import { Id } from "../schemas/common.js";
@@ -5,6 +8,63 @@ import { ReportFlag, ReportNotes, TimelineItem } from "../schemas/reports.js";
 import { Type } from "@sinclair/typebox";
 
 export const reportsOperations = {
+  "reports.detail": {
+    method: "GET",
+    path: "/v2/app/reports/{reportId}",
+    http: { conditional: true, minimumRevision: true },
+    output: Type.Object(
+      {
+        reportId: Id,
+        captureRevision: Id,
+        reportSchemaVersion: Id,
+        event: EventRef,
+        match: MatchSummary,
+        participant: ParticipantRef,
+        attribution: ReportAttribution,
+        metricsStatus: Type.Union([
+          Type.Literal("available"),
+          Type.Literal("partial"),
+          Type.Literal("unsupported"),
+        ]),
+        groups: Type.Array(
+          Type.Object(
+            {
+              id: Id,
+              label: Type.String(),
+              items: Type.Array(
+                Type.Object(
+                  { descriptor: MetricDescriptor, result: MetricValue },
+                  { additionalProperties: false },
+                ),
+              ),
+            },
+            { additionalProperties: false },
+          ),
+        ),
+        roles: Type.Array(
+          Type.Object(
+            { optionId: Id, label: Type.String() },
+            { additionalProperties: false },
+          ),
+        ),
+        reliability: ReportReliability,
+        notes: Type.Composite(
+          [ReportNotes, Type.Object({ resourceEtag: Type.String() })],
+          { additionalProperties: false },
+        ),
+        flag: Type.Composite(
+          [ReportFlag, Type.Object({ resourceEtag: Type.String() })],
+          { additionalProperties: false },
+        ),
+        capabilities: Type.Object(
+          { canFlag: Type.Boolean(), canEditNotes: Type.Boolean() },
+          { additionalProperties: false },
+        ),
+      },
+      { additionalProperties: false },
+    ),
+    statuses: [200],
+  },
   "reports.flag.get": {
     method: "GET",
     path: "/v2/app/reports/{reportId}/flag",

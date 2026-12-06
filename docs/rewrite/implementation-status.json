@@ -245,7 +245,7 @@
       "method": "GET",
       "path": "/v2/app/reports/{reportId}",
       "specification": "api/matches-and-reports.md#reportsdetail",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "reports.timeline",
