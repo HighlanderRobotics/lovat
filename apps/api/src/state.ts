@@ -1,5 +1,6 @@
 import { createClient } from "redis";
 import { createRevisionCache } from "@lovat/api/scopedCache";
+import { createRedisMetricStore } from "./metric-cache-redis.js";
 import type { RateLimiter } from "./identity.js";
 import { HttpError } from "./errors.js";
 const consumeScript =
@@ -52,6 +53,10 @@ export function createState(url: string, prefix: string) {
     prefix,
     connect,
     limiter,
+    metrics: createRedisMetricStore(async (script, keys, args) => {
+      await connect();
+      return client.eval(script, { keys, arguments: args });
+    }, prefix),
     revisions: createRevisionCache(async (script, keys, args) => {
       await connect();
       return client.eval(script, { keys, arguments: args });

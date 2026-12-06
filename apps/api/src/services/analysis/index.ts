@@ -3,7 +3,10 @@ import type { AnalysisRequest } from "@lovat/api";
 import { games, type GameCatalog, type GamePack } from "@lovat/games";
 import type { AccessScope } from "../../auth.js";
 import type { MatchScouting } from "../matches/index.js";
-import { createAnalysisCache, type CacheStore } from "../../cache.js";
+import {
+  createMetricCache,
+  type MetricCacheStore,
+} from "../../metric-cache.js";
 import { HttpError } from "../../errors.js";
 import { selectAnalysisSources } from "./scope.js";
 export { analyzeTournamentRankings } from "./ranking.js";
@@ -11,15 +14,14 @@ export { restrictToTournament } from "./scope.js";
 
 export function createAnalysisService(
   matches: MatchScouting,
-  store?: CacheStore,
+  store?: MetricCacheStore,
   catalog: GameCatalog = games,
 ) {
-  const caches = new Map<GamePack, ReturnType<typeof createAnalysisCache>>();
+  const caches = new Map<GamePack, ReturnType<typeof createMetricCache>>();
   return async (scope: AccessScope, request: AnalysisRequest) => {
     const game = catalog.get(request.season, request.gameVersion);
-    let definitions;
     try {
-      definitions = game.metrics.resolve(request.metrics);
+      game.metrics.resolve(request.metrics);
     } catch {
       throw new HttpError(
         400,
@@ -38,38 +40,29 @@ export function createAnalysisService(
       return game.analyze([], request);
     }
 
-    const compute = () =>
+    const compute = (selection: AnalysisRequest) =>
       analysisBudget(async () => {
         const required = new Set(
-          definitions.flatMap(({ metadata }) => metadata.requires),
+          game.metrics
+            .resolve(selection.metrics)
+            .flatMap(({ metadata }) => metadata.requires),
         );
         if (matches.streamReports)
           return game.analyzeStream(
-            matches.streamReports(effective, request, required),
-            request,
+            matches.streamReports(effective, selection, required),
+            selection,
           );
-        const reports = await matches.loadReports(effective, request, required);
-        return game.analyze(reports, request);
+        const reports = await matches.loadReports(
+          effective,
+          selection,
+          required,
+        );
+        return game.analyze(reports, selection);
       });
-    if (!store) return compute();
+    if (!store) return compute(request);
     let cached = caches.get(game);
     if (!cached) {
-      cached = createAnalysisCache(
-        store,
-        (ids) =>
-          game.descriptor.id +
-          "@" +
-          game.descriptor.version +
-          ":" +
-          game.metrics
-            .resolve(ids)
-            .map(
-              (definition) =>
-                definition.metadata.id + "@" + definition.metadata.version,
-            )
-            .sort()
-            .join(","),
-      );
+      cached = createMetricCache(store, game);
       caches.set(game, cached);
     }
     return cached(effective, request, compute);

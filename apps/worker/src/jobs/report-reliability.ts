@@ -3,6 +3,7 @@ import { recordRevision } from "../outbox";
 export async function flagReportsAboveAllianceScore(
   tx: Prisma.TransactionClient,
   eventKey: string,
+  changedObservationTeams: Iterable<number> = [],
 ) {
   const flagged = await tx.$queryRaw<{ teamNumber: number }[]>`
     UPDATE "ScoutReport" report
@@ -22,10 +23,15 @@ export async function flagReportsAboveAllianceScore(
       ) > alliance."score"
     RETURNING slot."teamNumber"
   `;
-  if (flagged.length) {
+  const changed = new Set([
+    ...changedObservationTeams,
+    ...flagged.map((row) => row.teamNumber),
+  ]);
+  if (changed.size) {
     // Keep the old server coherent while replacement traffic is introduced.
     await tx.cachedAnalysis.deleteMany();
-    for (const number of new Set(flagged.map((row) => row.teamNumber)))
+    for (const number of [...changed].sort((a, b) => a - b)) {
       await recordRevision(tx, number);
+    }
   }
 }

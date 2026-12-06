@@ -180,3 +180,104 @@ test("scoped results reject racing fills and preserve unrelated entries", async 
     RevisionUnavailable,
   );
 });
+
+test("per-metric Redis entries reuse overlaps and reject a Worker revision during a fill", async (t) => {
+  const { createMetricCache } = await import("../dist/metric-cache.js");
+  const { games } = await import("@lovat/games");
+  const prefix = "lovat:metric-spec:" + randomUUID() + ":";
+  const state = createState(url.href, prefix);
+  await state.connect();
+  t.after(async () => {
+    for await (const keys of state.client.scanIterator({
+      MATCH: prefix + "*",
+    })) {
+      if (keys.length) await state.client.del(keys);
+    }
+    await state.close();
+  });
+  await state.client.mSet({
+    [prefix + "revision:0"]: "1",
+    [prefix + "revision:42"]: "8",
+    [prefix + "revision:43"]: "2",
+  });
+  const game = games.get(2026);
+  const cache = createMetricCache(state.metrics, game);
+  const scope = {
+    userId: "fixture",
+    teamNumber: 42,
+    role: "ANALYST",
+    sources: {
+      teams: { mode: "INCLUDE", items: [42] },
+      tournaments: { mode: "EXCLUDE", items: [] },
+    },
+  };
+  const first = {
+    season: 2026,
+    teams: [42],
+    metrics: ["totalPoints", "autoPoints"],
+    timeline: true,
+  };
+  const calls = [];
+  let value = 1;
+  let race = false;
+  const compute = async (request) => {
+    calls.push([request.teams, request.metrics]);
+    const fresh = Object.fromEntries(
+      request.teams.map((team) => {
+        const metrics = Object.fromEntries(
+          request.metrics.map((id) => [
+            id,
+            {
+              value,
+              samples: 1,
+              version: game.metrics.get(id).metadata.version,
+            },
+          ]),
+        );
+        return [
+          team,
+          {
+            metrics,
+            timeline: [{ matchKey: "q1", tournamentKey: "event", metrics }],
+          },
+        ];
+      }),
+    );
+    if (race) {
+      race = false;
+      value++;
+      await state.client.set(prefix + "revision:42", "9");
+    }
+    return { season: 2026, teams: fresh };
+  };
+  await cache(scope, first, compute);
+  const overlap = {
+    ...first,
+    teams: [42, 43],
+    metrics: ["totalPoints", "teleopPoints"],
+  };
+  const mixed = await cache(scope, overlap, compute);
+  assert.deepEqual(calls, [
+    [[42], ["totalPoints", "autoPoints"]],
+    [[42], ["teleopPoints"]],
+    [[43], ["totalPoints", "teleopPoints"]],
+  ]);
+  assert.equal(mixed.teams["42"].timeline[0].metrics.totalPoints.value, 1);
+  assert.deepEqual(await cache(scope, overlap, compute), mixed);
+  assert.equal(calls.length, 3);
+  race = true;
+  const invalidated = await cache(
+    scope,
+    { ...first, metrics: ["autoPoints", "teleopPoints", "driverAbility"] },
+    compute,
+  );
+  assert.equal(invalidated.teams["42"].metrics.autoPoints.value, 2);
+  assert.equal(invalidated.teams["42"].metrics.teleopPoints.value, 2);
+  const updated = await cache(scope, overlap, compute);
+  assert.equal(updated.teams["42"].metrics.totalPoints.value, 2);
+  assert.equal(updated.teams["43"].metrics.totalPoints.value, 1);
+  await state.client.del(prefix + "revision:42");
+  value = 3;
+  const missed = await cache(scope, first, compute);
+  assert.equal(missed.teams["42"].metrics.totalPoints.value, 3);
+});

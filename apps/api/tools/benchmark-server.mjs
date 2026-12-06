@@ -16,7 +16,7 @@ if (
   !["localhost", "127.0.0.1"].includes(redis.hostname)
 )
   throw Error("Use disposable loopback services");
-const { scope, prefix, cached } = JSON.parse(
+const { scope, prefix, cached, teams } = JSON.parse(
   process.env.BENCHMARK_CONFIG ?? "{}",
 );
 if (
@@ -52,10 +52,24 @@ const db = createDb(url.href, {
   },
 });
 const state = createState(redis.href, prefix);
+if (cached) {
+  if (
+    !Array.isArray(teams) ||
+    !teams.length ||
+    teams.some((value) => !Number.isSafeInteger(value) || value <= 0)
+  )
+    throw Error("Invalid metric cache fixture teams");
+  await state.connect();
+  await state.client.mSet(
+    Object.fromEntries(
+      [0, ...teams].map((team) => [prefix + "revision:" + team, "0"]),
+    ),
+  );
+}
 const repository = createRepository(db);
 const analyze = createAnalysisService(
   repository,
-  cached ? state.cache : undefined,
+  cached ? state.metrics : undefined,
 );
 const api = createApi({
   repository,

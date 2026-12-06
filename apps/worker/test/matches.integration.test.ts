@@ -138,6 +138,10 @@ afterAll(async () => {
   if (!db) return;
 
   try {
+    await db.apiOutbox.deleteMany({
+      where: { dedupeKey: { startsWith: "analysis:" + teamNumber + ":" } },
+    });
+    await db.analysisRevision.deleteMany({ where: { teamNumber } });
     await db.tournament.delete({ where: { key: eventKey } });
     await db.team.deleteMany({
       where: { number: { in: [teamNumber, teamNumber + 1] } },
@@ -418,6 +422,9 @@ test.skipIf(!enabled)(
       await db.cachedAnalysis.findUnique({ where: { key: cacheKey } }),
     ).toBeNull();
 
+    const priorRevision = await db.analysisRevision.findUniqueOrThrow({
+      where: { teamNumber },
+    });
     const lateReport = await db.scoutReport.create({
       data: {
         ...reportData,
@@ -450,6 +457,18 @@ test.skipIf(!enabled)(
         })
       ).reliability,
     ).toBe("FLAGGED_SYSTEM");
+    const revision = await db.analysisRevision.findUniqueOrThrow({
+      where: { teamNumber },
+    });
+    expect(revision.revision).toBe(priorRevision.revision + 1n);
+    const effect = await db.apiOutbox.findUniqueOrThrow({
+      where: { dedupeKey: "analysis:" + teamNumber + ":" + revision.revision },
+    });
+    expect(effect.payload).toEqual({
+      kind: "cache.revision",
+      teamNumber,
+      revision: String(revision.revision),
+    });
   },
 );
 

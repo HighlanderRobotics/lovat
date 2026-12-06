@@ -151,6 +151,7 @@ try {
         scope,
         prefix: state.prefix,
         cached,
+        teams: [robot],
       });
       const endpoint = runtime.url + "/v3/analysis";
       const call = async () => {
