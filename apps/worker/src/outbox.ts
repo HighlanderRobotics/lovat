@@ -319,6 +319,7 @@ export async function runNextEffect(
   db: PrismaClient,
   delivery: OutboxDelivery,
   now = new Date(),
+  cacheOnly = false,
 ): Promise<boolean> {
   const lease = randomUUID();
   const until = new Date(now.getTime() + 60000);
@@ -326,6 +327,7 @@ export async function runNextEffect(
     UPDATE "ApiOutbox" SET "leaseToken" = ${lease}, "leaseUntil" = ${until}, "attempts" = "attempts" + 1
     WHERE "id" = (
       SELECT "id" FROM "ApiOutbox" WHERE "completedAt" IS NULL AND "attempts" < 10 AND "availableAt" <= ${now}
+        AND (NOT ${cacheOnly} OR "kind" = 'cache.revision')
         AND ("leaseUntil" IS NULL OR "leaseUntil" <= ${now})
       ORDER BY CASE WHEN "kind" = 'cache.revision' THEN 0 ELSE 1 END, "availableAt", "createdAt"
       FOR UPDATE SKIP LOCKED LIMIT 1
@@ -401,15 +403,16 @@ export async function runOutbox(
   db: PrismaClient,
   delivery: OutboxDelivery,
   signal: AbortSignal,
+  cacheOnly = false,
 ) {
   let maintained = 0;
   while (!signal.aborted) {
     try {
-      if (Date.now() - maintained > 60000) {
+      if (!cacheOnly && Date.now() - maintained > 60000) {
         await maintainApiData(db);
         maintained = Date.now();
       }
-      if (await runNextEffect(db, delivery)) continue;
+      if (await runNextEffect(db, delivery, new Date(), cacheOnly)) continue;
     } catch {
       console.error("API outbox unavailable; retrying");
     }

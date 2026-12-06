@@ -345,3 +345,5 @@ exits so later Cron executions return to batches. Use only with six-hour Cron;
 daily starts cannot guarantee a start before the local morning. IaC selects this
 mode with the local input `RAILWAY_WORKER_MODE=scheduled` alongside
 `RAILWAY_WORKER_CRON='0 */6 * * *'`. No Railway credential is needed by Worker.
+
+Set `API_CACHE_EFFECTS_ENABLED=true` in a continuous Worker to publish only durable analysis revisions. Match the API Redis connection and namespace. Run full outbox delivery with `API_EFFECTS_ENABLED=true` where notification credentials and delivery are configured.

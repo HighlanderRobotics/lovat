@@ -171,3 +171,34 @@ test.skipIf(!enabled || process.env.LOVAT_REDIS_TEST !== "1")(
     }
   },
 );
+
+test.skipIf(!enabled)(
+  "cache-only delivery leaves a queued email alone",
+  async () => {
+    const earlier = await add("-cache-only-email", {
+      availableAt: new Date("1999-01-01T00:00:00Z"),
+      kind: "email.send",
+      payload: {
+        kind: "email.send",
+        to: "fixture@example.invalid",
+        subject: "Fixture",
+        text: "Fixture",
+      },
+    });
+    const revision = await add("-cache-only-revision");
+    const seen: string[] = [];
+    expect(
+      await runNextEffect(
+        db,
+        { deliver: async (_, id) => void seen.push(id) },
+        now,
+        true,
+      ),
+    ).toBe(true);
+    expect(seen).toEqual([revision.id]);
+    expect(
+      (await db.apiOutbox.findUniqueOrThrow({ where: { id: earlier.id } }))
+        .attempts,
+    ).toBe(0);
+  },
+);
