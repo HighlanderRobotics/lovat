@@ -84,6 +84,7 @@ model AppMembership {
   role                         String       @default("member")
   state                        String       @default("active")
   workspaceDisplayNameOverride String?
+  labelRevision                Int          @default(0)
   sourceIntroCompleted         Boolean      @default(false)
   revision                     Int          @default(1)
   joinedAt                     DateTime     @default(now())

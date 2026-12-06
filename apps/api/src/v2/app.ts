@@ -15,6 +15,7 @@ import { joinTeam } from "./modules/onboarding/join.js";
 import { eventAlliances } from "./modules/events/alliances.js";
 import { favoriteRoutes } from "./modules/team/favorites.js";
 import { eventRoster } from "./modules/events/roster.js";
+import { memberRoutes } from "./modules/workspace/members.js";
 import { workspaceSummary } from "./modules/workspace/summary.js";
 import {
   schema,
@@ -77,6 +78,12 @@ export function createApp(deps: Dependencies) {
     eventAlliances(deps.db, deps.preferences),
     ...favoriteRoutes(deps.db, deps.authorizer),
     workspaceSummary(deps.db, deps.authorizer, deps.preferences),
+    ...memberRoutes(
+      deps.db,
+      deps.authorizer,
+      deps.preferences,
+      deps.revisionKey,
+    ),
   ];
   const bindings = new Map(
     allBindings.map((binding) => [binding.operationId, binding]),

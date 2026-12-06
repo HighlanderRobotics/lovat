@@ -254,6 +254,117 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
       mode: "INCLUDE",
       items: [],
     });
+    const admin = sessions[1].headers;
+    expect(
+      (await call("/members", "GET", undefined, first.headers)).response.status,
+    ).toBe(403);
+    const directory = await call(
+      "/members?role=admin",
+      "GET",
+      undefined,
+      admin,
+    );
+    expect(directory.response.status).toBe(200);
+    expect(directory.body.data.items).toHaveLength(1);
+    const owner = directory.body.data.items[0];
+    const memberPath = "/members/" + owner.membershipId;
+    expect(
+      (await call(memberPath, "GET", undefined, first.headers)).response.status,
+    ).toBe(404);
+    const detail = await call(memberPath, "GET", undefined, admin);
+    expect(detail.body.data).toEqual(owner);
+    const override = { workspaceDisplayNameOverride: "  Lead 🤖  " };
+    const editHeaders = {
+      ...admin,
+      "If-Match": detail.response.headers.get("etag")!,
+      "Idempotency-Key": crypto.randomUUID(),
+    };
+    const edited = await call(memberPath, "PATCH", override, editHeaders);
+    expect(edited.response.status).toBe(200);
+    expect(edited.body.data).toMatchObject({
+      displayName: "Lead 🤖",
+      workspaceDisplayNameOverride: "Lead 🤖",
+    });
+    const renameReplay = await call(memberPath, "PATCH", override, editHeaders);
+    expect(renameReplay.response.headers.get("Idempotency-Replayed")).toBe(
+      "true",
+    );
+    expect(renameReplay.body).toEqual(edited.body);
+    const found = await call(
+      "/members?q=lead&eligibleForPromotion=false",
+      "GET",
+      undefined,
+      admin,
+    );
+    expect(found.body.data.items[0].membershipId).toBe(owner.membershipId);
+    const staleLabel = await call(
+      memberPath,
+      "PATCH",
+      { workspaceDisplayNameOverride: null },
+      {
+        ...editHeaders,
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+    );
+    expect(staleLabel.response.status).toBe(412);
+    const restored = await call(
+      memberPath,
+      "PATCH",
+      { workspaceDisplayNameOverride: null },
+      {
+        ...editHeaders,
+        "If-Match": edited.response.headers.get("etag")!,
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+    );
+    expect(restored.body.data).toMatchObject({
+      displayName: owner.displayName,
+      workspaceDisplayNameOverride: null,
+    });
+    const assigned = await db.appMembership.create({
+      data: {
+        identityId: boot.body.data.user.id,
+        workspaceId: adminWorkspace.body.data.workspaceId,
+        role: "member",
+      },
+    });
+    const page = await call("/members?limit=1", "GET", undefined, admin);
+    expect(page.body.data.nextCursor).toBeString();
+    const next = await call(
+      "/members?limit=1&cursor=" + page.body.data.nextCursor,
+      "GET",
+      undefined,
+      admin,
+    );
+    expect(next.response.status).toBe(200);
+    expect(
+      new Set([
+        page.body.data.items[0].membershipId,
+        next.body.data.items[0].membershipId,
+      ]),
+    ).toEqual(new Set([owner.membershipId, assigned.id]));
+    const promotionCandidates = await call(
+      "/members?eligibleForPromotion=true",
+      "GET",
+      undefined,
+      admin,
+    );
+    expect(
+      promotionCandidates.body.data.items.map(
+        (row: { membershipId: string }) => row.membershipId,
+      ),
+    ).toEqual([assigned.id]);
+    await db.appMembership.delete({ where: { id: assigned.id } });
+    expect(
+      (
+        await call(
+          "/members?limit=1&cursor=" + page.body.data.nextCursor,
+          "GET",
+          undefined,
+          admin,
+        )
+      ).response.status,
+    ).toBe(409);
     queries = 0;
     expect(
       (await call("/auth/bootstrap", "GET", undefined, first.headers)).response
@@ -909,6 +1020,10 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
       where: { identityId: { in: identityIds } },
       select: { id: true },
     });
+    const memberships = await db.appMembership.findMany({
+      where: { identityId: { in: identityIds } },
+      select: { id: true },
+    });
     await db.appOutbox.deleteMany({
       where: {
         OR: [
@@ -917,6 +1032,7 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
               in: [
                 ...sessionRows.map((item) => item.id),
                 ...intents.map((item) => item.id),
+                ...memberships.map((item) => item.id),
               ],
             },
           },

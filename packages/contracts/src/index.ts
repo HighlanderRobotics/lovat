@@ -281,6 +281,20 @@ export const EventRef = Type.Object(
   },
   { additionalProperties: false },
 );
+export const Member = Type.Object(
+  {
+    membershipId: Id,
+    userId: Id,
+    displayName: Type.String(),
+    workspaceDisplayNameOverride: Type.Union([Type.String(), Type.Null()]),
+    role: Role,
+    joinedAt: Timestamp,
+    capabilities: Type.Array(Type.String()),
+    revision: Id,
+    updatedAt: Timestamp,
+  },
+  { additionalProperties: false },
+);
 const nullableId = Type.Union([Id, Type.Null()]);
 const nullableTimestamp = Type.Union([Timestamp, Type.Null()]);
 const ParticipantRef = Type.Object(
@@ -649,6 +663,36 @@ export const operations = {
     path: "/v2/app/team/{teamId}/favorite",
     input: FavoriteInput,
     output: FavoriteState,
+    statuses: [200],
+  },
+  "members.list": {
+    method: "GET",
+    path: "/v2/app/members",
+    output: Type.Object(
+      {
+        items: Type.Array(Member, { maxItems: 100 }),
+        nextCursor: Type.Union([Type.String(), Type.Null()]),
+      },
+      { additionalProperties: false },
+    ),
+    statuses: [200],
+  },
+  "members.get": {
+    method: "GET",
+    path: "/v2/app/members/{membershipId}",
+    output: Member,
+    statuses: [200],
+  },
+  "members.update": {
+    method: "PATCH",
+    path: "/v2/app/members/{membershipId}",
+    input: Type.Object(
+      {
+        workspaceDisplayNameOverride: Type.Union([Type.String(), Type.Null()]),
+      },
+      { additionalProperties: false },
+    ),
+    output: Member,
     statuses: [200],
   },
   "workspace.get": {

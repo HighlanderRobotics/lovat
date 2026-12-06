@@ -602,21 +602,21 @@
       "method": "GET",
       "path": "/v2/app/members",
       "specification": "api/settings-and-administration.md#memberslist",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "members.get",
       "method": "GET",
       "path": "/v2/app/members/{membershipId}",
       "specification": "api/settings-and-administration.md#membersget",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "members.update",
       "method": "PATCH",
       "path": "/v2/app/members/{membershipId}",
       "specification": "api/settings-and-administration.md#membersupdate",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "members.promote",
