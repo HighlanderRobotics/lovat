@@ -9,6 +9,7 @@ import { createState } from "./state.js";
 import { createSignatureVerifier } from "./signatures.js";
 import { createServices } from "./services/index.js";
 import { createRepository } from "./repository.js";
+import { startV2 } from "./v2/runtime.js";
 
 const issuer = process.env.AUTH0_ISSUER;
 const audience = process.env.AUTH0_AUDIENCE;
@@ -28,10 +29,22 @@ const db = createDb(process.env.DATABASE_URL, {
   statementTimeoutMs: 8_000,
 });
 const repository = createRepository(db);
-const state = createState(
-  process.env.REDIS_URL ?? "redis://127.0.0.1:6379",
-  process.env.REDIS_KEY_PREFIX ?? "lovat:rewrite:",
-);
+const redisUrl = process.env.REDIS_URL ?? "redis://127.0.0.1:6379";
+const prefix = process.env.REDIS_KEY_PREFIX ?? "lovat:rewrite:";
+const origins = (process.env.CORS_ALLOWED_ORIGINS ?? "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+const state = createState(redisUrl, prefix);
+const v2 = await startV2({
+  db,
+  issuer,
+  audience,
+  origins,
+  redisUrl,
+  prefix,
+  env: process.env,
+});
 const identity = createIdentityService(db, {
   issuer,
   audience,
@@ -71,25 +84,20 @@ const api = createApi({
   ready: async () => {
     try {
       await db.$queryRaw`SELECT 1`;
-      return await state.ready();
+      return (!v2 || v2.ready()) && (await state.ready());
     } catch {
       return false;
     }
   },
-  origins: (process.env.CORS_ALLOWED_ORIGINS ?? "")
-    .split(",")
-    .map((x) => x.trim())
-    .filter(Boolean),
+  origins,
   log: (event) => console.log(JSON.stringify(event)),
 });
 export const runtime = startApi(api, {
   port,
   hostname: process.env.HOST ?? "0.0.0.0",
   db,
-  origins: (process.env.CORS_ALLOWED_ORIGINS ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean),
+  origins,
+  v2,
 });
 console.log(
   JSON.stringify({
@@ -110,7 +118,7 @@ async function shutdown() {
   deadline.unref();
   try {
     await runtime.stop();
-    await Promise.all([db.$disconnect(), state.close()]);
+    await Promise.all([db.$disconnect(), state.close(), v2?.close()]);
     clearTimeout(deadline);
   } catch {
     process.exit(1);

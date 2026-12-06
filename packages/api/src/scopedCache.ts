@@ -3,6 +3,10 @@ export interface RevisionSnapshot {
   revisions: readonly string[];
 }
 
+export function durableRevision(snapshot: RevisionSnapshot, index: number) {
+  return snapshot.revisions[index]?.split(":", 1)[0];
+}
+
 export interface RevisionCache {
   snapshot(scopes: readonly string[]): Promise<RevisionSnapshot | null>;
   read(

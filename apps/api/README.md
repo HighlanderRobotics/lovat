@@ -14,6 +14,14 @@ Ground-up implementation for [LVT-243](https://linear.app/highlander-robotics/is
 
 All 137 inventoried HTTP routes have registered replacement handlers, plus v3 analysis/metadata and the training WebSocket transport. Registration coverage is checked automatically. It does not establish complete behavioral parity: see [qualification evidence](../../docs/server-rewrite-qualification.md).
 
+## App API v2
+
+The same Bun listener can serve the Elysia app API under `/v2/app`. The [operation inventory](../../docs/rewrite/implementation-status.json) tracks implemented routes against the 129-operation mobile specification. The current slice covers challenge and session lifecycle, saved source preferences, profile get/update, and onboarding search, skip, join and source-introduction completion.
+
+Apply the additive App API migrations before setting `LOVAT_V2_ENABLED=1`. Configure the Auth0 public client allowlist, versioned session-binding HMAC keys, and a separate revision HMAC key. The v2 API uses the same configured issuer and audience as the existing API. Its Redis connection must support `INFO server` and `CONFIG GET maxmemory-policy`, with `noeviction` protecting session state and fences. Rotate binding keys by retaining the previous versions until affected sessions expire or are revoked.
+
+Warm authenticated preference and profile reads return `X-Lovat-Cache: hit` after Redis validates the current identity, preference revision and session fences. The integration suite exercises these reads with Prisma configured to reject queries. Other v2 routes do not advertise this header. The current Dashboard build still uses the compatibility API and keeps its existing session behavior.
+
 ## Local setup
 
 Use Bun 1.4.4 for this app and Node 22.20.0 for shared package tooling. Run `npm ci && npm run build` in `packages/db` with a verified database URL, then `bun install --frozen-lockfile && bun run build` here. The install script installs/builds the API and games packages using their own npm lockfiles. Bun path links ensure that rebuilding a game cannot leave copied code stale. Copy `.env.example` to a private `.env`, verify the database URL, and apply reviewed migrations through the release/database owner. The API never runs migrations or provider imports during startup or requests.

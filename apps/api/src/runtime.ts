@@ -10,6 +10,10 @@ export function startApi(
     hostname?: string;
     db?: PrismaClient;
     origins?: readonly string[];
+    v2?: {
+      fetch(request: Request, peer?: string): Response | Promise<Response>;
+      stopAccepting(): void;
+    };
   },
 ) {
   const sockets = options.db
@@ -29,7 +33,11 @@ export function startApi(
         const result = sockets.upgrade(request, server);
         if (result !== false) return result;
       }
-      return api.fetch(request, server.requestIP(request)?.address);
+      const peer = server.requestIP(request)?.address;
+      if (options.v2 && new URL(request.url).pathname.startsWith("/v2/app/")) {
+        return options.v2.fetch(request, peer);
+      }
+      return api.fetch(request, peer);
     },
   });
   return {
@@ -37,6 +45,7 @@ export function startApi(
     url: server.url.href.replace(/\/$/, ""),
     async stop(force = false) {
       api.drain();
+      options.v2?.stopAccepting();
       sockets?.close();
       await server.stop(force);
     },
