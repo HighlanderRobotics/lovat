@@ -206,10 +206,6 @@
 		await run(async () => {
 			if (!subject.trim()) throw new Error('Enter a subject.');
 			if (!message.trim()) throw new Error('Enter a message.');
-			if (subject.length > 120 || message.length > 280)
-				throw new Error(
-					'Keep subject within 120 and message within 280 characters.',
-				);
 			if (session.data.kind !== 'mock')
 				throw new Error(
 					'Messaging is not available on this connection yet. Your draft is kept.',
@@ -412,11 +408,9 @@
 			<TextField
 				label="Subject"
 				bind:value={subject}
-				maxlength={120}
 			/><TextArea
 				label="Message"
 				bind:value={message}
-				maxlength={280}
 				rows={5}
 			/><small>{message.length} / 280</small><Button
 				disabled={busy}
@@ -725,7 +719,6 @@
 			placeholder="Name"
 			label="Name"
 			bind:value={name}
-			maxlength={200}
 		/>{:else}<p>
 			{dialog === 'revoke'
 				? `Revoke ${selected.length} keys? Integrations using them will stop working.`

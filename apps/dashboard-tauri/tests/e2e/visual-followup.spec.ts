@@ -131,9 +131,13 @@ test('match pages animate their alliance wash and use team card gradients', asyn
 	).toContain('linear-gradient');
 	await page.getByRole('tab', { name: 'Red', exact: true }).click();
 	await expect(page.locator('html')).toHaveAttribute('data-alliance', 'red');
+	await expect(page.locator('html')).toHaveCSS(
+		'animation-name',
+		'alliance-sweep',
+	);
 	expect(
 		await page
-			.locator('.design-viewport')
+			.locator('html')
 			.evaluate((n) => getComputedStyle(n).backgroundImage),
 	).toContain('90deg');
 	await page.getByRole('tab', { name: 'Blue', exact: true }).click();

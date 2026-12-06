@@ -8,7 +8,6 @@
 		Dialog,
 		TextField,
 		NumberField,
-		Checkbox,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import Page from '#lib/shared/workspace/Page.svelte';
@@ -29,6 +28,47 @@
 		loading = $state(false),
 		dirty = $state(false);
 	const stations = ['R1', 'R2', 'R3', 'B1', 'B2', 'B3'];
+	let dragged = $state<{ id: string; name: string; x: number; y: number }>();
+	let target = $state<string>();
+	function assign(id: string, station: string) {
+		if (!editing || !editable) return;
+		for (const slot of stations) {
+			editing.slots[slot] = (editing.slots[slot] ?? []).filter(
+				(value) => value !== id,
+			);
+		}
+		if (stations.includes(station))
+			editing.slots[station] = [...editing.slots[station], id];
+	}
+	function moveScout(event: PointerEvent) {
+		if (!dragged) return;
+		dragged.x = event.clientX;
+		dragged.y = event.clientY;
+		target = document
+			.elementFromPoint(event.clientX, event.clientY)
+			?.closest<HTMLElement>('[data-shift-station]')?.dataset.shiftStation;
+	}
+	function dragScout(
+		event: PointerEvent,
+		person: { id: string; name: string },
+	) {
+		if (!editable || event.button !== 0) return;
+		(event.currentTarget as HTMLElement | null)?.setPointerCapture(
+			event.pointerId,
+		);
+		dragged = { ...person, x: event.clientX, y: event.clientY };
+		moveScout(event);
+	}
+	function clearDrag() {
+		dragged = undefined;
+		target = undefined;
+	}
+	function dropScout(event: PointerEvent) {
+		moveScout(event);
+		if (dragged && target) assign(dragged.id, target);
+		clearDrag();
+	}
+
 	const admin = $derived(session.user?.role === 'admin'),
 		editable = $derived(admin && !loading);
 	const partition = $derived(
@@ -280,21 +320,52 @@
 					}}
 				/>
 			</div>
-			{#each stations as station}<fieldset>
-					<legend>{station}</legend>{#each people as person}<Checkbox
-							label={person.name}
-							checked={editing.slots[station]?.includes(person.id) ?? false}
-							onchange={(e) => {
-								if (!editing) return;
-								editing.slots[station] = (e.currentTarget as HTMLInputElement)
-									.checked
-									? [...(editing.slots[station] ?? []), person.id]
-									: (editing.slots[station] ?? []).filter(
-											(id) => id !== person.id,
-										);
-							}}
-						/>{/each}
-				</fieldset>{/each}{/if}{#if error}<p role="alert">{error}</p>{/if}
+			<div class="shift-board">
+				{#each ['unassigned', ...stations] as station (station)}
+					<section
+						class="shift-station"
+						data-shift-station={station}
+						class:target={dragged && station === target}
+					>
+						<h2>{station === 'unassigned' ? 'Available scouters' : station}</h2>
+						{#each people.filter( (person) => (station === 'unassigned' ? !stations.some( (slot) => editing?.slots[slot]?.includes(person.id) ) : editing?.slots[station]?.includes(person.id)) ) as person (person.id)}
+							<div class="shift-scout">
+								<button
+									class="shift-grip"
+									type="button"
+									aria-label={'Drag ' + person.name}
+									onpointerdown={(event) => dragScout(event, person)}
+									onpointermove={moveScout}
+									onpointerup={dropScout}
+									onpointercancel={clearDrag}
+								>
+									<Icon name="drag_indicator" />
+								</button>
+								<span>{person.name}</span>
+								<select
+									aria-label={'Assign ' + person.name}
+									value={station}
+									onchange={(event) =>
+										assign(person.id, event.currentTarget.value)}
+								>
+									{#each ['unassigned', ...stations] as option (option)}<option
+											value={option}>{option}</option
+										>{/each}
+								</select>
+							</div>
+						{/each}
+					</section>
+				{/each}
+			</div>
+			{#if dragged}<div
+					class="shift-float shift-scout"
+					style:left={dragged.x + 'px'}
+					style:top={dragged.y + 'px'}
+					aria-hidden="true"
+				>
+					<Icon name="drag_indicator" />{dragged.name}
+				</div>{/if}
+		{/if}{#if error}<p role="alert">{error}</p>{/if}
 	</div>
 	{#snippet actions()}<Button
 			variant="tertiary"
@@ -341,10 +412,58 @@
 		grid-template-columns: 1fr 1fr;
 		gap: 8px;
 	}
-	fieldset {
-		border: 0;
-		padding: 0;
+	.shift-board {
 		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 8px;
+	}
+	.shift-station {
+		border: 1px solid #424242;
+		border-radius: 8px;
+		padding: 7px;
+		min-height: 60px;
+	}
+	.shift-station:first-child {
+		grid-column: 1 / -1;
+	}
+	.shift-station.target {
+		border-color: #b59aff;
+		background: #322840;
+	}
+	.shift-station h2 {
+		margin: 0 0 5px;
+	}
+	.shift-scout {
+		display: flex;
+		align-items: center;
+		gap: 5px;
+		min-height: 35px;
+		padding: 4px;
+		background: #292929;
+		border-radius: 6px;
+		margin: 3px 0;
+	}
+	.shift-scout span {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.shift-scout select {
+		width: 42px;
+		margin-left: auto;
+		background: #292929;
+		color: inherit;
+	}
+	.shift-grip {
+		background: transparent;
+		color: inherit;
+		touch-action: none;
+		cursor: grab;
+	}
+	.shift-float {
+		position: fixed;
+		pointer-events: none;
+		z-index: 5;
+		transform: translate(-18px, -50%);
+		box-shadow: 0 4px 12px #0008;
 	}
 </style>

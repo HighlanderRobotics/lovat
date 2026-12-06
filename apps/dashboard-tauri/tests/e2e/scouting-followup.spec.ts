@@ -43,9 +43,9 @@ test('schedule uses actual shift boundaries, an exact info icon, and a blurred h
 		'/design-assets/2f645.svg',
 	);
 	const row = page.locator('.coverage-scroll tbody tr').first();
-	await expect(row.locator('td').first().locator('.more')).toHaveText('+1');
+	await expect(row.locator('td').first().locator('.more')).toHaveText('+2');
 	await expect(row.locator('td').first().locator('.markers img')).toHaveCount(
-		2,
+		1,
 	);
 	await expect(row.locator('td.blue').first().locator('img.done')).toHaveCSS(
 		'background-color',
@@ -118,4 +118,41 @@ test('completed Home shows the last match and the no-upcoming card', async ({
 		'No more upcoming matches for your team',
 	);
 	await page.screenshot({ path: '/tmp/lovat-home-completed.png' });
+});
+
+test('swipe archives a scouter and the archive can restore them', async ({
+	page,
+}) => {
+	await page.goto('/dashboard/scouting');
+	await page.getByRole('button', { name: 'Scouters', exact: true }).click();
+	const row = page.locator('.scouter-swipe').first();
+	const card = row.locator('.list-row');
+	await expect(card).toBeVisible();
+	const name = (await card.locator('strong').textContent())!;
+	const swipe = async (item: typeof card) => {
+		await item.click({ trial: true });
+		const box = (await item.boundingBox())!;
+		await page.mouse.move(box.x + box.width - 25, box.y + box.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(box.x + box.width - 120, box.y + box.height / 2, {
+			steps: 6,
+		});
+		await page.mouse.up();
+	};
+	await swipe(card);
+	await expect(row).toHaveClass(/revealed/);
+	await row
+		.getByRole('button', { name: 'Archive ' + name, exact: true })
+		.click();
+	await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+	await page.getByRole('button', { name: 'Archived', exact: true }).click();
+	const archived = page.getByRole('button', { name, exact: true });
+	await expect(archived).toBeVisible();
+	await swipe(archived);
+	await page
+		.getByRole('button', { name: 'Restore ' + name, exact: true })
+		.click();
+	await expect(
+		page.getByText('No archived scouters', { exact: true }),
+	).toBeVisible();
 });

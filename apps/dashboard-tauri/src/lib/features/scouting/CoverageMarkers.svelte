@@ -7,14 +7,14 @@
 </script>
 
 <span class="markers" class:blue>
-	{#each scouters.slice(0, 2) as scouter}<img
+	{#each scouters.slice(0, scouters.length > 2 ? 1 : 2) as scouter}<img
 			class:done={scouter.isScouted}
 			src="/design-assets/4aa19.svg"
 			width="12"
 			height="12"
 			alt=""
 		/>{/each}
-	{#if scouters.length > 2}<span class="more">+{scouters.length - 2}</span
+	{#if scouters.length > 2}<span class="more">+{scouters.length - 1}</span
 		>{:else if !scouters.length}<img
 			src="/design-assets/3fcc5.svg"
 			width="12"

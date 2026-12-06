@@ -378,7 +378,7 @@ export interface MatchScheduleTeamInfo {
 }
 
 export interface MatchScheduleMatch {
- scores?:{red:{score:number|null;auto:number|null;fouls?:number;autoClimb?:number;climb?:number};blue:{score:number|null;auto:number|null;fouls?:number;autoClimb?:number;climb?:number}};
+ scores?:{red:{score:number|null;auto:number|null;fouls?:number;autoClimb?:number;climb?:number;rankingBonuses?:boolean[]};blue:{score:number|null;auto:number|null;fouls?:number;autoClimb?:number;climb?:number;rankingBonuses?:boolean[]}};
 	identity: GameMatchIdentity;
 	isScouted: boolean;
 	isFinished: boolean;
@@ -615,6 +615,8 @@ export interface MinimalScoutReportInfo {
 	uuid: string;
 	scout: Scout;
 	timestamp: Date;
+	sourceTeam?: number;
+	fuelScored?: number;
 	canModify: boolean | null;
 }
 
@@ -625,6 +627,8 @@ export async function getScoutReportsByLongMatchKey(key: string): Promise<Minima
 		uuid: e.uuid,
 		scout: { id: e.scouterUuid, name: e.scouter.name },
 		canModify: e.canModify ?? null,
+		sourceTeam: e.scouter.sourceTeamNumber,
+		fuelScored: e.fuelScored,
 		timestamp: new Date(e.startTime)
 	}));
 }
@@ -802,6 +806,7 @@ export async function getFlag(path: string, team: number) {
 
 export interface AllianceTeam {
 	fuelScored?: number | null;
+	defenseSeconds?: number | null;
 	team: number;
 	role: number | null;
 	averagePoints: number | null;
@@ -825,6 +830,7 @@ function allianceFromJson(json: any): AllianceAnalysis {
 			role: t.role ?? null,
 			averagePoints: t.averagePoints ?? null,
 			fuelScored: t.fuelScored ?? null,
+			defenseSeconds: t.defenseSeconds ?? null,
 			paths: (t.paths ?? []).map((p: any) => AutoPath.fromMap(p))
 		})),
 		totalPoints: json.totalPoints ?? null,

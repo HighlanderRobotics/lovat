@@ -38,6 +38,12 @@ const definitions = {
 		title: 'Responses',
 		tab: 'Scouting',
 	},
+	'scouting.archived': {
+		path: '/dashboard/scouting/scouters/archived',
+		feature: 'scouting',
+		parent: 'scouting.scouters',
+		title: 'Archived Scouters',
+	},
 	'scouting.shifts': {
 		path: '/dashboard/scouting/shifts',
 		feature: 'scouting',

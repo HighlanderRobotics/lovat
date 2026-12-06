@@ -34,7 +34,6 @@
 		<TextArea
 			label="Description"
 			bind:value={form.description}
-			maxlength={280}
 			characterLimit={280}
 			rows={7}
 		/>

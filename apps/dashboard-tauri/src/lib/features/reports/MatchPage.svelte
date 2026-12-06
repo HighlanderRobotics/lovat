@@ -11,7 +11,8 @@
 	import { allianceWash } from '#lib/shared/workspace/allianceWash.ts';
 	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import { motionDuration } from '#lib/shared/motion/duration.ts';
-	import { numToStringRounded as fixed } from '#lib/metrics.ts';
+	const scoreText = (value: number | null | undefined) =>
+		value == null ? '—' : String(Math.round(value));
 	import { lovatAPI, raise } from '#lib/api/client.ts';
 	import { matchAnalysis, type MatchMetric } from './matchAnalysis.ts';
 	import {
@@ -139,15 +140,23 @@
 				} else {
 					const requests = await Promise.allSettled([
 						matchAnalysis(teams, selected.key, event),
-						...teams.map(async (number, index) => ({
-							number,
-							reports: await getScoutReportsByLongMatchKey(
-								selected.key + '_' + index,
-							),
-							notes: (await notesQuery(number).fn()).filter(
-								(n) => n.matchIdentity.toMediumKey() === selected.key,
-							),
-						})),
+						...teams.map(async (number, index) => {
+							const [items, teamNotes] = await Promise.allSettled([
+								getScoutReportsByLongMatchKey(selected.key + '_' + index),
+								notesQuery(number).fn(),
+							]);
+							return {
+								number,
+								reports: items.status === 'fulfilled' ? items.value : [],
+								notes:
+									teamNotes.status === 'fulfilled'
+										? teamNotes.value.filter(
+												(note) =>
+													note.matchIdentity.toMediumKey() === selected.key,
+											)
+										: [],
+							};
+						}),
 					]);
 					if (id !== generation) return;
 					if (requests[0].status === 'fulfilled')
@@ -197,44 +206,61 @@
 	title={`${session.event?.name ?? 'Event'} - ${match?.label ?? 'Match'}`}
 	back={() => onaction({ type: 'navigation.back' })}
 >
-	{#if loading}<p role="status">Loading match…</p>{/if}{#if error}<p
-			role="alert"
-		>
+	{#if loading}<div
+			class="skeleton"
+			role="status"
+			aria-label="Loading match"
+			style="height:52px"
+		></div>{/if}{#if error}<p role="alert">
 			{error}
 		</p>{/if}
 	{#if match}
-		{#if pre}<PredictionBar
-				red={prediction?.redAlliance.totalPoints ?? null}
-				blue={prediction?.blueAlliance.totalPoints ?? null}
-				probability={prediction?.redWinning ?? null}
-			/>
-		{:else}{@const fallback = officialMatchScores(
-				session.event!.id,
-				match.number,
-				match.level,
-			)}
-			<div class="official-score">
-				<span class="evidence red"
-					>{#each match.redStations as s}<i class:submitted={s.submitted}
-						></i>{/each}</span
-				><strong
-					>{fixed(official?.red.score ?? fallback?.red)} - {fixed(
-						official?.blue.score ?? fallback?.blue,
-					)}</strong
-				><span class="evidence blue"
-					>{#each match.blueStations as s}<i class:submitted={s.submitted}
-						></i>{/each}</span
-				>
-			</div>{/if}
-		<div class="tabs" role="tablist" aria-label="Alliance">
-			{#each ['red', 'blue'] as color}<button
-					role="tab"
-					aria-selected={alliance === color}
-					onclick={() => {
-						alliance = color as typeof alliance;
-						if (pre) void rankOutcome(outcome);
-					}}>{color === 'red' ? 'Red' : 'Blue'}</button
-				>{/each}
+		<div class="match-pinned">
+			{#if pre}<PredictionBar
+					red={prediction?.redAlliance.totalPoints ?? null}
+					blue={prediction?.blueAlliance.totalPoints ?? null}
+					probability={prediction?.redWinning ?? null}
+				/>
+			{:else}{@const fallback = officialMatchScores(
+					session.event!.id,
+					match.number,
+					match.level,
+				)}
+				{@const red = official?.red.score ?? fallback?.red}
+				{@const blue = official?.blue.score ?? fallback?.blue}
+				<div class="official-score">
+					<span class="evidence red" aria-label="Red bonus ranking points">
+						{#each official?.red.rankingBonuses ?? [] as earned}<i
+								class:submitted={earned}
+								aria-label={earned ? 'Earned' : 'Unmet'}>{earned ? '✓' : ''}</i
+							>{/each}
+					</span>
+					<strong
+						><span class:winner={red != null && blue != null && red > blue}
+							>{scoreText(red)}</span
+						>
+						-
+						<span class:winner={red != null && blue != null && blue > red}
+							>{scoreText(blue)}</span
+						></strong
+					>
+					<span class="evidence blue" aria-label="Blue bonus ranking points">
+						{#each official?.blue.rankingBonuses ?? [] as earned}<i
+								class:submitted={earned}
+								aria-label={earned ? 'Earned' : 'Unmet'}>{earned ? '✓' : ''}</i
+							>{/each}
+					</span>
+				</div>{/if}
+			<div class="tabs" role="tablist" aria-label="Alliance">
+				{#each ['red', 'blue'] as color}<button
+						role="tab"
+						aria-selected={alliance === color}
+						onclick={() => {
+							alliance = color as typeof alliance;
+							if (pre) void rankOutcome(outcome);
+						}}>{color === 'red' ? 'Red' : 'Blue'}</button
+					>{/each}
+			</div>
 		</div>
 		{#key alliance}<section
 				class="alliance-content"
@@ -248,7 +274,13 @@
 					{#each slots as slot, i}{#snippet reportRows()}{#each reports[slot.team] ?? [] as report}<button
 									class="report-row"
 									onclick={() => raw(report.uuid, slot.team)}
-									>{report.scout.name}<img
+									><span
+										>{report.scout.name}{#if report.sourceTeam}<small
+												>Team {report.sourceTeam}</small
+											>{/if}</span
+									><span class="report-value"
+										>{scoreText(report.fuelScored)}</span
+									><img
 										src="/design-assets/27b7f.svg"
 										width="16"
 										height="16"
@@ -268,6 +300,7 @@
 								? predictedAlliance?.teams.find((t) => t.team === slot.team)
 										?.role
 								: role(slot.team)}
+							wholeNumber
 							value={pre
 								? (predictedAlliance?.teams.find((t) => t.team === slot.team)
 										?.fuelScored ?? null)
@@ -305,7 +338,8 @@
 				{:else}<div class="summary">
 						{#each [{ label: 'Fouls', value: summary?.fouls }, { label: 'Auto Climb', value: summary?.autoClimb }, { label: 'Climb', value: summary?.climb }] as stat}<div
 							>
-								<strong>{fixed(stat.value)}</strong><span>{stat.label}</span>
+								<strong>{scoreText(stat.value)}</strong><span>{stat.label}</span
+								>
 							</div>{/each}
 					</div>
 					<h2>Notes</h2>
@@ -347,6 +381,18 @@
 		display: grid;
 		gap: 10px;
 	}
+	.match-pinned {
+		position: sticky;
+		top: 0;
+		z-index: 2;
+		padding-block: 2px;
+		background: linear-gradient(
+			90deg,
+			var(--alliance-wash-left),
+			#1f1f1f 55%,
+			var(--alliance-wash-right)
+		);
+	}
 	.official-score {
 		height: 41px;
 		margin: 7px -3px 10px;
@@ -369,7 +415,24 @@
 		display: flex;
 		gap: 3px;
 	}
+	.winner {
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+	.evidence {
+		min-width: 51px;
+	}
+	.evidence.blue {
+		justify-content: end;
+	}
 	.evidence i {
+		display: grid;
+		place-items: center;
+		font:
+			600 9px/1 Roboto,
+			sans-serif;
+		color: #292929;
+		font-style: normal;
 		width: 15px;
 		height: 15px;
 		border: 1px solid #999;
@@ -454,13 +517,29 @@
 	}
 	.report-row {
 		display: flex;
+		align-items: center;
 		justify-content: space-between;
 		width: 100%;
-		padding: 10px;
+		min-height: 44px;
+		margin-bottom: 3px;
+		padding: 4px 16px;
 		color: inherit;
-		background: transparent;
+		border: 1px solid #424242;
+		border-radius: 6px;
+		background: #292929;
+		text-align: start;
 		font:
-			400 13px/20px Heebo,
+			400 15px/19px Heebo,
+			sans-serif;
+	}
+	.report-value {
+		margin-inline-start: auto;
+		padding-inline: 12px;
+	}
+	.report-row small {
+		display: block;
+		font:
+			400 10px/14px Heebo,
 			sans-serif;
 	}
 </style>

@@ -76,6 +76,7 @@ export interface MatchSummary {
 			fouls?: number;
 			autoClimb?: number;
 			climb?: number;
+			rankingBonuses?: boolean[];
 		};
 		blue: {
 			score: number | null;
@@ -83,6 +84,7 @@ export interface MatchSummary {
 			fouls?: number;
 			autoClimb?: number;
 			climb?: number;
+			rankingBonuses?: boolean[];
 		};
 	};
 	/** e.g. `2026casnf_qm57`. */

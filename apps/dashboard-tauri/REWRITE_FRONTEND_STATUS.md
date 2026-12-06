@@ -68,3 +68,10 @@ Match views now use the Figma pre/post-match sections and role cards. The predic
 Team lookup keeps metric labels on one line, adds event metric ranks, and has Figma metric comparison/chart and breakdown report views. Team match cards show robot names and official scores. Home match spacing is increased. The schedule legend is centered over a blurred backdrop. Whiteboards use Auto, Transition, Inactive, Active and Endgame thumbnails with the Figma field; existing Teleop drawings remain available as Active's fallback. Strategy notes show only the official alliance's teams and share via the API with partner teams.
 
 Validation: zero Svelte diagnostics, 201 unit tests, production build, and 38 browser cases across the fidelity, scouting, team lookup, workspace, polish and match-fidelity suites. Screenshot checks cover pre/post matches, top gradients, five boards, their editor, and the centered legend. Connected metric detail and shared-note data use the new API routes; local database tests cover partner access, opponent isolation, stale revisions and scoped rankings. Flutter parity for these rewrite views is still pending. Draft PRs remain unmerged.
+
+## Match and scouting polish
+
+- Review the predicted rankings, predictor, alliance viewer, match reports, forms and scouting against the Lovat 2027 implementation frames. Connected mode shows unavailable values when their source supplies no data. Match scores and the alliance selector stay pinned while reports scroll.
+- Strategy match plans are opened from the workspace team's event schedule. Each phase keeps its own drawings and marker positions. Admins edit plans. Other members can open the shared boards.
+- Scouters can be added from the sticky roster action. Admins swipe a roster row to archive it and can restore it from Archived Scouters. Coverage shows one or two scout markers, or one marker with a count of additional scouters. Shift editors support pointer dragging and keyboard assignment.
+- The web startup screen and iOS launch storyboard use the Collection splash asset. The web favicon and native app icon use the Lovat assets.

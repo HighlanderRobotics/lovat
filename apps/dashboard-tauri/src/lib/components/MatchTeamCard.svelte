@@ -9,6 +9,7 @@
 		subtitle,
 		role = null,
 		expanded = false,
+		wholeNumber = false,
 		onclick,
 		children,
 	}: {
@@ -17,6 +18,7 @@
 		subtitle?: string;
 		role?: number | null;
 		expanded?: boolean;
+		wholeNumber?: boolean;
 		onclick?: () => void;
 		children?: Snippet;
 	} = $props();
@@ -56,7 +58,11 @@
 			><small>{subtitle ?? team.name}</small></span
 		>
 		{#if value !== null}<span class="value"
-				>{typeof value === 'number' ? fixed(value) : value}</span
+				>{typeof value === 'number'
+					? wholeNumber
+						? Math.round(value)
+						: fixed(value)
+					: value}</span
 			>{/if}{#if children}<img
 				class:expanded
 				src="/design-assets/27b7f.svg"

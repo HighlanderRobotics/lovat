@@ -201,8 +201,6 @@ export class FormsStore {
 	createDefinition(owner: string, local: boolean) {
 		this.assertWrite();
 		if (!this.draft.name.trim()) throw new Error('Enter a form name.');
-		if (this.draft.name.trim().length > 80)
-			throw new Error('Keep the form name within 80 characters.');
 		const template = this.draft.templateId
 			? this.templates.find((item) => item.id === this.draft.templateId)
 			: undefined;
@@ -255,10 +253,6 @@ export class FormsStore {
 		const form = this.current;
 		if (!form) return;
 		if (!name.trim()) throw new Error('Enter a form name.');
-		if (name.trim().length > 80 || description.length > 280)
-			throw new Error(
-				'Keep the name within 80 and description within 280 characters.',
-			);
 		if (acceptResponses && !form.questions.length)
 			throw new Error('Add a question before accepting responses.');
 		form.name = name.trim();

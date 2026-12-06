@@ -12,6 +12,7 @@ export class StrategyStore {
 	notes = $state('');
 	lines = $state<string[]>([]);
 	plans = $state<StrategyPlan[]>([]);
+	preview = $state<StrategyPlan>();
 	planId = $state('');
 	phase = $state<Phase>('auto');
 	selectedAlliance = $state<'red' | 'blue'>('blue');
@@ -21,10 +22,15 @@ export class StrategyStore {
 	storageNotice = $state('');
 	private remote?: WorkspaceSync<StrategyPlan>;
 	canEdit = () => false;
-	async load(kind: 'mock' | 'api', user: UserSummary | undefined, eventId: string) {
+	async load(
+		kind: 'mock' | 'api',
+		user: UserSummary | undefined,
+		eventId: string,
+	) {
 		const context = `${kind}:${user?.email ?? 'anonymous'}:${eventId}`;
 		if (this.context === context) return;
 		this.context = context;
+		this.preview = undefined;
 		this.partition =
 			kind === 'mock'
 				? 'demo'
@@ -42,15 +48,33 @@ export class StrategyStore {
 				)
 			: [];
 		if (kind === 'api') {
-			this.remote = new WorkspaceSync(this.partition, 'strategies', message => { this.storageNotice = message; }, () => this.canEdit());
-			try { this.plans = await this.remote.load(this.plans); }
-			catch (error) { this.storageNotice = error instanceof Error ? error.message : 'Could not load shared strategies.'; }
+			this.remote = new WorkspaceSync(
+				this.partition,
+				'strategies',
+				(message) => {
+					this.storageNotice = message;
+				},
+				() => this.canEdit(),
+			);
+			try {
+				this.plans = await this.remote.load(this.plans);
+			} catch (error) {
+				this.storageNotice =
+					error instanceof Error
+						? error.message
+						: 'Could not load shared strategies.';
+			}
 		}
 		this.planId = this.plans.find((plan) => plan.eventId === eventId)?.id ?? '';
 	}
-	retrySync() { this.remote?.retry(JSON.parse(JSON.stringify(this.plans))); }
+	retrySync() {
+		this.remote?.retry(JSON.parse(JSON.stringify(this.plans)));
+	}
 	get plan() {
-		return this.plans.find((plan) => plan.id === this.planId);
+		return (
+			this.plans.find((plan) => plan.id === this.planId) ??
+			(this.preview?.id === this.planId ? this.preview : undefined)
+		);
 	}
 	openMatch(eventId: string, match: MatchSummary) {
 		const existing = this.plans.find(
@@ -60,8 +84,21 @@ export class StrategyStore {
 			this.planId = existing.id;
 			return existing;
 		}
-		if (!this.canEdit())
-			throw new Error('No strategy plan has been shared for this match.');
+		if (!this.canEdit()) {
+			this.preview = {
+				id: 'schedule:' + match.key,
+				eventId,
+				matchKey: match.key,
+				label: match.label,
+				participants: [...match.red, ...match.blue],
+				private: false,
+				notes: {},
+				boards: { auto: [], teleop: [], endgame: [] },
+				updatedAt: '',
+			};
+			this.planId = this.preview.id;
+			return this.preview;
+		}
 		return this.create(
 			eventId,
 			match.key,
@@ -97,7 +134,14 @@ export class StrategyStore {
 			private: isPrivate,
 			participants,
 			notes: {},
-			boards: { auto: [], teleop: [], endgame: [] },
+			boards: {
+				auto: [],
+				teleop: [],
+				transition: [],
+				inactive: [],
+				active: [],
+				endgame: [],
+			},
 			updatedAt: new Date().toISOString(),
 		};
 		this.plans.push(plan);

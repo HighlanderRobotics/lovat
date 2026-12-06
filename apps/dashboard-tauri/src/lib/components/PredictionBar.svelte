@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { numToStringRounded as fixed } from '#lib/metrics.ts';
+	const integer = (value: number | null) =>
+		value !== null && Number.isFinite(value) ? String(Math.round(value)) : '—';
 	let {
 		red,
 		blue,
@@ -20,11 +21,9 @@
 	aria-label="Match prediction"
 	style:--red-share={`${valid ? probability! * 100 : 50}%`}
 >
-	<span>{valid ? fixed(probability! * 100) + '%' : '—'}</span><strong
-		>{red === null ? '—' : fixed(red)} - {blue === null
-			? '—'
-			: fixed(blue)}<small>Predicted</small></strong
-	><span>{valid ? fixed((1 - probability!) * 100) + '%' : '—'}</span>
+	<span>{valid ? integer(probability! * 100) + '%' : '—'}</span>
+	<strong>{integer(red)} - {integer(blue)}<small>Predicted</small></strong>
+	<span>{valid ? integer((1 - probability!) * 100) + '%' : '—'}</span>
 </div>
 
 <style>

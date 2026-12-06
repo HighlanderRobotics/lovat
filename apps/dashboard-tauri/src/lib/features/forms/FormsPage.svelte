@@ -29,6 +29,7 @@
 	import { questionIcons } from '#lib/features/questions/model.ts';
 	import { tabFocus } from '#lib/shared/motion/tabFocus.ts';
 	import TeamAssignments from '#lib/features/assignments/TeamAssignments.svelte';
+	import FormMatchAssignments from './FormMatchAssignments.svelte';
 	import {
 		loadDraft,
 		saveDraft,
@@ -74,6 +75,50 @@
 	const isTemplates = $derived(route === 'forms.templates');
 	const isPreview = $derived(route === 'forms.template');
 	const isResponse = $derived(route === 'forms.response.detail');
+	let managingShifts = $state(false);
+	let loadingSchedule = $state(false);
+	function displayResponseDate(value: string) {
+		return new Date(value).toLocaleString(undefined, {
+			month: 'numeric',
+			day: 'numeric',
+			year: '2-digit',
+			hour: 'numeric',
+			minute: '2-digit',
+		});
+	}
+	function responseTitle(response: {
+		team: number | null;
+		alliance: 'red' | 'blue' | null;
+		match: string | null;
+	}) {
+		if (!response.alliance) return response.team ?? '';
+		const match = session.schedule?.matches.find(
+			(entry) => entry.key === response.match || entry.label === response.match,
+		);
+		const teams = match?.[response.alliance] ?? [];
+		const color = response.alliance === 'red' ? 'Red' : 'Blue';
+		return teams.length ? color + ' (' + teams.join(',') + ')' : color;
+	}
+	$effect(() => {
+		if (
+			!route.startsWith('forms.responses') &&
+			route !== 'forms.response.detail' &&
+			route !== 'forms.assignments.match' &&
+			route !== 'forms.assignments.alliance'
+		)
+			return;
+		if (session.event && session.schedule?.eventId !== session.event.id)
+			untrack(() => {
+				loadingSchedule = true;
+				void session
+					.loadSchedule()
+					.catch(() => {})
+					.finally(() => {
+						loadingSchedule = false;
+					});
+			});
+	});
+
 	const activeTab = $derived(
 		route.includes('responses') || isResponse
 			? 'Responses'
@@ -493,7 +538,6 @@
 			<TextArea
 				label="Description"
 				bind:value={description}
-				maxlength={280}
 				characterLimit={280}
 				rows={7}
 				disabled={!admin}
@@ -522,11 +566,11 @@
 				</p>{/if}
 		</div>
 	{:else if isResponse && response}
-		<h2>{response.team ?? response.alliance} {response.match ?? ''}</h2>
+		<h2>{responseTitle(response)} {response.match ?? ''}</h2>
 		<p class="notice">
 			{response.scouter} ·
 			<time datetime={response.receivedAt}
-				>{new Date(response.receivedAt).toLocaleString()}</time
+				>{displayResponseDate(response.receivedAt)}</time
 			>
 			· Version {response.version}{response.voided ? ' · Voided' : ''}
 		</p>
@@ -669,14 +713,14 @@
 					}}
 					><span class="text"
 						><strong
-							>{response.team ?? response.alliance}
+							>{responseTitle(response)}
 							{response.match ? `in ${response.match}` : ''}{response.voided
 								? ' · Voided'
 								: ''}</strong
 						><small
-							>{response.scouter} · Uploaded {new Date(
+							>{response.scouter} · Uploaded {displayResponseDate(
 								response.receivedAt,
-							).toLocaleString()}</small
+							)}</small
 						></span
 					><img
 						src="/design-assets/111c6.svg"
@@ -821,6 +865,12 @@
 							></span
 						>
 					</div>{/each}{/if}
+		{:else if !managingShifts}
+			<FormMatchAssignments
+				{form}
+				matches={session.schedule?.matches ?? []}
+				loading={loadingSchedule}
+			/>
 		{:else}
 			{#each shiftDraft as item}<div class="card">
 					<strong
@@ -835,7 +885,7 @@
 								>
 							</div>{/each}
 					</div>
-					{#if admin}<Button
+					{#if admin && managingShifts}<Button
 							variant="tertiary"
 							onclick={() => (shift = copy(item))}>Edit shift</Button
 						><Button
@@ -862,12 +912,14 @@
 			{#if !shiftDraft.length}<EmptyState
 					title="No shifts yet"
 					body="Assignments will appear in the six stations or two alliances for each match."
-				/>{/if}{#if admin}<Button variant="secondary" onclick={newShift}
-					>Add shift</Button
+				/>{/if}{#if admin && managingShifts}<Button
+					variant="secondary"
+					onclick={newShift}>Add shift</Button
 				><Button
 					onclick={() =>
 						run(() => {
 							store.saveShifts(shiftDraft);
+							managingShifts = false;
 							notice = 'Shifts saved';
 						})}>Save assignments</Button
 				>{/if}
@@ -877,6 +929,9 @@
 				onclick={() =>
 					open({ type: 'navigation.open', route: 'assignments.teams' })}
 				>Manage assignments</Button
+			>
+		{:else if admin && (route === 'forms.assignments.match' || route === 'forms.assignments.alliance') && !managingShifts}<Button
+				onclick={() => (managingShifts = true)}>Manage assignments</Button
 			>{:else if route === 'forms.settings' && form && admin}<Button
 				variant="secondary"
 				onclick={() =>
@@ -1055,6 +1110,9 @@
 	/>{/if}
 
 <style>
+	.question-link img {
+		filter: brightness(0) invert(0.92);
+	}
 	.response-card {
 		padding: 14px 16px;
 		border: 1px solid #424242;

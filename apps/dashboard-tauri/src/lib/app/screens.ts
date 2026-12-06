@@ -54,6 +54,7 @@ export const featureScreens: Partial<Record<RouteName, FeatureScreen>> = {
 	'alliances.selecting': { component: AlliancesPage },
 	'scouting.home': { component: ScoutingPage },
 	'scouting.scouters': { component: ScoutingPage },
+	'scouting.archived': { component: ScoutingPage },
 	'scouting.responses': { component: ScoutingPage },
 	home: { component: HomePage },
 	'home.search': { component: HomePage },

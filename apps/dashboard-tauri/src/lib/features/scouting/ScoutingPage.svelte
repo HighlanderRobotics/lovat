@@ -10,6 +10,7 @@
 	import { untrack, onDestroy } from 'svelte';
 	import { scheduleGroups } from './scheduleGroups.ts';
 	import CoverageMarkers from './CoverageMarkers.svelte';
+	import ScouterDirectory from './ScouterDirectory.svelte';
 	import MatchPreview from './MatchPreview.svelte';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import type { RouteName } from '#lib/app/routing/routes.ts';
@@ -38,12 +39,13 @@
 	};
 	let { session, route, onaction }: FeaturePageProps = $props();
 	const tab = $derived(
-		route === 'scouting.scouters'
+		route === 'scouting.scouters' || route === 'scouting.archived'
 			? 'Scouters'
 			: route === 'scouting.responses'
 				? 'Responses'
 				: 'Schedule',
 	);
+	let addingScouter = $state(false);
 	let query = $state(''),
 		roster = $state<Scout[]>([]),
 		reports = $state<Response[]>([]),
@@ -63,11 +65,7 @@
 					.includes(query.toLowerCase()),
 		),
 	);
-	const people = $derived(
-		roster.filter((person) =>
-			person.name.toLowerCase().includes(query.toLowerCase()),
-		),
-	);
+
 	const stations = ['R1', 'R2', 'R3', 'B1', 'B2', 'B3'];
 	const coverageGroups = $derived(scheduleGroups(matches, schedule.shifts));
 	let preview = $state<MatchScheduleMatch>();
@@ -300,17 +298,38 @@
 	}
 </script>
 
-<Page title="Scouting" large wash docked>
-	<div
-		class="tabs"
-		use:tabFocus={{ key: 'scouting-native', active: tab, variant: 'tabs' }}
-	>
-		{#each ['Schedule', 'Scouters', 'Responses'] as title}<button
-				data-motion-tab={title}
-				aria-pressed={tab === title}
-				onclick={() => selectTab(title)}>{title}</button
-			>{/each}
-	</div>
+<Page
+	title={route === 'scouting.archived' ? 'Archived Scouters' : 'Scouting'}
+	large={route !== 'scouting.archived'}
+	wash
+	docked
+	back={route === 'scouting.archived'
+		? () => onaction({ type: 'navigation.back' })
+		: undefined}
+>
+	{#snippet actions()}
+		{#if route === 'scouting.scouters'}
+			<Button
+				variant="tertiary"
+				onclick={() =>
+					onaction({ type: 'navigation.open', route: 'scouting.archived' })}
+				>Archived</Button
+			>
+		{/if}
+	{/snippet}
+	<span hidden class="scouting-wash-anchor"></span>
+	{#if route !== 'scouting.archived'}
+		<div
+			class="tabs"
+			use:tabFocus={{ key: 'scouting-native', active: tab, variant: 'tabs' }}
+		>
+			{#each ['Schedule', 'Scouters', 'Responses'] as title}<button
+					data-motion-tab={title}
+					aria-pressed={tab === title}
+					onclick={() => selectTab(title)}>{title}</button
+				>{/each}
+		</div>
+	{/if}
 
 	{#if !session.user?.team}<EmptyState
 			title="Join a team to view scouting"
@@ -318,9 +337,12 @@
 		/>{:else}
 		{#if error}<p role="alert" class="notice">{error}</p>
 			<Button variant="secondary" onclick={load}>Retry</Button
-			>{/if}{#if loading}<p role="status" class="notice">
-				Loading scouting…
-			</p>{/if}
+			>{/if}{#if loading && tab !== 'Scouters'}<div
+				role="status"
+				aria-label="Loading scouting"
+				class="skeleton"
+				style="height:52px"
+			></div>{/if}
 		{#if tab === 'Schedule'}
 			{#each coverageGroups as group}<div class="coverage-card">
 					<div class="coverage-heading">
@@ -380,31 +402,15 @@
 					body="Match coverage appears once the schedule is published."
 				/>{/if}
 		{:else if tab === 'Scouters'}
-			<SearchField
-				label="Search scouters"
-				placeholder="Search scouters"
-				bind:value={query}
-			/>{#each people as person}<button
-					class="list-row"
-					onclick={() => {
-						session.scouting.responseScouter = person.id;
-						selectTab('Responses');
-					}}
-					><span class="text"
-						><strong>{person.name}</strong><small
-							>{reports.filter((r) => r.scouterId === person.id).length} reports ·
-							Missed unavailable</small
-						></span
-					><img
-						src="/design-assets/111c6.svg"
-						width="16"
-						height="16"
-						alt=""
-					/></button
-				>{/each}{#if !people.length && !loading}<EmptyState
-					title="No scouters found"
-					body="Your team’s eligible scouters appear here."
-				/>{/if}
+			<ScouterDirectory
+				{session}
+				bind:adding={addingScouter}
+				archived={route === 'scouting.archived'}
+				select={(person) => {
+					session.scouting.responseScouter = person.id;
+					selectTab('Responses');
+				}}
+			/>
 		{:else}
 			<SearchField
 				label="Search responses"
@@ -438,11 +444,18 @@
 					body="Received reports matching your filters appear here."
 				/>{/if}
 		{/if}{/if}
-	{#snippet footer()}{#if tab === 'Schedule' && admin}<Button
+	{#snippet footer()}
+		{#if admin && tab === 'Schedule'}
+			<Button
 				onclick={() =>
 					onaction({ type: 'navigation.open', route: 'scouting.shifts' })}
-				>Manage assignments</Button
-			>{/if}{/snippet}
+			>
+				Manage assignments
+			</Button>
+		{:else if admin && route === 'scouting.scouters'}
+			<Button onclick={() => (addingScouter = true)}>Add scouter</Button>
+		{/if}
+	{/snippet}
 </Page>
 <FocusDialog
 	open={!!preview}
@@ -470,6 +483,9 @@
 </FocusDialog>
 
 <style>
+	:global(.design-viewport:has(.scouting-wash-anchor)) {
+		background: linear-gradient(#2b2534, #1f1f1f 450px);
+	}
 	:global(dialog.match-focus) {
 		padding: 0;
 		border: 0;

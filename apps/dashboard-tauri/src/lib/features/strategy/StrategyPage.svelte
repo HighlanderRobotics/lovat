@@ -8,6 +8,7 @@
 	import {
 		Button,
 		Dialog,
+		IconButton,
 		SearchField,
 		TextArea,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
@@ -20,7 +21,6 @@
 	import Whiteboard from '#lib/features/strategy/Whiteboard.svelte';
 	import {
 		validComposition,
-		competitionRanks,
 		type Phase,
 	} from '#lib/features/strategy/model.ts';
 	import {
@@ -28,6 +28,7 @@
 		type MatchPrediction,
 	} from '#lib/api/endpoints.ts';
 	import { lovatAPI as api, raise } from '#lib/api/client.ts';
+	import type { MatchSummary } from '#lib/data/model.ts';
 	let { session, route, onaction }: FeaturePageProps = $props();
 	const store = $derived(session.strategy),
 		admin = $derived(session.user?.role === 'admin'),
@@ -38,6 +39,10 @@
 		),
 		allianceOnly = $derived(route === 'strategy.alliance');
 	const event = $derived(session.event);
+	const rankingTabs = ['Rankings', 'RPs', 'Record'] as const;
+	let rankingTab = $state<(typeof rankingTabs)[number]>('Rankings');
+	let rankingSearch = $state(false);
+	let registeredTeams = $state<Set<number>>(new Set());
 	let query = $state(''),
 		picker = $state<number | null>(null),
 		error = $state(''),
@@ -47,7 +52,8 @@
 		forecast = $state<
 			{
 				teamNumber: number;
-				rankingPoints: number;
+				rankingPoints: number | null;
+				matchesPlayed: number;
 				wins: number;
 				losses: number;
 				ties: number;
@@ -97,6 +103,26 @@
 			)
 			.filter((n): n is number => n !== null),
 	);
+	const analysisTeams = $derived(
+		allianceOnly
+			? store.slots.slice(0, 3).filter((n): n is number => n !== null)
+			: shownTeams,
+	);
+	const allianceStats = $derived(
+		allianceOnly || store.selectedAlliance === 'red'
+			? prediction?.redAlliance
+			: prediction?.blueAlliance,
+	);
+	const fuel = {
+		title: 'Predicted Fuel',
+		field: 'fuelScored',
+		unit: '',
+	} as const;
+	const defense = {
+		title: 'Defense Time',
+		field: 'defenseSeconds',
+		unit: ' s',
+	} as const;
 	const roster = $derived(
 		(session.roster ?? []).filter((team) =>
 			`${team.number} ${team.name}`.toLowerCase().includes(query.toLowerCase()),
@@ -110,6 +136,28 @@
 				a.label.localeCompare(b.label, undefined, { numeric: true }),
 			),
 	);
+	const ownMatches = $derived(
+		session.schedule?.eventId === event?.id
+			? (session.schedule?.matches.filter((match) =>
+					[...match.red, ...match.blue].includes(session.user?.team ?? 0),
+				) ?? [])
+			: [],
+	);
+	const forecastRows = $derived(
+		forecast
+			.map((row, index) => ({
+				...row,
+				rank: index + 1,
+				team: session.roster?.find((team) => team.number === row.teamNumber),
+			}))
+			.filter(
+				(row) =>
+					!rankingSearch ||
+					`${row.teamNumber} ${row.team?.name ?? ''}`
+						.toLowerCase()
+						.includes(query.trim().toLowerCase()),
+			),
+	);
 	const title = $derived(
 		home
 			? 'Strategy'
@@ -120,7 +168,7 @@
 					: route === 'strategy.alliance'
 						? 'Alliance Viewer'
 						: route === 'strategy.rankings'
-							? 'Predicted Qual Rankings'
+							? 'Predicted Rankings'
 							: route === 'strategy.board'
 								? `${plan?.label ?? 'Whiteboard'} · ${store.phase}`
 								: `${event?.name ?? 'Strategy'} - ${plan?.label ?? ''}`,
@@ -143,6 +191,52 @@
 					store.selectedAlliance === 'red' ? 3 : 6,
 				) ?? []),
 	);
+	const opponents = $derived(
+		plan?.participants.filter((team) => !ownAlliance.includes(team)) ?? [],
+	);
+	$effect(() => {
+		if (
+			(route !== 'strategy.plans' && !home) ||
+			!event ||
+			session.schedule?.eventId === event.id
+		)
+			return;
+		untrack(() => {
+			void session.loadSchedule().catch(() => {
+				error = 'Could not load the event’s matches.';
+			});
+		});
+	});
+	$effect(() => {
+		const teams = ownAlliance;
+		if (route !== 'strategy.match' || !teams.length) return;
+		let active = true;
+		untrack(() => {
+			registeredTeams = new Set();
+			if (session.data.kind !== 'api') return;
+			void Promise.all(
+				teams.map(async (team) => {
+					const response = await api.get(
+						`/v1/manager/registeredteams/${team}/registrationstatus`,
+					);
+					return response.ok &&
+						response.json<{ status: string }>().status.startsWith('REGISTERED_')
+						? team
+						: null;
+				}),
+			)
+				.then((results) => {
+					if (active)
+						registeredTeams = new Set(
+							results.filter((team): team is number => team !== null),
+						);
+				})
+				.catch(() => {});
+		});
+		return () => {
+			active = false;
+		};
+	});
 	const phases = [
 		{ id: 'auto', label: 'Auto', accessible: 'Autonomous whiteboard' },
 		{
@@ -171,10 +265,9 @@
 			error = e instanceof Error ? e.message : 'Could not save.';
 		}
 	}
-	function nextMatch() {
-		if (!event || !session.matchStatus?.next) return;
+	function openMatch(match: MatchSummary | null | undefined) {
+		if (!event || !match) return;
 		run(() => {
-			const match = session.matchStatus!.next!;
 			store.openMatch(event!.id, match);
 			store.slots = [...match.red, ...match.blue];
 			store.tab = 'Overview';
@@ -293,7 +386,8 @@
 					if (session.data.kind === 'mock') {
 						forecast = session.standings.map((row) => ({
 							teamNumber: row.team.number,
-							rankingPoints: row.rankingPoints ?? 0,
+							rankingPoints: row.rankingPoints ?? null,
+							matchesPlayed: row.played ?? 0,
 							wins: Number(row.record?.split('-')[0] ?? 0),
 							losses: Number(row.record?.split('-')[1] ?? 0),
 							ties: Number(row.record?.split('-')[2] ?? 0),
@@ -324,16 +418,37 @@
 
 <div
 	aria-hidden="true"
-	use:allianceWash={tool ? store.selectedAlliance : undefined}
+	use:allianceWash={route === 'strategy.predictor'
+		? store.selectedAlliance
+		: undefined}
 ></div>
 <Page
 	{title}
 	large={home}
 	back={home ? undefined : back}
-	wash={true}
+	wash={home || route === 'strategy.plans'}
 	docked={home}
 	fullscreen={route === 'strategy.board'}
 >
+	{#snippet actions()}
+		{#if route === 'strategy.rankings'}
+			<IconButton
+				label={rankingSearch ? 'Close search' : 'Search rankings'}
+				variant="tertiary"
+				onclick={() => {
+					rankingSearch = !rankingSearch;
+					query = '';
+				}}
+			>
+				{#snippet icon()}<img
+						src="/design-assets/cc651.svg"
+						width="24"
+						height="24"
+						alt=""
+					/>{/snippet}
+			</IconButton>
+		{/if}
+	{/snippet}
 	{#if store.storageNotice}<p role="status" class="notice">
 			{store.storageNotice}
 		</p>
@@ -345,16 +460,21 @@
 			{error}
 		</p>{/if}{#if notice}<p class="notice" role="status">
 			{notice}
-		</p>{/if}{#if loading}<p class="notice" role="status">
-			Loading forecast…
-		</p>{/if}
+		</p>{/if}{#if loading}<div
+			class="forecast-loading"
+			aria-label="Loading forecast"
+			role="status"
+			aria-busy="true"
+		>
+			{#each [0, 1, 2] as item (item)}<div class="skeleton"></div>{/each}
+		</div>{/if}
 	{#if home}
 		<div class="strategy-menu">
 			<p class="section-label">Match Strategy</p>
 			<button
 				class="list-row card"
 				disabled={!session.matchStatus?.next}
-				onclick={nextMatch}
+				onclick={() => openMatch(session.matchStatus?.next)}
 				><span class="text"
 					><strong
 						>{event?.team ? `${event.team}’s next match` : 'Next match'}</strong
@@ -374,11 +494,10 @@
 					onaction({ type: 'navigation.open', route: 'strategy.plans' })}
 				><span class="text"
 					><strong>Match Plans</strong><small
-						>{plans
-							.filter((p) => !p.private)
-							.map((p) => p.label)
+						>{ownMatches
+							.map((match) => match.label)
 							.slice(0, 6)
-							.join(', ') || 'No saved plans'}</small
+							.join(', ') || 'No scheduled matches'}</small
 					></span
 				><img
 					src="/design-assets/ee233.svg"
@@ -435,7 +554,15 @@
 		<SearchField
 			label="Search match plans"
 			bind:value={query}
-		/>{#each plans.filter((item) => !item.private && item.label
+		/>{#each ownMatches.filter((match) => match.label
+				.toLowerCase()
+				.includes(query.trim().toLowerCase())) as match (match.key)}
+			<button class="list-row card" onclick={() => openMatch(match)}>
+				<span class="text"><strong>{match.label}</strong></span>
+				<img src="/design-assets/ee233.svg" width="16" height="16" alt="" />
+			</button>
+		{/each}
+		{#each plans.filter((item) => !item.private && !ownMatches.some((match) => match.key === item.matchKey) && item.label
 					.toLowerCase()
 					.includes(query.toLowerCase())) as item}<button
 				class="list-row card"
@@ -458,7 +585,7 @@
 					height="16"
 					alt=""
 				/></button
-			>{/each}{#if !plans.some((item) => !item.private)}<EmptyState
+			>{/each}{#if !ownMatches.length && !plans.some((item) => !item.private)}<EmptyState
 				title="No match plans"
 			/>{/if}
 	{:else if route === 'strategy.board'}
@@ -482,34 +609,95 @@
 				body="This board is not shared with your current role."
 			/>{/if}
 	{:else if route === 'strategy.rankings'}
-		<p class="notice">
-			Forecast, not official rankings. {session.data.kind === 'mock'
-				? 'Demo snapshot; no live model was run.'
-				: ''}
-		</p>
-		{#each competitionRanks( forecast
-				.slice()
-				.sort((a, b) => b.rankingPoints - a.rankingPoints || a.teamNumber - b.teamNumber), (row) => row.rankingPoints ) as { row, rank }}<button
-				class="list-row card"
-				onclick={() => onaction({ type: 'lookup.team', team: row.teamNumber })}
-				><strong>#{rank}</strong><span class="text"
-					><strong>{row.teamNumber}</strong><small
-						>{row.wins}–{row.losses}–{row.ties} · {session.data.kind === 'mock'
-							? 'Demo record'
-							: 'Expected record'}</small
-					></span
-				><strong>{fixed(row.rankingPoints)} RP</strong></button
-			>{/each}{#if !forecast.length && !loading}<EmptyState
-				title="Forecast unavailable"
-				body="The event needs a schedule and enough scoped observations for a prediction."
+		<div
+			class="ranking-tabs"
+			use:tabFocus={{
+				key: 'forecast-ranking',
+				active: rankingTab,
+				variant: 'tabs',
+			}}
+		>
+			{#each rankingTabs as value}<button
+					data-motion-tab={value}
+					aria-pressed={rankingTab === value}
+					onclick={() => (rankingTab = value)}>{value}</button
+				>{/each}
+		</div>
+		{#if rankingSearch}<SearchField
+				label="Search rankings"
+				bind:value={query}
 			/>{/if}
+		{#if !loading}
+			{#each forecastRows as row (row.teamNumber)}
+				<button
+					class="forecast-team"
+					use:teamColor={row.teamNumber}
+					onclick={() =>
+						onaction({ type: 'lookup.team', team: row.teamNumber })}
+				>
+					{#if row.team?.branding.logo}<img
+							class="forecast-logo"
+							src={row.team.branding.logo}
+							alt=""
+							width="38"
+							height="38"
+						/>{/if}
+					<span class="slot-label">
+						<strong
+							>{row.teamNumber}{row.team ? ' - ' + row.team.name : ''}<img
+								src="/design-assets/ee233.svg"
+								width="14"
+								height="14"
+								alt=""
+							/></strong
+						>
+						<small
+							>{row.rankingPoints ?? '—'} RP / {row.matchesPlayed || '—'} QM</small
+						>
+					</span>
+					<span class="forecast-value"
+						>{rankingTab === 'Rankings'
+							? row.rank
+							: rankingTab === 'RPs'
+								? (row.rankingPoints ?? '—')
+								: [row.wins, row.losses, row.ties].join('-')}</span
+					>
+				</button>
+			{:else}<EmptyState
+					title={rankingSearch && query
+						? 'No matching teams'
+						: 'Forecast unavailable'}
+				/>{/each}
+		{/if}
 	{:else if tool || route === 'strategy.match'}
 		{#if route === 'strategy.match'}
 			{#if !plan || (plan.private && !admin)}<EmptyState
 					title="No strategy plan yet"
 					body="An Admin can create a plan from the next-match entry."
 				/>{:else}
-                <div class="alliance-chips" aria-label="Your alliance">{#each boardParticipants as number}{@const team=session.roster?.find(t=>t.number===number)}<button use:teamColor={number} onclick={()=>onaction({type:'lookup.team',team:number})}>{#if team?.branding.logo}<img src={team.branding.logo} width="24" height="24" alt=""/>{/if}<strong>{number}</strong></button>{/each}</div>
+				{#each [{ label: 'Your alliance', teams: ownAlliance }, { label: 'Opponents', teams: opponents.length === 3 ? opponents : [] }] as group (group.label)}
+					{#if group.teams.length}<div
+							class="alliance-chips"
+							aria-label={group.label}
+						>
+							{#each group.teams as number (number)}
+								{@const team = session.roster?.find(
+									(entry) => entry.number === number,
+								)}
+								<button
+									class:lovat-team={group.label === 'Your alliance' &&
+										registeredTeams.has(number)}
+									use:teamColor={number}
+									onclick={() =>
+										onaction({ type: 'lookup.team', team: number })}
+								>
+									{#if team}<TeamIdentity {team} stacked />{:else}<strong
+											>{number}</strong
+										>{/if}
+								</button>
+							{/each}
+						</div>{/if}
+				{/each}
 				<div
 					class="tabs"
 					use:tabFocus={{ key: 'strategy', active: tab, variant: 'tabs' }}
@@ -586,7 +774,9 @@
 											></span
 										>{:else}Choose team{/if}</button
 								>{/each}
-						</div>{/each}
+						</div>
+						{#if alliance === 0 && !allianceOnly}<span class="versus">vs</span
+							>{/if}{/each}
 				</div>{/if}
 			{#if !allianceOnly}<PredictionBar
 					red={prediction?.redAlliance.totalPoints ?? null}
@@ -601,43 +791,32 @@
 							>{alliance === 'red' ? 'Red' : 'Blue'}</button
 						>{/each}
 				</div>{/if}
-			<h2>Predicted Fuel</h2>
-			{#each allianceOnly ? store.slots
-						.slice(0, 3)
-						.filter((n): n is number => n !== null) : shownTeams as number}<button
-					class="list-row card predicted-team"
-					use:teamColor={number}
-					onclick={() => onaction({ type: 'lookup.team', team: number })}
-					>{#if session.roster?.find((t) => t.number === number)?.branding.logo}<img
-							src={session.roster?.find((t) => t.number === number)?.branding
-								.logo}
-							width="38"
-							height="38"
-							alt=""
-						/>{/if}<span class="text"
-						><strong>{number}</strong><small
-							>{session.roster?.find((t) => t.number === number)?.name ??
-								'Team'}</small
-						></span
-					><strong
-						>{(allianceOnly
-							? prediction?.redAlliance
-							: store.selectedAlliance === 'red'
-								? prediction?.redAlliance
-								: prediction?.blueAlliance
-						)?.teams.find((t) => t.team === number)?.averagePoints != null
-							? fixed(
-									(allianceOnly
-										? prediction?.redAlliance
-										: store.selectedAlliance === 'red'
-											? prediction?.redAlliance
-											: prediction?.blueAlliance)!.teams.find(
-										(t) => t.team === number,
-									)!.averagePoints,
-								)
-							: '—'}</strong
-					></button
-				>{/each}
+			{#each allianceOnly ? [fuel, defense] : [fuel] as section (section.field)}
+				<h2>{section.title}</h2>
+				{#each analysisTeams as number (number)}
+					{@const team = session.roster?.find((row) => row.number === number)}
+					{@const value = allianceStats?.teams.find(
+						(row) => row.team === number,
+					)?.[section.field]}
+					<button
+						class="list-row card predicted-team"
+						use:teamColor={number}
+						onclick={() => onaction({ type: 'lookup.team', team: number })}
+					>
+						{#if team?.branding.logo}<img
+								src={team.branding.logo}
+								width="38"
+								height="38"
+								alt=""
+							/>{/if}
+						<span class="text"
+							><strong>{number}</strong><small>{team?.name ?? 'Team'}</small
+							></span
+						>
+						<strong>{value == null ? '—' : fixed(value) + section.unit}</strong>
+					</button>
+				{/each}
+			{/each}
 		{/if}
 	{/if}
 </Page>
@@ -648,9 +827,10 @@
 	><SearchField label="Search event teams" bind:value={query} />
 	<div class="team-options">
 		{#each roster as team}<button
-				class="list-row"
+				class="team-option"
+				use:teamColor={team.number}
 				onclick={() => select(team.number)}
-				><span>{team.number} - {team.name}</span></button
+				><TeamIdentity {team} stacked /></button
 			>{/each}
 	</div>
 	{#if error}<p role="alert">{error}</p>{/if}{#snippet actions()}<Button
@@ -667,7 +847,98 @@
 >
 
 <style>
- .alliance-chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 10px;}.alliance-chips button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;border:1px solid #424242;border-radius:7px;color:inherit;background:#292929;}.alliance-chips strong{font:500 18px/24px Heebo,sans-serif;}.alliance-chips img{object-fit:contain;}
+	.ranking-tabs {
+		display: flex;
+		position: relative;
+		padding: 2px;
+		gap: 2px;
+		margin-bottom: 10px;
+		border: 1px solid var(--mg-line-edge);
+		border-radius: 8px;
+		background: var(--mg-field, #191919);
+	}
+	.ranking-tabs button {
+		flex: 1;
+		min-height: 30px;
+		color: inherit;
+		border-radius: 6px;
+		background: transparent;
+	}
+	.ranking-tabs button[aria-pressed='true'] {
+		background: var(--mg-control-selected, #373737);
+	}
+	.forecast-team,
+	.team-option {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		width: 100%;
+		min-height: 52px;
+		padding: 6px;
+		margin-bottom: 10px;
+		border: 1px solid #424242;
+		border-radius: 7px;
+		background-color: #292929;
+		color: inherit;
+		text-align: start;
+	}
+	.forecast-logo {
+		flex: none;
+		border-radius: 4px;
+		background: var(--team-primary, #292929);
+		object-fit: contain;
+	}
+	.forecast-team .slot-label strong {
+		display: flex;
+		align-items: center;
+		gap: 3px;
+	}
+	.forecast-value {
+		margin-inline-start: auto;
+		padding-inline-end: 12px;
+		white-space: nowrap;
+		font:
+			500 24px/32px Heebo,
+			sans-serif;
+	}
+	.forecast-loading {
+		display: grid;
+		gap: 10px;
+	}
+	.forecast-loading .skeleton {
+		height: 52px;
+	}
+	.alliance-chips button.lovat-team {
+		border-color: var(--mg-primary, #b59aff);
+	}
+	.alliance-chips button {
+		justify-content: start;
+		padding: 5px;
+		min-width: 0;
+		overflow: hidden;
+	}
+	.alliance-chips {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 10px;
+		margin: 0 0 10px;
+	}
+	.alliance-chips button {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		min-height: 48px;
+		border: 1px solid #424242;
+		border-radius: 7px;
+		color: inherit;
+		background: #292929;
+	}
+	.alliance-chips strong {
+		font:
+			500 18px/24px Heebo,
+			sans-serif;
+	}
 	.board-grid {
 		display: grid;
 		grid-template-columns: repeat(2, 1fr);
@@ -822,7 +1093,14 @@
 	}
 	.alliances {
 		display: flex;
-		gap: 20px;
+		align-items: center;
+		gap: 9px;
+		margin: 10px 0 9px;
+	}
+	.versus {
+		font:
+			500 20px/24px Heebo,
+			sans-serif;
 	}
 	.alliances > div {
 		display: grid;
@@ -840,7 +1118,7 @@
 		padding: 6px;
 		background: var(--mg-surface, #292929);
 		color: inherit;
-		border: 1px solid var(--mg-primary, #b59aff);
+		border: 1px solid #424242;
 		border-radius: 8px;
 		text-align: start;
 		overflow: hidden;

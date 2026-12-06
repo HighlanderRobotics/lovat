@@ -247,7 +247,7 @@
 				title="Read-only access"
 				body="An Admin creates or changes picklists."
 			/>{:else}<div class="fields">
-				<TextField label="Name" bind:value={name} maxlength={200} />
+				<TextField label="Name" bind:value={name} />
 				<h2>Metric weights</h2>
 				{#each picklistWeights as metric}<label class="weight"
 						><span>{metric.localizedName}</span><input

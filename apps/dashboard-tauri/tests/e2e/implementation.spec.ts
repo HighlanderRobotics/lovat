@@ -100,6 +100,13 @@ test('automatic assignment respects per-scouter limits and saves the staged resu
 		.getByRole('button', { name: 'Manage assignments', exact: true })
 		.click();
 	await page
+		.getByRole('button', { name: '＋ Add scouter', exact: true })
+		.click();
+	await page
+		.getByRole('group', { name: 'Add scouter' })
+		.getByRole('button', { name: 'Jack S', exact: true })
+		.click();
+	await page
 		.getByRole('spinbutton', { name: 'Maximum teams per scouter', exact: true })
 		.fill('1');
 	await page

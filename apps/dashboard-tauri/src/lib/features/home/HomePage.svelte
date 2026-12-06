@@ -296,7 +296,7 @@
 		font-weight: 600;
 	}
 	.match-card:last-of-type {
-		margin-bottom: 24px;
+		margin-bottom: 10px;
 	}
 	.home-native {
 		position: absolute;
@@ -402,7 +402,7 @@
 			sans-serif;
 	}
 	.match-card {
-		margin-bottom: 24px;
+		margin-bottom: 10px;
 		padding: 0;
 		border-radius: 7px;
 		overflow: hidden;

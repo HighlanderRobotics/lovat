@@ -14,7 +14,6 @@
 		onretry?: () => void;
 		oncancel?: () => void;
 	} = $props();
-	let width = $state(393);
 </script>
 
 <div
@@ -27,7 +26,6 @@
 			? 'Starting Lovat Dashboard'
 			: label}
 	aria-busy={!error}
-	bind:clientWidth={width}
 >
 	{#if error}
 		<div class="design-load-error">
@@ -39,13 +37,13 @@
 				>{/if}
 		</div>
 	{:else if splash}
-		<div
+		<img
 			class="design-splash-art"
-			style={`transform:scale(${Math.min(width / 408, 1)})`}
-		>
-			<MagnifierLoader size={88} />
-			<span class="lovat-wordmark">Lovat</span>
-		</div>
+			src="/collection-splash.png"
+			width="200"
+			height="109"
+			alt=""
+		/>
 	{:else}
 		<MagnifierLoader />
 	{/if}
@@ -67,24 +65,11 @@
 			sans-serif;
 	}
 	.design-splash-art {
-		width: 408px;
-		height: 222px;
-		flex: none;
-		transform-origin: center;
-	}
-	.design-splash-art {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: 16px;
-	}
-	.design-splash-art span {
-		color: #b59aff;
-		font-size: 100px;
-		font-weight: 500;
-		line-height: 1;
-		letter-spacing: -0.01em;
+		display: block;
+		width: 200px;
+		max-width: 70%;
+		height: auto;
+		object-fit: contain;
 	}
 	.design-load-error {
 		max-width: 360px;

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { TeamSummary } from '#lib/data/model.ts';
-	let { team }: { team: TeamSummary } = $props();
+	let { team, stacked = false }: { team: TeamSummary; stacked?: boolean } =
+		$props();
 	let failed = $state(false);
 	$effect(() => {
 		team.branding.logo;
@@ -20,7 +21,13 @@
 			onerror={() => (failed = true)}
 		/>{/if}
 </span>
-<span class="name">{team.number} - {team.name}</span>
+{#if stacked}
+	<span class="stacked"
+		><strong>{team.number}</strong><small>{team.name}</small></span
+	>
+{:else}
+	<span class="name">{team.number} - {team.name}</span>
+{/if}
 
 <style>
 	.logo {
@@ -40,5 +47,22 @@
 	}
 	img {
 		object-fit: contain;
+	}
+	.stacked {
+		min-width: 0;
+		display: grid;
+	}
+	.stacked strong {
+		font:
+			500 16px/22px Heebo,
+			sans-serif;
+	}
+	.stacked small {
+		font:
+			400 10px/14px Heebo,
+			sans-serif;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 </style>

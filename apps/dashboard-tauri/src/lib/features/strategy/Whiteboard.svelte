@@ -176,8 +176,8 @@
 			return;
 		}
 		if (!drawing) return;
-		const samples = event.getCoalescedEvents?.() ?? [event];
-		for (const sample of samples) {
+		const samples = event.getCoalescedEvents?.();
+		for (const sample of samples?.length ? samples : [event]) {
 			if (drawing.points.length >= 4096) break;
 			const pt = point({
 				...event,
@@ -231,7 +231,12 @@
 				pointer = undefined;
 			}}
 			style:touch-action={editable ? 'none' : 'auto'}
-			>{#each [...draft, ...(drawing ? [drawing] : [])] as stroke}<path
+			><rect
+				width="368"
+				height="748"
+				fill="transparent"
+				aria-hidden="true"
+			/>{#each [...draft, ...(drawing ? [drawing] : [])] as stroke}<path
 					d={path(stroke)}
 					fill="none"
 					stroke={stroke.color}
