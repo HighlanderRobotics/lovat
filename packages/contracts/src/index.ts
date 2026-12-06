@@ -31,3 +31,4 @@ export {
   type OperationInput,
   type OperationOutput,
 } from "./operations/index.js";
+export type { OperationDefinition } from "./operations/http.js";

@@ -5,6 +5,8 @@ on:
       - "apps/api/**"
       - "apps/server/**"
       - "packages/api/**"
+      - "packages/api-client/**"
+      - "packages/contracts/**"
       - "packages/db/**"
       - "packages/games/**"
       - ".github/workflows/api-rewrite.yml"
@@ -13,6 +15,8 @@ on:
     paths:
       - "apps/api/**"
       - "packages/api/**"
+      - "packages/api-client/**"
+      - "packages/contracts/**"
       - "packages/db/**"
       - "packages/games/**"
       - ".github/workflows/api-rewrite.yml"
@@ -49,6 +53,7 @@ jobs:
           cache: npm
           cache-dependency-path: |
             packages/api/package-lock.json
+            packages/api-client/package-lock.json
             packages/contracts/package-lock.json
             packages/db/package-lock.json
             packages/games/package-lock.json
@@ -68,8 +73,10 @@ jobs:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
         working-directory: apps/api
-      - run: npm run build && npm test && npm run generate:check && npm run spec:check
+      - run: npm run compile && npm test && npm run generate:check && npm run spec:check
         working-directory: packages/contracts
+      - run: npm ci && npm run generate:check && npm run build && npm test
+        working-directory: packages/api-client
       - run: npm test && npm run lint && npm run format:check
         working-directory: packages/games
       - run: bun run test && bun run test:integration && bun run lint && bun run format:check && bun run inventory:check
