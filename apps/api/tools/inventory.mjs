@@ -139,3 +139,45 @@ console.log(
     inventory.filter((entry) => entry.replacement).length +
     " replacement handlers registered. Registration does not establish behavioral parity.",
 );
+
+const { operations } = await import("@lovat/contracts");
+const appStatus = JSON.parse(
+  readFileSync(
+    resolve(root, "docs/rewrite/implementation-status.json"),
+    "utf8",
+  ),
+);
+const byId = new Map(
+  appStatus.operations.map((entry) => [entry.operationId, entry]),
+);
+if (byId.size !== appStatus.operations.length)
+  throw new Error("Duplicate operation IDs in the v2 implementation inventory");
+for (const [id, route] of Object.entries(operations)) {
+  const entry = byId.get(id);
+  if (
+    entry?.status !== "implemented" ||
+    entry.method !== route.method ||
+    entry.path !== route.path
+  )
+    throw new Error(
+      "The v2 contract and implementation inventory disagree: " + id,
+    );
+}
+const implemented = appStatus.operations.filter(
+  (entry) => entry.status === "implemented",
+);
+if (implemented.length !== Object.keys(operations).length)
+  throw new Error(
+    "The v2 implementation inventory includes an unregistered operation",
+  );
+const pending = appStatus.operations.length - implemented.length;
+console.log(
+  implemented.length +
+    "/" +
+    appStatus.operations.length +
+    " v2 App API route contracts registered; " +
+    pending +
+    " pending.",
+);
+if (pending && process.argv.includes("--require-v2-complete"))
+  throw new Error("The v2 App API release is incomplete");

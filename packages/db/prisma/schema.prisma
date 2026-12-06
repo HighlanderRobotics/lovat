@@ -689,6 +689,7 @@ model ScoutReport {
 
 model ScouterScheduleShift {
   uuid                    String         @id @default(uuid())
+  label                   String?
   sourceTeamNumber        Int
   tournamentKey           String
   startMatchOrdinalNumber Int

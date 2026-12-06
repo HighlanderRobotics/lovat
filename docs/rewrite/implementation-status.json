@@ -287,14 +287,14 @@
       "method": "GET",
       "path": "/v2/app/scouting/{eventId}/coverage",
       "specification": "api/scouting.md#scoutingcoverage",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "scouting.scouters",
       "method": "GET",
       "path": "/v2/app/scouting/{eventId}/scouters",
       "specification": "api/scouting.md#scoutingscouters",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "scouting.responses",
@@ -315,21 +315,21 @@
       "method": "GET",
       "path": "/v2/app/scouting/{eventId}/shifts",
       "specification": "api/scouting.md#scoutingshiftsget",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "scouting.shifts.preview",
       "method": "POST",
       "path": "/v2/app/scouting/{eventId}/shifts/preview",
       "specification": "api/scouting.md#scoutingshiftspreview",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "scouting.shifts.replace",
       "method": "PUT",
       "path": "/v2/app/scouting/{eventId}/shifts",
       "specification": "api/scouting.md#scoutingshiftsreplace",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "forms.list",

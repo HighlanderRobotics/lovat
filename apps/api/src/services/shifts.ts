@@ -361,8 +361,12 @@ export function registerShifts(router: ServiceRouter) {
     "/v1/manager/scoutershifts/:uuid",
     "lead",
     async (ctx) => {
-      await ctx.db.scouterScheduleShift.delete({
-        where: { uuid: ctx.params.uuid, sourceTeamNumber: team(ctx) },
+      const teamNumber = team(ctx);
+      await ctx.db.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT "number" FROM "RegisteredTeam" WHERE "number" = ${teamNumber} FOR UPDATE`;
+        await tx.scouterScheduleShift.delete({
+          where: { uuid: ctx.params.uuid, sourceTeamNumber: teamNumber },
+        });
       });
       return "Scouter shift deleted successfully";
     },

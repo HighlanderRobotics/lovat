@@ -321,6 +321,42 @@ export const ReportNotes = Type.Object(
   },
   { additionalProperties: false },
 );
+const ShiftStations = Type.Object(
+  {
+    R1: Type.Array(Id, { maxItems: 8 }),
+    R2: Type.Array(Id, { maxItems: 8 }),
+    R3: Type.Array(Id, { maxItems: 8 }),
+    B1: Type.Array(Id, { maxItems: 8 }),
+    B2: Type.Array(Id, { maxItems: 8 }),
+    B3: Type.Array(Id, { maxItems: 8 }),
+  },
+  { additionalProperties: false },
+);
+export const ScoutingShift = Type.Object(
+  {
+    shiftId: Id,
+    label: Type.Optional(Type.String({ maxLength: 160 })),
+    competitionLevel: Type.Union([
+      Type.Literal("quals"),
+      Type.Literal("elims"),
+      Type.Literal("finals"),
+    ]),
+    fromMatchId: Id,
+    toMatchId: Id,
+    slots: ShiftStations,
+  },
+  { additionalProperties: false },
+);
+const ScoutingShiftPlan = Type.Object(
+  {
+    eventId: Id,
+    scheduleRevision: Id,
+    revision: Id,
+    items: Type.Array(ScoutingShift, { maxItems: 100 }),
+    nextCursor: Type.Null(),
+  },
+  { additionalProperties: false },
+);
 const TimelineItem = Type.Object(
   {
     reportEventId: Id,
@@ -353,6 +389,42 @@ const ParticipantRef = Type.Object(
   },
   { additionalProperties: false },
 );
+const AssignmentState = Type.Union([
+  Type.Literal("pending"),
+  Type.Literal("complete"),
+  Type.Literal("missed"),
+  Type.Literal("unknown"),
+  Type.Literal("locked"),
+]);
+const CoverageSlot = Type.Object(
+  {
+    station: Type.String(),
+    participant: Type.Union([ParticipantRef, Type.Null()]),
+    assignments: Type.Array(
+      Type.Object(
+        {
+          scouterId: Id,
+          displayName: Type.String(),
+          state: AssignmentState,
+        },
+        { additionalProperties: false },
+      ),
+    ),
+    reportCount: Type.Integer({ minimum: 0 }),
+    coveredByAny: Type.Boolean(),
+    completedAssignmentCount: Type.Integer({ minimum: 0 }),
+    state: Type.Union([
+      Type.Literal("unassigned"),
+      Type.Literal("pending"),
+      Type.Literal("partial"),
+      Type.Literal("complete"),
+      Type.Literal("missed"),
+      Type.Literal("unknown"),
+    ]),
+  },
+  { additionalProperties: false },
+);
+const CoverageCount = Type.Integer({ minimum: 0 });
 const Freshness = Type.Object(
   {
     updatedAt: nullableTimestamp,
@@ -957,6 +1029,138 @@ export const operations = {
       },
       { additionalProperties: false },
     ),
+    statuses: [200],
+  },
+  "scouting.coverage": {
+    method: "GET",
+    path: "/v2/app/scouting/{eventId}/coverage",
+    output: Type.Object(
+      {
+        eventId: Id,
+        scheduleRevision: Id,
+        shiftRevision: Id,
+        reportRevision: Id,
+        asOf: Timestamp,
+        gracePolicyVersion: Id,
+        summary: Type.Object(
+          {
+            eligibleTargets: CoverageCount,
+            assignedTargets: CoverageCount,
+            coveredTargets: CoverageCount,
+            assignmentCount: CoverageCount,
+            completedAssignments: CoverageCount,
+            missedAssignments: CoverageCount,
+            unknownAssignments: CoverageCount,
+          },
+          { additionalProperties: false },
+        ),
+        groups: Type.Array(
+          Type.Object(
+            {
+              shiftId: Type.Union([Id, Type.Null()]),
+              label: Type.String(),
+              matches: Type.Array(
+                Type.Object(
+                  {
+                    matchId: Id,
+                    label: Type.String(),
+                    status: Type.Union([
+                      Type.Literal("scheduled"),
+                      Type.Literal("in_progress"),
+                      Type.Literal("completed"),
+                      Type.Literal("awaiting_result"),
+                      Type.Literal("cancelled"),
+                    ]),
+                    slots: Type.Array(CoverageSlot, {
+                      minItems: 6,
+                      maxItems: 6,
+                    }),
+                  },
+                  { additionalProperties: false },
+                ),
+                { maxItems: 50 },
+              ),
+            },
+            { additionalProperties: false },
+          ),
+          { maxItems: 50 },
+        ),
+        nextCursor: Type.Union([Type.String(), Type.Null()]),
+      },
+      { additionalProperties: false },
+    ),
+    statuses: [200],
+  },
+  "scouting.scouters": {
+    method: "GET",
+    path: "/v2/app/scouting/{eventId}/scouters",
+    output: Type.Object(
+      {
+        items: Type.Array(
+          Type.Object(
+            {
+              scouterId: Id,
+              displayName: Type.String(),
+              archived: Type.Boolean(),
+              reportCount: CoverageCount,
+              assignedCount: CoverageCount,
+              completedCount: CoverageCount,
+              missedCount: Type.Union([CoverageCount, Type.Null()]),
+              unknownCount: CoverageCount,
+            },
+            { additionalProperties: false },
+          ),
+          { maxItems: 100 },
+        ),
+        asOf: Timestamp,
+        coverageRevision: Id,
+        nextCursor: Type.Union([Type.String(), Type.Null()]),
+      },
+      { additionalProperties: false },
+    ),
+    statuses: [200],
+  },
+  "scouting.shifts.get": {
+    method: "GET",
+    path: "/v2/app/scouting/{eventId}/shifts",
+    output: ScoutingShiftPlan,
+    statuses: [200],
+  },
+  "scouting.shifts.preview": {
+    method: "POST",
+    path: "/v2/app/scouting/{eventId}/shifts/preview",
+    input: Type.Object(
+      {
+        scheduleRevision: Id,
+        baseRevision: Id,
+        shifts: Type.Array(ScoutingShift, { maxItems: 100 }),
+        eligibleScouterIds: Type.Optional(Type.Array(Id, { maxItems: 1000 })),
+      },
+      { additionalProperties: false },
+    ),
+    output: Type.Object(
+      {
+        scheduleRevision: Id,
+        baseRevision: Id,
+        proposedShifts: Type.Array(ScoutingShift, { maxItems: 100 }),
+        unassignedCount: Type.Integer({ minimum: 0 }),
+        warnings: Type.Array(Type.String()),
+      },
+      { additionalProperties: false },
+    ),
+    statuses: [200],
+  },
+  "scouting.shifts.replace": {
+    method: "PUT",
+    path: "/v2/app/scouting/{eventId}/shifts",
+    input: Type.Object(
+      {
+        scheduleRevision: Id,
+        shifts: Type.Array(ScoutingShift, { maxItems: 100 }),
+      },
+      { additionalProperties: false },
+    ),
+    output: ScoutingShiftPlan,
     statuses: [200],
   },
   "workspace.get": {

@@ -30,6 +30,7 @@ export function capabilities(role: "admin" | "member" | null) {
     : [
         ...read,
         "forms:manage",
+        "scouting:manage",
         "responses:manage",
         "reports:manage",
         "picklists:create",

@@ -11,6 +11,8 @@ import { PreferencesService } from "../../src/v2/modules/preferences/service.ts"
 import { SessionList } from "../../src/v2/modules/auth/sessions.ts";
 import { RateLimit } from "../../src/v2/platform/rate-limit.ts";
 import { createApi } from "../../src/app.ts";
+import { collectionSchedule } from "../../src/services/collection.ts";
+import type { Context } from "../../src/http/router.ts";
 import { startApi } from "../../src/runtime.ts";
 
 const url = new URL(
@@ -65,6 +67,10 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
     1900000000 + Math.floor(Math.random() * 100000),
     1900100000 + Math.floor(Math.random() * 100000),
   ];
+  const extraTeams = Array.from(
+    { length: 4 },
+    (_, index) => teamNumbers[1] + 100000 + index,
+  );
   const pair = await generateKeyPair("RS256");
   const jwk = await exportJWK(pair.publicKey);
   const issuer = "https://identity.example.invalid/";
@@ -1362,6 +1368,225 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
       await db.appResourceMapping.deleteMany({
         where: { id: { in: reportMatchIds }, kind: "match" },
       });
+      await db.team.createMany({
+        data: extraTeams.map((number) => ({
+          number,
+          name: "Extra shift fixture",
+        })),
+      });
+      const nextMatch = eventKey + "_qm2";
+      await db.match.create({
+        data: {
+          key: nextMatch,
+          tournamentKey: eventKey,
+          competitionLevel: "QUALIFICATION",
+          setNumber: 1,
+          matchNumber: 2,
+          status: "SCHEDULED",
+        },
+      });
+      await db.teamMatchData.createMany({
+        data: [...teamNumbers, ...extraTeams].map((teamNumber, index) => ({
+          key: nextMatch + "_" + index,
+          tournamentKey: eventKey,
+          matchKey: nextMatch,
+          teamNumber,
+          matchType: "QUALIFICATION",
+          matchNumber: 2,
+          alliance: index < 3 ? "RED" : "BLUE",
+          station: (index % 3) + 1,
+          disqualified: false,
+          surrogate: false,
+        })),
+      });
+      const activeScout = await db.scouter.create({
+        data: {
+          name: "Shift fixture",
+          sourceTeamNumber: teamNumbers[1],
+        },
+      });
+      await redis.del(
+        namespace +
+          ":rate:" +
+          digest(
+            "write:" +
+              (
+                await db.appIdentity.findUniqueOrThrow({
+                  where: { issuer_subject: { issuer, subject: subjects[1] } },
+                  select: { id: true },
+                })
+              ).id,
+          ),
+      );
+      const shiftPath = operational + "/shifts";
+      const savedShifts = await call(shiftPath, "GET", undefined, owner);
+      expect(savedShifts.response.status).toBe(200);
+      expect(savedShifts.body.data.items).toEqual([]);
+      const id = (
+        await db.appResourceMapping.findUniqueOrThrow({
+          where: { kind_legacyKey: { kind: "match", legacyKey: nextMatch } },
+          select: { id: true },
+        })
+      ).id;
+      const draft = {
+        shiftId: crypto.randomUUID(),
+        label: "Sunday",
+        competitionLevel: "quals",
+        fromMatchId: id,
+        toMatchId: id,
+        slots: { R1: [], R2: [], R3: [], B1: [], B2: [], B3: [] },
+      };
+      const previewInput = {
+        scheduleRevision: savedShifts.body.data.scheduleRevision,
+        baseRevision: savedShifts.body.data.revision,
+        shifts: [draft],
+        eligibleScouterIds: [activeScout.uuid],
+      };
+      expect(
+        (await call(shiftPath + "/preview", "POST", previewInput, headers))
+          .response.status,
+      ).toBe(403);
+      const preview = await call(
+        shiftPath + "/preview",
+        "POST",
+        previewInput,
+        owner,
+      );
+      expect(preview.response.status).toBe(200);
+      expect(preview.body.data).toMatchObject({
+        unassignedCount: 5,
+        proposedShifts: [{ slots: { R1: [activeScout.uuid] } }],
+      });
+      expect(
+        await db.scouterScheduleShift.count({
+          where: { tournamentKey: eventKey },
+        }),
+      ).toBe(0);
+      const saveInput = {
+        scheduleRevision: previewInput.scheduleRevision,
+        shifts: preview.body.data.proposedShifts,
+      };
+      const shiftEdit = edit(savedShifts, owner);
+      const savedPlan = await call(shiftPath, "PUT", saveInput, shiftEdit);
+      expect(savedPlan.response.status).toBe(200);
+      expect(savedPlan.body.data.items[0]).toMatchObject({
+        label: "Sunday",
+        slots: { R1: [activeScout.uuid] },
+      });
+      const oldCollection = await collectionSchedule({
+        db,
+        params: { tournament: eventKey },
+        collectionTeam: teamNumbers[1],
+      } as Context);
+      expect(oldCollection.data[0]).toMatchObject({
+        matchNumber: 2,
+        matchType: 0,
+        scouters: {
+          [activeScout.uuid]: { team: teamNumbers[0], alliance: "red" },
+        },
+      });
+      const currentCoverage = await call(
+        operational + "/coverage?shiftId=" + draft.shiftId,
+        "GET",
+        undefined,
+        owner,
+      );
+      expect(currentCoverage.response.status).toBe(200);
+      expect(currentCoverage.body.data.summary).toMatchObject({
+        eligibleTargets: 6,
+        assignedTargets: 1,
+        completedAssignments: 0,
+        missedAssignments: 0,
+      });
+      expect(
+        currentCoverage.body.data.groups[0].matches[0].slots[0],
+      ).toMatchObject({
+        station: "R1",
+        state: "pending",
+        assignments: [{ scouterId: activeScout.uuid, state: "pending" }],
+      });
+      const planReplay = await call(shiftPath, "PUT", saveInput, shiftEdit);
+      expect(planReplay.response.status).toBe(200);
+      expect(planReplay.response.headers.get("Idempotency-Replayed")).toBe(
+        "true",
+      );
+      expect(planReplay.body).toEqual(savedPlan.body);
+      await db.match.update({
+        where: { key: nextMatch },
+        data: {
+          status: "COMPLETED",
+          postResultTime: new Date(Date.now() - 20 * 60000),
+        },
+      });
+      const protectedPlan = await call(
+        shiftPath,
+        "PUT",
+        { scheduleRevision: saveInput.scheduleRevision, shifts: [] },
+        edit(savedPlan, owner),
+      );
+      expect(protectedPlan.response.status).toBe(409);
+      expect(protectedPlan.body.code).toBe("protected_assignment");
+
+      const afterDeadline = await call(
+        operational + "/coverage?shiftId=" + draft.shiftId,
+        "GET",
+        undefined,
+        owner,
+      );
+      expect(afterDeadline.body.data.groups[0].matches[0].slots[0].state).toBe(
+        "missed",
+      );
+      const savedETag = savedPlan.response.headers.get("etag")!;
+      await db.gameReport.createMany({
+        data: [1, 2].map(() => ({
+          uuid: crypto.randomUUID(),
+          scouterUuid: activeScout.uuid,
+          teamMatchKey: nextMatch + "_0",
+          seasonYear: 2026,
+          gameId: "fixture",
+          gameVersion: 1,
+          reportVersion: 1,
+          startTime: instant,
+          endTime: new Date(instant.getTime() + 1000),
+          data: { notes: "" },
+        })),
+      });
+      const covered = await call(
+        operational + "/coverage?shiftId=" + draft.shiftId,
+        "GET",
+        undefined,
+        owner,
+      );
+      expect(covered.body.data.summary).toMatchObject({
+        completedAssignments: 1,
+        coveredTargets: 1,
+        missedAssignments: 0,
+      });
+      expect(covered.body.data.groups[0].matches[0].slots[0]).toMatchObject({
+        reportCount: 2,
+        completedAssignmentCount: 1,
+        state: "complete",
+      });
+      const totals = await call(
+        operational + "/scouters?q=shift%20fixture",
+        "GET",
+        undefined,
+        owner,
+      );
+      expect(totals.body.data.items[0]).toMatchObject({
+        reportCount: 2,
+        assignedCount: 1,
+        completedCount: 1,
+        missedCount: 0,
+      });
+      expect(
+        (
+          await call(shiftPath, "GET", undefined, {
+            ...owner,
+            "If-None-Match": savedETag,
+          })
+        ).response.status,
+      ).toBe(304);
       const alliancePath = "/events/" + event.eventId + "/alliances";
       const unknown = await call(alliancePath, "GET", undefined, headers);
       expect(unknown.response.status).toBe(200);
@@ -1556,6 +1781,10 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
       where: { identityId: { in: identityIds } },
       select: { id: true },
     });
+    const fixtureEvents = await db.appResourceMapping.findMany({
+      where: { kind: "event", legacyKey: eventKey },
+      select: { id: true },
+    });
     const fixtureReports = await db.gameReport.findMany({
       where: { teamMatchData: { tournamentKey: eventKey } },
       select: { uuid: true },
@@ -1583,6 +1812,11 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
           ...identityIds.map((id) => ({
             aggregateId: { startsWith: `${id}:` },
           })),
+          ...workspaces.flatMap((workspace) =>
+            fixtureEvents.map((event) => ({
+              aggregateId: workspace.id + ":" + event.id,
+            })),
+          ),
         ],
       },
     });
@@ -1607,12 +1841,15 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
       where: { number: { in: teamNumbers } },
     });
     await db.tournament.deleteMany({ where: { key: eventKey } });
-    await db.team.deleteMany({ where: { number: { in: teamNumbers } } });
+    await db.team.deleteMany({
+      where: { number: { in: [...teamNumbers, ...extraTeams] } },
+    });
     await db.appResourceMapping.deleteMany({
       where: {
         OR: [
           { kind: "team", legacyKey: { in: teamNumbers.map(String) } },
           { kind: "event", legacyKey: eventKey },
+          { kind: "match", legacyKey: { startsWith: eventKey + "_" } },
           { kind: "alliance", legacyKey: JSON.stringify([eventKey, 1]) },
           {
             kind: "participant",
