@@ -14,8 +14,8 @@ bun run start
 
 This project was created using `bun init` in bun v1.3.14. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.
 
-Starting the worker queues and imports the current season into the configured
-database. Set `DATABASE_URL` and `TBA_KEY` first. `WORKER_CONCURRENCY` defaults to
+Starting the worker queues imports into the configured database. The tournament
+catalog is limited to the 2026 season. Set `DATABASE_URL` and `TBA_KEY` first. `WORKER_CONCURRENCY` defaults to
 2 and supports 1–16 consumers. SIGINT/SIGTERM stops new claims, lets running
 imports finish, and disconnects the database.
 
@@ -82,10 +82,12 @@ await importTournaments(2026, 2026);
 ```
 
 The worker is the sole tournament-catalog importer; Server startup and daily
-jobs do not fetch tournaments. Its scheduler imports only the current UTC year
-every six hours. Explicit historical imports remain available.
+jobs do not fetch tournaments. The scheduler only queues the 2026 catalog
+while 2026 is the current UTC year. Manual tournament jobs must also target
+2026; previously queued jobs for other years are retired without importing.
 
-The year range is inclusive and defaults to 2023 through the current UTC year.
+The inclusive range defaults to 2026 and only imports 2026 if it is in range.
+Other existing tournament records are not removed.
 The full TBA event endpoint supplies metadata, season/district relations, and
 parent-event links. Each year and its fetch validators commit together. Missing
 parents fail the transaction rather than leaving incomplete links. Existing
@@ -190,7 +192,7 @@ longer TBA `Retry-After` values. The planner preserves these retry delays.
 Queue a historical season or individual import while the worker is running:
 
 ```bash
-bun run enqueue tournaments 2023
+bun run enqueue tournaments 2026
 bun run enqueue districts 2023
 bun run enqueue team-seasons 2023
 bun run enqueue matches 2026casj
@@ -296,7 +298,7 @@ data. A fresh empty response clears withdrawn data, while HTTP 304 preserves it.
 
 ### Historical seasons
 
-Run `bun run backfill 1992 2025` with the target database and TBA credentials configured to queue archived season imports. With no arguments, it queues every season from 1992 through the current year. Existing jobs keep their leases and retry schedules. Tournament and district imports queue event and district details through the existing scheduler, so the backfill continues on the worker.
+Run `bun run backfill 1992 2025` with the target database and TBA credentials configured to queue archived season imports. With no arguments, it queues every season from 1992 through the current year. Existing jobs keep their leases and retry schedules. The backfill queues tournament-catalog imports only for 2026; district and team-season imports still honor the requested range. Existing events and district details can still be processed by the scheduler.
 
 ## Replacement API effects
 
