@@ -39,6 +39,7 @@ import { AuthService } from "./modules/auth/service.js";
 import { SessionList } from "./modules/auth/sessions.js";
 import { PreferencesService } from "./modules/preferences/service.js";
 import { RateLimit } from "./platform/rate-limit.js";
+import type { ProjectionCache } from "./platform/projection-cache.js";
 
 export type Dependencies = {
   db: Database;
@@ -48,6 +49,7 @@ export type Dependencies = {
   sessions: SessionList;
   preferences: PreferencesService;
   rateLimit: RateLimit;
+  projectionCache?: ProjectionCache;
   origins: readonly string[];
   revisionKey: string;
   initialSeason?: number;
@@ -94,7 +96,12 @@ export function createApp(deps: Dependencies) {
     eventAlliances(deps.db, deps.preferences),
     ...favoriteRoutes(deps.db, deps.authorizer),
     ...reportAnnotationRoutes(deps.db, deps.authorizer, deps.revisionKey),
-    reportTimeline(deps.db, deps.authorizer, deps.revisionKey),
+    reportTimeline(
+      deps.db,
+      deps.authorizer,
+      deps.revisionKey,
+      deps.projectionCache,
+    ),
     ...scoutingDirectory(
       deps.db,
       deps.authorizer,

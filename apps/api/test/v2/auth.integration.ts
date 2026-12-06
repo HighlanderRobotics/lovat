@@ -10,6 +10,7 @@ import { AuthService } from "../../src/v2/modules/auth/service.ts";
 import { PreferencesService } from "../../src/v2/modules/preferences/service.ts";
 import { SessionList } from "../../src/v2/modules/auth/sessions.ts";
 import { RateLimit } from "../../src/v2/platform/rate-limit.ts";
+import { ProjectionCache } from "../../src/v2/platform/projection-cache.ts";
 import { createApi } from "../../src/app.ts";
 import { collectionSchedule } from "../../src/services/collection.ts";
 import type { Context } from "../../src/http/router.ts";
@@ -100,6 +101,7 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
     preferences: new PreferencesService(authz),
     sessions: new SessionList(db, redis, namespace, bindingKey),
     rateLimit: new RateLimit(redis, namespace),
+    projectionCache: new ProjectionCache(redis, namespace),
     origins: ["https://dashboard.example.invalid"],
     revisionKey: bindingKey,
     contactRecipient: "support@example.invalid",
@@ -1235,6 +1237,20 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
         { sequence: 0, elapsedMs: 200 },
         { sequence: 1, elapsedMs: 200 },
       ]);
+      const timelineKeys = await redis.keys(
+        `${namespace}:projection:report-timeline-v1:*`,
+      );
+      expect(timelineKeys).toHaveLength(1);
+      const [timelineKey] = timelineKeys;
+      expect(await redis.ttl(timelineKey)).toBeGreaterThan(0);
+      const cachedTimeline = await redis.get(timelineKey);
+      await redis.set(timelineKey, '{"invalid":true}');
+      const repairedTimeline = await call(timelinePath, "GET", undefined, {
+        ...headers,
+        "If-None-Match": timeline.response.headers.get("etag")!,
+      });
+      expect(repairedTimeline.response.status).toBe(304);
+      expect(await redis.get(timelineKey)).toBe(cachedTimeline);
       const timelineMore = await call(
         timelinePath + "&cursor=" + timeline.body.data.nextCursor,
         "GET",
@@ -1285,8 +1301,14 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
           .status,
       ).toBe(404);
       expect(
-        (await call(timelinePath, "GET", undefined, headers)).response.status,
+        (
+          await call(timelinePath, "GET", undefined, {
+            ...headers,
+            "If-None-Match": timeline.response.headers.get("etag")!,
+          })
+        ).response.status,
       ).toBe(404);
+      expect(await redis.get(timelineKey)).toBe(cachedTimeline);
 
       const operational = "/scouting/" + event.eventId;
       const assigned = await call(

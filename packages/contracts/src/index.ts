@@ -357,7 +357,7 @@ const ScoutingShiftPlan = Type.Object(
   },
   { additionalProperties: false },
 );
-const TimelineItem = Type.Object(
+export const TimelineItem = Type.Object(
   {
     reportEventId: Id,
     sequence: Type.Integer({ minimum: 0 }),

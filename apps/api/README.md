@@ -16,7 +16,7 @@ All 137 inventoried HTTP routes have registered replacement handlers, plus v3 an
 
 ## App API v2
 
-The same Bun listener can serve the Elysia app API under `/v2/app`. The [operation inventory](../../docs/rewrite/implementation-status.json) tracks implemented routes against the 129-operation mobile specification. The current slice covers challenge and session lifecycle, saved source preferences and options, profile get/update, onboarding search, skip, join and source-introduction completion, event rosters, standings and alliance selections, team favorites, workspace and member management reads, member renaming, team-code requests, and support request intake.
+The same Bun listener can serve the Elysia app API under `/v2/app`. The [operation inventory](../../docs/rewrite/implementation-status.json) tracks implemented routes against the 129-operation mobile specification. The current slice covers challenge and session lifecycle, saved source preferences and options, profile get/update, onboarding search, skip, join and source-introduction completion, event Home, match schedules, rosters, standings and alliance selections, team favorites, workspace and member management reads, member renaming, team-code requests, and support request intake.
 
 Apply the additive App API migrations before setting `LOVAT_V2_ENABLED=1`. Configure the Auth0 public client allowlist, versioned session-binding HMAC keys, and a separate revision HMAC key. The v2 API uses the same configured issuer and audience as the existing API. Its Redis connection must support `INFO server` and `CONFIG GET maxmemory-policy`, with `noeviction` protecting session state and fences. Rotate binding keys by retaining the previous versions until affected sessions expire or are revoked.
 
@@ -28,7 +28,7 @@ Scouting coverage uses only the current workspace's accepted competition reports
 
 The support endpoint requires a server-set `LOVAT_V2_CONTACT_RECIPIENT`. Contact messages and team-code guidance use the existing delivery outbox. Enable email effects on the continuous worker with its approved `RESEND_KEY` and `EMAIL_FROM`. The worker drops expired team-code requests and rechecks the original verified team contact before delivery. Staging currently has email effects disabled and does not have a support recipient configured.
 
-Warm authenticated preference and profile reads return `X-Lovat-Cache: hit` after Redis validates the current identity, preference revision and session fences. The integration suite exercises these reads with Prisma configured to reject queries. Other v2 routes do not advertise this header. The current Dashboard build still uses the compatibility API and keeps its existing session behavior.
+Warm authenticated preference and profile reads return `X-Lovat-Cache: hit` after Redis validates the current identity, preference revision and session fences. The integration suite exercises these reads with Prisma configured to reject queries. Report timelines cache their bounded materialized projection in Redis after checking the current source grant and reading the captured inputs from PostgreSQL. A cache miss or unusable entry falls back to the authoritative projection, and a changed capture makes the previous entry unreachable. Timeline cache hits still check PostgreSQL and do not expose the authorization-cache header. The current Dashboard build still uses the compatibility API and keeps its existing session behavior.
 
 ## Local setup
 
@@ -131,7 +131,7 @@ python3 apps/api/tools/seed-staging.py --bun /path/to/bun-1.4.4
 
 The launcher verifies the linked Lovat project, resolves only the staging environment, compares its public database endpoint against production, and keeps credentials out of output/files. It reuses the worker's validated TBA importers for the 2026 catalog and `2026casnf` roster/matches, then adds deterministic, clearly labeled examples for team 8033. Existing records are not overwritten. `--only catalog` or `--only dashboard` restricts the run. No notification effects are created. Never run these tools as startup hooks.
 
-Verification includes `test/dashboard.integration.mjs` against a disposable loopback `lovat_test` database, in addition to the standard API suite. This staging work does not establish production release qualification or completion of the proposed 108-operation v2 specification.
+Verification includes `test/dashboard.integration.mjs` against a disposable loopback `lovat_test` database, in addition to the standard API suite. This staging work does not establish production release qualification or completion of the proposed 129-operation v2 specification.
 
 ### Production scouting data in staging
 

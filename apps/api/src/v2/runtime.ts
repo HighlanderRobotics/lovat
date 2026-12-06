@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@lovat/db";
 import { Redis } from "ioredis";
+import { ProjectionCache } from "./platform/projection-cache.js";
 import { createApp } from "./app.js";
 import { AuthService } from "./modules/auth/service.js";
 import { SessionList } from "./modules/auth/sessions.js";
@@ -143,6 +144,7 @@ export async function startV2(options: {
     preferences: new PreferencesService(authorizer),
     sessions: new SessionList(db, redis, namespace, revisionKey),
     rateLimit: new RateLimit(redis, namespace),
+    projectionCache: new ProjectionCache(redis, namespace),
     origins: options.origins,
     revisionKey,
     initialSeason,
