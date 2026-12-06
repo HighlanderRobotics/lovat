@@ -455,8 +455,21 @@ export function registerAnalysis(
         },
         take: 1000,
       });
+      if (!rows.length) return [];
+      const totals = await ctx.db.event.groupBy({
+        by: ["scoutReportUuid"],
+        where: {
+          scoutReportUuid: { in: rows.map((row) => row.uuid) },
+          action: "STOP_SCORING",
+        },
+        _sum: { quantity: true },
+      });
+      const fuelByReport = new Map(
+        totals.map((total) => [total.scoutReportUuid, total._sum.quantity]),
+      );
       return rows.map((r) => ({
         ...r,
+        fuelScored: fuelByReport.get(r.uuid) ?? 0,
         scouter: {
           ...r.scouter,
           name:

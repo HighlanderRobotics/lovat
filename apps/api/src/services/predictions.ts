@@ -84,6 +84,7 @@ export function registerPredictions(
         "totalFuelOutputted",
         "totalBallsFed",
         "totalBallThroughput",
+        "totalDefenseTime",
       ]));
     const paths = await Promise.all(teams.map((team) => autoPaths(ctx, team)));
     const sum = (metric: string) =>
@@ -101,6 +102,10 @@ export function registerPredictions(
                 (a, b) => Number(b[1]) - Number(a[1]),
               )[0]?.[0]
             : "IMMOBILE";
+        const metrics = result.teams[String(team)].metrics;
+        const output = metrics.totalFuelOutputted?.value;
+        const fed = metrics.totalBallsFed?.value;
+        const defense = metrics.totalDefenseTime?.value;
         return {
           team,
           role: [
@@ -112,8 +117,10 @@ export function registerPredictions(
           ].indexOf(role ?? "IMMOBILE"),
           averagePoints: value(result, team, "totalPoints"),
           fuelScored:
-            value(result, team, "totalFuelOutputted") -
-            value(result, team, "totalBallsFed"),
+            typeof output === "number" && typeof fed === "number"
+              ? output - fed
+              : null,
+          defenseSeconds: typeof defense === "number" ? defense : null,
           paths: paths[i],
         };
       }),

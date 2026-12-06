@@ -450,6 +450,7 @@ test("rewritten services preserve atomic report lifecycle, idempotency and tenan
   ).json();
   assert.equal(minimal[0].scouter.name, "Synthetic scout");
   assert.equal(minimal[0].canModify, true);
+  assert.equal(minimal[0].fuelScored, 5);
   assert.equal(typeof minimal[0].startTime, "string");
   assert.equal(
     (
