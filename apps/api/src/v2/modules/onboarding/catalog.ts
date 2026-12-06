@@ -1,6 +1,7 @@
 import type { Database } from "../../platform/database.js";
 import { cursorCodec } from "../../platform/http.js";
 import { fail } from "../../platform/problem.js";
+import { resourceIds } from "../../platform/mapping.js";
 import { session, type RouteBinding } from "../../platform/routes.js";
 
 interface TeamRow {
@@ -66,20 +67,7 @@ export function onboardingCatalog(
       `;
       const page = rows.slice(0, limit);
       const keys = page.map(({ number }) => String(number));
-      const where = { kind: "team", legacyKey: { in: keys } };
-      const mappings = await db.appResourceMapping.findMany({ where });
-      const ids = new Map(mappings.map(({ id, legacyKey }) => [legacyKey, id]));
-      const missing = keys.filter((key) => !ids.has(key));
-      if (missing.length) {
-        await db.appResourceMapping.createMany({
-          data: missing.map((legacyKey) => ({ legacyKey, kind: "team" })),
-          skipDuplicates: true,
-        });
-        const created = await db.appResourceMapping.findMany({
-          where: { kind: "team", legacyKey: { in: missing } },
-        });
-        for (const { id, legacyKey } of created) ids.set(legacyKey, id);
-      }
+      const ids = await resourceIds(db, "team", keys);
       const last = page.at(-1);
       return {
         data: {

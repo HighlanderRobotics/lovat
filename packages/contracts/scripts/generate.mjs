@@ -37,7 +37,9 @@ for (const [operationId, op] of Object.entries(operations)) {
       required: true,
       schema: { type: "string" },
     });
-  if (operationId === "preferences.get" || operationId === "profile.get") {
+  if (
+    ["preferences.get", "profile.get", "events.teams"].includes(operationId)
+  ) {
     parameters.push({
       name: "If-None-Match",
       in: "header",
@@ -49,6 +51,40 @@ for (const [operationId, op] of Object.entries(operations)) {
         in: "header",
         schema: { type: "string" },
       });
+  }
+  if (operationId === "preferences.options") {
+    parameters.push(
+      {
+        name: "kind",
+        in: "query",
+        required: true,
+        schema: {
+          type: "string",
+          enum: ["current_events", "source_teams", "source_tournaments"],
+        },
+      },
+      {
+        name: "season",
+        in: "query",
+        required: true,
+        schema: { type: "integer", minimum: 1992, maximum: 2200 },
+      },
+      { name: "q", in: "query", schema: { type: "string", maxLength: 80 } },
+    );
+  }
+  if (operationId === "preferences.options" || operationId === "events.teams") {
+    parameters.push(
+      { name: "cursor", in: "query", schema: { type: "string" } },
+      {
+        name: "limit",
+        in: "query",
+        schema: {
+          type: "integer",
+          minimum: 1,
+          maximum: operationId === "events.teams" ? 100 : 50,
+        },
+      },
+    );
   }
   if (operationId === "auth.getBootstrap")
     parameters.push({
@@ -86,7 +122,7 @@ for (const [operationId, op] of Object.entries(operations)) {
     description: "Problem",
     content: { "application/problem+json": { schema: Problem } },
   };
-  if (operationId === "preferences.get" || operationId === "profile.get")
+  if (["preferences.get", "profile.get", "events.teams"].includes(operationId))
     responses[304] = { description: "Authorized unchanged representation" };
   paths[op.path] ??= {};
   paths[op.path][op.method.toLowerCase()] = {

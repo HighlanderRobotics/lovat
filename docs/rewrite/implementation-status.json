@@ -133,7 +133,7 @@
       "method": "GET",
       "path": "/v2/app/events/{eventId}/teams",
       "specification": "api/events.md#eventsteams",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "events.matches",
@@ -525,7 +525,7 @@
       "method": "GET",
       "path": "/v2/app/preferences/options",
       "specification": "api/settings-and-administration.md#preferencesoptions",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "preferences.update",
@@ -560,7 +560,7 @@
       "method": "GET",
       "path": "/v2/app/workspace",
       "specification": "api/settings-and-administration.md#workspaceget",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "workspace.requestEmailChange",

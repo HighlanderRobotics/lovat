@@ -255,6 +255,110 @@ export const OnboardingTeam = Type.Object(
   },
   { additionalProperties: false },
 );
+const optionFields = {
+  label: Type.String(),
+  secondaryLabel: Type.Optional(Type.String()),
+  selected: Type.Boolean(),
+  available: Type.Boolean(),
+};
+export const TeamRef = Type.Object(
+  {
+    teamId: Id,
+    teamNumber: Type.Integer({ minimum: 1 }),
+    name: Type.String(),
+    mediaId: Type.Union([Id, Type.Null()]),
+  },
+  { additionalProperties: false },
+);
+export const EventRef = Type.Object(
+  {
+    eventId: Id,
+    name: Type.String(),
+    season: Type.Integer(),
+    timeZone: Type.String(),
+    startsOn: Type.String({ pattern: "^\\d{4}-\\d{2}-\\d{2}$" }),
+    endsOn: Type.String({ pattern: "^\\d{4}-\\d{2}-\\d{2}$" }),
+  },
+  { additionalProperties: false },
+);
+const positiveCount = Type.Integer({ minimum: 0 });
+const Workspace = Type.Object(
+  {
+    workspaceId: Id,
+    teamId: Id,
+    teamNumber: Type.Integer({ minimum: 1 }),
+    verifiedContactEmail: Type.Union([Type.String(), Type.Null()]),
+    season: Type.Integer(),
+    stats: Type.Object(
+      {
+        reportsSubmitted: positiveCount,
+        matchesScouted: positiveCount,
+        eventsScouted: positiveCount,
+        asOf: Timestamp,
+      },
+      { additionalProperties: false },
+    ),
+    memberCount: positiveCount,
+    capabilities: Type.Array(Type.String()),
+    revision: Id,
+  },
+  { additionalProperties: false },
+);
+const preferenceOptions = Type.Union([
+  Type.Object(
+    {
+      kind: Type.Literal("current_events"),
+      items: Type.Array(
+        Type.Object(
+          {
+            ...optionFields,
+            eventId: Id,
+          },
+          { additionalProperties: false },
+        ),
+        { maxItems: 50 },
+      ),
+      nextCursor: Type.Union([Type.String(), Type.Null()]),
+    },
+    { additionalProperties: false },
+  ),
+  Type.Object(
+    {
+      kind: Type.Literal("source_teams"),
+      items: Type.Array(
+        Type.Object(
+          {
+            ...optionFields,
+            teamNumber: Type.Integer({ minimum: 1 }),
+            sourceWorkspaceId: Id,
+          },
+          { additionalProperties: false },
+        ),
+        { maxItems: 50 },
+      ),
+      nextCursor: Type.Union([Type.String(), Type.Null()]),
+    },
+    { additionalProperties: false },
+  ),
+  Type.Object(
+    {
+      kind: Type.Literal("source_tournaments"),
+      items: Type.Array(
+        Type.Object(
+          {
+            ...optionFields,
+            tournamentKey: Id,
+            eventId: Id,
+          },
+          { additionalProperties: false },
+        ),
+        { maxItems: 50 },
+      ),
+      nextCursor: Type.Union([Type.String(), Type.Null()]),
+    },
+    { additionalProperties: false },
+  ),
+]);
 
 // The runtime router, generated client and OpenAPI all consume these definitions.
 export const operations = {
@@ -332,6 +436,12 @@ export const operations = {
     output: Preferences,
     statuses: [200],
   },
+  "preferences.options": {
+    method: "GET",
+    path: "/v2/app/preferences/options",
+    output: preferenceOptions,
+    statuses: [200],
+  },
   "profile.get": {
     method: "GET",
     path: "/v2/app/me",
@@ -407,6 +517,36 @@ export const operations = {
       { next: Type.Literal("ready") },
       { additionalProperties: false },
     ),
+    statuses: [200],
+  },
+  "events.teams": {
+    method: "GET",
+    path: "/v2/app/events/{eventId}/teams",
+    output: Type.Object(
+      {
+        event: EventRef,
+        rosterRevision: Id,
+        items: Type.Array(
+          Type.Object(
+            {
+              participantId: Id,
+              team: TeamRef,
+              robotBuildId: Type.Union([Id, Type.Null()]),
+            },
+            { additionalProperties: false },
+          ),
+          { maxItems: 100 },
+        ),
+        nextCursor: Type.Union([Type.String(), Type.Null()]),
+      },
+      { additionalProperties: false },
+    ),
+    statuses: [200],
+  },
+  "workspace.get": {
+    method: "GET",
+    path: "/v2/app/workspace",
+    output: Workspace,
     statuses: [200],
   },
 } as const;

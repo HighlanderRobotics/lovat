@@ -287,6 +287,17 @@ export function registerEvents(
                   (a) => a.color === color,
                 );
                 const breakdown = alliance?.scoreBreakdown;
+                const stats =
+                  breakdown &&
+                  typeof breakdown === "object" &&
+                  !Array.isArray(breakdown)
+                    ? (breakdown as Record<string, unknown>)
+                    : undefined;
+                const bonuses = [
+                  "energizedAchieved",
+                  "superchargedAchieved",
+                  "traversalAchieved",
+                ].map((key) => stats?.[key]);
                 const auto =
                   breakdown &&
                   typeof breakdown === "object" &&
@@ -298,6 +309,9 @@ export function registerEvents(
                   color.toLowerCase(),
                   {
                     score: alliance?.score ?? null,
+                    ...(bonuses.every(
+                      (value) => typeof value === "boolean",
+                    ) && { rankingBonuses: bonuses }),
                     ...Object.fromEntries(
                       Object.entries({
                         fouls: "foulPoints",

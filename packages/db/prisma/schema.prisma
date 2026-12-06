@@ -47,6 +47,20 @@ model AppWorkspace {
   createdAt             DateTime         @default(now())
   memberships           AppMembership[]
   preferences           AppPreferences[]
+  sourceGrants          AppSourceGrant[] @relation("ViewerSourceGrants")
+  grantedTo             AppSourceGrant[] @relation("SourceViewerGrants")
+}
+
+model AppSourceGrant {
+  viewerWorkspaceId String
+  sourceWorkspaceId String
+  grantedAt         DateTime @default(now())
+  revokedAt         DateTime?
+  viewer            AppWorkspace @relation("ViewerSourceGrants", fields: [viewerWorkspaceId], references: [id], onDelete: Cascade)
+  source            AppWorkspace @relation("SourceViewerGrants", fields: [sourceWorkspaceId], references: [id], onDelete: Cascade)
+
+  @@id([viewerWorkspaceId, sourceWorkspaceId])
+  @@index([sourceWorkspaceId])
 }
 
 model AppMembership {

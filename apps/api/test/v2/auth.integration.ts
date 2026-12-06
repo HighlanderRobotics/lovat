@@ -54,6 +54,7 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
   const redis = new Redis(redisUrl.href, { maxRetriesPerRequest: 0 });
   const namespace = `lovat:spec-test:${crypto.randomUUID()}`;
   const suffix = crypto.randomUUID();
+  const eventKey = "2026-v2-contract-" + suffix;
   const subjects = [
     `auth0|${suffix}-one`,
     `auth0|${suffix}-two`,
@@ -229,6 +230,23 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
       ).not.toHaveProperty("sessionToken");
     }
     const first = sessions[0];
+    expect(
+      (await call("/workspace", "GET", undefined, first.headers)).response
+        .status,
+    ).toBe(403);
+    const adminWorkspace = await call(
+      "/workspace?season=2026",
+      "GET",
+      undefined,
+      sessions[1].headers,
+    );
+    expect(adminWorkspace.response.status).toBe(200);
+    expect(adminWorkspace.body.data.teamNumber).toBe(teamNumbers[1]);
+    expect(adminWorkspace.body.data.stats).toMatchObject({
+      reportsSubmitted: 0,
+      matchesScouted: 0,
+      eventsScouted: 0,
+    });
     const boot = await call("/auth/bootstrap", "GET", undefined, first.headers);
     expect(boot.response.status).toBe(200);
     expect(boot.body.data.role).toBe("member");
@@ -650,6 +668,101 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
         teamChoice: "joined",
         sourceIntroCompleted: true,
       });
+
+      const optionsPath = "/preferences/options?kind=source_teams&season=2026";
+      const own = await call(optionsPath, "GET", undefined, headers);
+      expect(own.response.status).toBe(200);
+      expect(
+        own.body.data.items.map(
+          (row: { teamNumber: number }) => row.teamNumber,
+        ),
+      ).toEqual([teamNumbers[0]]);
+      const partner = await db.appWorkspace.findUniqueOrThrow({
+        where: { legacyTeamNumber: teamNumbers[1] },
+      });
+      const grant = await db.appSourceGrant.create({
+        data: {
+          viewerWorkspaceId: joined.body.data.workspaceId,
+          sourceWorkspaceId: partner.id,
+        },
+      });
+      const shared = await call(optionsPath, "GET", undefined, headers);
+      expect(
+        shared.body.data.items.map(
+          (row: { teamNumber: number }) => row.teamNumber,
+        ),
+      ).toEqual(teamNumbers);
+      await db.appSourceGrant.update({
+        where: {
+          viewerWorkspaceId_sourceWorkspaceId: {
+            viewerWorkspaceId: grant.viewerWorkspaceId,
+            sourceWorkspaceId: grant.sourceWorkspaceId,
+          },
+        },
+        data: { revokedAt: new Date() },
+      });
+      const revoked = await call(optionsPath, "GET", undefined, headers);
+      expect(
+        revoked.body.data.items.map(
+          (row: { teamNumber: number }) => row.teamNumber,
+        ),
+      ).toEqual([teamNumbers[0]]);
+
+      await db.season.upsert({
+        where: { year: 2026 },
+        update: {},
+        create: { year: 2026 },
+      });
+      const instant = new Date("2026-03-18T00:00:00Z");
+      await db.tournament.create({
+        data: {
+          key: eventKey,
+          name: eventKey,
+          seasonYear: 2026,
+          timezone: "America/Los_Angeles",
+          startDate: instant,
+          endDate: instant,
+          officialDataUpdatedAt: instant,
+          teams: { create: teamNumbers.map((teamNumber) => ({ teamNumber })) },
+        },
+      });
+      const events = await call(
+        "/preferences/options?kind=current_events&season=2026&q=" + eventKey,
+        "GET",
+        undefined,
+        headers,
+      );
+      expect(events.response.status).toBe(200);
+      const [event] = events.body.data.items;
+      const rosterPath = "/events/" + event.eventId + "/teams?limit=1";
+      const roster = await call(rosterPath, "GET", undefined, headers);
+      expect(roster.response.status).toBe(200);
+      expect(roster.body.data.items[0].team.teamNumber).toBe(teamNumbers[0]);
+      const later = await call(
+        rosterPath + "&cursor=" + roster.body.data.nextCursor,
+        "GET",
+        undefined,
+        headers,
+      );
+      expect(later.body.data.items[0].team.teamNumber).toBe(teamNumbers[1]);
+      const unchanged = await call(rosterPath, "GET", undefined, {
+        ...headers,
+        "If-None-Match": roster.response.headers.get("etag")!,
+      });
+      expect(unchanged.response.status).toBe(304);
+      await db.teamTournament.deleteMany({
+        where: { tournamentKey: eventKey, teamNumber: teamNumbers[1] },
+      });
+      expect(
+        (
+          await call(
+            rosterPath + "&cursor=" + roster.body.data.nextCursor,
+            "GET",
+            undefined,
+            headers,
+          )
+        ).response.status,
+      ).toBe(409);
     }
     redis.disconnect();
     expect(
@@ -726,9 +839,23 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
     await db.registeredTeam.deleteMany({
       where: { number: { in: teamNumbers } },
     });
+    await db.tournament.deleteMany({ where: { key: eventKey } });
     await db.team.deleteMany({ where: { number: { in: teamNumbers } } });
     await db.appResourceMapping.deleteMany({
-      where: { kind: "team", legacyKey: { in: teamNumbers.map(String) } },
+      where: {
+        OR: [
+          { kind: "team", legacyKey: { in: teamNumbers.map(String) } },
+          { kind: "event", legacyKey: eventKey },
+          {
+            kind: "participant",
+            legacyKey: {
+              in: teamNumbers.map((number) =>
+                JSON.stringify([eventKey, String(number)]),
+              ),
+            },
+          },
+        ],
+      },
     });
     let cursor = "0";
     do {

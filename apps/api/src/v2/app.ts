@@ -6,11 +6,14 @@ import { AppProblem, fail } from "./platform/problem.js";
 import { canonical } from "./platform/crypto.js";
 import { authRoutes } from "./modules/auth/routes.js";
 import { preferenceRoutes } from "./modules/preferences/routes.js";
+import { preferenceOptions } from "./modules/preferences/options.js";
 import { profileRoutes } from "./modules/profile/routes.js";
 import { onboardingRoutes } from "./modules/onboarding/routes.js";
 import type { Database } from "./platform/database.js";
 import { onboardingCatalog } from "./modules/onboarding/catalog.js";
 import { joinTeam } from "./modules/onboarding/join.js";
+import { eventRoster } from "./modules/events/roster.js";
+import { workspaceSummary } from "./modules/workspace/summary.js";
 import {
   schema,
   readJson,
@@ -58,6 +61,7 @@ export function createApp(deps: Dependencies) {
   const allBindings = [
     ...authRoutes(deps.auth, deps.sessions, deps.rateLimit),
     ...preferenceRoutes(deps.preferences, deps.revisionKey),
+    preferenceOptions(deps.db, deps.preferences, deps.revisionKey),
     ...profileRoutes(deps.authorizer),
     ...onboardingRoutes(deps.authorizer),
     onboardingCatalog(deps.db, deps.revisionKey),
@@ -67,6 +71,8 @@ export function createApp(deps: Dependencies) {
       deps.revisionKey,
       deps.initialSeason ?? 2026,
     ),
+    eventRoster(deps.db, deps.preferences, deps.revisionKey),
+    workspaceSummary(deps.db, deps.authorizer, deps.preferences),
   ];
   const bindings = new Map(
     allBindings.map((binding) => [binding.operationId, binding]),

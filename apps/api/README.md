@@ -16,7 +16,7 @@ All 137 inventoried HTTP routes have registered replacement handlers, plus v3 an
 
 ## App API v2
 
-The same Bun listener can serve the Elysia app API under `/v2/app`. The [operation inventory](../../docs/rewrite/implementation-status.json) tracks implemented routes against the 129-operation mobile specification. The current slice covers challenge and session lifecycle, saved source preferences, profile get/update, and onboarding search, skip, join and source-introduction completion.
+The same Bun listener can serve the Elysia app API under `/v2/app`. The [operation inventory](../../docs/rewrite/implementation-status.json) tracks implemented routes against the 129-operation mobile specification. The current slice covers challenge and session lifecycle, saved source preferences and options, profile get/update, onboarding search, skip, join and source-introduction completion, the event roster, and the admin workspace summary.
 
 Apply the additive App API migrations before setting `LOVAT_V2_ENABLED=1`. Configure the Auth0 public client allowlist, versioned session-binding HMAC keys, and a separate revision HMAC key. The v2 API uses the same configured issuer and audience as the existing API. Its Redis connection must support `INFO server` and `CONFIG GET maxmemory-policy`, with `noeviction` protecting session state and fences. Rotate binding keys by retaining the previous versions until affected sessions expire or are revoked.
 

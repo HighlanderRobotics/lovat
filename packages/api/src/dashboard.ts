@@ -3,7 +3,7 @@ import { z } from "zod";
 const id = z.string().min(1).max(128);
 const text = z.string().max(10000);
 const option = z
-  .object({ id, label: z.string().trim().min(1).max(120), hint: text })
+  .object({ id, label: z.string().trim().min(1), hint: text })
   .strict();
 export const question = z
   .object({
@@ -15,8 +15,8 @@ export const question = z
       "Multiple Select",
       "Short Answer Text",
     ]),
-    title: z.string().trim().min(1).max(120),
-    hint: z.string().max(280),
+    title: z.string().trim().min(1),
+    hint: z.string(),
     required: z.boolean(),
     minimum: z.number().int().min(-1000).max(1000),
     maximum: z.number().int().min(-1000).max(1000),
@@ -82,8 +82,8 @@ const response = z
 export const formSchema = z
   .object({
     id,
-    name: z.string().trim().min(1).max(80),
-    description: z.string().max(280),
+    name: z.string().trim().min(1),
+    description: z.string(),
     target: z.enum(["team", "match", "alliance"]),
     owner: z.string().max(200),
     questions,
