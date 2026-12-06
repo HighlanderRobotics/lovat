@@ -17,6 +17,7 @@ import { analysisRevisionTransactions } from "@lovat/db/analysisRevisions";
 import {
   createRevisionCache,
   createScopedMutations,
+  createScopedResults,
   durableRevision,
 } from "@lovat/api/scopedCache";
 import type { Database, Transaction } from "./database.js";
@@ -102,6 +103,7 @@ export class Authorizer {
   private hydration = new Map<string, Promise<Authorization>>();
   private revisions;
   readonly mutations;
+  readonly results;
   constructor(
     private db: Database,
     private redis: Redis,
@@ -111,6 +113,7 @@ export class Authorizer {
       (script, keys, args) => redis.eval(script, keys.length, ...keys, ...args),
       config.namespace + ":scoped:",
     );
+    this.results = createScopedResults(this.revisions);
     this.mutations = createScopedMutations(
       this.revisions,
       analysisRevisionTransactions(db),
@@ -373,6 +376,11 @@ export class Authorizer {
         fail(403, "permission_denied");
     }
     await this.assertCurrent(state, false);
+  }
+
+  async ensureResultScope(scope: string) {
+    if (!(await this.revisions.snapshot([scope])))
+      await this.mutations.reconcile([scope], async () => ["0"]);
   }
 
   preferenceScope(identityId: string, workspaceId: string) {

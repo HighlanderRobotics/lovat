@@ -154,7 +154,7 @@
       "method": "GET",
       "path": "/v2/app/events/{eventId}/alliances",
       "specification": "api/events.md#eventsalliances",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "team.overview",
@@ -217,14 +217,14 @@
       "method": "GET",
       "path": "/v2/app/team/{teamId}/favorite",
       "specification": "api/team.md#teamfavoriteget",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "team.favorite.set",
       "method": "PUT",
       "path": "/v2/app/team/{teamId}/favorite",
       "specification": "api/team.md#teamfavoriteset",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "matches.detail",

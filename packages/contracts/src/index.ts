@@ -281,6 +281,78 @@ export const EventRef = Type.Object(
   },
   { additionalProperties: false },
 );
+const nullableId = Type.Union([Id, Type.Null()]);
+const nullableTimestamp = Type.Union([Timestamp, Type.Null()]);
+const ParticipantRef = Type.Object(
+  {
+    participantId: Id,
+    team: TeamRef,
+    robotBuildId: nullableId,
+    surrogate: Type.Boolean(),
+    disqualified: Type.Boolean(),
+  },
+  { additionalProperties: false },
+);
+const Freshness = Type.Object(
+  {
+    updatedAt: nullableTimestamp,
+    state: Type.Union([
+      Type.Literal("current"),
+      Type.Literal("stale"),
+      Type.Literal("pending"),
+      Type.Literal("unavailable"),
+    ]),
+  },
+  { additionalProperties: false },
+);
+export const FavoriteState = Type.Object(
+  {
+    teamId: Id,
+    isFavorite: Type.Boolean(),
+    revision: Id,
+  },
+  { additionalProperties: false },
+);
+export const FavoriteInput = Type.Object(
+  { isFavorite: Type.Boolean() },
+  { additionalProperties: false },
+);
+const Alliance = Type.Object(
+  {
+    allianceId: Id,
+    number: Type.Integer({ minimum: 1 }),
+    name: Type.Union([Type.String(), Type.Null()]),
+    members: Type.Array(
+      Type.Object(
+        {
+          slot: Type.Integer({ minimum: 1 }),
+          role: Type.Union([
+            Type.Literal("captain"),
+            Type.Literal("pick"),
+            Type.Literal("backup"),
+          ]),
+          pickOrder: Type.Union([Type.Integer({ minimum: 1 }), Type.Null()]),
+          participant: Type.Union([ParticipantRef, Type.Null()]),
+          active: Type.Boolean(),
+        },
+        { additionalProperties: false },
+      ),
+      { maxItems: 9 },
+    ),
+    playoffStatus: Type.Union([
+      Type.Literal("unknown"),
+      Type.Literal("not_started"),
+      Type.Literal("active"),
+      Type.Literal("eliminated"),
+      Type.Literal("finalist"),
+      Type.Literal("winner"),
+    ]),
+    nextMatchId: nullableId,
+    eliminationMatchId: nullableId,
+    statusLabel: Type.Union([Type.String(), Type.Null()]),
+  },
+  { additionalProperties: false },
+);
 const positiveCount = Type.Integer({ minimum: 0 });
 const Workspace = Type.Object(
   {
@@ -541,6 +613,42 @@ export const operations = {
       },
       { additionalProperties: false },
     ),
+    statuses: [200],
+  },
+  "events.alliances": {
+    method: "GET",
+    path: "/v2/app/events/{eventId}/alliances",
+    output: Type.Object(
+      {
+        event: EventRef,
+        selectionStatus: Type.Union([
+          Type.Literal("not_scheduled"),
+          Type.Literal("scheduled"),
+          Type.Literal("in_progress"),
+          Type.Literal("published"),
+          Type.Literal("not_applicable"),
+          Type.Literal("unknown"),
+        ]),
+        selectionScheduledAt: nullableTimestamp,
+        items: Type.Array(Alliance, { maxItems: 32 }),
+        nextCursor: Type.Null(),
+        freshness: Freshness,
+      },
+      { additionalProperties: false },
+    ),
+    statuses: [200],
+  },
+  "team.favorite.get": {
+    method: "GET",
+    path: "/v2/app/team/{teamId}/favorite",
+    output: FavoriteState,
+    statuses: [200],
+  },
+  "team.favorite.set": {
+    method: "PUT",
+    path: "/v2/app/team/{teamId}/favorite",
+    input: FavoriteInput,
+    output: FavoriteState,
     statuses: [200],
   },
   "workspace.get": {

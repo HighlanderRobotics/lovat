@@ -738,6 +738,113 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
       const roster = await call(rosterPath, "GET", undefined, headers);
       expect(roster.response.status).toBe(200);
       expect(roster.body.data.items[0].team.teamNumber).toBe(teamNumbers[0]);
+      const alliancePath = "/events/" + event.eventId + "/alliances";
+      const unknown = await call(alliancePath, "GET", undefined, headers);
+      expect(unknown.response.status).toBe(200);
+      expect(unknown.body.data.selectionStatus).toBe("unknown");
+      await db.tournament.update({
+        where: { key: eventKey },
+        data: {
+          allianceSelections: [{ teams: [teamNumbers[0]], backup: null }],
+        },
+      });
+      const selection = await call(alliancePath, "GET", undefined, headers);
+      expect(selection.body.data.selectionStatus).toBe("in_progress");
+      expect(selection.body.data.items[0].members[0]).toMatchObject({
+        role: "captain",
+        participant: { team: { teamNumber: teamNumbers[0] } },
+      });
+      expect(
+        (
+          await call(alliancePath, "GET", undefined, {
+            ...headers,
+            "If-None-Match": selection.response.headers.get("etag")!,
+          })
+        ).response.status,
+      ).toBe(304);
+
+      const favoritePath =
+        "/team/" + roster.body.data.items[0].team.teamId + "/favorite";
+      const initial = await call(favoritePath, "GET", undefined, headers);
+      expect(initial.response.status).toBe(200);
+      expect(initial.body.data).toMatchObject({
+        isFavorite: false,
+        revision: "0",
+      });
+      const base = initial.response.headers.get("etag")!;
+      forbidSQL = true;
+      try {
+        expect(
+          (
+            await call(favoritePath, "GET", undefined, {
+              ...headers,
+              "If-None-Match": base,
+            })
+          ).response.status,
+        ).toBe(304);
+      } finally {
+        forbidSQL = false;
+      }
+      const command = {
+        ...headers,
+        "If-Match": base,
+        "Idempotency-Key": crypto.randomUUID(),
+      };
+      const saved = await call(
+        favoritePath,
+        "PUT",
+        { isFavorite: true },
+        command,
+      );
+      expect(saved.response.status).toBe(200);
+      expect(saved.body.data).toMatchObject({
+        isFavorite: true,
+        revision: "1",
+      });
+      const replay = await call(
+        favoritePath,
+        "PUT",
+        { isFavorite: true },
+        command,
+      );
+      expect(replay.response.headers.get("Idempotency-Replayed")).toBe("true");
+      expect(replay.body).toEqual(saved.body);
+      const conflict = await call(
+        favoritePath,
+        "PUT",
+        { isFavorite: false },
+        {
+          ...command,
+          "Idempotency-Key": crypto.randomUUID(),
+        },
+      );
+      expect(conflict.response.status).toBe(412);
+      const noop = await call(
+        favoritePath,
+        "PUT",
+        { isFavorite: true },
+        {
+          ...command,
+          "If-Match": saved.response.headers.get("etag")!,
+          "Idempotency-Key": crypto.randomUUID(),
+        },
+      );
+      expect(noop.response.headers.get("etag")).toBe(
+        saved.response.headers.get("etag"),
+      );
+      const personal = await call(
+        favoritePath,
+        "GET",
+        undefined,
+        sessions[1].headers,
+      );
+      expect(personal.body.data).toMatchObject({
+        isFavorite: false,
+        revision: "0",
+      });
+      const refreshed = await call(favoritePath, "GET", undefined, headers);
+      expect(refreshed.body).toEqual(saved.body);
+
       const later = await call(
         rosterPath + "&cursor=" + roster.body.data.nextCursor,
         "GET",
@@ -846,6 +953,7 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
         OR: [
           { kind: "team", legacyKey: { in: teamNumbers.map(String) } },
           { kind: "event", legacyKey: eventKey },
+          { kind: "alliance", legacyKey: JSON.stringify([eventKey, 1]) },
           {
             kind: "participant",
             legacyKey: {

@@ -24,11 +24,25 @@ model AppIdentity {
   revision      Int              @default(1)
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
+  favorites     AppTeamFavorite[]
   sessions      AppSession[]
   memberships   AppMembership[]
   preferences   AppPreferences[]
 
   @@unique([issuer, subject])
+}
+
+model AppTeamFavorite {
+  identityId String
+  teamNumber Int
+  isFavorite Boolean
+  revision Int @default(1)
+  updatedAt DateTime @updatedAt
+  identity AppIdentity @relation(fields: [identityId], references: [id], onDelete: Cascade)
+  team Team @relation(fields: [teamNumber], references: [number], onDelete: Cascade)
+
+  @@id([identityId, teamNumber])
+  @@index([teamNumber])
 }
 
 model AppResourceMapping {
@@ -252,6 +266,7 @@ model Team {
   number Int    @id
   name   String
 
+  appFavorites    AppTeamFavorite[]
   seasons         TeamSeason[]
   tournamentTeams TeamTournament[]
   matchData       TeamMatchData[]

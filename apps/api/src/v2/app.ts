@@ -12,6 +12,8 @@ import { onboardingRoutes } from "./modules/onboarding/routes.js";
 import type { Database } from "./platform/database.js";
 import { onboardingCatalog } from "./modules/onboarding/catalog.js";
 import { joinTeam } from "./modules/onboarding/join.js";
+import { eventAlliances } from "./modules/events/alliances.js";
+import { favoriteRoutes } from "./modules/team/favorites.js";
 import { eventRoster } from "./modules/events/roster.js";
 import { workspaceSummary } from "./modules/workspace/summary.js";
 import {
@@ -72,6 +74,8 @@ export function createApp(deps: Dependencies) {
       deps.initialSeason ?? 2026,
     ),
     eventRoster(deps.db, deps.preferences, deps.revisionKey),
+    eventAlliances(deps.db, deps.preferences),
+    ...favoriteRoutes(deps.db, deps.authorizer),
     workspaceSummary(deps.db, deps.authorizer, deps.preferences),
   ];
   const bindings = new Map(
