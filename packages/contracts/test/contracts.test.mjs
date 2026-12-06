@@ -39,3 +39,41 @@ test("operation IDs and method/path pairs are unique and scoped", () => {
     pairs.add(`${op.method} ${op.path}`);
   }
 });
+
+test("generated OpenAPI preserves authentication, preconditions and repeated filters", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { paths } = JSON.parse(
+    await readFile(new URL("../openapi.json", import.meta.url), "utf8"),
+  );
+  const challenge = paths["/v2/app/auth/challenges"].post;
+  assert.equal(challenge.parameters.length, 0);
+  const registration = paths["/v2/app/auth/sessions"].post;
+  assert.deepEqual(
+    registration.parameters.map(({ name }) => name),
+    ["Authorization", "Idempotency-Key"],
+  );
+  const matches = paths["/v2/app/events/{eventId}/matches"].get;
+  assert.ok(matches.responses[304]);
+  assert.deepEqual(
+    matches.parameters.find(({ name }) => name === "sourceWorkspaceIds").schema,
+    {
+      type: "array",
+      minItems: 1,
+      maxItems: 50,
+      uniqueItems: true,
+      items: { type: "string", minLength: 1, maxLength: 128 },
+    },
+  );
+  const notes = paths["/v2/app/reports/{reportId}/notes"];
+  assert.ok(
+    notes.get.parameters.some(({ name }) => name === "X-Lovat-Min-Revision"),
+  );
+  assert.ok(
+    notes.patch.parameters.some(
+      ({ name, required }) => name === "If-Match" && required,
+    ),
+  );
+  const { MatchSummary } = await import("@lovat/contracts/events");
+  const root = await import("@lovat/contracts");
+  assert.equal(MatchSummary, root.MatchSummary);
+});

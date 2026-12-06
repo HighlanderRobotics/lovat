@@ -1,6 +1,7 @@
 # Shared packages
 
-- [`@lovat/api`](api): shared runtime API schemas, inferred TypeScript contracts, client helper and generated OpenAPI for the current and replacement APIs.
+- [`@lovat/contracts`](contracts): `/v2/app` wire schemas, operation metadata and OpenAPI generation.
+- [`@lovat/api`](api): compatibility schemas, client helpers and OpenAPI for older API surfaces.
 - [`@lovat/games`](games): pure, versioned rules, report codecs, metric definitions, aggregation and prediction.
 - [`@lovat/db`](db): canonical Prisma schema, migration history, generated types, and PostgreSQL client. Server consumes it today; the separate Support backend will consume it when implemented.
 

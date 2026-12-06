@@ -9,105 +9,31 @@ for (const [operationId, op] of Object.entries(operations)) {
     required: true,
     schema: { type: "string", minLength: 1, maxLength: 128 },
   }));
-  if (operationId !== "auth.createChallenge")
-    parameters.push({
-      name: "Authorization",
-      in: "header",
-      required: true,
-      schema: { type: "string" },
-    });
-  if (!["auth.createChallenge", "auth.registerSession"].includes(operationId))
-    parameters.push({
-      name: "X-Lovat-Session",
-      in: "header",
-      required: true,
-      schema: { type: "string" },
-    });
-  if (op.method !== "GET" && operationId !== "auth.createChallenge")
-    parameters.push({
-      name: "Idempotency-Key",
-      in: "header",
-      required: true,
-      schema: { type: "string", minLength: 16, maxLength: 128 },
-    });
-  if (operationId === "preferences.update" || operationId === "profile.update")
-    parameters.push({
-      name: "If-Match",
-      in: "header",
-      required: true,
-      schema: { type: "string" },
-    });
+  const http = op.http ?? {};
+  const authentication = http.authentication ?? "session";
+  const header = (name, required = false, bounds = {}) => ({
+    name,
+    in: "header",
+    ...(required && { required }),
+    schema: { type: "string", ...bounds },
+  });
+  if (authentication !== "anonymous")
+    parameters.push(header("Authorization", true));
+  if (authentication === "session")
+    parameters.push(header("X-Lovat-Session", true));
   if (
-    ["preferences.get", "profile.get", "events.teams"].includes(operationId)
+    http.idempotency ??
+    (op.method !== "GET" && authentication !== "anonymous")
   ) {
-    parameters.push({
-      name: "If-None-Match",
-      in: "header",
-      schema: { type: "string" },
-    });
-    if (operationId === "preferences.get")
-      parameters.push({
-        name: "X-Lovat-Min-Revision",
-        in: "header",
-        schema: { type: "string" },
-      });
-  }
-  if (operationId === "preferences.options") {
     parameters.push(
-      {
-        name: "kind",
-        in: "query",
-        required: true,
-        schema: {
-          type: "string",
-          enum: ["current_events", "source_teams", "source_tournaments"],
-        },
-      },
-      {
-        name: "season",
-        in: "query",
-        required: true,
-        schema: { type: "integer", minimum: 1992, maximum: 2200 },
-      },
-      { name: "q", in: "query", schema: { type: "string", maxLength: 80 } },
+      header("Idempotency-Key", true, { minLength: 16, maxLength: 128 }),
     );
   }
-  if (operationId === "preferences.options" || operationId === "events.teams") {
-    parameters.push(
-      { name: "cursor", in: "query", schema: { type: "string" } },
-      {
-        name: "limit",
-        in: "query",
-        schema: {
-          type: "integer",
-          minimum: 1,
-          maximum: operationId === "events.teams" ? 100 : 50,
-        },
-      },
-    );
-  }
-  if (operationId === "auth.getBootstrap")
-    parameters.push({
-      name: "clientSchemaVersion",
-      in: "query",
-      schema: { type: "integer", enum: [2] },
-    });
-  if (operationId === "auth.listSessions") {
-    parameters.push({
-      name: "cursor",
-      in: "query",
-      schema: { type: "string" },
-    });
-    parameters.push({
-      name: "limit",
-      in: "query",
-      schema: { type: "integer", minimum: 1, maximum: 50, default: 50 },
-    });
-    parameters.push({
-      name: "status",
-      in: "query",
-      schema: { type: "string", enum: ["active", "all"], default: "active" },
-    });
+  if (http.ifMatch) parameters.push(header("If-Match", true));
+  if (http.conditional) parameters.push(header("If-None-Match"));
+  if (http.minimumRevision) parameters.push(header("X-Lovat-Min-Revision"));
+  for (const query of http.query ?? []) {
+    parameters.push({ ...query, in: "query" });
   }
   const responses = Object.fromEntries(
     op.statuses.map((status) => [
@@ -122,10 +48,13 @@ for (const [operationId, op] of Object.entries(operations)) {
     description: "Problem",
     content: { "application/problem+json": { schema: Problem } },
   };
-  if (["preferences.get", "profile.get", "events.teams"].includes(operationId))
+  if (http.conditional)
     responses[304] = { description: "Authorized unchanged representation" };
   paths[op.path] ??= {};
-  paths[op.path][op.method.toLowerCase()] = {
+  const method = op.method.toLowerCase();
+  if (paths[op.path][method])
+    throw new Error(`Duplicate route ${op.method} ${op.path}`);
+  paths[op.path][method] = {
     operationId,
     parameters,
     ...(op.input
