@@ -5,6 +5,7 @@ import type { AccessScope } from "../../auth.js";
 import type { MatchScouting } from "../matches/index.js";
 import { createAnalysisCache, type CacheStore } from "../../cache.js";
 import { HttpError } from "../../errors.js";
+import { selectAnalysisSources } from "./scope.js";
 export { analyzeTournamentRankings } from "./ranking.js";
 export { restrictToTournament } from "./scope.js";
 
@@ -26,6 +27,17 @@ export function createAnalysisService(
         "One or more metrics are unknown",
       );
     }
+    const effective = selectAnalysisSources(scope, request.sources);
+    if (
+      Object.values(effective.sources).some(
+        (source) => source.mode === "INCLUDE" && !source.items.length,
+      ) ||
+      request.matchKeys?.length === 0 ||
+      request.reliability?.length === 0
+    ) {
+      return game.analyze([], request);
+    }
+
     const compute = () =>
       analysisBudget(async () => {
         const required = new Set(
@@ -33,10 +45,10 @@ export function createAnalysisService(
         );
         if (matches.streamReports)
           return game.analyzeStream(
-            matches.streamReports(scope, request, required),
+            matches.streamReports(effective, request, required),
             request,
           );
-        const reports = await matches.loadReports(scope, request, required);
+        const reports = await matches.loadReports(effective, request, required);
         return game.analyze(reports, request);
       });
     if (!store) return compute();
@@ -60,6 +72,6 @@ export function createAnalysisService(
       );
       caches.set(game, cached);
     }
-    return cached(scope, request, compute);
+    return cached(effective, request, compute);
   };
 }

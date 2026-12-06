@@ -369,6 +369,38 @@ test("rewritten services preserve atomic report lifecycle, idempotency and tenan
     (await analysis.json()).teams[String(robot)].metrics.totalPoints.value,
     5,
   );
+  const specific = await call("POST", "/v3/analysis", {
+    teams: [robot],
+    metrics: ["totalPoints"],
+    sources: { teamNumbers: [own, other], tournamentKeys: [eventKey] },
+    matchKeys: [matchKey + "_0"],
+    reliability: ["UNVERIFIED"],
+  });
+  assert.equal(specific.status, 200);
+  assert.equal(
+    (await specific.json()).teams[String(robot)].metrics.totalPoints.value,
+    5,
+  );
+  const detail = "/v1/analysis/metric/autoPoints/team/" + robot;
+  const breakdown = "/v1/analysis/breakdown/team/" + robot + "/robotRole";
+  const notes = "/v1/analysis/notes/team/" + robot;
+  for (const path of [detail, breakdown, notes]) {
+    const included = await call("GET", path + "?tournamentKey=" + eventKey);
+    const excluded = await call("GET", path + "?tournamentKey=2026other-event");
+    assert.equal(included.status, 200);
+    assert.equal(excluded.status, 200);
+    const selected = await included.json();
+    const filtered = await excluded.json();
+    if (path === detail) {
+      assert.equal(selected.array.length, 1);
+      assert.equal(selected.paths.length, 1);
+      assert.deepEqual(filtered.array, []);
+      assert.deepEqual(filtered.paths, []);
+    } else {
+      assert.equal(selected.length, 1);
+      assert.deepEqual(filtered, []);
+    }
+  }
   const picklist = await call("POST", "/v1/manager/mutablepicklists", {
     name: "Synthetic",
     teams: [robot],

@@ -62,6 +62,10 @@ All 22 numeric metrics and nine categorical breakdowns are implemented for 2026.
 
 Autonomous ends at 23 elapsed seconds. Successful climb timing uses time remaining. Multi-select categories describe prevalence and can sum above one. Internal calculations retain precision; v3 rounds at the response boundary. These consistent formulas resolve legacy endpoint disagreements, so v1 analysis/CSV differences must be reviewed before switching existing clients.
 
+`POST /v3/analysis` accepts optional `sources.teamNumbers`, `sources.tournamentKeys`, `matchKeys`, and `reliability`. Use `matchKeys` for specific robot-match slots and `reliability` to narrow observations to verified or unverified competition reports. Predictions accept the same optional source-team and tournament selectors for their historical inputs. Source selections intersect saved authorization. An omitted selector preserves the existing scope, an empty array selects no observations, and neither endpoint includes training, practice or flagged reports.
+
+The v1 categories, breakdowns, metric detail, and scouting notes accept an optional `tournamentKey` to narrow the existing source selection. Metric detail applies it to chart points, autonomous paths, and the comparison population.
+
 ## Verification
 
 Run:

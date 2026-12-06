@@ -40,8 +40,13 @@ export function createAnalysisCache(
         },
         request: {
           ...request,
+          sources: undefined,
           teams,
           metrics: [...new Set(request.metrics)].sort(),
+          matchKeys:
+            request.matchKeys && [...new Set(request.matchKeys)].sort(),
+          reliability:
+            request.reliability && [...new Set(request.reliability)].sort(),
         },
         generations,
         formulas: formulaVersions(request.metrics),

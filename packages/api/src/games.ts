@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { metricMetadataSchema } from "./metrics.js";
+import { analysisSourcesSchema, metricMetadataSchema } from "./metrics.js";
 import { timestampSchema } from "./common.js";
 export const gameRulesSchema = z.object({
   allianceSize: z.number().int().min(1).max(6),
@@ -54,6 +54,7 @@ export const gamePredictionRequestSchema = z
   .object({
     season: z.number().int().min(1992).max(2200),
     gameVersion: z.number().int().positive().optional(),
+    sources: analysisSourcesSchema.optional(),
     red: z.array(z.number().int().positive()).min(1).max(6),
     blue: z.array(z.number().int().positive()).min(1).max(6),
   })

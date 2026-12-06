@@ -18,6 +18,16 @@ export const metricMetadataSchema = z.object({
 export type MetricMetadata = z.infer<typeof metricMetadataSchema>;
 export const metricValueSchema = z.json();
 export type MetricValue = z.infer<typeof metricValueSchema>;
+export const analysisSourcesSchema = z
+  .object({
+    teamNumbers: z
+      .array(z.number().int().positive().max(2147483647))
+      .max(50)
+      .optional(),
+    tournamentKeys: z.array(z.string().min(1).max(100)).max(20).optional(),
+  })
+  .strict();
+export type AnalysisSources = z.infer<typeof analysisSourcesSchema>;
 export const metricResultSchema = z.object({
   value: metricValueSchema.nullable(),
   samples: z.number().int().nonnegative(),
@@ -30,6 +40,12 @@ export const analysisRequestSchema = z
     season: z.number().int().min(2000).max(2100).default(2026),
     timeline: z.boolean().default(false),
     gameVersion: z.number().int().positive().optional(),
+    sources: analysisSourcesSchema.optional(),
+    matchKeys: z.array(z.string().min(1).max(150)).max(100).optional(),
+    reliability: z
+      .array(z.enum(["VERIFIED", "UNVERIFIED"]))
+      .max(2)
+      .optional(),
   })
   .strict();
 export const analysisResponseSchema = z.object({

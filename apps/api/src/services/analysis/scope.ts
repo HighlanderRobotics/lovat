@@ -1,4 +1,5 @@
 import type { AccessScope } from "../../auth.js";
+import type { AnalysisSources } from "@lovat/api";
 
 type SourceRule<T> = { mode: "INCLUDE" | "EXCLUDE"; items: T[] };
 
@@ -29,14 +30,31 @@ export function restrictToTournament(
   scope: AccessScope,
   event: string,
 ): AccessScope {
+  return selectAnalysisSources(scope, { tournamentKeys: [event] });
+}
+
+export function selectAnalysisSources(
+  scope: AccessScope,
+  selection?: AnalysisSources,
+): AccessScope {
+  if (!selection) return scope;
   return {
     ...scope,
     sources: {
-      ...scope.sources,
-      tournaments: intersectSources(scope.sources.tournaments, {
-        mode: "INCLUDE",
-        items: [event],
-      }),
+      teams:
+        selection.teamNumbers === undefined
+          ? scope.sources.teams
+          : intersectSources(scope.sources.teams, {
+              mode: "INCLUDE",
+              items: selection.teamNumbers,
+            }),
+      tournaments:
+        selection.tournamentKeys === undefined
+          ? scope.sources.tournaments
+          : intersectSources(scope.sources.tournaments, {
+              mode: "INCLUDE",
+              items: selection.tournamentKeys,
+            }),
     },
   };
 }

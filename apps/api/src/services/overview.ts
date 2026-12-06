@@ -4,6 +4,7 @@ import { legacyAnalysisScope } from "../auth.js";
 import type { OfficialReader } from "../official.js";
 import type { Analyze } from "./analysis.js";
 import { ServiceRouter, input, user, positive } from "../http/router.js";
+import { restrictToTournament } from "./analysis/scope.js";
 export function provisionalXP(values: readonly number[]) {
   const recent = values.filter(Number.isFinite).slice(-3).reverse();
   const weights = [0.5, 0.3, 0.2];
@@ -28,29 +29,16 @@ export function registerOverview(
           z.string().regex(/^2026[a-zA-Z0-9_-]+$/),
           ctx.query.tournamentKey,
         );
-      const scope = legacyAnalysisScope(user(ctx)),
-        rule = scope.sources.tournaments;
-      const visible =
-        rule.mode === "INCLUDE"
-          ? rule.items.includes(event)
-          : !rule.items.includes(event);
+      const scope = restrictToTournament(legacyAnalysisScope(user(ctx)), event);
+      const visible = scope.sources.tournaments.items.length > 0;
       const [scouting, oprs, expected] = await Promise.all([
         visible
-          ? analyze(
-              {
-                ...scope,
-                sources: {
-                  ...scope.sources,
-                  tournaments: { mode: "INCLUDE", items: [event] },
-                },
-              },
-              {
-                teams: [team],
-                metrics: ["rawLovatScore", "totalPoints"],
-                season: 2026,
-                timeline: true,
-              },
-            )
+          ? analyze(scope, {
+              teams: [team],
+              metrics: ["rawLovatScore", "totalPoints"],
+              season: 2026,
+              timeline: true,
+            })
           : Promise.resolve(null),
         official(
           event,

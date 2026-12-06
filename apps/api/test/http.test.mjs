@@ -58,11 +58,11 @@ test("analysis loads once for many metrics and forwards mandatory auth scope", a
   assert.equal(api.loads[0][2].has("events"), true);
   assert.equal(response.headers.get("cache-control"), "no-store");
 });
-test("validation rejects unknown metrics, source overrides and excessive bodies before loading", async (t) => {
+test("analysis rejects unknown metrics, invalid selectors and excessive bodies before loading", async (t) => {
   const api = await fixture(t);
   for (const body of [
     { teams: [8033], metrics: ["unknown"] },
-    { teams: [8033], metrics: ["totalPoints"], sources: {} },
+    { teams: [8033], metrics: ["totalPoints"], sources: { mode: "EXCLUDE" } },
   ]) {
     assert.equal(
       (await fetch(api.url + "/v3/analysis", post(body))).status,
@@ -79,6 +79,39 @@ test("validation rejects unknown metrics, source overrides and excessive bodies 
     413,
   );
   assert.equal(api.loads.length, 0);
+});
+test("analysis intersects source selectors and short-circuits an empty intersection", async (t) => {
+  const api = await fixture(t);
+  const request = { teams: [8033], metrics: ["driverAbility"] };
+  const narrowed = await fetch(
+    api.url + "/v3/analysis",
+    post({
+      ...request,
+      sources: { teamNumbers: [8033, 1678], tournamentKeys: ["2026test"] },
+    }),
+  );
+  assert.equal(narrowed.status, 200);
+  assert.deepEqual(api.loads[0][0].sources, {
+    teams: { mode: "INCLUDE", items: [8033] },
+    tournaments: { mode: "INCLUDE", items: ["2026test"] },
+  });
+  for (const selection of [
+    { sources: { teamNumbers: [1678] } },
+    { sources: { tournamentKeys: [] } },
+    { matchKeys: [] },
+    { reliability: [] },
+  ]) {
+    const response = await fetch(
+      api.url + "/v3/analysis",
+      post({ ...request, ...selection }),
+    );
+    assert.equal(response.status, 200);
+    assert.equal(
+      (await response.json()).teams["8033"].metrics.driverAbility.samples,
+      0,
+    );
+  }
+  assert.equal(api.loads.length, 1);
 });
 test("authentication, origin policy and unexpected failures are sanitized", async (t) => {
   const api = await fixture(t, {

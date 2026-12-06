@@ -20,10 +20,11 @@ export async function* streamGameReports(
     gameId: game.descriptor.id,
     gameVersion: game.descriptor.version,
     training: false,
-    reliability: { in: ["VERIFIED", "UNVERIFIED"] },
+    reliability: { in: request.reliability ?? ["VERIFIED", "UNVERIFIED"] },
     scouter: { sourceTeamNumber: sourceRule(scope.sources.teams) },
     teamMatchData: {
       teamNumber: { in: [...new Set(request.teams)] },
+      ...(request.matchKeys && { key: { in: request.matchKeys } }),
       matchType: { not: "PRACTICE" },
       tournamentKey: sourceRule(scope.sources.tournaments),
       tournament: { seasonYear: request.season },
