@@ -282,6 +282,7 @@ export function registerAnalysis(
           ],
         },
         select: {
+          uuid: true,
           teamMatchKey: true,
           robotRoles: true,
           fieldTraversal: true,
@@ -311,6 +312,7 @@ export function registerAnalysis(
                 : String(value),
             ];
         return values.map((value) => ({
+          uuid: row.uuid,
           key: row.teamMatchKey,
           tournamentName: row.teamMatchData.tournament.name,
           breakdown: value,

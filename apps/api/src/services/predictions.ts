@@ -82,6 +82,7 @@ export function registerPredictions(
         "l2StartTime",
         "l3StartTime",
         "totalFuelOutputted",
+        "totalBallsFed",
         "totalBallThroughput",
       ]));
     const paths = await Promise.all(teams.map((team) => autoPaths(ctx, team)));
@@ -110,6 +111,9 @@ export function registerPredictions(
             "IMMOBILE",
           ].indexOf(role ?? "IMMOBILE"),
           averagePoints: value(result, team, "totalPoints"),
+          fuelScored:
+            value(result, team, "totalFuelOutputted") -
+            value(result, team, "totalBallsFed"),
           paths: paths[i],
         };
       }),
@@ -242,6 +246,20 @@ export function registerPredictions(
     "session",
     async (ctx) => {
       const event = input(identifier, ctx.query.tournamentKey);
+      const selectedMatch =
+        ctx.query.match === undefined
+          ? undefined
+          : input(identifier, ctx.query.match);
+      const selectedOutcome =
+        ctx.query.outcome === undefined
+          ? undefined
+          : input(z.enum(["red", "blue", "tie"]), ctx.query.outcome);
+      if (Boolean(selectedMatch) !== Boolean(selectedOutcome))
+        throw new HttpError(
+          400,
+          "INVALID_SCENARIO",
+          "Select both a match and its outcome",
+        );
       const matches = await ctx.db.match.findMany({
         where: { tournamentKey: event, competitionLevel: "QUALIFICATION" },
         include: { teamSlots: true, alliances: true },
@@ -253,6 +271,12 @@ export function registerPredictions(
           matches.flatMap((m) => m.teamSlots.map((s) => s.teamNumber)),
         ),
       ];
+      if (selectedMatch && !matches.some((m) => m.key === selectedMatch))
+        throw new HttpError(
+          400,
+          "INVALID_SCENARIO",
+          "Select a qualification match at this event",
+        );
       if (!teams.length) return [];
       if (teams.length > 100)
         throw new HttpError(413, "TOO_MANY_TEAMS", "Select a smaller event");
@@ -283,7 +307,14 @@ export function registerPredictions(
         if (red.length !== 3 || blue.length !== 3) continue;
         const completed = match.status === "COMPLETED";
         let winner = match.winningAlliance;
-        if (!completed) {
+        if (!completed && match.key === selectedMatch) {
+          winner =
+            selectedOutcome === "tie"
+              ? null
+              : selectedOutcome === "red"
+                ? "RED"
+                : "BLUE";
+        } else if (!completed) {
           const odds = prediction(
             [...red, ...blue].map((team) =>
               (data.teams[String(team)].timeline ?? []).flatMap((p) =>

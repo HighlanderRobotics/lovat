@@ -1,3 +1,5 @@
+import { registerAllianceNotes } from "./allianceNotes.js";
+import { registerMetricRanks } from "./metricRanks.js";
 import { registerOverview } from "./overview.js";
 import { createPublicStatisticsReader } from "../official.js";
 import { registerGamePredictions } from "./gamePredictions.js";
@@ -50,6 +52,8 @@ export function createServices(options: ServiceOptions) {
         ),
     ],
     ["dashboard", () => registerDashboard(router)],
+    ["allianceNotes", () => registerAllianceNotes(router)],
+    ["metricRanks", () => registerMetricRanks(router, legacyAnalyze)],
     ["apiKeys", () => registerApiKeys(router)],
     ["catalog", () => registerCatalog(router)],
     ["collection", () => registerCollection(router)],

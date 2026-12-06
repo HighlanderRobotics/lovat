@@ -127,7 +127,14 @@ const stroke = z
   .strict();
 const board = z.array(stroke).max(500);
 const phases = z
-  .object({ auto: board, teleop: board, endgame: board })
+  .object({
+    auto: board,
+    teleop: board,
+    endgame: board,
+    transition: board.optional(),
+    inactive: board.optional(),
+    active: board.optional(),
+  })
   .strict();
 const markers = z
   .array(
@@ -153,6 +160,9 @@ export const strategySchema = z
     markers: z
       .object({
         auto: markers.optional(),
+        transition: markers.optional(),
+        inactive: markers.optional(),
+        active: markers.optional(),
         teleop: markers.optional(),
         endgame: markers.optional(),
       })
@@ -205,4 +215,25 @@ export const overviewStatisticsSchema = z.object({
   xp: z.number().nullable(),
   xpMethod: z.literal("recent-three-adjusted-50-30-20-v1"),
   provisionalXP: z.literal(true),
+});
+
+export const allianceNotesSchema = z.object({
+  matchKey: z.string(),
+  alliance: z.enum(["RED", "BLUE"]),
+  teams: z.array(z.number().int().positive()).length(3),
+  revision: z.string(),
+  notes: z.record(z.string(), z.string().max(10000)),
+});
+export const metricRankingsSchema = z.object({
+  metrics: z.record(
+    z.string(),
+    z.array(
+      z.object({
+        team: z.number().int().positive(),
+        name: z.string(),
+        value: z.number(),
+        rank: z.number().int().positive(),
+      }),
+    ),
+  ),
 });

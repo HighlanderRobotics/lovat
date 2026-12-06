@@ -298,6 +298,24 @@ export function registerEvents(
                   color.toLowerCase(),
                   {
                     score: alliance?.score ?? null,
+                    ...Object.fromEntries(
+                      Object.entries({
+                        fouls: "foulPoints",
+                        autoClimb: "autoTowerPoints",
+                        climb: "endGameTowerPoints",
+                      }).flatMap(([key, field]) => {
+                        const value =
+                          breakdown &&
+                          typeof breakdown === "object" &&
+                          !Array.isArray(breakdown)
+                            ? (breakdown as Record<string, unknown>)[field]
+                            : undefined;
+                        return typeof value === "number" &&
+                          Number.isFinite(value)
+                          ? [[key, value]]
+                          : [];
+                      }),
+                    ),
                     auto:
                       typeof auto === "number" &&
                       Number.isFinite(auto) &&

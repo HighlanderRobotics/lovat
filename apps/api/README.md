@@ -124,3 +124,11 @@ Add `--shifts` to the same launcher to replace only team 8033’s staging `2026c
 The new version-1 `rawLovatScore` metric adds reported autonomous/teleop points and successful climb points before accuracy adjustment; existing metrics keep their semantics. Provisional xP is a 50/30/20 weighted mean of the latest three adjusted match scores, normalized when fewer are available. The response identifies `recent-three-adjusted-50-30-20-v1` and `provisionalXP: true`; it is not a published external rating.
 
 Match responses expose total and autonomous alliance scores from the worker’s persisted `MatchAlliance.score` and `scoreBreakdown.totalAutoPoints` (with a legacy `autoPoints` fallback). Missing scores remain null, including before results. Autonomous metric detail responses retain auto paths and now also return metric result/history for the overview chart. No additional database migration is required.
+
+### Figma dashboard follow-up (December 5, 2026)
+
+Tournament metric rankings use eligible source-filtered reports for the selected event, preserve competition ties, and omit teams without samples. Match predictions include each robot's scored fuel. Qualification forecasts accept an optional pending match/outcome scenario without changing official results; schedule responses expose stored foul and tower scores, and breakdown rows retain report UUIDs.
+
+Alliance strategy notes use dedicated verified-team read and lead/JWT write routes. Membership comes from the official match roster. Notes are shared only among the three alliance partners, with revision checks and transactional serialization. Deploy migration `20261205200000_alliance_notes` before the new API. Five whiteboard phases retain compatibility with existing three-phase plans. The Flutter client does not yet expose these new rewrite-only views.
+
+Validation: API build, 51 unit tests, four disposable local database integration suites (including alliance privacy and revision conflicts), lint, formatting, and route inventory. Staging retains pre-existing legacy migration-history entries absent from this rewrite checkout; only the new additive constraint migration was pending and applied.
