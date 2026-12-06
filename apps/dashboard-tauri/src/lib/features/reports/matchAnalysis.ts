@@ -1,6 +1,6 @@
 import { lovatAPI, raise } from '#lib/api/client.ts';
 export interface MatchMetric {
-	value: number | null;
+	value: number | Record<string, number> | null;
 	samples: number;
 	version: number;
 }
@@ -27,6 +27,7 @@ export async function matchAnalysis(
 		teams,
 		season: 2026,
 		metrics: [
+			'robotRole',
 			'autoPoints',
 			'teleopPoints',
 			'totalPoints',

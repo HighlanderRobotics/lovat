@@ -1,4 +1,8 @@
 <script lang="ts">
+	import AllianceNotes from './AllianceNotes.svelte';
+	import PredictionBar from '#lib/components/PredictionBar.svelte';
+	import { allianceWash } from '#lib/shared/workspace/allianceWash.ts';
+	import { numToStringRounded as fixed } from '#lib/metrics.ts';
 	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import {
@@ -54,7 +58,17 @@
 		const params = (page.shallow?.url ?? page.url).searchParams;
 		const id = params.get('plan');
 		const phase = params.get('phase');
-		if (phase && ['auto', 'teleop', 'endgame'].includes(phase))
+		if (
+			phase &&
+			[
+				'auto',
+				'transition',
+				'inactive',
+				'active',
+				'endgame',
+				'teleop',
+			].includes(phase)
+		)
 			untrack(() => (store.phase = phase as Phase));
 		if (id)
 			untrack(() => {
@@ -111,6 +125,43 @@
 								? `${plan?.label ?? 'Whiteboard'} · ${store.phase}`
 								: `${event?.name ?? 'Strategy'} - ${plan?.label ?? ''}`,
 	);
+	const ownAlliance = $derived(
+		plan
+			? (() => {
+					const index = plan.participants.indexOf(session.user?.team ?? 0);
+					return index < 0
+						? []
+						: plan.participants.slice(index < 3 ? 0 : 3, index < 3 ? 3 : 6);
+				})()
+			: [],
+	);
+	const boardParticipants = $derived(
+		ownAlliance.length
+			? ownAlliance
+			: (plan?.participants.slice(
+					store.selectedAlliance === 'red' ? 0 : 3,
+					store.selectedAlliance === 'red' ? 3 : 6,
+				) ?? []),
+	);
+	const phases = [
+		{ id: 'auto', label: 'Auto', accessible: 'Autonomous whiteboard' },
+		{
+			id: 'transition',
+			label: 'Transition',
+			accessible: 'Transition whiteboard',
+		},
+		{ id: 'inactive', label: 'Inactive', accessible: 'Inactive whiteboard' },
+		{ id: 'active', label: 'Active', accessible: 'Active whiteboard' },
+		{ id: 'endgame', label: 'Endgame', accessible: 'Endgame whiteboard' },
+	] as const;
+	const phaseStrokes = (phase: Phase) =>
+		plan?.boards[phase] ??
+		(phase === 'active' ? plan?.boards.teleop : undefined) ??
+		[];
+	const strokePath = (stroke: { points: [number, number][] }) =>
+		stroke.points
+			.map((p, i) => `${i ? 'L' : 'M'}${p[0] * 368} ${p[1] * 748}`)
+			.join(' ');
 	const back = () => onaction({ type: 'navigation.back' });
 	function run(fn: () => void) {
 		error = '';
@@ -271,6 +322,10 @@
 	});
 </script>
 
+<div
+	aria-hidden="true"
+	use:allianceWash={tool ? store.selectedAlliance : undefined}
+></div>
 <Page
 	{title}
 	large={home}
@@ -412,13 +467,13 @@
 				redTeams={plan.participants.slice(0, 3)}
 				blueTeams={plan.participants.slice(3, 6)}
 				markers={plan.markers?.[store.phase] ??
-					plan.participants.map((team, index) => ({
+					boardParticipants.map((team, index) => ({
 						team,
-						x: index < 3 ? 0.15 : 0.85,
-						y: 0.25 + (index % 3) * 0.25,
+						x: 0.25 + index * 0.25,
+						y: plan.participants.indexOf(team) < 3 ? 0.8 : 0.2,
 					}))}
 				onmarkers={(markers) => store.saveMarkers(markers)}
-				strokes={plan.boards[store.phase]}
+				strokes={phaseStrokes(store.phase)}
 				editable={admin}
 				onsave={(strokes) => store.saveBoard(strokes)}
 				onclose={back}
@@ -443,7 +498,7 @@
 							? 'Demo record'
 							: 'Expected record'}</small
 					></span
-				><strong>{row.rankingPoints} RP</strong></button
+				><strong>{fixed(row.rankingPoints)} RP</strong></button
 			>{/each}{#if !forecast.length && !loading}<EmptyState
 				title="Forecast unavailable"
 				body="The event needs a schedule and enough scoped observations for a prediction."
@@ -454,6 +509,7 @@
 					title="No strategy plan yet"
 					body="An Admin can create a plan from the next-match entry."
 				/>{:else}
+                <div class="alliance-chips" aria-label="Your alliance">{#each boardParticipants as number}{@const team=session.roster?.find(t=>t.number===number)}<button use:teamColor={number} onclick={()=>onaction({type:'lookup.team',team:number})}>{#if team?.branding.logo}<img src={team.branding.logo} width="24" height="24" alt=""/>{/if}<strong>{number}</strong></button>{/each}</div>
 				<div
 					class="tabs"
 					use:tabFocus={{ key: 'strategy', active: tab, variant: 'tabs' }}
@@ -464,57 +520,46 @@
 							onclick={() => (store.tab = value)}>{value}</button
 						>{/each}
 				</div>
-				{#if tab === 'Whiteboards'}{#each [{ id: 'auto', label: 'Autonomous' }, { id: 'teleop', label: 'Teleop' }, { id: 'endgame', label: 'Endgame' }] as phase}<button
-							class="list-row card"
-							onclick={() => {
-								store.phase = phase.id as Phase;
-								onaction({
-									type: 'navigation.open',
-									route: 'strategy.board',
-									params: { plan: store.planId, phase: store.phase },
-								});
-							}}
-							><span class="text"
-								><span class="board-preview"
-									><img
-										src="/design-assets/fcd7d.svg"
-										width="748"
-										height="367.628"
-										alt=""
-									/></span
-								>
-								<strong>{phase.label}</strong><small
-									>{plan.boards[phase.id as Phase].length} strokes · {admin
-										? session.data.kind === 'api'
-											? 'Synced with your team'
-											: 'On this device'
-										: 'Read-only'}</small
-								></span
-							><img
-								src="/design-assets/ee233.svg"
-								width="16"
-								height="16"
-								alt=""
-							/></button
-						>{/each}
-				{:else if tab === 'Notes'}<TextArea
-						label="Match notes"
-						value={plan.notes.match ?? ''}
-						disabled={!admin}
-						oninput={(e) =>
-							run(() => store.saveNote('match', e.currentTarget.value))}
-					/>{#each plan.participants as number}<div class="card">
-							<h2>{number}</h2>
-							<TextArea
-								label={`Partner notes for ${number}`}
-								value={plan.notes[String(number)] ?? ''}
-								disabled={!admin}
-								oninput={(e) =>
-									run(() =>
-										store.saveNote(String(number), e.currentTarget.value),
-									)}
-							/>
-						</div>{/each}{/if}
+				{#if tab === 'Whiteboards'}<div class="board-grid">
+						{#each phases as phase}<button
+								class="phase-board"
+								aria-label={phase.accessible}
+								onclick={() => {
+									store.phase = phase.id;
+									onaction({
+										type: 'navigation.open',
+										route: 'strategy.board',
+										params: { plan: store.planId, phase: phase.id },
+									});
+								}}
+							>
+								<span class="board-surface"
+									><span class="field-miniature"
+										><img
+											src="/design-assets/fcd7d.svg"
+											width="748"
+											height="367.628"
+											alt=""
+										/><svg viewBox="0 0 368 748" aria-hidden="true"
+											>{#each phaseStrokes(phase.id) as stroke}<path
+													d={strokePath(stroke)}
+													fill="none"
+													stroke={stroke.color}
+													stroke-width={stroke.width}
+													stroke-linecap="round"
+												/>{/each}</svg
+										></span
+									></span
+								><span>{phase.label}</span>
+							</button>{/each}
+					</div>
+				{:else if tab === 'Notes'}<AllianceNotes
+						{session}
+						match={plan.matchKey}
+						teams={ownAlliance}
+						local={plan.notes}
+						onsave={(team, value) => store.saveNote(team, value)}
+					/>{/if}
 			{/if}
 		{/if}
 		{#if tool || (route === 'strategy.match' && tab === 'Overview' && plan)}
@@ -543,26 +588,11 @@
 								>{/each}
 						</div>{/each}
 				</div>{/if}
-			{#if !allianceOnly}<div class="prediction">
-					<span
-						>{prediction?.redWinning === null ||
-						prediction?.redWinning === undefined
-							? '—'
-							: `${Math.round(prediction.redWinning * 100)}%`}</span
-					><strong
-						>{prediction?.redAlliance.totalPoints ?? '—'} - {prediction
-							?.blueAlliance.totalPoints ?? '—'}<small
-							>Predicted {session.data.kind === 'mock'
-								? '· Demo forecast'
-								: ''}</small
-						></strong
-					><span
-						>{prediction?.blueWinning === null ||
-						prediction?.blueWinning === undefined
-							? '—'
-							: `${Math.round(prediction.blueWinning * 100)}%`}</span
-					>
-				</div>
+			{#if !allianceOnly}<PredictionBar
+					red={prediction?.redAlliance.totalPoints ?? null}
+					blue={prediction?.blueAlliance.totalPoints ?? null}
+					probability={prediction?.redWinning ?? null}
+				/>
 				<div class="tabs">
 					{#each ['red', 'blue'] as alliance}<button
 							aria-pressed={store.selectedAlliance === alliance}
@@ -595,8 +625,17 @@
 							: store.selectedAlliance === 'red'
 								? prediction?.redAlliance
 								: prediction?.blueAlliance
-						)?.teams.find((t) => t.team === number)?.averagePoints ??
-							'—'}</strong
+						)?.teams.find((t) => t.team === number)?.averagePoints != null
+							? fixed(
+									(allianceOnly
+										? prediction?.redAlliance
+										: store.selectedAlliance === 'red'
+											? prediction?.redAlliance
+											: prediction?.blueAlliance)!.teams.find(
+										(t) => t.team === number,
+									)!.averagePoints,
+								)
+							: '—'}</strong
 					></button
 				>{/each}
 		{/if}
@@ -628,21 +667,60 @@
 >
 
 <style>
-	.board-preview {
+ .alliance-chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 10px;}.alliance-chips button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;border:1px solid #424242;border-radius:7px;color:inherit;background:#292929;}.alliance-chips strong{font:500 18px/24px Heebo,sans-serif;}.alliance-chips img{object-fit:contain;}
+	.board-grid {
+		display: grid;
+		grid-template-columns: repeat(2, 1fr);
+		gap: 42px 20px;
+		margin: 10px 0 0;
+		justify-items: center;
+	}
+	.phase-board {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 8px;
+		padding: 0;
+		color: #e0e0e0;
+		background: transparent;
+		font:
+			400 15px/22px Roboto,
+			sans-serif;
+	}
+	.phase-board:last-child {
+		grid-column: 1/-1;
+	}
+	.board-surface {
 		position: relative;
 		display: block;
-		width: 100%;
-		height: 150px;
+		width: 115px;
+		height: 215px;
+		border: 10px solid #424242;
+		border-radius: 7px;
 		overflow: hidden;
 		background: #1f1f1f;
 	}
-	.board-preview img {
+	.field-miniature {
 		position: absolute;
 		top: 0;
 		left: 0;
-		max-width: none;
-		transform: scale(0.42);
+		width: 367.628px;
+		height: 748px;
+		transform: scale(0.2584);
 		transform-origin: top left;
+	}
+	.field-miniature img {
+		position: absolute;
+		left: 50%;
+		top: 50%;
+		max-width: none;
+		transform: translate(-50%, -50%) rotate(-90deg);
+	}
+	.field-miniature svg {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
 	}
 	.slot-label {
 		display: grid;
@@ -769,27 +847,6 @@
 	}
 	.slot :global(.name) {
 		font-size: 13px;
-	}
-	.prediction {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 8px;
-		background: linear-gradient(90deg, #793f3e 0 31%, #364077 31%);
-		padding: 5px 18px;
-		border: 1px solid #666;
-		border-radius: 6px;
-		margin: 14px 0;
-		text-align: center;
-	}
-	.prediction strong {
-		font:
-			500 20px/24px Heebo,
-			sans-serif;
-	}
-	.prediction small {
-		display: block;
-		font-size: 10px;
 	}
 	.team-options {
 		max-height: 320px;

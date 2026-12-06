@@ -291,7 +291,7 @@
 	const format = (value: number | undefined, unit?: string) =>
 		value === undefined
 			? '—'
-			: `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value)}${unit ? (/^[s%/]/.test(unit) ? unit : ' ' + unit) : ''}`;
+			: `${new Intl.NumberFormat(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value)}${unit ? (/^[s%/]/.test(unit) ? unit : ' ' + unit) : ''}`;
 	function detailParams(item: string, form?: string) {
 		return {
 			team: String(teamNumber),
@@ -1053,8 +1053,8 @@
 		text-decoration: none;
 	}
 	.metric-tiles {
-		display: flex;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 8px;
 	}
 	.metric-tile,
@@ -1062,7 +1062,7 @@
 		background: #262626;
 		border: 1px solid #424242;
 		border-radius: 8px;
-		min-width: 84px;
+		min-width: 0;
 		padding: 10px 9px;
 		text-align: center;
 		display: grid;
@@ -1075,6 +1075,11 @@
 		font:
 			500 18px/24px Roboto,
 			sans-serif;
+	}
+	.metric-tile span:last-child {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.metric-tile span:last-child,
 	.summary span {

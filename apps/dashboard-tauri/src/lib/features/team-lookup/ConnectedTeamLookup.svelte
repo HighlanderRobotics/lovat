@@ -1,4 +1,10 @@
 <script lang="ts">
+	import MetricDetail from './MetricDetail.svelte';
+	import BreakdownDetail from './BreakdownDetail.svelte';
+	import {
+		getTournamentMetricRanks,
+		type MetricRanking,
+	} from '#lib/api/endpoints.ts';
 	import { motionDuration } from '#lib/shared/motion/duration.ts';
 	import { fly, slide } from 'svelte/transition';
 	import TeamMatchSchedule from '#lib/features/scouting/TeamMatchSchedule.svelte';
@@ -50,6 +56,7 @@
 	const overview = $derived(
 		!['lookup.metric', 'lookup.breakdown'].includes(route),
 	);
+	let tournamentRanks = $state<Record<string, MetricRanking[]>>({});
 	let statistics = $state<OverviewStatistics>();
 	let brokenPhoto = $state('');
 	let favorite = $state(false);
@@ -78,6 +85,20 @@
 	);
 	async function load() {
 		const id = ++generation;
+		tournamentRanks = {};
+		if (session.event)
+			void getTournamentMetricRanks(
+				session.event.id,
+				metricCategories
+					.flatMap((c) => c.metrics)
+					.map((m) => m.path)
+					.slice(0, 24),
+			)
+				.then((rows) => {
+					if (id === generation)
+						tournamentRanks = { ...tournamentRanks, ...rows };
+				})
+				.catch(() => {});
 		metrics = {};
 		statistics = undefined;
 		breakdown = {};
@@ -91,7 +112,13 @@
 			if (!Number.isSafeInteger(number) || number <= 0)
 				throw new Error('Choose a valid team.');
 			if (route === 'lookup.metric') {
-				const result = await metricDetailsQuery(number, item).fn();
+				const [result, ranks] = await Promise.all([
+					metricDetailsQuery(number, item).fn(),
+					session.event
+						? getTournamentMetricRanks(session.event.id, [item])
+						: Promise.resolve({}),
+				]);
+				if (id === generation) tournamentRanks = ranks;
 				if (id === generation) details = result;
 			} else if (route === 'lookup.breakdown') {
 				const result = await breakdownDetailsQuery(number, item).fn();
@@ -145,7 +172,16 @@
 		}
 	}
 	$effect(() => {
-		const key = number + ':' + route + ':' + item + ':' + session.dataRevision;
+		const key =
+			number +
+			':' +
+			route +
+			':' +
+			item +
+			':' +
+			session.dataRevision +
+			':' +
+			session.event?.id;
 		untrack(() => void load());
 		return () => {
 			generation++;
@@ -188,8 +224,12 @@
 				/>{/snippet}</IconButton
 		>
 		<h1>
-			{metric?.localizedName ??
-				(route === 'lookup.breakdown' ? 'Breakdown Details' : 'Team Lookup')}
+			{(metric
+				? `${metricCategories.find((c) => c.metrics.some((m) => m.path === item))?.localizedName ?? metric.localizedName} - ${number}`
+				: undefined) ??
+				(route === 'lookup.breakdown'
+					? `${breakdowns.find((b) => b.path === item)?.localizedName ?? 'Breakdown'} - ${number}`
+					: 'Team Lookup')}
 		</h1>
 		<span></span>
 	</header>
@@ -238,46 +278,30 @@
 		{#if error}<p class="notice danger" role="alert">{error}</p>
 			<Button variant="secondary" onclick={load}>Retry</Button
 			>{/if}{#if loading}<p role="status">Loading analysis…</p>{/if}
-		{#if route === 'lookup.metric'}
-			{#if details}<div class="card">
-					<strong
-						>{metric
-							? formatMetric(metric, details.result)
-							: String(details.result ?? '—')}</strong
-					><small> · Current result</small>
-				</div>
-				{#if details.hasAll}<p class="notice">
-						All teams: {metric
-							? formatMetric(metric, details.all)
-							: String(details.all ?? '—')}
-					</p>{/if}{#if details.hasDifference}<p class="notice">
-						Difference: {details.difference ?? '—'}
-					</p>{/if}{#each details.array as row}<button
-						class="list-row"
-						onclick={() => match(row.match.toMediumKey())}
-						><span class="text"
-							><strong>{row.match.getLocalizedDescription()}</strong><small
-								>{row.tournamentName}</small
-							></span
-						><span>{row.dataPoint ?? '—'}</span></button
-					>{:else}<EmptyState
-						title="No match data"
-						body="No eligible reports provide this metric."
-					/>{/each}{/if}
-		{:else if route === 'lookup.breakdown'}
-			{#each segments as row}<button
-					class="list-row"
-					onclick={() => match(row.match.toMediumKey())}
-					><span class="text"
-						><strong>{row.segmentPath}</strong><small
-							>{row.match.getLocalizedDescription()} · {row.scouterName ??
-								'Unknown scouter'} · Source {row.sourceTeam}</small
-						></span
-					></button
-				>{:else}<EmptyState
-					title="No breakdown data"
-					body="No eligible reports provide this breakdown."
-				/>{/each}
+		{#if route === 'lookup.metric'}{#if metric && details}<MetricDetail
+					{metric}
+					choices={metricCategories.find((c) =>
+						c.metrics.some((m) => m.path === item),
+					)?.metrics ?? [metric]}
+					{details}
+					rankings={tournamentRanks[item] ?? []}
+					team={number}
+					onmetric={(path) => detail(path, 'metric')}
+					onmatch={match}
+					onteam={(team) => onaction({ type: 'lookup.team', team })}
+				/>{/if}
+		{:else if route === 'lookup.breakdown'}<BreakdownDetail
+				path={item}
+				rows={segments}
+				onreport={(row) =>
+					row.report
+						? onaction({
+								type: 'navigation.open',
+								route: 'raw.overview',
+								params: { report: row.report, team: String(number) },
+							})
+						: match(row.match.toMediumKey())}
+			/>
 		{:else}
 			<div class="tabs" role="tablist" aria-label="Team sections">
 				{#each ['Overview', 'Data', 'Matches'] as name}<button
@@ -344,7 +368,15 @@
 											class="stat"
 											onclick={() => detail(metric.path, 'metric')}
 											><strong
-												>{formatMetric(metric, value(metric.path))}</strong
+												>{formatMetric(
+													metric,
+													value(metric.path),
+												)}{#if tournamentRanks[metric.path]?.find((row) => row.team === number)?.rank}<span
+														class="metric-rank"
+														>#{tournamentRanks[metric.path].find(
+															(row) => row.team === number,
+														)!.rank}</span
+													>{/if}</strong
 											><small>{metric.abbreviatedLocalizedName}</small></button
 										>{/each}
 								</div>{/each}
@@ -439,6 +471,20 @@
 >
 
 <style>
+	.metric-rank {
+		color: #b59aff;
+		font:
+			500 12px/18px Heebo,
+			sans-serif;
+		margin-left: 6px;
+	}
+	.metrics .stat small {
+		white-space: nowrap;
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
 	.section-panel {
 		position: relative;
 	}
@@ -645,8 +691,7 @@
 			400 14px/21px Heebo,
 			sans-serif;
 	}
-	.note-card,
-	.card {
+	.note-card {
 		border: 1px solid #424242;
 		border-radius: 7px;
 		padding: 10px 14px;
@@ -668,25 +713,6 @@
 	}
 	.missing {
 		padding: 7px 10px;
-	}
-	.list-row {
-		display: flex;
-		align-items: center;
-		width: 100%;
-		padding: 10px 12px;
-		gap: 12px;
-		background: transparent;
-		color: inherit;
-		text-align: start;
-	}
-	.text {
-		flex: 1;
-		display: grid;
-	}
-	.list-row strong {
-		font:
-			400 15px/22px Roboto,
-			sans-serif;
 	}
 	.danger {
 		color: #ffb4ab;

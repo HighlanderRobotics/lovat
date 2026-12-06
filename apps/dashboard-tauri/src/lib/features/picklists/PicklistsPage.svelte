@@ -160,7 +160,10 @@
 	const shown = (value: number | undefined) =>
 		value === undefined
 			? '—'
-			: value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+			: value.toLocaleString(undefined, {
+					minimumFractionDigits: 1,
+					maximumFractionDigits: 1,
+				});
 	function exportList() {
 		if (!current) return;
 		downloadText(

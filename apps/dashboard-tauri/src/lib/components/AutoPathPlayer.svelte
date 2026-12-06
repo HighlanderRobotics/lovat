@@ -61,7 +61,7 @@
 			<Icon name={playing ? 'pause' : 'play_arrow'} />
 		</button>
 		<input type="range" min="0" max="1" step="0.001" {value} oninput={scrub} aria-label="Auto timeline" />
-		<span class="time">{seconds.toFixed(seconds < 10 ? 1 : 0)}s</span>
+		<span class="time">{seconds.toFixed(1)}s</span>
 	</div>
 </div>
 

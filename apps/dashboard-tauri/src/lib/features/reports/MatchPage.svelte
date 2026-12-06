@@ -1,346 +1,466 @@
 <script lang="ts">
-	import { motionDuration } from '#lib/shared/motion/duration.ts';
-	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
-	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import { fly } from 'svelte/transition';
-	import { matchAnalysis, type MatchMetric } from './matchAnalysis.ts';
-	import { officialMatchScores } from '#lib/features/team-lookup/public-results.ts';
-	import { Button } from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import type { ScheduledMatch } from '#lib/data/model.ts';
 	import Page from '#lib/shared/workspace/Page.svelte';
+	import MatchTeamCard from '#lib/components/MatchTeamCard.svelte';
+	import PredictionBar from '#lib/components/PredictionBar.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import { allianceWash } from '#lib/shared/workspace/allianceWash.ts';
+	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
+	import { motionDuration } from '#lib/shared/motion/duration.ts';
+	import { numToStringRounded as fixed } from '#lib/metrics.ts';
+	import { lovatAPI, raise } from '#lib/api/client.ts';
+	import { matchAnalysis, type MatchMetric } from './matchAnalysis.ts';
 	import {
 		getScoutReportsByLongMatchKey,
+		notesQuery,
+		matchPredictionQuery,
 		type MinimalScoutReportInfo,
+		type Note,
+		type MatchPrediction,
 	} from '#lib/api/endpoints.ts';
+	import { officialMatchScores } from '#lib/features/team-lookup/public-results.ts';
 	let { session, route, onaction }: FeaturePageProps = $props();
 	const key = $derived(
 		(page.shallow?.url ?? page.url).searchParams.get('match') ?? '',
 	);
+	const pre = $derived(route.startsWith('match.pre'));
 	let match = $state<ScheduledMatch>(),
+		alliance = $state<'red' | 'blue'>('blue'),
+		metrics = $state<Record<number, Record<string, MatchMetric>>>({}),
 		reports = $state<Record<number, MinimalScoutReportInfo[]>>({}),
+		notes = $state<Record<number, Note[]>>({}),
+		prediction = $state<MatchPrediction>(),
+		expanded = $state<number>(),
 		error = $state(''),
 		loading = $state(false),
-		alliance = $state<'red' | 'blue'>('blue'),
-		expanded = $state<number | null>(null),
-		metrics = $state<Record<number, Record<string, MatchMetric>>>({});
-	let generation = 0;
+		outcome = $state<'win' | 'tie' | 'loss'>('win'),
+		projected = $state<number[]>([]);
+	let generation = 0,
+		rankingRequest = 0;
+	const slots = $derived(
+		match ? (alliance === 'red' ? match.redStations : match.blueStations) : [],
+	);
+	const team = (number: number) =>
+		session.roster?.find((t) => t.number === number) ?? {
+			number,
+			name: 'Team',
+			branding: {},
+		};
+	const metricNumber = (number: number, id: string) => {
+		const value = metrics[number]?.[id]?.value;
+		return typeof value === 'number' ? value : null;
+	};
+	const role = (number: number) => {
+		const value = metrics[number]?.robotRole?.value;
+		if (!value || typeof value !== 'object') return null;
+		const winner = Object.entries(value).sort(
+			(a, b) => Number(b[1]) - Number(a[1]),
+		)[0]?.[0];
+		return ['CYCLING', 'SCORING', 'FEEDING', 'DEFENDING', 'IMMOBILE'].indexOf(
+			winner ?? '',
+		);
+	};
+	const fuel = (number: number) => {
+		const output = metricNumber(number, 'totalFuelOutputted');
+		return output === null
+			? null
+			: output - (metricNumber(number, 'totalBallsFed') ?? 0);
+	};
+	const official = $derived(match?.scores ?? null);
+	function raw(report: string, number: number) {
+		onaction({
+			type: 'navigation.open',
+			route: 'raw.overview',
+			params: { report, team: String(number), match: match!.key },
+		});
+	}
+	async function rankOutcome(value: 'win' | 'tie' | 'loss') {
+		const request = ++rankingRequest;
+		outcome = value;
+		projected = [];
+		if (!match || session.data.kind !== 'api') return;
+		try {
+			const r = await lovatAPI.get('/v1/analysis/qualrankingprediction', {
+				tournamentKey: session.event!.id,
+				match: match.key,
+				outcome:
+					value === 'tie'
+						? 'tie'
+						: value === 'win'
+							? alliance
+							: alliance === 'red'
+								? 'blue'
+								: 'red',
+			});
+			if (!r.ok) raise(r, 'Ranking forecast unavailable.');
+			if (request === rankingRequest)
+				projected = r.json<{ teamNumber: number }[]>().map((t) => t.teamNumber);
+		} catch {
+			if (request === rankingRequest) projected = [];
+		}
+	}
 	async function load() {
 		const id = ++generation;
-		match = undefined;
-		reports = {};
-		metrics = {};
 		loading = true;
 		error = '';
+		match = undefined;
+		metrics = {};
+		reports = {};
+		notes = {};
+		prediction = undefined;
 		try {
-			if (!session.event) throw new Error('Select an event first.');
-			const schedule = await session.data.listSchedule(session.event.id);
+			if (!session.event) throw Error('Select an event first');
+			const event = session.event.id;
+			const schedule = await session.data.listSchedule(event);
 			if (id !== generation) return;
-			match =
-				schedule.matches.find((m) => m.key === key) ??
-				schedule.matches.find((m) => String(m.number) === key);
-			if (!match)
-				throw new Error('This match is not in the selected event schedule.');
+			match = schedule.matches.find(
+				(m) => m.key === key || String(m.number) === key,
+			);
+			if (!match) throw Error('Match not found');
+			const selected = match;
+			const teams = [...selected.red, ...selected.blue];
 			if (session.data.kind === 'api') {
-				const analysis = matchAnalysis(
-					[...match.red, ...match.blue],
-					match.key,
-					session.event.id,
-				).catch((e) => {
-					if (id === generation)
-						error = e instanceof Error ? e.message : 'Match data unavailable.';
-					return {};
-				});
-				const result = await Promise.allSettled(
-					[...match.red, ...match.blue].map(
-						async (team, index) =>
-							[
-								team,
-								await getScoutReportsByLongMatchKey(`${match!.key}_${index}`),
-							] as const,
-					),
-				);
-				try {
-					const rows = await analysis;
-					if (id === generation) metrics = rows;
-				} catch (e) {
-					if (id === generation)
-						error = e instanceof Error ? e.message : 'Match data unavailable.';
+				if (pre) {
+					try {
+						const value = await matchPredictionQuery(
+							selected.red,
+							selected.blue,
+						).fn();
+						if (id === generation) prediction = value;
+					} catch (e) {
+						if (id === generation)
+							error = e instanceof Error ? e.message : 'Prediction unavailable';
+					}
+					void rankOutcome(outcome);
+				} else {
+					const requests = await Promise.allSettled([
+						matchAnalysis(teams, selected.key, event),
+						...teams.map(async (number, index) => ({
+							number,
+							reports: await getScoutReportsByLongMatchKey(
+								selected.key + '_' + index,
+							),
+							notes: (await notesQuery(number).fn()).filter(
+								(n) => n.matchIdentity.toMediumKey() === selected.key,
+							),
+						})),
+					]);
+					if (id !== generation) return;
+					if (requests[0].status === 'fulfilled')
+						metrics = requests[0].value as typeof metrics;
+					for (const row of requests.slice(1))
+						if (row.status === 'fulfilled') {
+							const value = row.value as {
+								number: number;
+								reports: MinimalScoutReportInfo[];
+								notes: Note[];
+							};
+							reports[value.number] = value.reports;
+							notes[value.number] = value.notes;
+						}
 				}
-				if (id !== generation) return;
-				reports = Object.fromEntries(
-					result.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])),
-				);
-				if (result.some((r) => r.status === 'rejected'))
-					error = 'Some team reports could not be loaded.';
 			}
 		} catch (e) {
 			if (id === generation)
-				error = e instanceof Error ? e.message : 'Match unavailable.';
+				error = e instanceof Error ? e.message : 'Match unavailable';
 		} finally {
 			if (id === generation) loading = false;
 		}
 	}
 	$effect(() => {
-		const context = key + session.event?.id + session.dataRevision;
+		const context = key + session.event?.id + session.dataRevision + pre;
 		untrack(() => {
 			alliance = route.endsWith('.red') ? 'red' : 'blue';
 			void load();
 		});
 		return () => {
 			generation++;
+			rankingRequest++;
 		};
 	});
-	const stations = $derived(
-		match ? (alliance === 'red' ? match.redStations : match.blueStations) : [],
+	const predictedAlliance = $derived(
+		prediction
+			? alliance === 'red'
+				? prediction.redAlliance
+				: prediction.blueAlliance
+			: undefined,
 	);
-	function raw(report: string, team: number) {
-		onaction({
-			type: 'navigation.open',
-			route: 'raw.overview',
-			params: { report, team: String(team), match: match!.key },
-		});
-	}
+	const summary = $derived(official?.[alliance]);
 </script>
 
-<div class="alliance-wash" class:red={alliance === 'red'} aria-hidden="true">
-	<div class="blue-wash"></div>
-	<div class="red-wash"></div>
-</div>
+<div use:allianceWash={alliance} aria-hidden="true"></div>
 <Page
-	title={`${session.event?.name ?? 'Event'} · ${match?.label ?? 'Match'}`}
+	title={`${session.event?.name ?? 'Event'} - ${match?.label ?? 'Match'}`}
 	back={() => onaction({ type: 'navigation.back' })}
 >
 	{#if loading}<p role="status">Loading match…</p>{/if}{#if error}<p
-			class="notice danger"
 			role="alert"
 		>
 			{error}
-		</p>
-		<Button variant="secondary" onclick={load}>Retry</Button>{/if}
-	{#if match}{@const official = officialMatchScores(
-			session.event!.id,
-			match.number,
-			match.level,
-		)}
-		<div class="match-score" aria-label="Official score">
-			{match.scores?.red.score != null && match.scores?.blue.score != null
-				? `${match.scores.red.score} - ${match.scores.blue.score}`
-				: official
-					? `${official.red} - ${official.blue}`
-					: '— - —'}
-		</div>
+		</p>{/if}
+	{#if match}
+		{#if pre}<PredictionBar
+				red={prediction?.redAlliance.totalPoints ?? null}
+				blue={prediction?.blueAlliance.totalPoints ?? null}
+				probability={prediction?.redWinning ?? null}
+			/>
+		{:else}{@const fallback = officialMatchScores(
+				session.event!.id,
+				match.number,
+				match.level,
+			)}
+			<div class="official-score">
+				<span class="evidence red"
+					>{#each match.redStations as s}<i class:submitted={s.submitted}
+						></i>{/each}</span
+				><strong
+					>{fixed(official?.red.score ?? fallback?.red)} - {fixed(
+						official?.blue.score ?? fallback?.blue,
+					)}</strong
+				><span class="evidence blue"
+					>{#each match.blueStations as s}<i class:submitted={s.submitted}
+						></i>{/each}</span
+				>
+			</div>{/if}
 		<div class="tabs" role="tablist" aria-label="Alliance">
 			{#each ['red', 'blue'] as color}<button
 					role="tab"
 					aria-selected={alliance === color}
-					onclick={() => (alliance = color as typeof alliance)}
-					>{color === 'red' ? 'Red' : 'Blue'}</button
+					onclick={() => {
+						alliance = color as typeof alliance;
+						if (pre) void rankOutcome(outcome);
+					}}>{color === 'red' ? 'Red' : 'Blue'}</button
 				>{/each}
 		</div>
-		<h2>Fuel Scored</h2>
-		{#key alliance}<div
+		{#key alliance}<section
 				class="alliance-content"
 				in:fly={{
-					x: alliance === 'blue' ? 18 : -18,
+					x: alliance === 'blue' ? 16 : -16,
 					duration: motionDuration(180),
 				}}
 			>
-				{#each stations as slot, i}{@const team = session.roster?.find(
-						(t) => t.number === slot.team,
-					) ?? { number: slot.team, name: 'Team', branding: {} }}
-					<div class="match-team" use:teamColor={team.number}>
-						<button
-							class="list-row"
-							aria-expanded={expanded === slot.team}
-							onclick={() =>
-								(expanded = expanded === slot.team ? null : slot.team)}
-						>
-							{#if team.branding.logo}<img
-									src={team.branding.logo}
-									width="38"
-									height="38"
-									alt=""
-								/>{/if}<span class="identity"
-								><strong>{team.number}</strong><small
-									>{(reports[slot.team]?.length ?? 0) ||
-										(slot.submitted ? 1 : 0)} reports</small
-								></span
-							><strong class="team-score"
-								>{metrics[slot.team]?.totalFuelOutputted?.value != null
-									? Math.round(
-											Number(metrics[slot.team].totalFuelOutputted.value) -
-												Number(metrics[slot.team].totalBallsFed?.value ?? 0),
-										)
-									: '—'}<img
-									src="/design-assets/27b7f.svg"
-									style:transform={expanded === slot.team
-										? 'rotate(90deg)'
-										: 'none'}
-									width="16"
-									height="16"
-									alt=""
-								/></strong
-							></button
-						>{#if expanded === slot.team}
-							<Button
-								variant="tertiary"
-								onclick={() =>
-									onaction({
-										type: 'navigation.open',
-										route: 'lookup.overview',
-										params: { team: String(team.number) },
-									})}>Open team lookup</Button
-							>
-							{#if session.data.kind === 'mock'}{#if slot.submitted}<button
-										class="list-row"
+				<h2>{pre ? 'Predicted Fuel' : 'Fuel Scored'}</h2>
+				<div class="team-cards">
+					{#each slots as slot, i}{#snippet reportRows()}{#each reports[slot.team] ?? [] as report}<button
+									class="report-row"
+									onclick={() => raw(report.uuid, slot.team)}
+									>{report.scout.name}<img
+										src="/design-assets/27b7f.svg"
+										width="16"
+										height="16"
+										alt=""
+									/></button
+								>{:else}{#if session.data.kind === 'mock' && slot.submitted}<button
+										class="report-row"
 										onclick={() =>
 											raw(
 												`${match!.key}:${alliance === 'red' ? i : i + 3}:0`,
 												slot.team,
-											)}>{slot.scouter ?? 'Scouter'} · Submitted</button
-									>{:else}<p class="notice">No report submitted.</p>{/if}
-							{:else}{#each reports[slot.team] ?? [] as report}<button
-										class="list-row"
-										onclick={() => raw(report.uuid, slot.team)}
-										>{report.scout.name} · Open report</button
-									>{:else}<p class="notice">
-										No readable reports.
-									</p>{/each}{/if}{/if}
-					</div>{/each}
-			</div>{/key}
-		<Button
-			variant="secondary"
-			onclick={() => {
-				session.strategy.slots = [...match!.red, ...match!.blue];
-				onaction({ type: 'navigation.open', route: 'strategy.predictor' });
-			}}>Predict this match</Button
-		>
-	{:else if !loading}<EmptyState
-			title="Match not found"
-			body="Open a match from the selected event's schedule."
-		/>{/if}
+											)}>{slot.scouter ?? 'Scouter'}</button
+									>{/if}{/each}{/snippet}<MatchTeamCard
+							children={pre ? undefined : reportRows}
+							team={team(slot.team)}
+							role={pre
+								? predictedAlliance?.teams.find((t) => t.team === slot.team)
+										?.role
+								: role(slot.team)}
+							value={pre
+								? (predictedAlliance?.teams.find((t) => t.team === slot.team)
+										?.fuelScored ?? null)
+								: fuel(slot.team)}
+							subtitle={pre
+								? team(slot.team).name
+								: `${reports[slot.team]?.length ?? (slot.submitted ? 1 : 0)} reports`}
+							expanded={expanded === slot.team}
+							onclick={() => {
+								if (pre) onaction({ type: 'lookup.team', team: slot.team });
+								else expanded = expanded === slot.team ? undefined : slot.team;
+							}}
+						></MatchTeamCard>{/each}
+				</div>
+				{#if pre}<h2>Predicted Ranking Change</h2>
+					<div class="tabs" aria-label="Match outcome">
+						{#each ['win', 'tie', 'loss'] as result}<button
+								aria-pressed={outcome === result}
+								onclick={() => rankOutcome(result as typeof outcome)}
+								>{result[0].toUpperCase() + result.slice(1)}</button
+							>{/each}
+					</div>
+					<div class="team-cards">
+						{#each slots as slot}{@const before = session.standings.find(
+								(t) => t.team.number === slot.team,
+							)?.rank}{@const after = projected.indexOf(
+								slot.team,
+							)}<MatchTeamCard
+								team={team(slot.team)}
+								value={`${before ? '#' + before : '—'} → ${after >= 0 ? '#' + (after + 1) : '—'}`}
+								onclick={() =>
+									onaction({ type: 'lookup.team', team: slot.team })}
+							/>{/each}
+					</div>
+				{:else}<div class="summary">
+						{#each [{ label: 'Fouls', value: summary?.fouls }, { label: 'Auto Climb', value: summary?.autoClimb }, { label: 'Climb', value: summary?.climb }] as stat}<div
+							>
+								<strong>{fixed(stat.value)}</strong><span>{stat.label}</span>
+							</div>{/each}
+					</div>
+					<h2>Notes</h2>
+					<div class="match-notes">
+						{#each slots as slot}<article
+								class="note-card"
+								use:teamColor={slot.team}
+							>
+								{#if team(slot.team).branding.logo}<img
+										src={team(slot.team).branding.logo}
+										width="38"
+										height="38"
+										alt=""
+									/>{/if}
+								<div>
+									{#each notes[slot.team] ?? [] as note}<p>{note.body}</p>
+										<small>{note.author ?? 'Scouter'}</small>{:else}<p>
+											No notes for {slot.team}
+										</p>{/each}
+								</div>
+							</article>{/each}
+					</div>{/if}
+			</section>{/key}
+	{:else if !loading}<EmptyState title="Match not found" />{/if}
 </Page>
 
 <style>
-	.match-team > .list-row > img {
-		background: var(--team-primary, #292929);
-		padding: 7px;
-		border-radius: 4px;
-		object-fit: contain;
-	}
-	.alliance-wash {
-		position: absolute;
-		inset: 0;
-		pointer-events: none;
-		background: #1f1f1f;
-	}
-	.blue-wash,
-	.red-wash {
-		position: absolute;
-		inset: 0;
-		transition: opacity 240ms ease;
-	}
-	.blue-wash {
-		background: linear-gradient(270deg, #2c3da1, transparent);
-		opacity: 1;
-	}
-	.red-wash {
-		background: linear-gradient(270deg, #a12c36, transparent);
-		opacity: 0;
-	}
-	.alliance-wash.red .blue-wash {
-		opacity: 0;
-	}
-	.alliance-wash.red .red-wash {
-		opacity: 1;
-	}
 	:global(.workspace-page:has(.alliance-content)) {
 		background: transparent;
 	}
-	.alliance-content {
-		position: relative;
-	}
-	.team-score img {
-		transition: transform 160ms ease;
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.blue-wash,
-		.red-wash,
-		.team-score img {
-			transition: none;
-		}
-	}
-
-	.match-score {
-		border: 1px solid #666;
-		border-radius: 7px;
-		padding: 5px;
-		min-height: 41px;
-		text-align: center;
-		font:
-			500 28px/31px Heebo,
-			sans-serif;
-		margin: 7px -3px 10px;
-		background: #292929;
-	}
-	h2 {
-		margin: 10px 0;
+	.alliance-content h2 {
 		font:
 			500 20px/32px Heebo,
 			sans-serif;
-	}
-	.match-team {
-		border: 1px solid #424242;
-		background: #262626;
-		border-radius: 7px;
 		margin: 10px 0;
-		overflow: hidden;
 	}
-	.match-team > .list-row {
-		min-height: 52px;
-		padding: 6px;
-		gap: 7px;
-	}
-	.identity {
-		flex: 1;
+	.team-cards,
+	.match-notes {
 		display: grid;
+		gap: 10px;
 	}
-	.identity strong {
-		font:
-			500 16px/20px Heebo,
-			sans-serif;
-	}
-	.identity small {
-		font:
-			400 12px/15px Heebo,
-			sans-serif;
-	}
-	.team-score {
+	.official-score {
+		height: 41px;
+		margin: 7px -3px 10px;
 		display: flex;
-		gap: 6px;
 		align-items: center;
-		font:
-			500 24px/32px Heebo,
-			sans-serif;
+		justify-content: space-between;
+		gap: 8px;
+		padding: 0 15px;
+		background: #292929;
+		border: 1px solid #424242;
+		border-radius: 7px;
 	}
-
+	.official-score strong {
+		font:
+			500 20px/32px Heebo,
+			sans-serif;
+		white-space: nowrap;
+	}
+	.evidence {
+		display: flex;
+		gap: 3px;
+	}
+	.evidence i {
+		width: 15px;
+		height: 15px;
+		border: 1px solid #999;
+		border-radius: 50%;
+	}
+	.evidence.red i.submitted {
+		background: #dda09d;
+	}
+	.evidence.blue i.submitted {
+		background: #9ba6e5;
+	}
 	.tabs {
 		display: flex;
-		gap: 8px;
+		gap: 4px;
+		margin: 10px 0;
 	}
 	.tabs button {
-		min-height: 36px;
 		flex: 1;
-		background: transparent;
-		color: #b8b8b8;
+		min-height: 36px;
 		border-radius: 8px;
-		text-transform: capitalize;
+		background: transparent;
+		color: #b7b7b7;
+		font:
+			400 15px/22px Roboto,
+			sans-serif;
 	}
-	.tabs [aria-selected='true'] {
-		background: #424242;
+	.tabs [aria-selected='true'],
+	.tabs [aria-pressed='true'] {
+		background: #ffffff29;
 		color: #e6e6e6;
+		font-weight: 500;
+	}
+	.summary {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 8px;
+		margin-top: 10px;
+	}
+	.summary > div {
+		display: grid;
+		text-align: center;
+		padding: 10px 4px;
+		border-radius: 7px;
+		background: #292929;
+		border: 1px solid #424242;
+	}
+	.summary strong {
+		font:
+			500 18px/27px Heebo,
+			sans-serif;
+	}
+	.summary span {
+		font:
+			400 14px/21px Heebo,
+			sans-serif;
+		color: #b8b8b8;
+	}
+	.note-card {
+		display: flex;
+		gap: 10px;
+		align-items: center;
+		padding: 12px;
+		border: 1px solid #424242;
+		border-radius: 7px;
+	}
+	.note-card p {
+		margin: 0;
+		font:
+			400 14px/21px Heebo,
+			sans-serif;
+	}
+	.note-card small {
+		font:
+			400 12px/18px Heebo,
+			sans-serif;
+		color: #b7b7b7;
+	}
+	.note-card img {
+		flex-shrink: 0;
+		border-radius: 4px;
+		object-fit: contain;
+	}
+	.report-row {
+		display: flex;
+		justify-content: space-between;
+		width: 100%;
+		padding: 10px;
+		color: inherit;
+		background: transparent;
+		font:
+			400 13px/20px Heebo,
+			sans-serif;
 	}
 </style>

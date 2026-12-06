@@ -412,7 +412,7 @@
 		width: 748px;
 		height: 367.628px;
 		max-width: none;
-		transform: translate(-50%, -50%) rotate(90deg);
+		transform: translate(-50%, -50%) rotate(-90deg);
 		pointer-events: none;
 	}
 	.field svg {

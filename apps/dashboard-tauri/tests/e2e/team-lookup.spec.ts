@@ -1,197 +1,327 @@
-import {test,expect,type Page} from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
-async function chooseSource(page:Page,name:RegExp){
- await page.getByRole('combobox',{name:/^Data source/}).click();
- await page.getByRole('option',{name}).click();
+async function chooseSource(page: Page, name: RegExp) {
+	await page.getByRole('combobox', { name: /^Data source/ }).click();
+	await page.getByRole('option', { name }).click();
 }
 
-test('Home search suggests the same Teams rows without leaving Home',async({page})=>{
- await page.setViewportSize({width:393,height:550});
- await page.goto('/dashboard/scouting/rankings');
- const team=page.getByRole('button',{name:/8033 - Highlander Robotics/});
- const rowText=await team.innerText();
- await page.goto('/dashboard/home');
- const hero=page.getByText('CA District San Francisco Event',{exact:true});
- await page.getByRole('button',{name:'search',exact:true}).click();
- const search=page.getByRole('combobox',{name:'Search teams'});
- await expect(search).toBeFocused();
- await expect(search).toHaveValue('');
- await search.fill('803');
- await expect(page).toHaveURL(/\/dashboard\/home$/);
- await expect(hero).toBeVisible();
- await expect(page.getByRole('option')).toHaveCount(1);
- const result=page.getByRole('option',{name:/8033 - Highlander Robotics/});
- await expect(result).toHaveText(rowText,{useInnerText:true});
- await search.fill('bread');
- await expect(page.getByRole('option',{name:/5940 - BREAD/})).toBeVisible();
- await search.fill('no such team');
- await expect(page.getByRole('status')).toHaveText('No matching teams');
- await search.press('Escape');
- await expect(page).toHaveURL(/\/dashboard\/home$/);
- await expect(search).toHaveCount(0);
- await page.getByRole('button',{name:'search',exact:true}).click();
- await search.fill('highlander');
- await search.press('ArrowDown');
- await expect(result).toHaveAttribute('aria-selected','true');
- await search.press('Enter');
- await expect(page.getByRole('heading',{name:'Team Lookup'})).toBeVisible();
- await page.getByRole('button',{name:'Back',exact:true}).click();
- await expect(page).toHaveURL(/\/dashboard\/home$/);
- await expect(search).toHaveCount(0);
- await page.getByRole('button',{name:'search',exact:true}).click();
- await search.fill('eaglestrike');
- await page.getByRole('option',{name:/114.*Eaglestrike/}).click();
- await expect(page.getByRole('heading',{name:'Team Lookup'})).toBeVisible();
- await expect(page.getByText('Eaglestrike',{exact:true})).toBeVisible();
+test('Home search suggests the same Teams rows without leaving Home', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 393, height: 550 });
+	await page.goto('/dashboard/scouting/rankings');
+	const team = page.getByRole('button', { name: /8033 - Highlander Robotics/ });
+	const rowText = await team.innerText();
+	await page.goto('/dashboard/home');
+	const hero = page.getByText('CA District San Francisco Event', {
+		exact: true,
+	});
+	await page.getByRole('button', { name: 'search', exact: true }).click();
+	const search = page.getByRole('combobox', { name: 'Search teams' });
+	await expect(search).toBeFocused();
+	await expect(search).toHaveValue('');
+	await search.fill('803');
+	await expect(page).toHaveURL(/\/dashboard\/home$/);
+	await expect(hero).toBeVisible();
+	await expect(page.getByRole('option')).toHaveCount(1);
+	const result = page.getByRole('option', {
+		name: /8033 - Highlander Robotics/,
+	});
+	await expect(result).toHaveText(rowText, { useInnerText: true });
+	await search.fill('bread');
+	await expect(
+		page.getByRole('option', { name: /5940 - BREAD/ }),
+	).toBeVisible();
+	await search.fill('no such team');
+	await expect(page.getByRole('status')).toHaveText('No matching teams');
+	await search.press('Escape');
+	await expect(page).toHaveURL(/\/dashboard\/home$/);
+	await expect(search).toHaveCount(0);
+	await page.getByRole('button', { name: 'search', exact: true }).click();
+	await search.fill('highlander');
+	await search.press('ArrowDown');
+	await expect(result).toHaveAttribute('aria-selected', 'true');
+	await search.press('Enter');
+	await expect(
+		page.getByRole('heading', { name: 'Team Lookup' }),
+	).toBeVisible();
+	await page.getByRole('button', { name: 'Back', exact: true }).click();
+	await expect(page).toHaveURL(/\/dashboard\/home$/);
+	await expect(search).toHaveCount(0);
+	await page.getByRole('button', { name: 'search', exact: true }).click();
+	await search.fill('eaglestrike');
+	await page.getByRole('option', { name: /114.*Eaglestrike/ }).click();
+	await expect(
+		page.getByRole('heading', { name: 'Team Lookup' }),
+	).toBeVisible();
+	await expect(page.getByText('Eaglestrike', { exact: true })).toBeVisible();
 });
 
-test('team lookup keeps scope and form selection while opening scouting reports',async({page})=>{
- await page.goto('/dashboard/team-lookup?source=regional');
- const live=page.locator('.design-frame > .design-page');
- const source=page.getByRole('combobox',{name:/^Data source/});
- await expect(page.getByRole('heading',{name:'Team Lookup'})).toBeVisible();
- await expect(live.getByRole('img',{name:'Team 8033 robot'})).toBeVisible();
- await expect.poll(()=>live.getByRole('img',{name:'Team 8033 robot'}).evaluate(element=>(element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
- await page.getByRole('link',{name:/Recovery time.*Rank 1 of 4/}).click();
- await expect(page.getByRole('heading',{name:'Recovery - 8033',exact:true})).toBeVisible();
- await expect(live.locator('.summary [aria-label="Rank 1 of 4"]')).toBeVisible();
- await expect(live.getByRole('link',{name:/Qualification 3/})).toHaveCount(0);
- await live.locator('.chart').getByRole('link',{name:/Qualification 1/}).click();
- await expect(live.getByText('Scouted by Jack S')).toBeVisible();
- await page.getByRole('button',{name:'Back',exact:true}).click();
- await page.getByRole('button',{name:'Back',exact:true}).click();
- await chooseSource(page,/DCMP Pit Scouting/);
- await expect(live.getByText('100%',{exact:true})).toBeVisible();
- await expect(live.getByText('50%',{exact:true})).toBeVisible();
- await page.getByRole('link',{name:/Which strengths stood out/}).click();
- await expect(live.getByRole('link',{name:/Qualification 3/})).toHaveCount(0);
- await page.getByRole('button',{name:'Back',exact:true}).click();
- await expect(source).toContainText('DCMP Pit Scouting');
- await source.click();
- await expect(page.getByRole('option')).toHaveCount(2);
- await expect(page.getByRole('option',{name:/DCMP Pit Scouting/})).toBeVisible();
- await page.getByRole('option',{name:/Lovat Match Scouting/}).click();
- await page.getByRole('button',{name:'Breakdowns'}).click();
- await expect(page.getByRole('link',{name:/Match consistency/})).toHaveCount(0);
- await page.getByRole('link',{name:/^Roles$/}).click();
- await expect(page.getByRole('heading',{name:'Roles - 8033',exact:true})).toBeVisible();
- await page.getByRole('link',{name:/Qualification 1/}).click();
- await expect(live.getByText('Scouted by Jack S')).toBeVisible();
+test('team lookup keeps scope and form selection while opening scouting reports', async ({
+	page,
+}) => {
+	await page.goto('/dashboard/team-lookup?source=regional');
+	const live = page.locator('.design-frame > .design-page');
+	const source = page.getByRole('combobox', { name: /^Data source/ });
+	await expect(
+		page.getByRole('heading', { name: 'Team Lookup' }),
+	).toBeVisible();
+	await expect(
+		live.getByRole('img', { name: 'Team 8033 robot' }),
+	).toBeVisible();
+	await expect
+		.poll(() =>
+			live
+				.getByRole('img', { name: 'Team 8033 robot' })
+				.evaluate((element) => (element as HTMLImageElement).naturalWidth),
+		)
+		.toBeGreaterThan(0);
+	await page.getByRole('link', { name: /Recovery time.*Rank 1 of 4/ }).click();
+	await expect(
+		page.getByRole('heading', { name: 'Recovery - 8033', exact: true }),
+	).toBeVisible();
+	await expect(
+		live.locator('.summary [aria-label="Rank 1 of 4"]'),
+	).toBeVisible();
+	await expect(live.getByRole('link', { name: /Qualification 3/ })).toHaveCount(
+		0,
+	);
+	await live
+		.locator('.chart')
+		.getByRole('link', { name: /Qualification 1/ })
+		.click();
+	await expect(live.getByText('Scouted by Jack S')).toBeVisible();
+	await page.getByRole('button', { name: 'Back', exact: true }).click();
+	await page.getByRole('button', { name: 'Back', exact: true }).click();
+	await chooseSource(page, /DCMP Pit Scouting/);
+	await expect(live.getByText('100%', { exact: true })).toBeVisible();
+	await expect(live.getByText('50%', { exact: true })).toBeVisible();
+	await page.getByRole('link', { name: /Which strengths stood out/ }).click();
+	await expect(live.getByRole('link', { name: /Qualification 3/ })).toHaveCount(
+		0,
+	);
+	await page.getByRole('button', { name: 'Back', exact: true }).click();
+	await expect(source).toContainText('DCMP Pit Scouting');
+	await source.click();
+	await expect(page.getByRole('option')).toHaveCount(2);
+	await expect(
+		page.getByRole('option', { name: /DCMP Pit Scouting/ }),
+	).toBeVisible();
+	await page.getByRole('option', { name: /Lovat Match Scouting/ }).click();
+	await page.getByRole('button', { name: 'Breakdowns' }).click();
+	await expect(
+		page.getByRole('link', { name: /Match consistency/ }),
+	).toHaveCount(0);
+	await page.getByRole('link', { name: /^Roles$/ }).click();
+	await expect(
+		page.getByRole('heading', { name: 'Roles - 8033', exact: true }),
+	).toBeVisible();
+	await page.getByRole('link', { name: /Qualification 1/ }).click();
+	await expect(live.getByText('Scouted by Jack S')).toBeVisible();
 });
 
-test('team lookup restores the overview scroll after a detail visit',async({page})=>{
- await page.setViewportSize({width:393,height:470});
- await page.goto('/dashboard/team-lookup?source=regional');
- await chooseSource(page,/DCMP Pit Scouting/);
- const body=page.locator('.design-frame > .design-page .lookup-body');
- const question=page.getByRole('link',{name:/Which strengths stood out/});
- await question.scrollIntoViewIfNeeded();
- await expect.poll(()=>body.evaluate(element=>element.scrollTop)).toBeGreaterThan(0);
- const scroll=await body.evaluate(element=>element.scrollTop);
- await question.click();
- await expect(page.getByRole('heading',{name:'Which strengths stood out?',exact:true})).toBeVisible();
- await page.getByRole('button',{name:'Back',exact:true}).click();
- await expect(page.getByRole('heading',{name:'Team Lookup'})).toBeVisible();
- await expect.poll(()=>body.evaluate(element=>element.scrollTop)).toBe(scroll);
+test('team lookup restores the overview scroll after a detail visit', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 393, height: 470 });
+	await page.goto('/dashboard/team-lookup?source=regional');
+	await chooseSource(page, /DCMP Pit Scouting/);
+	const body = page.locator('.design-frame > .design-page .lookup-body');
+	const question = page.getByRole('link', {
+		name: /Which strengths stood out/,
+	});
+	await question.scrollIntoViewIfNeeded();
+	await expect
+		.poll(() => body.evaluate((element) => element.scrollTop))
+		.toBeGreaterThan(0);
+	const scroll = await body.evaluate((element) => element.scrollTop);
+	await question.click();
+	await expect(
+		page.getByRole('heading', {
+			name: 'Which strengths stood out?',
+			exact: true,
+		}),
+	).toBeVisible();
+	await page.getByRole('button', { name: 'Back', exact: true }).click();
+	await expect(
+		page.getByRole('heading', { name: 'Team Lookup' }),
+	).toBeVisible();
+	await expect
+		.poll(() => body.evaluate((element) => element.scrollTop))
+		.toBe(scroll);
 });
 
-test('team identity and tabs stay pinned after the photo scrolls away',async({page})=>{
- await page.setViewportSize({width:393,height:550});
- await page.goto('/dashboard/team-lookup?source=regional');
- const tile=page.getByRole('link',{name:/^Total, /});
- await tile.evaluate(element=>element.setAttribute('data-test-mount','original'));
- const body=page.locator('.design-frame > .design-page .lookup-body');
- await body.evaluate(element=>{element.scrollTop=element.scrollHeight;});
- const tabs=page.locator('.overview-tabs');
- const identity=page.locator('.team-header');
- const photo=page.locator('.robot-photo');
- const pinned=(await identity.boundingBox())!;
- const bodyBox=(await body.boundingBox())!;
- const photoBox=(await photo.boundingBox())!;
- expect(pinned.y).toBeCloseTo(bodyBox.y,0);
- expect(photoBox.y+photoBox.height).toBeLessThanOrEqual(bodyBox.y);
- await expect(tabs).toHaveClass(/pinned/);
- await expect.poll(()=>tabs.evaluate(element=>getComputedStyle(element,'::after').borderBottomWidth)).toBe('1px');
- const y=(await tabs.boundingBox())!.y;
- expect(y).toBeCloseTo(pinned.y+pinned.height,0);
- const url=page.url();
- for(const name of ['Breakdowns','Notes','Metrics']){
-  await tabs.getByRole('button',{name,exact:true}).click();
-  await expect.poll(async()=>Math.abs((await tabs.boundingBox())!.y-y)).toBeLessThan(1);
-  await expect.poll(async()=>Math.abs((await identity.boundingBox())!.y-pinned.y)).toBeLessThan(1);
- }
- await expect(tile).toHaveAttribute('data-test-mount','original');
- await expect(page).toHaveURL(url);
+test('team identity and tabs stay pinned after the photo scrolls away', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 393, height: 550 });
+	await page.goto('/dashboard/team-lookup?source=regional');
+	const tile = page.getByRole('link', { name: /^Total, / });
+	await tile.evaluate((element) =>
+		element.setAttribute('data-test-mount', 'original'),
+	);
+	const body = page.locator('.design-frame > .design-page .lookup-body');
+	await body.evaluate((element) => {
+		element.scrollTop = element.scrollHeight;
+	});
+	const tabs = page.locator('.overview-tabs');
+	const identity = page.locator('.team-header');
+	const photo = page.locator('.robot-photo');
+	const pinned = (await identity.boundingBox())!;
+	const bodyBox = (await body.boundingBox())!;
+	const photoBox = (await photo.boundingBox())!;
+	expect(pinned.y).toBeCloseTo(bodyBox.y, 0);
+	expect(photoBox.y + photoBox.height).toBeLessThanOrEqual(bodyBox.y);
+	await expect(tabs).toHaveClass(/pinned/);
+	await expect
+		.poll(() =>
+			tabs.evaluate(
+				(element) => getComputedStyle(element, '::after').borderBottomWidth,
+			),
+		)
+		.toBe('1px');
+	const y = (await tabs.boundingBox())!.y;
+	expect(y).toBeCloseTo(pinned.y + pinned.height, 0);
+	const url = page.url();
+	for (const name of ['Breakdowns', 'Notes', 'Metrics']) {
+		await tabs.getByRole('button', { name, exact: true }).click();
+		await expect
+			.poll(async () => Math.abs((await tabs.boundingBox())!.y - y))
+			.toBeLessThan(1);
+		await expect
+			.poll(async () => Math.abs((await identity.boundingBox())!.y - pinned.y))
+			.toBeLessThan(1);
+	}
+	await expect(tile).toHaveAttribute('data-test-mount', 'original');
+	await expect(page).toHaveURL(url);
 });
 
-test('Lovat notes show the event list and short-answer cards page in place',async({page})=>{
- await page.goto('/dashboard/team-lookup?source=regional');
- await page.getByRole('button',{name:'Notes',exact:true}).click();
- const event=page.getByRole('region',{name:'San Francisco District Event'});
- await expect(event.getByRole('link',{name:/Kept cycles steady through traffic/})).toBeVisible();
- await expect(page.getByRole('region',{name:'Glendale District Event'})).toBeVisible();
- await expect(page.getByRole('button',{name:'Next note'})).toHaveCount(0);
- await event.getByRole('button',{name:'Edit note'}).click();
- await event.getByRole('textbox',{name:'Edit note'}).fill('Updated scouting note.');
- await event.getByRole('button',{name:'Save',exact:true}).click();
- await expect(event.getByRole('link',{name:/Updated scouting note/})).toBeVisible();
- await chooseSource(page,/DCMP Pit Scouting/);
- const note=page.getByRole('group',{name:'Notes',exact:true});
- const url=page.url();
- await expect(note).toContainText('Maintained a steady pace.');
- await note.getByRole('button',{name:'Next note'}).click();
- await expect(note).toContainText('Recovered quickly after contact.');
- await note.getByRole('button',{name:'Previous note'}).click();
- await expect(note).toContainText('Maintained a steady pace.');
- await expect(page).toHaveURL(url);
+test('Lovat notes show the event list and short-answer cards page in place', async ({
+	page,
+}) => {
+	await page.goto('/dashboard/team-lookup?source=regional');
+	await page.getByRole('button', { name: 'Notes', exact: true }).click();
+	const event = page.getByRole('region', {
+		name: 'San Francisco District Event',
+	});
+	await expect(
+		event.getByRole('link', { name: /Kept cycles steady through traffic/ }),
+	).toBeVisible();
+	await expect(
+		page.getByRole('region', { name: 'Glendale District Event' }),
+	).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Next note' })).toHaveCount(0);
+	await event.getByRole('button', { name: 'Edit note' }).click();
+	await event
+		.getByRole('textbox', { name: 'Edit note' })
+		.fill('Updated scouting note.');
+	await event.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(
+		event.getByRole('link', { name: /Updated scouting note/ }),
+	).toBeVisible();
+	await chooseSource(page, /DCMP Pit Scouting/);
+	const note = page.getByRole('group', { name: 'Notes', exact: true });
+	const url = page.url();
+	await expect(note).toContainText('Maintained a steady pace.');
+	await note.getByRole('button', { name: 'Next note' }).click();
+	await expect(note).toContainText('Recovered quickly after contact.');
+	await note.getByRole('button', { name: 'Previous note' }).click();
+	await expect(note).toContainText('Maintained a steady pace.');
+	await expect(page).toHaveURL(url);
 });
 
-test('the two form choices use the selected event scope',async({page})=>{
- await page.goto('/dashboard/team-lookup?team=8033&source=practice');
- await expect(page.getByRole('img',{name:'Team 8033 robot'})).toHaveCount(0);
- await chooseSource(page,/DCMP Pit Scouting.*1 report/);
- await expect(page.getByText('Driving',{exact:true})).toBeVisible();
- await expect(page.getByRole('progressbar')).toHaveCount(0);
- await page.goto('/dashboard/team-lookup?team=8033&source=archive');
- await expect(page.getByRole('link',{name:/Completed cycles/})).toBeVisible();
- await expect(page.getByRole('link',{name:/Recovery time/})).toHaveCount(0);
+test('the two form choices use the selected event scope', async ({ page }) => {
+	await page.goto('/dashboard/team-lookup?team=8033&source=practice');
+	await expect(page.getByRole('img', { name: 'Team 8033 robot' })).toHaveCount(
+		0,
+	);
+	await chooseSource(page, /DCMP Pit Scouting.*1 report/);
+	await expect(page.getByText('Driving', { exact: true })).toBeVisible();
+	await expect(page.getByRole('progressbar')).toHaveCount(0);
+	await page.goto('/dashboard/team-lookup?team=8033&source=archive');
+	await expect(
+		page.getByRole('link', { name: /Completed cycles/ }),
+	).toBeVisible();
+	await expect(page.getByRole('link', { name: /Recovery time/ })).toHaveCount(
+		0,
+	);
 });
 
-test('metric tabs change in place and Back returns to the last selected metric',async({page})=>{
- await page.goto('/dashboard/team-lookup?source=regional');
- await page.getByRole('link',{name:/^Total, /}).click();
- const chart=page.locator('.design-frame > .design-page .chart');
- await chart.evaluate(element=>element.setAttribute('data-test-mount','original'));
- await page.getByRole('button',{name:'Auto',exact:true}).click();
- await expect(page).toHaveURL(/item=autoPoints$/);
- await expect(page.getByRole('button',{name:'Auto',exact:true})).toHaveAttribute('aria-pressed','true');
- await expect(chart).toHaveAttribute('data-test-mount','original');
- await chart.getByRole('link',{name:/Qualification 1/}).click();
- await page.getByRole('button',{name:'Back',exact:true}).click();
- await expect(page.getByRole('button',{name:'Auto',exact:true})).toHaveAttribute('aria-pressed','true');
+test('metric tabs change in place and Back returns to the last selected metric', async ({
+	page,
+}) => {
+	await page.goto('/dashboard/team-lookup?source=regional');
+	await page.getByRole('link', { name: /^Total, / }).click();
+	const chart = page.locator('.design-frame > .design-page .chart');
+	await chart.evaluate((element) =>
+		element.setAttribute('data-test-mount', 'original'),
+	);
+	await page.getByRole('button', { name: 'Auto', exact: true }).click();
+	await expect(page).toHaveURL(/item=autoPoints$/);
+	await expect(
+		page.getByRole('button', { name: 'Auto', exact: true }),
+	).toHaveAttribute('aria-pressed', 'true');
+	await expect(chart).toHaveAttribute('data-test-mount', 'original');
+	await chart.getByRole('link', { name: /Qualification 1/ }).click();
+	await page.getByRole('button', { name: 'Back', exact: true }).click();
+	await expect(
+		page.getByRole('button', { name: 'Auto', exact: true }),
+	).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('all San Francisco teams are searchable and lookup shows published match data',async({page})=>{
- await page.goto('/dashboard/scouting/rankings');
- await expect(page.locator('.rankings-body .team-row')).toHaveCount(38);
- await expect(page.getByRole('button',{name:/1323 - MadTown Robotics.*58 RP.*12 QM.*1/})).toBeVisible();
- await page.getByRole('button',{name:/8033 - Highlander Robotics/}).click();
- await expect(page.locator('.team-standing')).toHaveText(/#5\s*8-4-0/);
- await expect(page.getByRole('img',{name:'Team 8033 robot'})).toHaveAttribute('src','/robot-photos/2026-8033.jpg');
- await expect(page.getByRole('combobox',{name:/Data source/})).toContainText('12 matches');
- await page.getByRole('link',{name:/Alliance score, 170.08 pts, Rank .* of 38/}).click();
- await page.locator('.chart').getByRole('link',{name:/^Qualification 3, 107 pts$/}).click();
- await expect(page.getByText('CA District San Francisco Event · Blue alliance')).toBeVisible();
- await expect(page.getByText('Alliance score · 107 pts')).toBeVisible();
- await expect(page.getByText('Opponent score · 211 pts')).toBeVisible();
- await expect(page.getByRole('link',{name:'View on The Blue Alliance'})).toHaveAttribute('href','https://www.thebluealliance.com/match/2026casnf_qm3');
- await page.goto('/dashboard/home');
- await page.getByRole('button',{name:'search',exact:true}).click();
- await page.getByRole('combobox',{name:'Search teams'}).fill('Drew Robotics');
- await page.getByRole('option',{name:/8852 - Drew Robotics/}).click();
- await expect(page.getByText('Drew Robotics',{exact:true})).toBeVisible();
- await expect(page.getByRole('img',{name:'Team 8852 robot'})).toHaveCount(0);
- await page.goto('/dashboard/team-lookup?team=7426');
- await expect(page.getByRole('combobox',{name:/Data source/})).toContainText('Las Vegas Regional');
- await expect(page.getByRole('img',{name:'Team 7426 robot'})).toBeVisible();
+test('all San Francisco teams are searchable and lookup shows published match data', async ({
+	page,
+}) => {
+	await page.goto('/dashboard/scouting/rankings');
+	await expect(page.locator('.rankings-body .team-row')).toHaveCount(38);
+	await expect(
+		page.getByRole('button', {
+			name: /1323 - MadTown Robotics.*58 RP.*12 QM.*1/,
+		}),
+	).toBeVisible();
+	await page
+		.getByRole('button', { name: /8033 - Highlander Robotics/ })
+		.click();
+	await expect(page.locator('.team-standing')).toHaveText(/#5\s*8-4-0/);
+	await expect(
+		page.getByRole('img', { name: 'Team 8033 robot' }),
+	).toHaveAttribute('src', '/robot-photos/2026-8033.jpg');
+	await expect(
+		page.getByRole('combobox', { name: /Data source/ }),
+	).toContainText('12 matches');
+	await page
+		.getByRole('link', { name: /Alliance score, 170.1 pts, Rank .* of 38/ })
+		.click();
+	await page
+		.locator('.chart')
+		.getByRole('link', { name: /^Qualification 3, 107.0 pts$/ })
+		.click();
+	await expect(
+		page.getByText('CA District San Francisco Event · Blue alliance'),
+	).toBeVisible();
+	await expect(page.getByText('Alliance score · 107.0 pts')).toBeVisible();
+	await expect(page.getByText('Opponent score · 211.0 pts')).toBeVisible();
+	await expect(
+		page.getByRole('link', { name: 'View on The Blue Alliance' }),
+	).toHaveAttribute(
+		'href',
+		'https://www.thebluealliance.com/match/2026casnf_qm3',
+	);
+	await page.goto('/dashboard/home');
+	await page.getByRole('button', { name: 'search', exact: true }).click();
+	await page
+		.getByRole('combobox', { name: 'Search teams' })
+		.fill('Drew Robotics');
+	await page.getByRole('option', { name: /8852 - Drew Robotics/ }).click();
+	await expect(page.getByText('Drew Robotics', { exact: true })).toBeVisible();
+	await expect(page.getByRole('img', { name: 'Team 8852 robot' })).toHaveCount(
+		0,
+	);
+	await page.goto('/dashboard/team-lookup?team=7426');
+	await expect(
+		page.getByRole('combobox', { name: /Data source/ }),
+	).toContainText('Las Vegas Regional');
+	await expect(
+		page.getByRole('img', { name: 'Team 7426 robot' }),
+	).toBeVisible();
 });

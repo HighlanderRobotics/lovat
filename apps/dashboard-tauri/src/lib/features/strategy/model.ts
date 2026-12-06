@@ -1,4 +1,5 @@
-export type Phase = 'auto' | 'teleop' | 'endgame';
+export type Phase =
+	'auto' | 'transition' | 'inactive' | 'active' | 'endgame' | 'teleop';
 export interface Stroke {
 	id: string;
 	color: string;
@@ -19,7 +20,8 @@ export interface StrategyPlan {
 	private: boolean;
 	participants: number[];
 	notes: Record<string, string>;
-	boards: Record<Phase, Stroke[]>;
+	boards: Record<'auto' | 'teleop' | 'endgame', Stroke[]> &
+		Partial<Record<'transition' | 'inactive' | 'active', Stroke[]>>;
 	updatedAt: string;
 }
 export function pointInField(

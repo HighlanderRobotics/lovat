@@ -63,7 +63,7 @@
 	const nativeScreen = $derived(reference ? undefined : screenFor(id, runtime));
 	$effect(() => {
 		const wash =
-			!reference && (routes[id].profile || routes[id].feature === 'members');
+			!reference && (routes[id].profile || routes[id].feature === 'members' || routes[id].feature === 'strategy');
 		untrack(() => {
 			if (typeof document === 'undefined') return;
 			const color = wash ? '#2b2534' : '#1f1f1f';
@@ -699,7 +699,7 @@
 	<main
 		class="design-viewport"
 		class:reference-mode={reference}
-		class:profile-page={routes[id].profile || routes[id].feature === 'members'}
+		class:profile-page={routes[id].profile || routes[id].feature === 'members' || routes[id].feature === 'strategy'}
 		class:keyboard-open={keyboardInset > 80}
 		class:creating-question={newQuestionPage}
 		class:home-page={['home', 'home.search'].includes(id)}

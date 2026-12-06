@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Popover, Button } from '@highlanderrobotics/magnolia-svelte/v2';
+	import { Button } from '@highlanderrobotics/magnolia-svelte/v2';
+	import { Dialog } from '@highlanderrobotics/magnolia-svelte';
 	let open = $state(false);
 	const rows = [
 		{ icons: ['3fcc5'], text: '...nobody is assigned' },
@@ -17,18 +18,15 @@
 	];
 </script>
 
-<Popover bind:open title="How to read this table">
-	{#snippet trigger(attributes)}<button
-			{...attributes}
-			class="legend-trigger"
-			aria-label="Coverage legend"
-			><img
-				src="/design-assets/2f645.svg"
-				width="18"
-				height="18"
-				alt=""
-			/></button
-		>{/snippet}
+<button
+	class="legend-trigger"
+	aria-label="Coverage legend"
+	aria-haspopup="dialog"
+	aria-expanded={open}
+	onclick={() => (open = true)}
+	><img src="/design-assets/2f645.svg" width="18" height="18" alt="" /></button
+>
+<Dialog bind:open title="How to read this table" class="coverage-legend">
 	<div class="legend-content">
 		<p>This icon means...</p>
 		{#each rows as row}<div class="legend-row">
@@ -42,17 +40,48 @@
 				><span>{row.text}</span>
 			</div>{/each}
 	</div>
-	{#snippet actions(close)}<Button variant="secondary" onclick={close}
+	<div class="legend-actions">
+		<Button variant="secondary" onclick={() => (open = false)}
 			><img
 				src="/design-assets/ef193.svg"
 				width="20"
 				height="20"
 				alt=""
 			/>Done</Button
-		>{/snippet}
-</Popover>
+		>
+	</div>
+</Dialog>
 
 <style>
+	:global(dialog.coverage-legend) {
+		width: 320px;
+		max-width: calc(100vw - 32px);
+		padding: 16px;
+		border-radius: 12px;
+		background: #292929;
+		border: 1px solid #424242;
+		display: grid;
+		gap: 12px;
+		margin: auto;
+	}
+	:global(dialog.coverage-legend:not([open])) {
+		display: none;
+	}
+	:global(dialog.coverage-legend::backdrop) {
+		background: #0008;
+		backdrop-filter: blur(5px);
+	}
+	:global(dialog.coverage-legend h2) {
+		font:
+			500 17px/24px Roboto,
+			sans-serif;
+		margin: 0;
+	}
+	.legend-actions {
+		display: flex;
+		justify-content: flex-end;
+	}
+
 	.legend-trigger {
 		position: relative;
 		width: 18px;

@@ -43,7 +43,7 @@
 			aria-label="Scouted total, autonomous and teleop scores by match"
 		>
 			{#each [1, 0.75, 0.5, 0.25, 0] as part}<text x="0" y={224 - part * 180}
-					>{Math.round(maximum * part)}</text
+					>{(maximum * part).toFixed(1)}</text
 				>{/each}
 			{#each series as item, index}<polyline
 					points={points(item)}

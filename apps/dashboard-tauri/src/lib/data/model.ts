@@ -70,8 +70,20 @@ export interface AssignmentChange {
 
 export interface MatchSummary {
 	scores?: {
-		red: { score: number | null; auto: number | null };
-		blue: { score: number | null; auto: number | null };
+		red: {
+			score: number | null;
+			auto: number | null;
+			fouls?: number;
+			autoClimb?: number;
+			climb?: number;
+		};
+		blue: {
+			score: number | null;
+			auto: number | null;
+			fouls?: number;
+			autoClimb?: number;
+			climb?: number;
+		};
 	};
 	/** e.g. `2026casnf_qm57`. */
 	key: string;

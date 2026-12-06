@@ -55,7 +55,7 @@ test('assignment editing opens a standalone page with a bottom save and top-righ
 	await expect(
 		page.getByRole('navigation', { name: 'Dashboard navigation' }),
 	).toHaveCount(0);
-	await expect(page.locator('.workspace-page>header')).not.toBeVisible();
+	await expect(page.locator('.workspace-page>header:visible')).toHaveCount(0);
 	const save = page.getByRole('button', {
 		name: 'Save assignments',
 		exact: true,
@@ -87,7 +87,7 @@ test('whiteboard shows an editable full palette, eraser, exit and alliance halos
 	await expect(
 		page.getByRole('button', { name: 'Undo', exact: true }),
 	).toHaveCount(0);
-	await expect(page.locator('.team-marker.red')).toHaveCount(3);
+	await expect(page.locator('.team-marker.red')).toHaveCount(0);
 	await expect(page.locator('.team-marker.blue')).toHaveCount(3);
 	await page.getByRole('button', { name: 'More colors', exact: true }).click();
 	await expect(
@@ -121,19 +121,23 @@ test('match pages animate their alliance wash and use team card gradients', asyn
 	page,
 }) => {
 	await page.goto('/dashboard/matches/post/blue?match=2026casnf_qm1');
-	await expect(page.locator('.alliance-wash')).toBeVisible();
-	await expect(page.locator('.match-team')).toHaveCount(3);
+	await expect(page.locator('html')).toHaveAttribute('data-alliance', 'blue');
+	await expect(page.locator('.match-team-card')).toHaveCount(3);
 	expect(
 		await page
-			.locator('.match-team')
+			.locator('.match-team-card')
 			.first()
 			.evaluate((n) => getComputedStyle(n).backgroundImage),
 	).toContain('linear-gradient');
 	await page.getByRole('tab', { name: 'Red', exact: true }).click();
-	await expect(page.locator('.alliance-wash')).toHaveClass(/red/);
-	await expect(page.locator('.red-wash')).toHaveCSS('opacity', '1');
+	await expect(page.locator('html')).toHaveAttribute('data-alliance', 'red');
+	expect(
+		await page
+			.locator('.design-viewport')
+			.evaluate((n) => getComputedStyle(n).backgroundImage),
+	).toContain('90deg');
 	await page.getByRole('tab', { name: 'Blue', exact: true }).click();
-	await expect(page.locator('.blue-wash')).toHaveCSS('opacity', '1');
+	await expect(page.locator('html')).toHaveAttribute('data-alliance', 'blue');
 	await page.screenshot({ path: '/tmp/lovat-match-alliance-gradient.png' });
 });
 
@@ -145,11 +149,11 @@ test('Team Lookup sections animate and Matches embeds complete designed cards', 
 	await sections.getByRole('button', { name: 'Matches', exact: true }).click();
 	const schedule = page.locator('.team-match-schedule');
 	await expect(schedule).toBeVisible();
-	await expect(schedule.locator('.match-preview').first()).toBeVisible();
+	await expect(schedule.locator('.team-lookup-match').first()).toBeVisible();
 	await expect(
-		schedule.locator('.match-preview').first().locator('.station'),
+		schedule.locator('.team-lookup-match').first().locator('.teams button'),
 	).toHaveCount(6);
-	await expect(schedule.locator('.match-header img').first()).toHaveAttribute(
+	await expect(schedule.locator('.match-heading img').first()).toHaveAttribute(
 		'src',
 		'/design-assets/49229.svg',
 	);

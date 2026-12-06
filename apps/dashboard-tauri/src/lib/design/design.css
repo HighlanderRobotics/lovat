@@ -254,3 +254,21 @@ body { touch-action:pan-x pan-y; }
 .design-filter-open[aria-expanded="true"] img,.coverage-section[aria-expanded="true"] img {transform:rotate(180deg);}
 .mg2-select-arrow[data-open="true"] {transform:rotate(180deg)!important;}
 @media (prefers-reduced-motion:reduce){.design-filter-open img,.coverage-section img,.mg2-select-arrow{transition:none;}}
+
+html[data-alliance] {
+	background: #1f1f1f;
+}
+html[data-alliance] body,
+html[data-alliance] .design-viewport {
+	background-color: #1f1f1f;
+	background-image: linear-gradient(270deg, #2c3da1, transparent);
+	background-attachment: fixed;
+	background-size: 100% 100%;
+}
+html[data-alliance='red'] body,
+html[data-alliance='red'] .design-viewport {
+	background-image: linear-gradient(90deg, #a12c36, transparent);
+}
+html[data-alliance] .workspace-page {
+	background-color: transparent;
+}

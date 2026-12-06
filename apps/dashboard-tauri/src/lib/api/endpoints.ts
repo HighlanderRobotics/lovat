@@ -378,7 +378,7 @@ export interface MatchScheduleTeamInfo {
 }
 
 export interface MatchScheduleMatch {
- scores?:{red:{score:number|null;auto:number|null};blue:{score:number|null;auto:number|null}};
+ scores?:{red:{score:number|null;auto:number|null;fouls?:number;autoClimb?:number;climb?:number};blue:{score:number|null;auto:number|null;fouls?:number;autoClimb?:number;climb?:number}};
 	identity: GameMatchIdentity;
 	isScouted: boolean;
 	isFinished: boolean;
@@ -695,6 +695,7 @@ export function breakdownMetricsQuery(team: number): CachedQuery<BreakdownMetric
 }
 
 export interface BreakdownDetailsReport {
+	report?: string;
 	segmentPath: string;
 	match: GameMatchIdentity;
 	sourceTeam: number;
@@ -706,6 +707,7 @@ export function breakdownDetailsQuery(team: number, breakdownPath: string): Cach
 	return cachedQuery(['breakdownDetails', team, breakdownPath], 'breakdown details', path, undefined, (json) =>
 		(json as any[]).map((r) => ({
 			segmentPath: r.breakdown,
+				report: r.uuid,
 			match: GameMatchIdentity.fromLongKey(r.key, r.tournamentName),
 			sourceTeam: r.sourceTeam,
 			scouterName: r.scouter ?? null
@@ -799,6 +801,7 @@ export async function getFlag(path: string, team: number) {
 // ── Alliance & match prediction ──────────────────────────────────────────
 
 export interface AllianceTeam {
+	fuelScored?: number | null;
 	team: number;
 	role: number | null;
 	averagePoints: number | null;
@@ -821,6 +824,7 @@ function allianceFromJson(json: any): AllianceAnalysis {
 			team: t.team,
 			role: t.role ?? null,
 			averagePoints: t.averagePoints ?? null,
+			fuelScored: t.fuelScored ?? null,
 			paths: (t.paths ?? []).map((p: any) => AutoPath.fromMap(p))
 		})),
 		totalPoints: json.totalPoints ?? null,
@@ -833,7 +837,7 @@ function allianceFromJson(json: any): AllianceAnalysis {
 }
 
 export function allianceAnalysisQuery(teams: number[]): CachedQuery<AllianceAnalysis> {
-	const query = { teamOne: String(teams[0]), teamTwo: String(teams[1]), teamThree: String(teams[2]) };
+	const query = { team1: String(teams[0]), team2: String(teams[1]), team3: String(teams[2]) };
 	return cachedQuery(['allianceAnalysis', ...teams], 'alliance analysis', '/v1/analysis/alliance', query, allianceFromJson);
 }
 
@@ -1104,4 +1108,51 @@ export async function getCSVExport(tournamentKey: string, format: CSVExportForma
 export interface OverviewStatistics {rawLovatScore:number|null;adjustedLovatScore:number|null;opr:number|null;epa:number|null;xp:number|null;provisionalXP:boolean;}
 export async function getOverviewStatistics(team:number,tournamentKey:string):Promise<OverviewStatistics>{
  const r=await api.get('/v1/analysis/overview/team/'+team,{tournamentKey});if(!r.ok)raise(r,'Could not load overview statistics.');return r.json<OverviewStatistics>();
+}
+
+export interface AllianceNotes {
+	matchKey: string;
+	alliance: 'RED' | 'BLUE';
+	teams: number[];
+	revision: string;
+	notes: Record<string, string>;
+}
+export async function getAllianceNotes(match: string): Promise<AllianceNotes> {
+	const r = await api.get(
+		'/v1/manager/alliance-notes/' + encodeURIComponent(match),
+	);
+	if (!r.ok) raise(r, 'Could not load alliance notes.');
+	return r.json<AllianceNotes>();
+}
+export async function saveAllianceNote(
+	match: string,
+	team: number,
+	body: string,
+	revision: string,
+): Promise<AllianceNotes> {
+	const r = await api.resource(
+		'PUT',
+		'/v1/manager/alliance-notes/' + encodeURIComponent(match),
+		{ team, body },
+		{ 'If-Match': '"' + revision + '"' },
+	);
+	if (!r.ok) raise(r, 'Could not save alliance notes.');
+	return r.json<AllianceNotes>();
+}
+export interface MetricRanking {
+	team: number;
+	name: string;
+	value: number;
+	rank: number;
+}
+export async function getTournamentMetricRanks(
+	event: string,
+	metrics: string[],
+): Promise<Record<string, MetricRanking[]>> {
+	const r = await api.get(
+		'/v1/analysis/tournament/' + encodeURIComponent(event) + '/metric-rankings',
+		{ metrics: metrics.join(',') },
+	);
+	if (!r.ok) raise(r, 'Could not load tournament ranks.');
+	return r.json<{ metrics: Record<string, MetricRanking[]> }>().metrics;
 }

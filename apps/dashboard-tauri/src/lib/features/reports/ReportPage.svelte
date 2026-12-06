@@ -87,7 +87,7 @@
 	}
 	const number = (value: unknown) =>
 		typeof value === 'number' && Number.isFinite(value)
-			? Number(value.toFixed(1))
+			? value.toFixed(1)
 			: '—';
 </script>
 
