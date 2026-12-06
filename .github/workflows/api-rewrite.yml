@@ -4,12 +4,14 @@ on:
     paths:
       - "apps/api/**"
       - "apps/server/**"
+      - "apps/worker/**"
       - "packages/api/**"
       - "packages/api-client/**"
       - "packages/contracts/**"
       - "packages/db/**"
       - "packages/games/**"
       - ".github/workflows/api-rewrite.yml"
+      - "scripts/check-api-dependencies.mjs"
   push:
     branches: [main]
     paths:
@@ -20,6 +22,7 @@ on:
       - "packages/db/**"
       - "packages/games/**"
       - ".github/workflows/api-rewrite.yml"
+      - "scripts/check-api-dependencies.mjs"
 permissions:
   contents: read
 jobs:
@@ -77,6 +80,7 @@ jobs:
         working-directory: packages/contracts
       - run: npm ci && npm run generate:check && npm run build && npm test
         working-directory: packages/api-client
+      - run: node scripts/check-api-dependencies.mjs
       - run: npm test && npm run lint && npm run format:check
         working-directory: packages/games
       - run: bun run test && bun run test:integration && bun run lint && bun run format:check && bun run inventory:check
