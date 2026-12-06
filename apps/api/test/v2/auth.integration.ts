@@ -1700,6 +1700,34 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
         },
       });
 
+      const teamOnlyInSecondMatch = extraTeams[0];
+      await db.teamTournament.create({
+        data: { tournamentKey: eventKey, teamNumber: teamOnlyInSecondMatch },
+      });
+      const secondMatchTeam = await db.appResourceMapping.findUniqueOrThrow({
+        where: {
+          kind_legacyKey: {
+            kind: "team",
+            legacyKey: String(teamOnlyInSecondMatch),
+          },
+        },
+      });
+      const filteredSchedule = await call(
+        eventSchedulePath + "?teamId=" + secondMatchTeam.id,
+        "GET",
+        undefined,
+        headers,
+      );
+      expect(filteredSchedule.response.status).toBe(200);
+      expect(filteredSchedule.body.data).toMatchObject({
+        scheduleStatus: "partial",
+        items: [{ kind: "match", match: { label: "Q2" } }],
+      });
+
+      await db.teamTournament.deleteMany({
+        where: { tournamentKey: eventKey, teamNumber: teamOnlyInSecondMatch },
+      });
+
       const homePath = "/events/" + event.eventId + "/home";
       const home = await call(homePath, "GET", undefined, owner);
       expect(home.response.status).toBe(200);

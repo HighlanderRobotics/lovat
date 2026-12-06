@@ -578,8 +578,8 @@ export function eventSchedule(
         );
         const scheduleStatus: Schedule["scheduleStatus"] = !supported.size
           ? "not_published"
-          : selected.some(
-                ({ match }) =>
+          : schedule.some(
+                (match) =>
                   match.teamSlots.filter(
                     (slot) => slot.alliance && slot.station,
                   ).length < 6,
