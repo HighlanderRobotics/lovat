@@ -136,9 +136,15 @@ test('strategy notes and whiteboard survive a reload with independent phases', a
 	await page.mouse.move(box!.x + 150, box!.y + 160, { steps: 8 });
 	await page.mouse.up();
 	await expect(field.locator('path')).toHaveCount(1);
-	await page.getByRole('button', { name: 'Undo', exact: true }).click();
+
+	await page.getByRole('button', { name: 'Eraser', exact: true }).click();
+	await field.click({ position: { x: 90, y: 100 } });
 	await expect(field.locator('path')).toHaveCount(0);
-	await page.getByRole('button', { name: 'Redo', exact: true }).click();
+	await page.getByRole('button', { name: 'Draw #dddddd', exact: true }).click();
+	await page.mouse.move(box!.x + 30, box!.y + 40);
+	await page.mouse.down();
+	await page.mouse.move(box!.x + 150, box!.y + 160, { steps: 8 });
+	await page.mouse.up();
 	await expect(field.locator('path')).toHaveCount(1);
 	await page.reload();
 	await expect(field.locator('path')).toHaveCount(1);
@@ -275,14 +281,14 @@ test('standard scouting shifts stage independently from custom forms', async ({
 		.fill('Morning rotation');
 	await page.getByRole('button', { name: 'Stage shift', exact: true }).click();
 	await expect(
-		page.getByText('Morning rotation · Q1–Q12', { exact: true }),
+		page.getByText('Morning rotation · Q1–Q1', { exact: true }),
 	).toBeVisible();
 	await page
-		.getByRole('button', { name: 'Save event plan', exact: true })
+		.getByRole('button', { name: 'Save assignments', exact: true })
 		.click();
 	await page.reload();
 	await expect(
-		page.getByText('Morning rotation · Q1–Q12', { exact: true }),
+		page.getByText('Morning rotation · Q1–Q1', { exact: true }),
 	).toBeVisible();
 	await page.goto('/dashboard/forms');
 	await page.getByRole('button', { name: /DCMP Super Scouting/ }).click();

@@ -9,15 +9,18 @@
 <span class="markers" class:blue>
 	{#each scouters.slice(0, 2) as scouter}<img
 			class:done={scouter.isScouted}
-			src={scouter.isScouted
-				? '/design-assets/4aa19.svg'
-				: '/design-assets/3fcc5.svg'}
+			src="/design-assets/4aa19.svg"
 			width="12"
 			height="12"
 			alt=""
 		/>{/each}
 	{#if scouters.length > 2}<span class="more">+{scouters.length - 2}</span
-		>{:else if !scouters.length}<span aria-hidden="true">—</span>{/if}
+		>{:else if !scouters.length}<img
+			src="/design-assets/3fcc5.svg"
+			width="12"
+			height="12"
+			alt=""
+		/>{/if}
 </span>
 
 <style>

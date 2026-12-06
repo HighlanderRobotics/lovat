@@ -1,4 +1,5 @@
 <script lang="ts" generics="Row extends { number: string; name: string }">
+	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import { onMount, type Snippet } from 'svelte';
 
 	let {
@@ -102,6 +103,7 @@
 		{#each matches as row, index (row.number)}
 			<button
 				class="suggestion"
+				use:teamColor={Number(row.number)}
 				type="button"
 				role="option"
 				id={`${listId}-${index}`}

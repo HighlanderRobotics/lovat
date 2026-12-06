@@ -272,7 +272,7 @@
 		{@const contribution = current.contributions?.find(
 			(row) => row.teamNumber === store.picklistTeam,
 		)}
-		<div class="picked-team">
+		<div class="picked-team" use:teamColor={selectedTeam?.number ?? 0}>
 			{#if selectedTeam?.branding.logo}<img
 					src={selectedTeam.branding.logo}
 					width="38"

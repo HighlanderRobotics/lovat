@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button } from '@highlanderrobotics/magnolia-svelte/v2';
+	import Icon from '#lib/components/Icon.svelte';
 	import { untrack } from 'svelte';
 	import type { TeamSummary } from '#lib/data/model.ts';
 	import type { Stroke, TeamMarker } from '#lib/features/strategy/model.ts';
@@ -8,6 +8,8 @@
 		strokes,
 		teams = [],
 		markers = [],
+		redTeams = [],
+		blueTeams = [],
 		onmarkers = () => {},
 		editable,
 		onsave,
@@ -16,13 +18,15 @@
 		strokes: Stroke[];
 		teams?: TeamSummary[];
 		markers?: TeamMarker[];
+		redTeams?: number[];
+		blueTeams?: number[];
 		onmarkers?: (markers: TeamMarker[]) => void;
 		editable: boolean;
 		onsave: (strokes: Stroke[]) => void;
 		onclose: () => void;
 	} = $props();
 	let draft = $state<Stroke[]>([]),
-		redo = $state<Stroke[]>([]),
+		paletteOpen = $state(false),
 		drawing = $state<Stroke>(),
 		color = $state('#dddddd'),
 		erase = $state(false),
@@ -129,6 +133,30 @@
 			error = e instanceof Error ? e.message : 'Could not save the board.';
 		}
 	}
+	function eraseAt(pt: [number, number]) {
+		const near = (a: [number, number], b: [number, number]) => {
+			const dx = b[0] - a[0],
+				dy = b[1] - a[1];
+			const t = Math.max(
+				0,
+				Math.min(
+					1,
+					((pt[0] - a[0]) * dx + (pt[1] - a[1]) * dy) /
+						(dx * dx + dy * dy || 1),
+				),
+			);
+			return Math.hypot(pt[0] - a[0] - t * dx, pt[1] - a[1] - t * dy) < 0.035;
+		};
+		const next = draft.filter(
+			(stroke) =>
+				!stroke.points.some((a, i) => near(a, stroke.points[i + 1] ?? a)),
+		);
+		if (next.length !== draft.length) {
+			draft = next;
+			dirty = true;
+		}
+	}
+
 	function down(event: PointerEvent) {
 		if (!editable || !event.isPrimary) return;
 		const target = event.currentTarget as SVGSVGElement;
@@ -136,21 +164,18 @@
 		pointer = event.pointerId;
 		const pt = point(event);
 		if (erase) {
-			draft = draft.filter(
-				(stroke) =>
-					!stroke.points.some(
-						(p) => Math.hypot(p[0] - pt[0], p[1] - pt[1]) < 0.035,
-					),
-			);
-			dirty = true;
-			redo = [];
-			commit();
+			eraseAt(pt);
 			return;
 		}
 		drawing = { id: crypto.randomUUID(), color, width: 3, points: [pt] };
 	}
 	function move(event: PointerEvent) {
-		if (!editable || event.pointerId !== pointer || !drawing) return;
+		if (!editable || event.pointerId !== pointer) return;
+		if (erase) {
+			eraseAt(point(event));
+			return;
+		}
+		if (!drawing) return;
 		const samples = event.getCoalescedEvents?.() ?? [event];
 		for (const sample of samples) {
 			if (drawing.points.length >= 4096) break;
@@ -169,10 +194,10 @@
 		if (event.pointerId !== pointer) return;
 		if (editable && drawing && drawing.points.length) {
 			draft = [...draft, drawing];
-			redo = [];
 			dirty = true;
 			commit();
 		}
+		if (erase && dirty) commit();
 		drawing = undefined;
 		pointer = undefined;
 	}
@@ -217,6 +242,8 @@
 		>
 		{#each positions as marker}<button
 				class="team-marker"
+				class:blue={blueTeams.includes(marker.team)}
+				class:red={redTeams.includes(marker.team)}
 				style:left={`${marker.x * 100}%`}
 				style:top={`${marker.y * 100}%`}
 				aria-label={`Move team ${marker.team}`}
@@ -240,68 +267,71 @@
 			>{/each}
 	</div>
 	{#if error}<p role="alert">{error}</p>{/if}
-	<div class="tools">
-		{#if editable}<Button
-				variant="tertiary"
-				disabled={!draft.length}
+	<div class="palette" role="toolbar" aria-label="Whiteboard tools">
+		{#each colors as value}<button
+				disabled={!editable}
+				class="color"
+				style:background={value}
+				aria-label={`Draw ${value}`}
+				aria-pressed={!erase && color === value}
 				onclick={() => {
-					redo = [...redo, draft.at(-1)!];
-					draft = draft.slice(0, -1);
-					dirty = true;
-					commit();
+					color = value;
+					erase = false;
 				}}
-				><img
-					src="/design-assets/00b88.svg"
-					width="24"
-					height="24"
-					alt=""
-				/>Undo</Button
-			><Button
-				variant="tertiary"
-				disabled={!redo.length}
-				onclick={() => {
-					draft = [...draft, redo.at(-1)!];
-					redo = redo.slice(0, -1);
-					dirty = true;
-					commit();
-				}}
-				>Redo<img
-					src="/design-assets/3ed72.svg"
-					width="24"
-					height="24"
-					alt=""
-				/></Button
-			>{/if}
-	</div>
-	<div class="palette">
-		<img
-			class="palette-art"
-			src="/design-assets/a7715.svg"
-			width="393"
-			height="65"
-			alt=""
-		/>
-		{#if editable}{#each colors as value}<button
-					class="color"
-					aria-label={`Draw ${value}`}
-					aria-pressed={!erase && color === value}
-					onclick={() => {
-						color = value;
-						erase = false;
-					}}
-				></button>{/each}<button
-				class="tool"
-				aria-label="Eraser"
-				aria-pressed={erase}
-				onclick={() => (erase = !erase)}
-			></button>{/if}<button
+			></button>{/each}
+		<button
+			class="tool"
+			disabled={!editable}
+			aria-label="More colors"
+			aria-expanded={paletteOpen}
+			onclick={() => (paletteOpen = !paletteOpen)}
+			><Icon name="palette" /></button
+		>
+		<button
+			class="tool"
+			disabled={!editable}
+			aria-label="Eraser"
+			aria-pressed={erase}
+			onclick={() => {
+				erase = !erase;
+				paletteOpen = false;
+			}}><Icon name="ink_eraser" /></button
+		>
+		<button
 			class="close-board"
-			aria-label="Close"
+			aria-label="Exit whiteboard"
 			onclick={() => {
 				if (dirty && editable) commit();
 				onclose();
-			}}
-		></button>
+			}}><Icon name="close" /></button
+		>
+		{#if paletteOpen}<div
+				class="full-palette"
+				role="group"
+				aria-label="Color palette"
+			>
+				{#each ['#ffffff', '#bdbdbd', '#757575', '#000000', '#ff3b40', '#ff8c00', '#ffd500', '#b4d932', '#22c45b', '#00bfa5', '#00bcd4', '#008cff', '#3747dc', '#7c4dff', '#b842d1', '#ff4081'] as value}<button
+						class="swatch"
+						style:background={value}
+						aria-label={`Draw ${value}`}
+						aria-pressed={!erase && color === value}
+						onclick={() => {
+							color = value;
+							erase = false;
+							paletteOpen = false;
+						}}
+					></button>{/each}
+				<label
+					>Custom color<input
+						type="color"
+						value={color}
+						oninput={(e) => {
+							color = e.currentTarget.value;
+							erase = false;
+						}}
+					/></label
+				>
+			</div>{/if}
 	</div>
 	<p class="save-state" role="status">
 		{editable
@@ -313,15 +343,46 @@
 </div>
 
 <style>
-	.palette-art {
+	.full-palette {
 		position: absolute;
-		inset: 0;
-		pointer-events: none;
+		bottom: 73px;
+		left: 10px;
+		right: 10px;
+		display: grid;
+		grid-template-columns: repeat(8, 1fr);
+		gap: 8px;
+		background: #292929;
+		border: 1px solid #424242;
+		border-radius: 12px;
+		padding: 12px;
+		box-shadow: 0 8px 20px #0008;
+	}
+	.swatch {
+		width: 30px;
+		height: 30px;
+		border: 1px solid #aaa6;
+		border-radius: 50%;
+	}
+	.full-palette label {
+		grid-column: 1/-1;
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		font:
+			400 13px/20px Roboto,
+			sans-serif;
+	}
+	.tool[aria-pressed='true'] {
+		outline: 2px solid #b59aff;
+	}
+	.close-board {
+		color: #e6e6e6;
+		background: #333 !important;
 	}
 	.close-board {
 		position: relative;
-		width: 48px;
-		height: 48px;
+		width: 40px;
+		height: 40px;
 		background: transparent;
 		border: 0;
 		border-radius: 50%;
@@ -365,23 +426,27 @@
 		transform: translate(-50%, -50%);
 		width: 54px;
 		height: 54px;
-		border: 5px solid #9e2c2c;
+		border: 5px solid #777;
+		box-shadow: 0 0 14px #7775;
 		border-radius: 8px;
 		background: #fff;
 		color: #e6e6e6;
 		font-size: 12px;
 		touch-action: none;
 	}
-	.tools {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		width: 100%;
-		height: 25px;
-		flex-shrink: 0;
+	.team-marker.red {
+		border-color: #a72d31;
+		box-shadow: 0 0 16px #ef535080;
+	}
+	.team-marker.blue {
+		border-color: #3436b2;
+		box-shadow: 0 0 16px #536dfe80;
 	}
 	.palette {
-		position: relative;
+		position: sticky;
+		bottom: 0;
+		z-index: 3;
+		background: #1f1f1f;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
@@ -394,8 +459,8 @@
 	.tool {
 		flex-shrink: 0;
 		position: relative;
-		width: 48px;
-		height: 48px;
+		width: 40px;
+		height: 40px;
 		background: transparent;
 		border-radius: 50%;
 		border: 2px solid transparent;
@@ -405,7 +470,7 @@
 		outline-offset: 1px;
 	}
 	.tool {
-		background: transparent;
+		background: #333;
 		color: inherit;
 	}
 	.save-state {

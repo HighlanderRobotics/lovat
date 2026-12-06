@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import '#lib/features/assignments/styles.css';
 	import { slide } from 'svelte/transition';
 	import type { AssignmentTeam } from '#lib/features/assignments/model.ts';
@@ -179,6 +180,7 @@
 				{#each teams.filter((team) => team.assignee === assignee) as team (team.id)}
 					<div
 						class="assignment-team"
+						use:teamColor={Number(team.number)}
 						class:dragging={dragging?.id === team.id}
 						role="listitem"
 						draggable="true"

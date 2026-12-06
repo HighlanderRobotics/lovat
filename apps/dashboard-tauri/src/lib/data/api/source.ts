@@ -194,6 +194,7 @@ export function scheduleFromApi(
 			const number = match.identity.number;
 			return {
 				key: match.identity.toMediumKey(),
+				scores: match.scores,
 				label: `${qualification ? 'Q' : 'E'}${number}`,
 				number,
 				level: qualification ? 'qualification' : 'elimination',

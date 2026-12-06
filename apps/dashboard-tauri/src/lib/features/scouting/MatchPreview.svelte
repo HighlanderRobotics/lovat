@@ -4,29 +4,53 @@
 	let {
 		match,
 		onteam,
-	}: { match: MatchScheduleMatch; onteam: (team: number) => void } = $props();
+		onopen,
+	}: {
+		match: MatchScheduleMatch;
+		onteam: (team: number) => void;
+		onopen: () => void;
+	} = $props();
 </script>
 
-<article class="match-preview" aria-label="Match preview">
-	<header>
-		<strong
+<article class="match-preview" aria-label="Match card">
+	<button class="match-header" onclick={onopen}
+		><span
 			>{match.identity.type === MatchType.qualifier
 				? 'Qualification'
 				: 'Elimination'}
-			{match.identity.number}</strong
-		><span>{match.isFinished ? 'Completed' : 'Scheduled'}</span>
-	</header>
+			{match.identity.number}</span
+		>{#if match.isScouted}<span class="badge">SCOUTED</span>{/if}<img
+			src="/design-assets/49229.svg"
+			width="24"
+			height="24"
+			alt=""
+		/></button
+	>
 	{#each ['blue', 'red'] as alliance}<div
 			class="alliance {alliance}"
 			aria-label={`${alliance} alliance`}
 		>
-			{#each alliance === 'blue' ? match.blue : match.red as slot}<div>
-					<button onclick={() => onteam(slot.teamNumber)}
+			{#each alliance === 'blue' ? match.blue : match.red as slot, i}<div
+					class="station"
+					style:align-items={['flex-start', 'center', 'flex-end'][i]}
+				>
+					<button class="number" onclick={() => onteam(slot.teamNumber)}
 						>{slot.teamNumber}</button
-					><small
-						>{slot.scouters.map((s) => s.name).join(', ') ||
-							'Unassigned'}</small
 					>
+					{#each slot.scouters as scouter}<span class="scouter"
+							>{#if scouter.isScouted}<img
+									src={`/design-assets/${alliance === 'blue' ? 'd1c24' : '3036c'}.svg`}
+									width="18"
+									height="18"
+									alt="Submitted"
+								/>{/if}{scouter.name}</span
+						>{:else}<span class="scouter">Unassigned</span>{/each}
+					{#if slot.externalReportCount}<span class="external"
+							>{slot.externalReportCount} external report{slot.externalReportCount ===
+							1
+								? ''
+								: 's'}</span
+						>{/if}
 				</div>{/each}
 		</div>{/each}
 </article>
@@ -36,49 +60,77 @@
 		border-radius: 7px;
 		overflow: hidden;
 		background: #292929;
+		color: #e0e0e0;
+		width: 341px;
+		max-width: 100%;
 	}
-	header {
+	.match-header {
 		display: flex;
-		gap: 8px;
 		align-items: center;
-		padding: 10px;
+		gap: 7px;
+		width: 100%;
+		height: 44px;
+		padding: 10px 8px 10px 10px;
+		background: transparent;
+		color: inherit;
 		font:
-			500 14px/20px Heebo,
+			500 14px/21px Heebo,
 			sans-serif;
+		text-align: left;
 	}
-	header span {
+	.match-header > img {
+		margin-left: auto;
+	}
+	.badge {
+		padding: 4px 7px;
+		border-radius: 5px;
+		background: #424242;
 		font:
-			400 10px/16px Roboto,
+			500 10px/14px Heebo,
 			sans-serif;
-		background: #ffffff14;
-		padding: 2px 5px;
-		border-radius: 4px;
+		letter-spacing: 0.4px;
 	}
 	.alliance {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 8px;
-		padding: 8px 10px;
+		display: flex;
+		padding: 10px;
+		min-height: 75px;
 	}
 	.blue {
 		background: #364077;
+		--secondary: #9ba6e5;
 	}
 	.red {
 		background: #793f3e;
+		--secondary: #e4a29f;
 	}
-	button {
-		color: #e6e6e6;
-		background: transparent;
+	.station {
+		display: flex;
+		flex: 1;
+		min-width: 0;
+		flex-direction: column;
+		gap: 1px;
+	}
+	.number {
 		font:
-			500 18px/24px Heebo,
+			400 18px/21px Roboto,
 			sans-serif;
 		padding: 0;
+		min-height: 21px;
+		color: #e0e0e0;
+		background: transparent;
 	}
-	small {
-		display: block;
+	.scouter,
+	.external {
+		display: flex;
+		align-items: center;
 		font:
-			400 11px/16px Roboto,
+			400 12px/15px Roboto,
 			sans-serif;
+		color: var(--secondary);
 		overflow-wrap: anywhere;
+	}
+	.scouter {
+		min-height: 18px;
+		gap: 1px;
 	}
 </style>

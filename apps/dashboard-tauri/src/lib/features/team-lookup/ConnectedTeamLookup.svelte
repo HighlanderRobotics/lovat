@@ -1,4 +1,11 @@
 <script lang="ts">
+	import { motionDuration } from '#lib/shared/motion/duration.ts';
+	import { fly, slide } from 'svelte/transition';
+	import TeamMatchSchedule from '#lib/features/scouting/TeamMatchSchedule.svelte';
+	import {
+		getOverviewStatistics,
+		type OverviewStatistics,
+	} from '#lib/api/endpoints.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
@@ -43,6 +50,7 @@
 	const overview = $derived(
 		!['lookup.metric', 'lookup.breakdown'].includes(route),
 	);
+	let statistics = $state<OverviewStatistics>();
 	let brokenPhoto = $state('');
 	let favorite = $state(false);
 	$effect(() => {
@@ -71,6 +79,7 @@
 	async function load() {
 		const id = ++generation;
 		metrics = {};
+		statistics = undefined;
 		breakdown = {};
 		notes = [];
 		history = [];
@@ -95,12 +104,16 @@
 					metricDetailsQuery(number, 'totalPoints').fn(),
 					metricDetailsQuery(number, 'teleopPoints').fn(),
 					metricDetailsQuery(number, 'autoPoints').fn(),
+					session.event
+						? getOverviewStatistics(number, session.event.id)
+						: Promise.resolve(undefined),
 				]);
 				if (id !== generation) return;
 				if (results[0].status === 'fulfilled') metrics = results[0].value;
 				if (results[1].status === 'fulfilled') breakdown = results[1].value;
 				if (results[2].status === 'fulfilled') notes = results[2].value;
-				history = results.slice(3).flatMap((result, index) =>
+				if (results[6].status === 'fulfilled') statistics = results[6].value;
+				history = results.slice(3, 6).flatMap((result, index) =>
 					result.status === 'fulfilled'
 						? [
 								{
@@ -183,6 +196,7 @@
 	<div class="lookup-body" data-layout-role="body">
 		{#if overview && section === 'Overview' && team.branding.photo && brokenPhoto !== team.branding.photo}<div
 				class="robot-photo"
+				transition:slide={{ duration: motionDuration(180) }}
 			>
 				<img
 					src={team.branding.photo}
@@ -272,120 +286,129 @@
 						onclick={() => (section = name)}>{name}</button
 					>{/each}
 			</div>
-			{#if section === 'Matches'}<Button
-					onclick={() =>
-						onaction({
-							type: 'navigation.open',
-							route: 'scouting.matches.team',
-							params: { team: String(number) },
-						})}>View event matches</Button
+			{#key section}<div
+					class="section-panel"
+					in:fly={{
+						x: section === 'Overview' ? -12 : 12,
+						duration: motionDuration(180),
+					}}
 				>
-			{:else if section === 'Overview'}
-				<div class="overview-stats">
-					{#each ['Raw Lovat Score', 'Adjusted Lovat Score', 'OPR', 'EPA', 'xP'] as label}<div
-							class="stat"
-						>
-							<strong>—</strong><small
-								>{label}{#if label === 'xP'}
-									<img
-										src="/design-assets/3b3d1.png"
+					{#if section === 'Matches'}<TeamMatchSchedule
+							{session}
+							{onaction}
+							team={number}
+						/>
+					{:else if section === 'Overview'}
+						<div class="overview-stats">
+							{#each [{ label: 'Raw Lovat Score', value: statistics?.rawLovatScore }, { label: 'Adjusted Lovat Score', value: statistics?.adjustedLovatScore }, { label: 'OPR', value: statistics?.opr }, { label: 'EPA', value: statistics?.epa }, { label: 'xP', value: statistics?.xp }] as stat}{@const label =
+									stat.label}
+								<div class="stat">
+									<strong
+										title={label === 'xP'
+											? 'Provisional estimate from the latest three adjusted match scores'
+											: undefined}
+										>{stat.value == null ? '—' : stat.value.toFixed(1)}</strong
+									><small
+										>{label}{#if label === 'xP'}
+											<img
+												src="/design-assets/3b3d1.png"
+												width="16"
+												height="16"
+												alt=""
+											/>{/if}</small
+									>
+								</div>{/each}
+						</div>
+						<MetricHistoryChart series={history} />
+					{:else}<Select
+							label="Report source"
+							value="lovat"
+							items={[{ value: 'lovat', label: 'Lovat Match Scouting' }]}
+						/>
+						<div class="tabs" role="tablist" aria-label="Analysis tabs">
+							{#each ['Metrics', 'Breakdowns', 'Notes'] as name}<button
+									role="tab"
+									aria-selected={tab === name}
+									onclick={() => (tab = name)}>{name}</button
+								>{/each}
+						</div>
+						{#if tab === 'Metrics'}{#each metricCategories as category}<h2>
+									{category.localizedName === 'Score'
+										? 'Scoring'
+										: category.localizedName === 'Driving & Defense'
+											? 'Driving and Defense'
+											: category.localizedName}
+								</h2>
+								<div class="metrics" class:wide={category.metrics.length > 3}>
+									{#each category.metrics.filter((m) => !m.hideOverview) as metric}<button
+											class="stat"
+											onclick={() => detail(metric.path, 'metric')}
+											><strong
+												>{formatMetric(metric, value(metric.path))}</strong
+											><small>{metric.abbreviatedLocalizedName}</small></button
+										>{/each}
+								</div>{/each}
+						{:else if tab === 'Breakdowns'}{#each breakdowns as definition}<section
+									class="breakdown-card"
+								>
+									<button
+										class="breakdown-heading"
+										onclick={() => detail(definition.path, 'breakdown')}
+										>{definition.localizedName}<img
+											src="/design-assets/ee233.svg"
+											width="16"
+											height="16"
+											alt=""
+										/></button
+									>
+									{#if breakdown[definition.path]}<Segments
+											segments={definition.segments.map((segment) => ({
+												id: segment.path,
+												label: segment.localizedNameSingular,
+												percent:
+													100 *
+													(breakdown[definition.path]?.[segment.path] ?? 0),
+											}))}
+										/>{:else}<p class="missing">No data available</p>{/if}
+								</section>{/each}
+						{:else}{#each [...new Set(notes.map((note) => note.matchIdentity.localizedTournament))] as event}<h2
+								>
+									{event}<img
+										src="/design-assets/ee233.svg"
 										width="16"
 										height="16"
 										alt=""
-									/>{/if}</small
-							>
-						</div>{/each}
-				</div>
-				<p class="notice">
-					Overview ratings are unavailable for this connection.
-				</p>
-				<MetricHistoryChart series={history} />
-			{:else}<Select
-					label="Report source"
-					value="lovat"
-					items={[{ value: 'lovat', label: 'Lovat Match Scouting' }]}
-				/>
-				<div class="tabs" role="tablist" aria-label="Analysis tabs">
-					{#each ['Metrics', 'Breakdowns', 'Notes'] as name}<button
-							role="tab"
-							aria-selected={tab === name}
-							onclick={() => (tab = name)}>{name}</button
-						>{/each}
-				</div>
-				{#if tab === 'Metrics'}{#each metricCategories as category}<h2>
-							{category.localizedName === 'Score'
-								? 'Scoring'
-								: category.localizedName === 'Driving & Defense'
-									? 'Driving and Defense'
-									: category.localizedName}
-						</h2>
-						<div class="metrics" class:wide={category.metrics.length > 3}>
-							{#each category.metrics.filter((m) => !m.hideOverview) as metric}<button
-									class="stat"
-									onclick={() => detail(metric.path, 'metric')}
-									><strong>{formatMetric(metric, value(metric.path))}</strong
-									><small>{metric.abbreviatedLocalizedName}</small></button
-								>{/each}
-						</div>{/each}
-				{:else if tab === 'Breakdowns'}{#each breakdowns as definition}<section
-							class="breakdown-card"
-						>
-							<button
-								class="breakdown-heading"
-								onclick={() => detail(definition.path, 'breakdown')}
-								>{definition.localizedName}<img
-									src="/design-assets/ee233.svg"
-									width="16"
-									height="16"
-									alt=""
-								/></button
-							>
-							{#if breakdown[definition.path]}<Segments
-									segments={definition.segments.map((segment) => ({
-										id: segment.path,
-										label: segment.localizedNameSingular,
-										percent:
-											100 * (breakdown[definition.path]?.[segment.path] ?? 0),
-									}))}
-								/>{:else}<p class="missing">No data available</p>{/if}
-						</section>{/each}
-				{:else}{#each [...new Set(notes.map((note) => note.matchIdentity.localizedTournament))] as event}<h2
-						>
-							{event}<img
-								src="/design-assets/ee233.svg"
-								width="16"
-								height="16"
-								alt=""
-							/>
-						</h2>
-						{#each notes.filter((note) => note.matchIdentity.localizedTournament === event) as note}<div
-								class="note-card"
-							>
-								<p>{note.body}</p>
-								<small
-									>{note.author ?? 'Unknown author'} · {note.matchIdentity.getShortLocalizedDescription()}</small
-								>{#if note.uuid && session.user?.role === 'admin' && note.type === 'note'}<span
-										class="edit-note"
-										><IconButton
-											label="Edit note"
-											variant="tertiary"
-											onclick={() => {
-												editing = note;
-												body = note.body;
-											}}
-											>{#snippet icon()}<img
-													src="/design-assets/9ce61.svg"
-													width="20"
-													height="20"
-													alt=""
-												/>{/snippet}</IconButton
-										></span
-									>{/if}
-							</div>{/each}{:else}<EmptyState
-							title="No notes"
-							body="No eligible scouting notes are available for this team."
-						/>{/each}{/if}
-			{/if}
+									/>
+								</h2>
+								{#each notes.filter((note) => note.matchIdentity.localizedTournament === event) as note}<div
+										class="note-card"
+									>
+										<p>{note.body}</p>
+										<small
+											>{note.author ?? 'Unknown author'} · {note.matchIdentity.getShortLocalizedDescription()}</small
+										>{#if note.uuid && session.user?.role === 'admin' && note.type === 'note'}<span
+												class="edit-note"
+												><IconButton
+													label="Edit note"
+													variant="tertiary"
+													onclick={() => {
+														editing = note;
+														body = note.body;
+													}}
+													>{#snippet icon()}<img
+															src="/design-assets/9ce61.svg"
+															width="20"
+															height="20"
+															alt=""
+														/>{/snippet}</IconButton
+												></span
+											>{/if}
+									</div>{/each}{:else}<EmptyState
+									title="No notes"
+									body="No eligible scouting notes are available for this team."
+								/>{/each}{/if}
+					{/if}
+				</div>{/key}
 		{/if}
 	</div>
 </section>
@@ -416,6 +439,9 @@
 >
 
 <style>
+	.section-panel {
+		position: relative;
+	}
 	.favorite {
 		display: inline-flex;
 		align-items: center;

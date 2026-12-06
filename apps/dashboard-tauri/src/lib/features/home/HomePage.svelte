@@ -220,7 +220,7 @@
 						class="no-upcoming-card"
 						role="status"
 					>
-						<strong>Next Match</strong><span>No upcoming matches</span>
+						<span>No more upcoming matches for your team</span>
 					</div>{/if}
 			</section>
 			<section aria-labelledby="home-teams">
@@ -280,10 +280,11 @@
 <style>
 	.no-upcoming-card {
 		display: flex;
-		justify-content: space-between;
+		justify-content: center;
 		align-items: center;
-		gap: 12px;
-		padding: 14px 10px;
+		min-height: 122px;
+		padding: 12px;
+		text-align: center;
 		background: #292929;
 		border-radius: 7px;
 		font:
@@ -291,7 +292,8 @@
 			sans-serif;
 	}
 	.no-upcoming-card span {
-		color: #b7b7b7;
+		color: #fff;
+		font-weight: 600;
 	}
 	.match-card:last-of-type {
 		margin-bottom: 0;

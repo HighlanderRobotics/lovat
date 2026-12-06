@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Dialog as FocusDialog } from '@highlanderrobotics/magnolia-svelte';
+	import CoverageLegend from './CoverageLegend.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import {
 		Button,
@@ -48,10 +50,7 @@
 		matches = $state<MatchScheduleMatch[]>([]),
 		schedule = $state<ScoutSchedule>({ hash: '', shifts: [] }),
 		loading = $state(false),
-		error = $state(''),
-		legend = $state(false),
-		editing = $state(false),
-		inspect = $state<string | null>(null);
+		error = $state('');
 	let request = 0;
 	const admin = $derived(session.user?.role === 'admin');
 	const rows = $derived(
@@ -326,14 +325,7 @@
 			{#each coverageGroups as group}<div class="coverage-card">
 					<div class="coverage-heading">
 						<h2>{group.label}</h2>
-						<button aria-label="Coverage legend" onclick={() => (legend = true)}
-							><img
-								src="/design-assets/2f645.svg"
-								width="18"
-								height="18"
-								alt=""
-							/></button
-						>
+						<CoverageLegend />
 					</div>
 					{#if matches.length}<div class="coverage-scroll">
 							<table>
@@ -358,16 +350,17 @@
 													? 'Q'
 													: 'E'}{match.identity.number}</th
 											>{#each [...match.red, ...match.blue] as slot, i}<td
-													class:red={i < 3 && match.isFinished}
-													class:blue={i >= 3 && match.isFinished}
+													class:red={i < 3 &&
+														slot.scouters.length > 0 &&
+														slot.scouters.every((s) => s.isScouted)}
+													class:blue={i >= 3 &&
+														slot.scouters.length > 0 &&
+														slot.scouters.every((s) => s.isScouted)}
 													class:submitted={slot.scouters.length > 0 &&
 														slot.scouters.every((s) => s.isScouted)}
 													><button
 														aria-label={`${match.identity.type === MatchType.qualifier ? 'Q' : 'E'}${match.identity.number}, ${stations[i]}, team ${slot.teamNumber}: ${stateLabel(slot, match.isFinished)}`}
-														onclick={() =>
-															preview
-																? undefined
-																: (inspect = `${slot.teamNumber} · ${stations[i]} · ${stateLabel(slot, match.isFinished)} · ${slot.scouters.map((s) => s.name).join(', ') || 'No scouters assigned'}`)}
+														onclick={() => (preview = match)}
 														><CoverageMarkers
 															scouters={slot.scouters}
 															blue={i >= 3}
@@ -446,60 +439,52 @@
 				/>{/if}
 		{/if}{/if}
 	{#snippet footer()}{#if tab === 'Schedule' && admin}<Button
-				onclick={() => (editing = true)}>Manage assignments</Button
+				onclick={() =>
+					onaction({ type: 'navigation.open', route: 'scouting.shifts' })}
+				>Manage assignments</Button
 			>{/if}{/snippet}
 </Page>
-<Dialog bind:open={legend} title="Coverage legend"
-	><p>✓ All assigned scouters submitted</p>
-	<p>◐ Some assigned scouters submitted</p>
-	<p>◌ Assigned, waiting for reports</p>
-	<p>— Unassigned</p>
-	<p>
-		Missed work stays unknown without authoritative finalization times and
-		assignment history. External reports do not complete your team’s
-		assignments.
-	</p>
-	{#snippet actions()}<Button onclick={() => (legend = false)}>Done</Button
-		>{/snippet}</Dialog
->
-<Dialog open={!!inspect} onclose={() => (inspect = null)} title="Scouting slot"
-	><p>{inspect}</p>
-	{#snippet actions()}<Button onclick={() => (inspect = null)}>Done</Button
-		>{/snippet}</Dialog
->
-<Dialog bind:open={editing} title="Manage assignments"
-	><p>
-		{session.data.kind === 'api'
-			? 'Changes are saved atomically for this event.'
-			: 'Use the shared shift editor to stage a plan for this event.'}
-	</p>
-	{#if admin}<Button
-			onclick={() => {
-				onaction({ type: 'navigation.open', route: 'scouting.shifts' });
-				editing = false;
-			}}>Open shift editor</Button
-		>{/if}{#snippet actions()}<Button
-			variant="tertiary"
-			onclick={() => (editing = false)}>Close</Button
-		>{/snippet}</Dialog
->
-
-<Dialog
+<FocusDialog
 	open={!!preview}
 	onclose={() => (preview = undefined)}
-	title="Match preview"
-	>{#if preview}<MatchPreview
+	ariaLabel="Match scouting focus"
+	class="match-focus"
+	initialFocus=".match-header"
+>
+	{#if preview}<MatchPreview
 			match={preview}
 			onteam={(team) => {
 				preview = undefined;
 				onaction({ type: 'lookup.team', team });
 			}}
-		/>{/if}{#snippet actions()}<Button onclick={() => (preview = undefined)}
-			>Done</Button
-		>{/snippet}</Dialog
->
+			onopen={() => {
+				const match = preview!;
+				preview = undefined;
+				onaction({
+					type: 'navigation.open',
+					route: match.isFinished ? 'match.post.blue' : 'match.pre.blue',
+					params: { match: match.identity.toMediumKey() },
+				});
+			}}
+		/>{/if}
+</FocusDialog>
 
 <style>
+	:global(dialog.match-focus) {
+		padding: 0;
+		border: 0;
+		background: transparent;
+		box-shadow: none;
+		border-radius: 7px;
+		width: 341px;
+		max-width: calc(100vw - 52px);
+		overflow: visible;
+	}
+	:global(dialog.match-focus::backdrop) {
+		background: #0008;
+		backdrop-filter: blur(5px);
+	}
+
 	.coverage-card {
 		padding: 7px 7px 14px;
 		display: grid;
@@ -546,7 +531,7 @@
 		align-items: center;
 		justify-content: space-between;
 	}
-	.coverage-heading button {
+	.coverage-heading :global(.legend-trigger) {
 		position: relative;
 		width: 18px;
 		height: 18px;
@@ -555,7 +540,7 @@
 		padding: 0;
 		background: transparent;
 	}
-	.coverage-heading button::before {
+	.coverage-heading :global(.legend-trigger)::before {
 		content: '';
 		position: absolute;
 		inset: -10px;
@@ -565,7 +550,8 @@
 		overflow: auto;
 	}
 	table {
-		border-collapse: collapse;
+		border-collapse: separate;
+		border-spacing: 0;
 		width: 100%;
 		font:
 			400 13px/18px Roboto,
@@ -578,13 +564,37 @@
 	}
 	td {
 		padding: 0;
-		border: 1px solid #858585;
+		border: 0;
+		border-right: 1px solid #d9d9d9;
+		border-bottom: 1px solid #d9d9d9;
 		text-align: center;
 		background: var(--mg-surface, #292929);
 	}
 	tbody tr {
 		user-select: none;
 		-webkit-touch-callout: none;
+	}
+	tbody tr:first-child td {
+		border-top: 1px solid #d9d9d9;
+	}
+	td:first-of-type {
+		border-left: 1px solid #d9d9d9;
+	}
+	tbody tr:first-child td:first-of-type {
+		border-top-left-radius: 7px;
+	}
+	tbody tr:first-child td:last-child {
+		border-top-right-radius: 7px;
+	}
+	tbody tr:last-child td:first-of-type {
+		border-bottom-left-radius: 7px;
+	}
+	tbody tr:last-child td:last-child {
+		border-bottom-right-radius: 7px;
+	}
+	td {
+		background-clip: padding-box;
+		overflow: hidden;
 	}
 	td.red {
 		background: #793f3e;

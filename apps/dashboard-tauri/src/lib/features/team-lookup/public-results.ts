@@ -182,3 +182,16 @@ export const lookupData: LookupData = {
 		...demoLookup.photos,
 	],
 };
+
+/** Published qualification scores from the existing official event snapshots. */
+export function officialMatchScores(
+	eventId: string,
+	number: number,
+	level: string,
+) {
+	if (level !== 'qualification') return null;
+	const row = events
+		.find((event) => event.id === eventId)
+		?.qualifications.find((row) => row[0] === number);
+	return row ? { red: Number(row[3]), blue: Number(row[4]) } : null;
+}

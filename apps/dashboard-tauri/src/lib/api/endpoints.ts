@@ -378,6 +378,7 @@ export interface MatchScheduleTeamInfo {
 }
 
 export interface MatchScheduleMatch {
+ scores?:{red:{score:number|null;auto:number|null};blue:{score:number|null;auto:number|null}};
 	identity: GameMatchIdentity;
 	isScouted: boolean;
 	isFinished: boolean;
@@ -401,6 +402,7 @@ function matchFromJson(json: any, tournamentKey: string): MatchScheduleMatch {
 		identity: new GameMatchIdentity(json.matchType as MatchType, json.matchNumber, tournamentKey),
 		isScouted: json.scouted,
 		isFinished: json.finished,
+ scores:json.scores,
 		red: [teamInfo(json.team1, 'red'), teamInfo(json.team2, 'red'), teamInfo(json.team3, 'red')],
 		blue: [teamInfo(json.team4, 'blue'), teamInfo(json.team5, 'blue'), teamInfo(json.team6, 'blue')]
 	};
@@ -1097,4 +1099,9 @@ export async function getCSVExport(tournamentKey: string, format: CSVExportForma
 	const r = await api.get(`/v1/analysis/${format}`, query);
 	if (r.status !== 200) raise(r, 'Failed to get CSV export');
 	return r.body;
+}
+
+export interface OverviewStatistics {rawLovatScore:number|null;adjustedLovatScore:number|null;opr:number|null;epa:number|null;xp:number|null;provisionalXP:boolean;}
+export async function getOverviewStatistics(team:number,tournamentKey:string):Promise<OverviewStatistics>{
+ const r=await api.get('/v1/analysis/overview/team/'+team,{tournamentKey});if(!r.ok)raise(r,'Could not load overview statistics.');return r.json<OverviewStatistics>();
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import { Button, IconButton } from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import type { FormTab } from '#lib/features/forms/actions.ts';
@@ -143,6 +144,7 @@
 						>
 							<button
 								class="team"
+								use:teamColor={Number(team.number)}
 								onclick={() =>
 									onaction({ type: 'lookup.team', team: Number(team.number) })}
 							>

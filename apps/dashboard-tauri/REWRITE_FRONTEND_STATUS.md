@@ -50,3 +50,13 @@ Coverage groups use the actual production shift ranges rather than fixed 12-matc
 Pit assignment boards start with explicitly selected roster members and retain that selection across reloads, with drag/drop assignment and team-scoped server validation. Member/profile color reaches the document and native top surface. Completed-event Home keeps the last match and a separate no-upcoming card.
 
 Individual flagged reports remain inspectable within source/training filters while staying excluded from team averages. Team Lookup reads use bounded concurrency and safe transient-read retries. Validation: 200 unit tests, zero Svelte diagnostics, staging production build, and 30 phone-sized browser cases covering scouting, assignments, Home, Team Lookup and Figma fidelity; API checks are recorded in PR 172.
+
+## Detailed visual and statistics follow-up
+
+The coverage legend now uses the exact Figma popover at 5749:7887. Matrix corners round to 7px; assignment markers follow the designed assigned/submitted states. The match-focus overlay has no extra title/actions, dismisses outside, and reuses the full designed match card with scouters, report counts and alliance rows. Assignment management opens directly in a standalone editor with a wand and fixed bottom save; automatic placement never duplicates a scouter within a shift.
+
+Native team-card surfaces share brand gradients. Empty artwork has 40px top spacing. Whiteboards have all five primary swatches, a 16-color/custom palette, a continuous segment-aware eraser, an explicit exit and red/blue participant halos. Match pages crossfade alliance washes; Team Lookup sections animate and embed full schedule cards. Motion respects the device’s reduced-motion setting. Home uses the Flutter 122px no-more-upcoming-matches panel and exact wording.
+
+Connected overview statistics come from the companion API: raw/adjusted scouting scores, TBA OPR, Statbotics EPA and an explicitly provisional recent-three-match xP. Official total/auto scores are served from stored match breakdowns, and autonomous history retains its auto paths. The current staging account’s event filter now includes 2026casnf. Production report refresh skipped all 476 existing reports. User-requested catalog cleanup removed 677 older staging events while preserving 367 current-season entries and all 520 current-season reports. Production remained read only.
+
+Checks: 201 unit tests and 35 affected phone-sized browser cases pass, with zero Svelte diagnostics. The new UI workflows are intentionally Svelte rewrite additions; Flutter was used as the no-more-matches reference and has not adopted the new overview endpoint.

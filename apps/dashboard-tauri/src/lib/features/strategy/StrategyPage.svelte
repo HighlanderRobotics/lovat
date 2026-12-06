@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import {
 		Button,
@@ -278,7 +279,13 @@
 	docked={home}
 	fullscreen={route === 'strategy.board'}
 >
-	{#if store.storageNotice}<p role="status" class="notice">{store.storageNotice}</p>{#if admin && store.storageNotice !== 'Saving…'}<Button variant="secondary" onclick={() => store.retrySync()}>Retry saving</Button>{/if}{/if}
+	{#if store.storageNotice}<p role="status" class="notice">
+			{store.storageNotice}
+		</p>
+		{#if admin && store.storageNotice !== 'Saving…'}<Button
+				variant="secondary"
+				onclick={() => store.retrySync()}>Retry saving</Button
+			>{/if}{/if}
 	{#if error}<p class="notice danger" role="alert">
 			{error}
 		</p>{/if}{#if notice}<p class="notice" role="status">
@@ -398,11 +405,12 @@
 				/></button
 			>{/each}{#if !plans.some((item) => !item.private)}<EmptyState
 				title="No match plans"
-				body="Open your next match from Strategy to start a plan."
 			/>{/if}
 	{:else if route === 'strategy.board'}
 		{#if plan && (!plan.private || admin)}<Whiteboard
 				teams={session.roster ?? []}
+				redTeams={plan.participants.slice(0, 3)}
+				blueTeams={plan.participants.slice(3, 6)}
 				markers={plan.markers?.[store.phase] ??
 					plan.participants.map((team, index) => ({
 						team,
@@ -477,7 +485,9 @@
 								>
 								<strong>{phase.label}</strong><small
 									>{plan.boards[phase.id as Phase].length} strokes · {admin
-										? (session.data.kind === 'api' ? 'Synced with your team' : 'On this device')
+										? session.data.kind === 'api'
+											? 'Synced with your team'
+											: 'On this device'
 										: 'Read-only'}</small
 								></span
 							><img
@@ -504,10 +514,7 @@
 										store.saveNote(String(number), e.currentTarget.value),
 									)}
 							/>
-						</div>{/each}
-					<p class="notice">
-						{admin ? (session.data.kind === 'api' ? 'Changes sync with your team' : 'Saved on this device') : 'Read-only strategy notes'}
-					</p>{/if}
+						</div>{/each}{/if}
 			{/if}
 		{/if}
 		{#if tool || (route === 'strategy.match' && tab === 'Overview' && plan)}
@@ -518,6 +525,7 @@
 									(team) => team.number === store.slots[index],
 								)}<button
 									class="slot"
+									use:teamColor={team?.number ?? 0}
 									aria-label={`${alliance === 0 ? 'R' : 'B'}${station + 1}: ${team?.number ?? 'Choose team'}`}
 									onclick={() => {
 										picker = index;
@@ -568,6 +576,7 @@
 						.slice(0, 3)
 						.filter((n): n is number => n !== null) : shownTeams as number}<button
 					class="list-row card predicted-team"
+					use:teamColor={number}
 					onclick={() => onaction({ type: 'lookup.team', team: number })}
 					>{#if session.roster?.find((t) => t.number === number)?.branding.logo}<img
 							src={session.roster?.find((t) => t.number === number)?.branding
@@ -590,10 +599,6 @@
 							'—'}</strong
 					></button
 				>{/each}
-			{#if !prediction && !loading}<p class="notice">
-					Choose {allianceOnly ? 'three' : 'six'} different event teams. Missing or
-					partial inputs never produce a full-match probability.
-				</p>{/if}
 		{/if}
 	{/if}
 </Page>

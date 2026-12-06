@@ -43,10 +43,10 @@ test('schedule uses actual shift boundaries, an exact info icon, and a blurred h
 		'/design-assets/2f645.svg',
 	);
 	const row = page.locator('.coverage-scroll tbody tr').first();
-	await expect(row.locator('td.red').first().locator('.more')).toHaveText('+1');
-	await expect(
-		row.locator('td.red').first().locator('.markers img'),
-	).toHaveCount(2);
+	await expect(row.locator('td').first().locator('.more')).toHaveText('+1');
+	await expect(row.locator('td').first().locator('.markers img')).toHaveCount(
+		2,
+	);
 	await expect(row.locator('td.blue').first().locator('img.done')).toHaveCSS(
 		'background-color',
 		'rgb(54, 64, 119)',
@@ -56,7 +56,7 @@ test('schedule uses actual shift boundaries, an exact info icon, and a blurred h
 	await page.mouse.down();
 	await page.waitForTimeout(550);
 	await page.mouse.up();
-	const dialog = page.getByRole('dialog', { name: 'Match preview' });
+	const dialog = page.getByRole('dialog', { name: 'Match scouting focus' });
 	await expect(dialog).toBeVisible();
 	await expect(dialog.locator('.match-preview')).toBeVisible();
 	expect(
@@ -115,7 +115,7 @@ test('completed Home shows the last match and the no-upcoming card', async ({
 	await page.goto('/dashboard/home?scenario=completed');
 	await expect(page.getByText('Last match', { exact: true })).toBeVisible();
 	await expect(page.locator('.no-upcoming-card')).toContainText(
-		'No upcoming matches',
+		'No more upcoming matches for your team',
 	);
 	await page.screenshot({ path: '/tmp/lovat-home-completed.png' });
 });

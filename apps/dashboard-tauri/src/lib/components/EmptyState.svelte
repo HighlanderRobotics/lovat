@@ -24,7 +24,7 @@
 		flex-direction: column;
 		align-items: center;
 		gap: 5px;
-		padding: 20px 0 0;
+		padding: 40px 0 0;
 		text-align: center;
 		width: 100%;
 	}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import {
 		IconButton,
 		SearchField,
@@ -152,6 +153,7 @@
 			{#each rows as { standing, rank } (standing.team.number)}
 				<button
 					class="team-row"
+					use:teamColor={standing.team.number}
 					onclick={() =>
 						onaction({ type: 'lookup.team', team: standing.team.number })}
 				>

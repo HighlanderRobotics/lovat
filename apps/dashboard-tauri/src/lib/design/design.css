@@ -249,3 +249,8 @@ body { touch-action:pan-x pan-y; }
 .design-frame .review-empty-state p { color:var(--mg-fg-secondary,#b7b7b7) }
 .design-frame .review-weight .mg2-slider { width:100%; gap:10px }
 .design-frame .review-weight .mg2-slider-head output { color:var(--mg-fg-accent,#b59aff) }
+
+.design-filter-open img,.coverage-section img,.mg2-select-arrow {transition:transform 160ms ease;}
+.design-filter-open[aria-expanded="true"] img,.coverage-section[aria-expanded="true"] img {transform:rotate(180deg);}
+.mg2-select-arrow[data-open="true"] {transform:rotate(180deg)!important;}
+@media (prefers-reduced-motion:reduce){.design-filter-open img,.coverage-section img,.mg2-select-arrow{transition:none;}}

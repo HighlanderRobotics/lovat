@@ -1,8 +1,10 @@
 <script lang="ts">
+	import Icon from '#lib/components/Icon.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { untrack } from 'svelte';
 	import {
 		Button,
+		IconButton,
 		Dialog,
 		TextField,
 		NumberField,
@@ -104,9 +106,38 @@
 			name: `Shift ${shifts.length + 1}`,
 			level: 'qualification',
 			start,
-			end: start + 11,
+			end: start,
 			slots: {},
 		};
+	}
+	function autoAssign() {
+		if (!editable || !people.length) return;
+		const counts = new Map(people.map((person) => [person.id, 0]));
+		const next = shifts.map((shift) => {
+			const used = new Set<string>();
+			return {
+				...copy(shift),
+				slots: Object.fromEntries(
+					stations.map((station) => {
+						const selected = people
+							.filter((p) => !used.has(p.id))
+							.sort(
+								(a, b) =>
+									counts.get(a.id)! - counts.get(b.id)! ||
+									a.name.localeCompare(b.name),
+							)[0];
+						if (!selected) return [station, []];
+						used.add(selected.id);
+						counts.set(
+							selected.id,
+							counts.get(selected.id)! + (shift.end - shift.start + 1),
+						);
+						return [station, [selected.id]];
+					}),
+				),
+			};
+		});
+		stage(next);
 	}
 	async function save() {
 		if (!editable) return;
@@ -117,32 +148,69 @@
 		}
 		saving = true;
 		try {
-		if(session.data.kind === 'api') {
-			const body={expectedHash:serverHash,shifts:shifts.map(shift=>({uuid:shift.id,startMatchOrdinalNumber:shift.start,endMatchOrdinalNumber:shift.end,...Object.fromEntries(stations.map((station,index)=>['team'+(index+1),shift.slots[station]??[]]))}))};
-			const response=await lovatAPI.put('/v1/manager/tournament/'+encodeURIComponent(session.event!.id)+'/scoutershifts',body);
-			if(!response.ok)raise(response,'Could not save the event plan.');
-			serverHash=response.json<{hash:string}>().hash;
+			if (session.data.kind === 'api') {
+				const body = {
+					expectedHash: serverHash,
+					shifts: shifts.map((shift) => ({
+						uuid: shift.id,
+						startMatchOrdinalNumber: shift.start,
+						endMatchOrdinalNumber: shift.end,
+						...Object.fromEntries(
+							stations.map((station, index) => [
+								'team' + (index + 1),
+								shift.slots[station] ?? [],
+							]),
+						),
+					})),
+				};
+				const response = await lovatAPI.put(
+					'/v1/manager/tournament/' +
+						encodeURIComponent(session.event!.id) +
+						'/scoutershifts',
+					body,
+				);
+				if (!response.ok) raise(response, 'Could not save the event plan.');
+				serverHash = response.json<{ hash: string }>().hash;
+			}
+			error = saveDraft(partition, key, shifts) ?? '';
+			if (!error) {
+				saveDraft(partition, `${key}:draft`, shifts);
+				dirty = false;
+				notice =
+					session.data.kind === 'api'
+						? 'Event shift plan saved for your team.'
+						: 'Event shift plan saved on this device.';
+			}
+		} catch (e) {
+			error = e instanceof Error ? e.message : 'Could not save the event plan.';
+		} finally {
+			saving = false;
 		}
-		error = saveDraft(partition, key, shifts) ?? '';
-		if (!error) {
-			saveDraft(partition, `${key}:draft`, shifts);
-			dirty = false;
-			notice = session.data.kind === 'api' ? 'Event shift plan saved for your team.' : 'Event shift plan saved on this device.';
-		}
-		} catch (e) { error=e instanceof Error ? e.message : 'Could not save the event plan.'; } finally { saving=false; }
 	}
 </script>
 
 <Page
-	title="Scouting shifts"
+	title="Scouting assignments"
+	fullscreen
 	back={() => onaction({ type: 'navigation.back' })}
 >
-	<p class="notice">{session.event?.name ?? 'No event selected'}</p>
-	<p class="notice">
-		{editable
-			? 'Changes are staged until you save the whole event plan.'
-			: 'Read-only shift plan.'}
-	</p>
+	<div class="assignment-toolbar">
+		<IconButton
+			label="Exit assignments"
+			variant="tertiary"
+			onclick={() => onaction({ type: 'navigation.back' })}
+			>{#snippet icon()}<Icon name="close" />{/snippet}</IconButton
+		>
+		<h1>Scouting assignments</h1>
+		<IconButton
+			label="Auto assignment"
+			variant="tertiary"
+			disabled={!editable || !people.length}
+			onclick={autoAssign}
+			>{#snippet icon()}<Icon name="auto_fix_high" />{/snippet}</IconButton
+		>
+	</div>
+
 	{#if loading}<p role="status">Loading shifts…</p>{/if}{#if error}<p
 			role="alert"
 			class="notice danger"
@@ -183,7 +251,11 @@
 			body="Scouting stations remain unassigned until an event plan is saved."
 		/>{/each}
 	{#if editable}<Button variant="secondary" onclick={create}>Add shift</Button
-		><Button disabled={!dirty || saving} onclick={save}>Save event plan</Button>{/if}
+		>{/if}
+	{#snippet footer()}<Button
+			disabled={!editable || !dirty || saving}
+			onclick={save}>{saving ? 'Saving…' : 'Save assignments'}</Button
+		>{/snippet}
 </Page>
 <Dialog
 	open={!!editing}
@@ -237,6 +309,29 @@
 >
 
 <style>
+	.assignment-toolbar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		position: sticky;
+		top: 0;
+		z-index: 2;
+		padding: 12px 4px;
+		background: #1f1f1f;
+	}
+	.assignment-toolbar h1 {
+		font:
+			500 17px/24px Roboto,
+			sans-serif;
+		text-align: center;
+	}
+	:global(.workspace-page:has(.assignment-toolbar) .workspace-body) {
+		padding: 0 26px 110px;
+	}
+	.assignment-toolbar {
+		margin-inline: -22px;
+	}
+
 	.fields {
 		display: grid;
 		gap: 16px;
