@@ -67,7 +67,7 @@ export function createOfficialReader(
   ): Promise<T> => {
     if (
       !eventKey.safeParse(event).success ||
-      !["", "rankings", "teams/statuses"].includes(resource)
+      !["", "rankings", "teams/statuses", "oprs"].includes(resource)
     )
       throw new HttpError(400, "INVALID_EVENT", "Invalid event");
     const id = event + (resource ? "/" + resource : ""),
@@ -120,5 +120,58 @@ export function createOfficialReader(
       pending.set(id, work);
     }
     return schema.parse(await work);
+  };
+}
+
+/** Public EPA, cached independently of private/scoped scouting data. */
+export function createPublicStatisticsReader(fetcher: typeof fetch = fetch) {
+  const values = new Map<string, { expires: number; value: number | null }>();
+  const pending = new Map<string, Promise<number | null>>();
+  return async (team: number, event: string): Promise<number | null> => {
+    if (
+      !Number.isSafeInteger(team) ||
+      team <= 0 ||
+      !eventKey.safeParse(event).success
+    )
+      throw new HttpError(400, "INVALID_EVENT", "Invalid team or event");
+    const key = team + ":" + event,
+      hit = values.get(key);
+    if (hit && hit.expires > Date.now()) return hit.value;
+    const prior = pending.get(key);
+    if (prior) return prior;
+    if (pending.size >= 8) return null;
+    const request = (async () => {
+      try {
+        const response = await fetcher(
+          `https://api.statbotics.io/v3/team_event/${team}/${encodeURIComponent(event)}`,
+          { signal: AbortSignal.timeout(3000) },
+        );
+        if (!response.ok) return null;
+        const data = await readJson(response);
+        const parsed = z
+          .object({
+            epa: z.object({
+              total_points: z.union([
+                z.number().finite(),
+                z.object({ mean: z.number().finite() }),
+              ]),
+            }),
+          })
+          .parse(data.value);
+        const points = parsed.epa.total_points;
+        return typeof points === "number" ? points : points.mean;
+      } catch {
+        return null;
+      }
+    })();
+    pending.set(key, request);
+    try {
+      const value = await request;
+      if (values.size >= 256) values.delete(values.keys().next().value!);
+      values.set(key, { value, expires: Date.now() + 300000 });
+      return value;
+    } finally {
+      pending.delete(key);
+    }
   };
 }

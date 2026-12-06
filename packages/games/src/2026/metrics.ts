@@ -153,6 +153,16 @@ function distribution(
 }
 export const season2026 = new MetricRegistry<Facts>([
   numberMetric(
+    "rawLovatScore",
+    "points",
+    ["events", "autoClimb", "endgameClimb"],
+    (f) =>
+      f.autoPoints +
+      f.teleopPoints +
+      (f.report.autoClimb === "SUCCEEDED" ? rules2026.autoClimbPoints : 0) +
+      (endgamePoints[f.report.endgameClimb] ?? 0),
+  ),
+  numberMetric(
     "autoPoints",
     "points",
     ["events", "accuracy", "autoClimb"],

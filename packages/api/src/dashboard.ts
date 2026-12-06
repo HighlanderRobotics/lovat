@@ -194,3 +194,15 @@ export const kindSchema = z.enum(["forms", "templates", "strategies"]);
 export type DashboardForm = z.infer<typeof formSchema>;
 export type DashboardTemplate = z.infer<typeof templateSchema>;
 export type DashboardStrategy = z.infer<typeof strategySchema>;
+
+export const overviewStatisticsSchema = z.object({
+  team: z.number().int().positive(),
+  tournamentKey: id,
+  rawLovatScore: z.number().nullable(),
+  adjustedLovatScore: z.number().nullable(),
+  opr: z.number().nullable(),
+  epa: z.number().nullable(),
+  xp: z.number().nullable(),
+  xpMethod: z.literal("recent-three-adjusted-50-30-20-v1"),
+  provisionalXP: z.literal(true),
+});

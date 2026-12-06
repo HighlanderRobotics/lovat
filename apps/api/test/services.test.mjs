@@ -47,7 +47,7 @@ test("every inventoried legacy HTTP route has exactly one replacement", () => {
       1,
       route.method + " " + route.path,
     );
-  assert.equal(router.endpoints.length, routes.length + 12);
+  assert.equal(router.endpoints.length, routes.length + 13);
   assert.equal(
     router.endpoints.filter((e) => e.module.endsWith("/dashboard.ts")).length,
     4,

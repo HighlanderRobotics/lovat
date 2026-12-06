@@ -182,3 +182,16 @@ test("custom structured metrics are schema validated", () => {
     { maximum: 3 },
   );
 });
+
+test("raw overview scoring is separate from accuracy-adjusted score", () => {
+  const r = report({
+    accuracy: 0,
+    autoClimb: "SUCCEEDED",
+    endgameClimb: "L1",
+    events: [event("STOP_SCORING", 5, 20), event("STOP_SCORING", 30, 40)],
+  });
+  const result = values([r], ["rawLovatScore", "totalPoints", "autoPoints"]);
+  assert.equal(result.rawLovatScore.value, 85);
+  assert.equal(result.totalPoints.value, 40);
+  assert.equal(result.autoPoints.value, 20);
+});

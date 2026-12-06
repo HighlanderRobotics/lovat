@@ -174,7 +174,14 @@ export function registerEvents(
               : { matchType: { not: "PRACTICE" } }),
           },
           include: {
-            match: { select: { status: true } },
+            match: {
+              select: {
+                status: true,
+                alliances: {
+                  select: { color: true, score: true, scoreBreakdown: true },
+                },
+              },
+            },
             scoutReports: {
               where: {
                 training: false,
@@ -274,6 +281,33 @@ export function registerEvents(
             matchType: matchTypes[first.matchType],
             scouted: rows.some((s) => s.scoutReports.length > 0),
             finished: first.match?.status === "COMPLETED",
+            scores: Object.fromEntries(
+              ["RED", "BLUE"].map((color) => {
+                const alliance = first.match?.alliances.find(
+                  (a) => a.color === color,
+                );
+                const breakdown = alliance?.scoreBreakdown;
+                const auto =
+                  breakdown &&
+                  typeof breakdown === "object" &&
+                  !Array.isArray(breakdown)
+                    ? ((breakdown as Record<string, unknown>).totalAutoPoints ??
+                      (breakdown as Record<string, unknown>).autoPoints)
+                    : null;
+                return [
+                  color.toLowerCase(),
+                  {
+                    score: alliance?.score ?? null,
+                    auto:
+                      typeof auto === "number" &&
+                      Number.isFinite(auto) &&
+                      auto >= 0
+                        ? auto
+                        : null,
+                  },
+                ];
+              }),
+            ),
             ...(first.matchType === "PRACTICE"
               ? { teams }
               : Object.fromEntries(

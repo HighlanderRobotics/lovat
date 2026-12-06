@@ -86,6 +86,12 @@ test("rewritten services preserve atomic report lifecycle, idempotency and tenan
       competitionLevel: "QUALIFICATION",
       setNumber: 1,
       matchNumber: 1,
+      alliances: {
+        create: [
+          { color: "RED", score: 100, scoreBreakdown: { totalAutoPoints: 35 } },
+          { color: "BLUE", score: 90, scoreBreakdown: { totalAutoPoints: 25 } },
+        ],
+      },
     },
   });
   await db.teamMatchData.create({
@@ -109,6 +115,8 @@ test("rewritten services preserve atomic report lifecycle, idempotency and tenan
       router: createServices({
         baseUrl: "https://api.example",
         commit: "test",
+        official: async () => ({ oprs: { ["frc" + robot]: 55 } }),
+        statistics: async () => 62,
         analyze: createAnalysisService(repository),
       }),
       db,
@@ -662,7 +670,27 @@ test("rewritten services preserve atomic report lifecycle, idempotency and tenan
     "/v1/analysis/metric/autoPoints/team/" + robot,
   );
   assert.equal(pathsResponse.status, 200);
-  assert.equal((await pathsResponse.json()).paths.length, 1);
+  const autonomous = await pathsResponse.json();
+  assert.equal(autonomous.paths.length, 1);
+  assert.ok(Array.isArray(autonomous.array));
+  assert.equal(typeof autonomous.result, "number");
+  const stored = await (
+    await call("GET", "/v1/manager/matches/" + eventKey)
+  ).json();
+  assert.deepEqual(stored[0].scores, {
+    red: { score: 100, auto: 35 },
+    blue: { score: 90, auto: 25 },
+  });
+  const overview = await call(
+    "GET",
+    "/v1/analysis/overview/team/" + robot + "?tournamentKey=" + eventKey,
+  );
+  assert.equal(overview.status, 200);
+  const stats = await overview.json();
+  assert.equal(stats.opr, 55);
+  assert.equal(stats.epa, 62);
+  assert.equal(typeof stats.rawLovatScore, "number");
+  assert.equal(typeof stats.xp, "number");
   const reportExport = await call(
     "GET",
     "/v1/analysis/reportcsv?tournamentKey=" + eventKey,

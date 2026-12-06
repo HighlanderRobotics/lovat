@@ -205,7 +205,8 @@ export function registerAnalysis(
       } catch {
         throw new HttpError(400, "UNKNOWN_METRIC", "Unknown metric");
       }
-      if (metric === "autoPoints") return { paths: await autoPaths(ctx, team) };
+      const paths =
+        metric === "autoPoints" ? await autoPaths(ctx, team) : undefined;
       const response = await request(ctx, [team], [metric], true);
       const timeline = response.teams[String(team)].timeline ?? [];
       const result = scalar(response, team, metric);
@@ -240,6 +241,7 @@ export function registerAnalysis(
       });
       const byKey = new Map(names.map((row) => [row.key, row.name]));
       return {
+        ...(paths ? { paths } : {}),
         array: timeline.map((point) => ({
           match: point.matchKey,
           dataPoint: point.metrics[metric].value ?? 0,
