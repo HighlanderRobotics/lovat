@@ -1,6 +1,5 @@
 import { db } from "./db";
 import { enqueueImport } from "./scheduler";
-import { TOURNAMENT_IMPORT_YEAR } from "./jobs/tournaments";
 import { validateSeason } from "./jobs/shared";
 
 const [first = "1992", last = String(new Date().getUTCFullYear())] =
@@ -18,7 +17,6 @@ try {
 
   for (let year = lastYear; year >= firstYear; year--) {
     for (const kind of ["tournaments", "districts", "team-seasons"] as const) {
-      if (kind === "tournaments" && year !== TOURNAMENT_IMPORT_YEAR) continue;
       await enqueueImport(db, kind, String(year));
     }
 

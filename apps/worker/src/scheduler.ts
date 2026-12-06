@@ -1,6 +1,6 @@
 import type { ImportJob, PrismaClient } from "@lovat/db";
 import { importAllTeams } from "./jobs/teams";
-import { importTournaments, TOURNAMENT_IMPORT_YEAR } from "./jobs/tournaments";
+import { importTournaments } from "./jobs/tournaments";
 import { importTeamSeasons } from "./jobs/team-seasons";
 import { importDistricts, importDistrictTeams } from "./jobs/districts";
 import { importTournamentTeams } from "./jobs/tournament-teams";
@@ -39,10 +39,6 @@ export async function enqueueImport(
 
   if (["tournaments", "team-seasons", "districts"].includes(kind))
     validateSeason(Number(targetKey));
-  if (kind === "tournaments" && targetKey !== String(TOURNAMENT_IMPORT_YEAR))
-    throw new Error(
-      `Tournament imports are limited to ${TOURNAMENT_IMPORT_YEAR}`,
-    );
   if (["teams", "maintenance"].includes(kind) && targetKey !== "global")
     throw new Error("Team catalog target must be global");
 
@@ -126,8 +122,7 @@ export async function reconcileSchedule(
   if (year === now.getUTCFullYear()) {
     await ensure("maintenance", "global", day);
     await ensure("teams", "global", 7 * day);
-    if (year === TOURNAMENT_IMPORT_YEAR)
-      await ensure("tournaments", String(year), 6 * hour);
+    await ensure("tournaments", String(year), 6 * hour);
     await ensure("team-seasons", String(year), 7 * day);
     await ensure("districts", String(year), day);
   }
@@ -192,13 +187,6 @@ export async function executeImport(
     return runMaintenance(db);
   }
 
-  // Older queue entries may predate the enqueue restriction.
-  if (
-    job.kind === "tournaments" &&
-    job.targetKey !== String(TOURNAMENT_IMPORT_YEAR)
-  )
-    return;
-
   const { tba } = await import("./tba");
   const dependencies = { db, tba };
   const year = Number(job.targetKey);
@@ -242,11 +230,6 @@ export async function executeImport(
 async function refreshInterval(db: PrismaClient, job: ImportJob, now: Date) {
   if (job.kind === "maintenance") return day;
   if (job.kind === "gaps") return null;
-  if (
-    job.kind === "tournaments" &&
-    job.targetKey !== String(TOURNAMENT_IMPORT_YEAR)
-  )
-    return null;
   if (
     ["tournaments", "team-seasons", "districts"].includes(job.kind) &&
     Number(job.targetKey) < now.getUTCFullYear()
