@@ -62,6 +62,9 @@ const TextField: ForwardRefRenderFunction<
           textAlign: "left",
           textAlignVertical: multiline ? "top" : "center",
           includeFontPadding: false,
+          // Use native font metrics for the single-line placeholder and value.
+          // Magnolia's body line height is still useful for growing notes.
+          ...(!multiline ? { lineHeight: undefined } : {}),
           // A stable border keeps the text inset fixed when focus changes.
           borderWidth: 1,
           ...(error ? { borderColor: palette["color/border/danger"] } : {}),
