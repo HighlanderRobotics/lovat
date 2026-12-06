@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SkeletonRows from '#lib/shared/loading/SkeletonRows.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
@@ -119,7 +120,7 @@
 			>{/each}
 	</div>
 
-	{#if loading}<p role="status">Loading report…</p>{/if}
+	{#if loading}<SkeletonRows label="Loading report" />{/if}
 	{#if error}<p class="notice" role="status">{error}</p>
 		<Button variant="secondary" onclick={load}>Retry</Button>{/if}
 	{#if route === 'raw.timeline'}

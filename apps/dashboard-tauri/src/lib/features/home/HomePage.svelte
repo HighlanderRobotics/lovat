@@ -1,4 +1,5 @@
 <script lang="ts">
+	import RefreshSpinner from '#lib/shared/loading/RefreshSpinner.svelte';
 	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { Button, IconButton } from '@highlanderrobotics/magnolia-svelte/v2';
@@ -124,7 +125,7 @@
 		data-layout-role="body"
 		bind:this={body}
 	>
-		{#if refreshing}<p role="status">Refreshing Home…</p>{/if}
+		{#if refreshing}<RefreshSpinner />{/if}
 		{#if failed}<p role="alert">
 				Couldn’t refresh Home. Showing the last loaded event data.
 			</p>

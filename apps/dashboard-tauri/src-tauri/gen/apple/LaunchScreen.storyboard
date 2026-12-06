@@ -22,8 +22,8 @@
                         <constraints>
                             <constraint firstItem="lvS-pl-asH" firstAttribute="centerX" secondItem="5EZ-qb-Rvc" secondAttribute="centerX" id="lvX-ce-ntR"/>
                             <constraint firstItem="lvS-pl-asH" firstAttribute="centerY" secondItem="5EZ-qb-Rvc" secondAttribute="centerY" id="lvY-ce-ntR"/>
-                            <constraint firstItem="lvS-pl-asH" firstAttribute="width" constant="200" id="lvW-20-0pt"/>
-                            <constraint firstItem="lvS-pl-asH" firstAttribute="height" constant="109" id="lvH-10-9pt"/>
+                            <constraint firstItem="lvS-pl-asH" firstAttribute="width" secondItem="vDu-zF-Fre" secondAttribute="width" id="lvW-20-0pt"/>
+                            <constraint firstItem="lvS-pl-asH" firstAttribute="height" secondItem="lvS-pl-asH" secondAttribute="width" multiplier="557:1024" id="lvH-10-9pt"/>
                         </constraints>
                     </view>
                 </viewController>

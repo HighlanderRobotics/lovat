@@ -65,6 +65,20 @@ test('schedule uses actual shift boundaries, an exact info icon, and a blurred h
 		),
 	).toContain('blur');
 	await page.screenshot({ path: '/tmp/lovat-match-hold-preview.png' });
+	await expect(dialog.getByRole('button')).toHaveCount(1);
+	await expect(
+		dialog.getByRole('button', { name: 'Close', exact: true }),
+	).toBeVisible();
+	const second = row.locator('..').locator('tr').nth(1);
+	const secondBox = (await second.boundingBox())!;
+	await page.mouse.click(secondBox.x + 5, secondBox.y + 5);
+	await expect(dialog).toHaveCount(0);
+	await second.locator('td button').first().click();
+	await expect(
+		dialog.getByText('Qualification 2', { exact: true }),
+	).toBeVisible();
+	await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+	await expect(dialog).toHaveCount(0);
 });
 
 test('pit assignments start with no selected scouters and only add chosen roster members', async ({
@@ -155,4 +169,29 @@ test('swipe archives a scouter and the archive can restore them', async ({
 	await expect(
 		page.getByText('No archived scouters', { exact: true }),
 	).toBeVisible();
+});
+
+test('edit shift centers the dialog and adds a scouter to the unassigned pool', async ({
+	page,
+}) => {
+	await page.goto('/dashboard/scouting/shifts');
+	await page.getByRole('button', { name: 'Add shift', exact: true }).click();
+	const dialog = page.getByRole('dialog', { name: 'Edit shift' });
+	await expect(dialog).toBeVisible();
+	await expect
+		.poll(async () => {
+			const bounds = (await dialog.boundingBox())!;
+			return Math.abs(bounds.y + bounds.height / 2 - 426);
+		})
+		.toBeLessThan(12);
+	await dialog
+		.getByRole('button', { name: 'Add scouters', exact: true })
+		.click();
+	await dialog
+		.getByRole('textbox', { name: 'Scouter name', exact: true })
+		.fill('New Fixture Scout');
+	await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+	await expect(
+		dialog.locator('[data-shift-station="unassigned"]'),
+	).toContainText('New Fixture Scout');
 });

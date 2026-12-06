@@ -69,6 +69,9 @@
 	const stations = ['R1', 'R2', 'R3', 'B1', 'B2', 'B3'];
 	const coverageGroups = $derived(scheduleGroups(matches, schedule.shifts));
 	let preview = $state<MatchScheduleMatch>();
+	function openPreview(match: MatchScheduleMatch) {
+		if (!preview) preview = match;
+	}
 	let holdTimer: ReturnType<typeof setTimeout> | undefined;
 	let holdOrigin: { x: number; y: number } | undefined;
 	function cancelHold() {
@@ -76,11 +79,11 @@
 		holdOrigin = undefined;
 	}
 	function startHold(event: PointerEvent, match: MatchScheduleMatch) {
-		if (event.button !== 0) return;
+		if (preview || event.button !== 0) return;
 		cancelHold();
 		holdOrigin = { x: event.clientX, y: event.clientY };
 		holdTimer = setTimeout(() => {
-			preview = match;
+			openPreview(match);
 			holdOrigin = undefined;
 		}, 450);
 	}
@@ -365,7 +368,7 @@
 											oncontextmenu={(e) => {
 												e.preventDefault();
 												cancelHold();
-												preview = match;
+												openPreview(match);
 											}}
 											><th
 												>{match.identity.type === MatchType.qualifier
@@ -382,7 +385,7 @@
 														slot.scouters.every((s) => s.isScouted)}
 													><button
 														aria-label={`${match.identity.type === MatchType.qualifier ? 'Q' : 'E'}${match.identity.number}, ${stations[i]}, team ${slot.teamNumber}: ${stateLabel(slot, match.isFinished)}`}
-														onclick={() => (preview = match)}
+														onclick={() => openPreview(match)}
 														><CoverageMarkers
 															scouters={slot.scouters}
 															blue={i >= 3}
@@ -462,24 +465,16 @@
 	onclose={() => (preview = undefined)}
 	ariaLabel="Match scouting focus"
 	class="match-focus"
-	initialFocus=".match-header"
+	initialFocus="button"
 >
-	{#if preview}<MatchPreview
-			match={preview}
-			onteam={(team) => {
-				preview = undefined;
-				onaction({ type: 'lookup.team', team });
-			}}
-			onopen={() => {
-				const match = preview!;
-				preview = undefined;
-				onaction({
-					type: 'navigation.open',
-					route: match.isFinished ? 'match.post.blue' : 'match.pre.blue',
-					params: { match: match.identity.toMediumKey() },
-				});
-			}}
-		/>{/if}
+	{#if preview}
+		<MatchPreview match={preview} />
+		<div class="focus-exit">
+			<Button variant="secondary" onclick={() => (preview = undefined)}
+				>Close</Button
+			>
+		</div>
+	{/if}
 </FocusDialog>
 
 <style>
@@ -501,6 +496,10 @@
 		backdrop-filter: blur(5px);
 	}
 
+	.focus-exit {
+		display: grid;
+		margin-top: 8px;
+	}
 	.coverage-card {
 		padding: 7px 7px 14px;
 		display: grid;

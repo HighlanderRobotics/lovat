@@ -201,7 +201,11 @@
 	const summary = $derived(official?.[alliance]);
 </script>
 
-<div use:allianceWash={alliance} aria-hidden="true"></div>
+<div
+	class="match-wash-anchor"
+	use:allianceWash={alliance}
+	aria-hidden="true"
+></div>
 <Page
 	title={`${session.event?.name ?? 'Event'} - ${match?.label ?? 'Match'}`}
 	back={() => onaction({ type: 'navigation.back' })}
@@ -230,10 +234,16 @@
 				{@const blue = official?.blue.score ?? fallback?.blue}
 				<div class="official-score">
 					<span class="evidence red" aria-label="Red bonus ranking points">
-						{#each official?.red.rankingBonuses ?? [] as earned}<i
-								class:submitted={earned}
-								aria-label={earned ? 'Earned' : 'Unmet'}>{earned ? '✓' : ''}</i
-							>{/each}
+						{#each official?.red.rankingBonuses ?? [] as earned}
+							{#if earned}<img
+									src="/design-assets/3036c.svg"
+									width="16"
+									height="16"
+									alt="Earned"
+								/>
+							{:else}<span class="rp-unmet" role="img" aria-label="Unmet"
+								></span>{/if}
+						{/each}
 					</span>
 					<strong
 						><span class:winner={red != null && blue != null && red > blue}
@@ -245,10 +255,16 @@
 						></strong
 					>
 					<span class="evidence blue" aria-label="Blue bonus ranking points">
-						{#each official?.blue.rankingBonuses ?? [] as earned}<i
-								class:submitted={earned}
-								aria-label={earned ? 'Earned' : 'Unmet'}>{earned ? '✓' : ''}</i
-							>{/each}
+						{#each official?.blue.rankingBonuses ?? [] as earned}
+							{#if earned}<img
+									src="/design-assets/d1c24.svg"
+									width="16"
+									height="16"
+									alt="Earned"
+								/>
+							{:else}<span class="rp-unmet" role="img" aria-label="Unmet"
+								></span>{/if}
+						{/each}
 					</span>
 				</div>{/if}
 			<div class="tabs" role="tablist" aria-label="Alliance">
@@ -386,10 +402,15 @@
 		top: 0;
 		z-index: 2;
 		padding-block: 2px;
+	}
+	.match-pinned::before {
+		content: '';
+		position: absolute;
+		inset: 0 -26px;
+		z-index: -1;
 		background: linear-gradient(
 			90deg,
 			var(--alliance-wash-left),
-			#1f1f1f 55%,
 			var(--alliance-wash-right)
 		);
 	}
@@ -425,24 +446,11 @@
 	.evidence.blue {
 		justify-content: end;
 	}
-	.evidence i {
-		display: grid;
-		place-items: center;
-		font:
-			600 9px/1 Roboto,
-			sans-serif;
-		color: #292929;
-		font-style: normal;
-		width: 15px;
-		height: 15px;
+	.rp-unmet {
+		width: 16px;
+		height: 16px;
 		border: 1px solid #999;
 		border-radius: 50%;
-	}
-	.evidence.red i.submitted {
-		background: #dda09d;
-	}
-	.evidence.blue i.submitted {
-		background: #9ba6e5;
 	}
 	.tabs {
 		display: flex;

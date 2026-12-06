@@ -70,7 +70,9 @@ test('assignment editing opens a standalone page with a bottom save and top-righ
 	await expect(save).toBeEnabled();
 	await save.click();
 	await page.reload();
-	await expect(page.locator('.card').first()).toContainText('R1 · Cassie C');
+	await expect(
+		page.locator('.card').first().locator('[aria-label="R1"]'),
+	).toContainText('Cassie C');
 	await page.screenshot({ path: '/tmp/lovat-assignment-editor.png' });
 });
 

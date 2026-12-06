@@ -1,4 +1,5 @@
 <script lang="ts">
+	import RefreshSpinner from '#lib/shared/loading/RefreshSpinner.svelte';
 	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import {
 		IconButton,
@@ -124,7 +125,7 @@
 		/>
 	</div>
 	<div class="rankings-body" data-layout-role="body" bind:this={body}>
-		{#if refreshing}<p role="status">Refreshing rankings…</p>{/if}
+		{#if refreshing}<RefreshSpinner />{/if}
 		{#if failed}<p role="alert">
 				Couldn’t refresh rankings. Showing the last loaded standings.
 			</p>

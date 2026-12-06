@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SkeletonRows from '#lib/shared/loading/SkeletonRows.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { untrack } from 'svelte';
@@ -18,7 +19,11 @@
 	} from '#lib/features/forms/domain.ts';
 	import { loadDraft, saveDraft } from '#lib/shared/workspace/storage.ts';
 	import { lovatAPI, raise } from '#lib/api/client.ts';
-	import { getScouts, scouterScheduleQuery } from '#lib/api/endpoints.ts';
+	import {
+		addScouter,
+		getScouts,
+		scouterScheduleQuery,
+	} from '#lib/api/endpoints.ts';
 	let { session, onaction }: FeaturePageProps = $props();
 	let shifts = $state<FormShift[]>([]),
 		editing = $state<FormShift>(),
@@ -28,6 +33,40 @@
 		loading = $state(false),
 		dirty = $state(false);
 	const stations = ['R1', 'R2', 'R3', 'B1', 'B2', 'B3'];
+	let adding = $state(false);
+	let savingScouter = $state(false);
+	let scouterName = $state('');
+	async function addToPool() {
+		const name = scouterName.trim();
+		if (!editable || !name || savingScouter) return;
+		savingScouter = true;
+		error = '';
+		try {
+			const person =
+				session.data.kind === 'api'
+					? await addScouter(name)
+					: { id: crypto.randomUUID(), name };
+			if (session.data.kind === 'mock') {
+				const added = loadDraft<typeof people>(
+					'demo',
+					'scouter-directory:added',
+					[],
+				);
+				const failure = saveDraft('demo', 'scouter-directory:added', [
+					...added,
+					person,
+				]);
+				if (failure) throw new Error(failure);
+			}
+			people = [...people, person];
+			adding = false;
+			scouterName = '';
+		} catch (cause) {
+			error = cause instanceof Error ? cause.message : 'Could not add scouter.';
+		} finally {
+			savingScouter = false;
+		}
+	}
 	let dragged = $state<{ id: string; name: string; x: number; y: number }>();
 	let target = $state<string>();
 	function assign(id: string, station: string) {
@@ -89,7 +128,19 @@
 			void (async () => {
 				try {
 					if (session.data.kind === 'mock') {
-						people = await session.data.listScouters();
+						const archived = loadDraft<typeof people>(
+							'demo',
+							'scouter-directory:archive',
+							[],
+						);
+						people = [
+							...(await session.data.listScouters()),
+							...loadDraft<typeof people>(
+								'demo',
+								'scouter-directory:added',
+								[],
+							),
+						].filter((person) => !archived.some((row) => row.id === person.id));
 						if (id !== generation) return;
 						shifts = loadDraft<FormShift[]>(
 							partition,
@@ -251,7 +302,7 @@
 		>
 	</div>
 
-	{#if loading}<p role="status">Loading shifts…</p>{/if}{#if error}<p
+	{#if loading}<SkeletonRows label="Loading shifts" />{/if}{#if error}<p
 			role="alert"
 			class="notice danger"
 		>
@@ -259,8 +310,8 @@
 		</p>{/if}{#if notice}<p role="status" class="notice">{notice}</p>{/if}
 	{#each shifts as shift}<div class="card">
 			<h2>{shift.name || 'Shift'} · Q{shift.start}–Q{shift.end}</h2>
-			{#each stations as station}<p>
-					{station} · {(shift.slots[station] ?? [])
+			{#each stations as station}<p aria-label={station}>
+					{(shift.slots[station] ?? [])
 						.map(
 							(id) =>
 								people.find((p) => p.id === id)?.name ?? 'Archived scouter',
@@ -286,10 +337,7 @@
 					onclick={() => stage(shifts.filter((s) => s.id !== shift.id))}
 					>Delete shift</Button
 				>{/if}
-		</div>{:else}<EmptyState
-			title="No shifts"
-			body="Scouting stations remain unassigned until an event plan is saved."
-		/>{/each}
+		</div>{:else}{#if !loading}<EmptyState title="No shifts" />{/if}{/each}
 	{#if editable}<Button variant="secondary" onclick={create}>Add shift</Button
 		>{/if}
 	{#snippet footer()}<Button
@@ -299,9 +347,13 @@
 </Page>
 <Dialog
 	open={!!editing}
-	onclose={() => (editing = undefined)}
+	onclose={() => {
+		editing = undefined;
+		adding = false;
+		scouterName = '';
+	}}
 	title="Edit shift"
-	><div class="fields">
+	><div class="fields shift-fields">
 		{#if editing}<TextField label="Shift name" bind:value={editing.name} />
 			<div class="range">
 				<NumberField
@@ -327,7 +379,22 @@
 						data-shift-station={station}
 						class:target={dragged && station === target}
 					>
-						<h2>{station === 'unassigned' ? 'Available scouters' : station}</h2>
+						<h2>{station === 'unassigned' ? 'Unassigned' : station}</h2>
+						{#if station === 'unassigned'}
+							{#if adding}
+								<div class="scouter-entry">
+									<TextField label="Scouter name" bind:value={scouterName} />
+									<Button
+										disabled={savingScouter || !scouterName.trim()}
+										onclick={addToPool}>Add</Button
+									>
+								</div>
+							{:else}
+								<Button variant="tertiary" onclick={() => (adding = true)}
+									>Add scouters</Button
+								>
+							{/if}
+						{/if}
 						{#each people.filter( (person) => (station === 'unassigned' ? !stations.some( (slot) => editing?.slots[slot]?.includes(person.id) ) : editing?.slots[station]?.includes(person.id)) ) as person (person.id)}
 							<div class="shift-scout">
 								<button
@@ -425,6 +492,14 @@
 	}
 	.shift-station:first-child {
 		grid-column: 1 / -1;
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 4px;
+	}
+	.shift-station:first-child h2,
+	.shift-station:first-child .scouter-entry,
+	.shift-station:first-child > :global(button) {
+		grid-column: 1 / -1;
 	}
 	.shift-station.target {
 		border-color: #b59aff;
@@ -447,11 +522,28 @@
 		min-width: 0;
 		overflow-wrap: anywhere;
 	}
-	.shift-scout select {
-		width: 42px;
-		margin-left: auto;
-		background: #292929;
-		color: inherit;
+	.shift-scout select:not(:focus-visible) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		clip-path: inset(50%);
+	}
+	.scouter-entry {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: end;
+		gap: 8px;
+	}
+	:global(
+		.design-viewport:not(.reference-mode) dialog.mg2-dialog:has(.shift-fields)
+	) {
+		position: fixed;
+		inset: 0;
+		transform: none;
+		margin: auto;
+		width: min(341px, calc(100vw - 32px));
+		height: fit-content;
+		max-height: min(680px, calc(100dvh - 48px));
 	}
 	.shift-grip {
 		background: transparent;

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SkeletonRows from '#lib/shared/loading/SkeletonRows.svelte';
 	import { untrack } from 'svelte';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import type { ScheduledMatch } from '#lib/data/model.ts';
@@ -41,7 +42,7 @@
 </script>
 
 <div class="team-match-schedule" aria-label="Team match schedule">
-	{#if loading}<p role="status">Loading matches…</p>{/if}
+	{#if loading}<SkeletonRows label="Loading matches" />{/if}
 	{#if error}<p role="alert">{error}</p>{/if}
 	{#each selected as match (match.key)}
 		{@const fallback = officialMatchScores(

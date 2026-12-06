@@ -49,7 +49,6 @@
 		notice = $state(''),
 		selected = $state<string[]>([]),
 		confirmDelete = $state(false),
-		confirmVoid = $state(false),
 		photo = $state<string>(),
 		previewQuestion = $state<FormQuestion>(),
 		confirmQuestions = $state(false),
@@ -332,7 +331,7 @@
 				: isPreview
 					? `${store.template?.name ?? 'Template'} - ${store.template?.creator ?? ''}`
 					: isResponse
-						? `${response?.team ?? response?.alliance ?? ''}${response?.match ? ' in ' + response.match : ''} - ${form?.name ?? 'Response'}`
+						? (form?.name ?? 'Response')
 						: route === 'forms.settings'
 							? (form?.name ?? 'Form Settings')
 							: (form?.name ?? 'Form unavailable')}
@@ -566,14 +565,6 @@
 				</p>{/if}
 		</div>
 	{:else if isResponse && response}
-		<h2>{responseTitle(response)} {response.match ?? ''}</h2>
-		<p class="notice">
-			{response.scouter} ·
-			<time datetime={response.receivedAt}
-				>{displayResponseDate(response.receivedAt)}</time
-			>
-			· Version {response.version}{response.voided ? ' · Voided' : ''}
-		</p>
 		{#each response.questions as question}{@const answer =
 				response.answers[question.id]}
 			<div
@@ -608,10 +599,7 @@
 								onclick={() => (photo = url)}
 								><img src={url} alt="Response attachment" /></button
 							>{/if}{/each}{/if}
-			</div>{/each}{#if admin && !response.voided}<Button
-				variant="danger"
-				onclick={() => (confirmVoid = true)}>Void response</Button
-			>{/if}
+			</div>{/each}
 	{:else}
 		<div
 			class="form-tabs"
@@ -911,7 +899,6 @@
 				</div>{/each}
 			{#if !shiftDraft.length}<EmptyState
 					title="No shifts yet"
-					body="Assignments will appear in the six stations or two alliances for each match."
 				/>{/if}{#if admin && managingShifts}<Button
 					variant="secondary"
 					onclick={newShift}>Add shift</Button
@@ -1073,24 +1060,6 @@
 		>{/snippet}</Dialog
 >
 
-<Dialog bind:open={confirmVoid} title="Void this response?"
-	><p>
-		The original answers remain available for historical review. This response
-		will be marked void.
-	</p>
-	{#snippet actions()}<Button
-			variant="tertiary"
-			onclick={() => (confirmVoid = false)}>Cancel</Button
-		><Button
-			variant="danger"
-			onclick={() =>
-				run(() => {
-					if (response) store.voidResponse(response.id);
-					confirmVoid = false;
-				})}>Void response</Button
-		>{/snippet}</Dialog
->
-
 <Dialog
 	open={!!photo}
 	onclose={() => (photo = undefined)}
@@ -1110,7 +1079,8 @@
 	/>{/if}
 
 <style>
-	.question-link img {
+	.question-link img,
+	.response-heading img {
 		filter: brightness(0) invert(0.92);
 	}
 	.response-card {

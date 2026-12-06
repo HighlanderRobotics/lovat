@@ -531,18 +531,14 @@
 					onclick={() =>
 						run(() => {
 							store.quick(event?.id ?? 'none');
-							store.tab = 'Whiteboards';
+							store.phase = 'auto';
 							onaction({
 								type: 'navigation.open',
-								route: 'strategy.match',
-								params: { plan: store.planId },
+								route: 'strategy.board',
+								params: { plan: store.planId, phase: store.phase },
 							});
 						})}
-					><span class="text"
-						><strong>Quick Whiteboard</strong><small
-							>Annotatable field map</small
-						></span
-					><img
+					><span class="text"><strong>Quick Whiteboard</strong></span><img
 						src="/design-assets/ee233.svg"
 						width="16"
 						height="16"
@@ -673,13 +669,13 @@
 		{#if route === 'strategy.match'}
 			{#if !plan || (plan.private && !admin)}<EmptyState
 					title="No strategy plan yet"
-					body="An Admin can create a plan from the next-match entry."
 				/>{:else}
-				{#each [{ label: 'Your alliance', teams: ownAlliance }, { label: 'Opponents', teams: opponents.length === 3 ? opponents : [] }] as group (group.label)}
-					{#if group.teams.length}<div
-							class="alliance-chips"
-							aria-label={group.label}
-						>
+				{#each [{ label: 'Your alliance', teams: ownAlliance }, { label: 'Opponents', teams: opponents.length === 3 ? opponents : [] }] as group, index (group.label)}
+					{#if group.teams.length}
+						{#if index && ownAlliance.length}<div class="strategy-versus">
+								vs
+							</div>{/if}
+						<div class="alliance-chips" aria-label={group.label}>
 							{#each group.teams as number (number)}
 								{@const team = session.roster?.find(
 									(entry) => entry.number === number,
@@ -900,6 +896,11 @@
 		font:
 			500 24px/32px Heebo,
 			sans-serif;
+	}
+	.strategy-versus {
+		text-align: center;
+		margin-block: 4px;
+		color: #b7b7b7;
 	}
 	.forecast-loading {
 		display: grid;

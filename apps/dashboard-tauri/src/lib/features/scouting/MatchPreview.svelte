@@ -1,20 +1,12 @@
 <script lang="ts">
 	import type { MatchScheduleMatch } from '#lib/api/endpoints.ts';
 	import { MatchType } from '#lib/models/match.ts';
-	let {
-		match,
-		onteam,
-		onopen,
-	}: {
-		match: MatchScheduleMatch;
-		onteam: (team: number) => void;
-		onopen: () => void;
-	} = $props();
+	let { match }: { match: MatchScheduleMatch } = $props();
 </script>
 
 <article class="match-preview" aria-label="Match card">
-	<button class="match-header" onclick={onopen}
-		><span
+	<header class="match-header">
+		<span
 			>{match.identity.type === MatchType.qualifier
 				? 'Qualification'
 				: 'Elimination'}
@@ -24,8 +16,8 @@
 			width="24"
 			height="24"
 			alt=""
-		/></button
-	>
+		/>
+	</header>
 	{#each ['blue', 'red'] as alliance}<div
 			class="alliance {alliance}"
 			aria-label={`${alliance} alliance`}
@@ -34,9 +26,7 @@
 					class="station"
 					style:align-items={['flex-start', 'center', 'flex-end'][i]}
 				>
-					<button class="number" onclick={() => onteam(slot.teamNumber)}
-						>{slot.teamNumber}</button
-					>
+					<span class="number">{slot.teamNumber}</span>
 					{#each slot.scouters as scouter}<span class="scouter"
 							>{#if scouter.isScouted}<img
 									src={`/design-assets/${alliance === 'blue' ? 'd1c24' : '3036c'}.svg`}

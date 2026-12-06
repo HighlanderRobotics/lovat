@@ -267,7 +267,7 @@ body { touch-action:pan-x pan-y; }
 }
 html[data-alliance] {
 	background-color: #1f1f1f;
-	background-image: linear-gradient(90deg, var(--alliance-wash-left), #1f1f1f 55%, var(--alliance-wash-right));
+	background-image: linear-gradient(90deg, var(--alliance-wash-left), var(--alliance-wash-right));
 	transition: --alliance-wash-left 320ms ease, --alliance-wash-right 320ms ease;
 }
 html[data-alliance='red'] { --alliance-wash-left: #a12c36; }
@@ -283,7 +283,8 @@ html[data-alliance-transition='reverse'] { animation-direction: reverse; }
 }
 html[data-alliance] body,
 html[data-alliance] .design-viewport { background: transparent; }
-html[data-alliance] .workspace-page {
+html[data-alliance] .workspace-page,
+html[data-alliance] [data-layout-role="body"] {
 	background: transparent;
 }
 @media (prefers-reduced-motion: reduce) {

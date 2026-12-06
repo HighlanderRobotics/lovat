@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SkeletonRows from '#lib/shared/loading/SkeletonRows.svelte';
 	import MetricDetail from './MetricDetail.svelte';
 	import BreakdownDetail from './BreakdownDetail.svelte';
 	import {
@@ -277,7 +278,7 @@
 			</div>{/if}
 		{#if error}<p class="notice danger" role="alert">{error}</p>
 			<Button variant="secondary" onclick={load}>Retry</Button
-			>{/if}{#if loading}<p role="status">Loading analysis…</p>{/if}
+			>{/if}{#if loading}<SkeletonRows label="Loading analysis" />{/if}
 		{#if route === 'lookup.metric'}{#if metric && details}<MetricDetail
 					{metric}
 					choices={metricCategories.find((c) =>

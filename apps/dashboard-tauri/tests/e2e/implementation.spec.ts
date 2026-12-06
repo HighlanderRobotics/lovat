@@ -41,14 +41,10 @@ test('historical response shows original choice labels and opens its demo photo'
 		page.getByRole('dialog', { name: 'Response photo' }).getByRole('img'),
 	).toBeVisible();
 	await page.getByRole('button', { name: 'Close photo', exact: true }).click();
-	await page
-		.getByRole('button', { name: 'Void response', exact: true })
-		.click();
-	await page
-		.getByRole('dialog')
-		.getByRole('button', { name: 'Cancel', exact: true })
-		.click();
-	await expect(page.getByText(/· Voided/)).toHaveCount(0);
+	await expect(
+		page.getByRole('button', { name: 'Void response', exact: true }),
+	).toHaveCount(0);
+	await expect(page.getByText(/Collin C|Version 1/)).toHaveCount(0);
 });
 test('source rules preserve All except semantics and persist their summary', async ({
 	page,

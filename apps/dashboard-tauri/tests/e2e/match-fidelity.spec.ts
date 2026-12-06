@@ -106,3 +106,20 @@ test('coverage legend is centered with a blurred backdrop', async ({
 		),
 	).toBe('blur(5px)');
 });
+
+test('Quick Whiteboard opens the drawing field directly', async ({ page }) => {
+	await page.goto('/dashboard/strategy');
+	await page.getByRole('button', { name: /Quick Whiteboard/ }).click();
+	await expect(
+		page.getByRole('img', { name: 'Match whiteboard', exact: true }),
+	).toBeVisible();
+	await expect(
+		page.getByRole('button', { name: 'Whiteboards', exact: true }),
+	).toHaveCount(0);
+	await page
+		.getByRole('button', { name: 'Exit whiteboard', exact: true })
+		.click();
+	await expect(
+		page.getByRole('button', { name: /Quick Whiteboard/ }),
+	).toBeVisible();
+});

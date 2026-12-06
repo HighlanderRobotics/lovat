@@ -40,8 +40,8 @@
 		<img
 			class="design-splash-art"
 			src="/collection-splash.png"
-			width="200"
-			height="109"
+			width="408"
+			height="222"
 			alt=""
 		/>
 	{:else}
@@ -66,8 +66,7 @@
 	}
 	.design-splash-art {
 		display: block;
-		width: 200px;
-		max-width: 70%;
+		width: min(408px, 100%);
 		height: auto;
 		object-fit: contain;
 	}

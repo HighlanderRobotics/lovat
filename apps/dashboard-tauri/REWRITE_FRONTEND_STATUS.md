@@ -75,3 +75,7 @@ Validation: zero Svelte diagnostics, 201 unit tests, production build, and 38 br
 - Strategy match plans are opened from the workspace team's event schedule. Each phase keeps its own drawings and marker positions. Admins edit plans. Other members can open the shared boards.
 - Scouters can be added from the sticky roster action. Admins swipe a roster row to archive it and can restore it from Archived Scouters. Coverage shows one or two scout markers, or one marker with a count of additional scouters. Shift editors support pointer dragging and keyboard assignment.
 - The web startup screen and iOS launch storyboard use the Collection splash asset. The web favicon and native app icon use the Lovat assets.
+
+## Match focus and schedule follow-up
+
+The match wash spans the phone viewport and both safe areas. Scouting match focus displays the selected match in a blurred modal with one close action. Shift edits open in a centered dialog and can add scouters directly to the unassigned pool. Match-form assignments show coverage and filterable schedule grids. Single response pages keep original answers and attachments. Quick Whiteboard opens the drawing field directly, and the larger launch art uses the original Collection asset.

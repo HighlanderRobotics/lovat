@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SkeletonRows from '#lib/shared/loading/SkeletonRows.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import {
 		Button,
@@ -340,7 +341,7 @@
 				bind:value={query}
 			/>{/if}
 		{#if route.includes('team-source')}
-			{#if sourceLoading}<p role="status">Searching sources…</p>{/if}
+			{#if sourceLoading}<SkeletonRows label="Searching sources" />{/if}
 			{#each sourceTeams as team}<label class="source-row"
 					><Checkbox
 						label={`Team ${team.number}`}
@@ -405,10 +406,7 @@
 		{/if}
 	{:else if contactPage}
 		<div class="fields">
-			<TextField
-				label="Subject"
-				bind:value={subject}
-			/><TextArea
+			<TextField label="Subject" bind:value={subject} /><TextArea
 				label="Message"
 				bind:value={message}
 				rows={5}
@@ -591,9 +589,8 @@
 							selected = [member!.id];
 							dialog = 'promote';
 						}}>Promote to Admin</Button
-					>{/if}<Button
-					variant="danger"
-					onclick={() => showDialog('remove')}>Remove from team</Button
+					>{/if}<Button variant="danger" onclick={() => showDialog('remove')}
+					>Remove from team</Button
 				>{/if}{:else if keysPage && admin}<Button
 				onclick={() => showDialog('create')}>Create a new key</Button
 			>{:else if sourcePage}<div class="source-actions">
