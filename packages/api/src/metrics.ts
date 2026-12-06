@@ -10,6 +10,7 @@ export const metricMetadataSchema = z.object({
   kind: z.enum(["number", "distribution", "structured"]),
   precision: z.number().int().min(0).max(8),
   missing: z.literal("exclude"),
+  rankingDirection: z.enum(["ascending", "descending"]).optional(),
   dependencies: z.array(z.string()),
   outputSchema: z.record(z.string(), z.json()).optional(),
   requires: z.array(z.string()),

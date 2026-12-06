@@ -38,7 +38,8 @@ const identity = createIdentityService(db, {
   limiter: state.limiter,
   provision: createProvisioner(db, issuer),
 });
-const analyze = createAnalysisService(repository, state.cache);
+// Live readers stay authoritative until every writer fences the relevant scopes.
+const analyze = createAnalysisService(repository);
 const services = createServices({
   slack: {
     baseUrl: process.env.BASE_URL ?? "https://api.lovat.app",

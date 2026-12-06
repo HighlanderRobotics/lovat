@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ServiceRouter } from "../dist/http/router.js";
 import { registerMetricRanks } from "../dist/services/metricRanks.js";
+import { analyzeTournamentRankings } from "../dist/services/analysis/index.js";
+import { scope } from "./fixtures.mjs";
 const actor = {
   id: "test",
   teamNumber: 8033,
@@ -35,11 +37,14 @@ test("metric ranks use scoped eligible samples and competition ties within the s
     params: { event: "2026casnf" },
     query: { metrics: "totalPoints" },
     db: {
+      team: {
+        findMany: async () =>
+          [1, 2, 3, 4].map((number) => ({ number, name: "Team " + number })),
+      },
       teamTournament: {
         findMany: async () =>
           [1, 2, 3, 4].map((teamNumber) => ({
             teamNumber,
-            team: { name: "Team " + teamNumber },
           })),
       },
     },
@@ -64,4 +69,51 @@ test("metric ranks use scoped eligible samples and competition ties within the s
     () => router.endpoints[0].handle({ ...ctx, query: { metrics: "unknown" } }),
     (e) => e.status === 400,
   );
+});
+
+test("ranking metadata can prefer lower values and empty source scope avoids reads", async () => {
+  const selection = {
+    event: "2026casnf",
+    season: 2026,
+    metrics: [{ id: "duration", rankingDirection: "ascending" }],
+  };
+  const tournaments = {
+    participants: async () => [
+      { teamNumber: 2, name: "Two" },
+      { teamNumber: 1, name: "One" },
+      { teamNumber: 3, name: "Three" },
+    ],
+  };
+  const analyze = async () => ({
+    teams: {
+      1: { metrics: { duration: { value: 12, samples: 1 } } },
+      2: { metrics: { duration: { value: 0, samples: 1 } } },
+      3: { metrics: { duration: { value: null, samples: 0 } } },
+    },
+  });
+  const result = await analyzeTournamentRankings(
+    tournaments,
+    analyze,
+    scope,
+    selection,
+  );
+  assert.deepEqual(
+    result.metrics.duration.map(({ team, rank }) => [team, rank]),
+    [
+      [2, 1],
+      [1, 2],
+    ],
+  );
+  const denied = await analyzeTournamentRankings(
+    {
+      participants: () => assert.fail("read participants outside source scope"),
+    },
+    () => assert.fail("analyzed reports outside source scope"),
+    {
+      ...scope,
+      sources: { ...scope.sources, teams: { mode: "INCLUDE", items: [] } },
+    },
+    selection,
+  );
+  assert.deepEqual(denied.metrics.duration, []);
 });

@@ -173,7 +173,7 @@ test("concurrency admission stays bounded while a repository call is in flight",
   }
 });
 
-test("Hono decodes route parameters once and rejects malformed path encoding", async (t) => {
+test("Elysia decodes route parameters once and rejects malformed path encoding", async (t) => {
   const { ServiceRouter } = await import("../dist/http/router.js");
   const router = new ServiceRouter();
   router.add("GET", "/encoded/:id", "public", async (ctx) => ctx.params);

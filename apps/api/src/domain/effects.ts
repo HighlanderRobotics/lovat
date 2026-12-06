@@ -1,3 +1,4 @@
+import { recordAnalysisRevision as recordAnalysisChange } from "@lovat/db/analysisRevisions";
 import type { Prisma } from "@lovat/db";
 import { effectSchema, type Effect } from "@lovat/api/effects";
 
@@ -13,21 +14,8 @@ export async function enqueue(
     create: { dedupeKey, kind: effect.kind, payload },
   });
 }
-export async function recordAnalysisChange(
-  tx: Prisma.TransactionClient,
-  teamNumber: number,
-) {
-  const row = await tx.analysisRevision.upsert({
-    where: { teamNumber },
-    create: { teamNumber, revision: 1n },
-    update: { revision: { increment: 1n } },
-  });
-  await enqueue(tx, "analysis:" + teamNumber + ":" + row.revision, {
-    kind: "cache.revision",
-    teamNumber,
-    revision: row.revision.toString(),
-  });
-}
+export { recordAnalysisChange };
+
 export async function reportEffects(
   tx: Prisma.TransactionClient,
   report: {

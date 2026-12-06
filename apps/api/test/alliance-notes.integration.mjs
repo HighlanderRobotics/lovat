@@ -69,6 +69,11 @@ test("official alliance partners share notes with revision checks; opponents can
       }),
     );
   try {
+    await db.season.upsert({
+      where: { year: 2026 },
+      create: { year: 2026 },
+      update: {},
+    });
     for (const number of teams) {
       await db.team.create({ data: { number, name: "Synthetic alliance" } });
       await db.registeredTeam.create({

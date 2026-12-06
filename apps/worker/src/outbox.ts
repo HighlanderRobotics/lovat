@@ -399,24 +399,4 @@ export async function runOutbox(
   }
 }
 
-export async function recordRevision(
-  tx: import("@lovat/db").Prisma.TransactionClient,
-  teamNumber: number,
-) {
-  const revision = await tx.analysisRevision.upsert({
-    where: { teamNumber },
-    create: { teamNumber, revision: 1n },
-    update: { revision: { increment: 1n } },
-  });
-  const payload = effectSchema.parse({
-    kind: "cache.revision",
-    teamNumber,
-    revision: revision.revision.toString(),
-  });
-  const dedupeKey = "analysis:" + teamNumber + ":" + revision.revision;
-  await tx.apiOutbox.upsert({
-    where: { dedupeKey },
-    update: {},
-    create: { dedupeKey, kind: payload.kind, payload },
-  });
-}
+export { recordAnalysisRevision as recordRevision } from "@lovat/db/analysisRevisions";

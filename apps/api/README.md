@@ -4,9 +4,9 @@ Ground-up implementation for [LVT-243](https://linear.app/highlander-robotics/is
 
 ## Structure
 
-- `app.ts` registers Hono routes and `runtime.ts` serves them with Bun. `http/` owns endpoint declarations, payload limits and authorization policies.
+- `app.ts` registers Elysia routes and `runtime.ts` serves them with Bun. `http/` owns endpoint declarations, payload limits and authorization policies.
 - `services/` owns accounts, API keys, Collection, reports, schedules, onboarding, training, analysis, predictions, events, exports and Slack. The composition root lists each module and records route ownership.
-- `repository.ts` owns source-scoped analysis reads and dataset limits.
+- `services/analysis/` uses public service interfaces. Matches delegates scouting observations to Reports, while Tournaments gets team names from Teams in one batch. Reports owns the legacy 2026 adapter selection and versioned report reads. `repository.ts` composes these interfaces for the API.
 - `@lovat/games` owns versioned rules, report validation, metrics, facts, aggregation and prediction. `metrics/` exposes 2026 compatibility adapters.
 - `domain/` owns report validation/persistence, grading and transactional effect creation.
 - `identity.ts`, `state.ts`, `signatures.ts` and `sockets.ts` provide identity, Redis, signed callbacks and training transport.
@@ -26,11 +26,15 @@ Slack callbacks verify the raw request HMAC. OAuth states are random, expire aft
 
 ## Resource and latency controls
 
-The API admits four HTTP requests and uses a four-connection PostgreSQL pool with an eight-second statement timeout. Expensive cold analyses share one work slot and at most four queued calculations, with a five-second queue wait. Cache hits bypass that queue. The executable uses Bun `--smol` mode for slower heap growth and more frequent garbage collection. This is not a hard memory cap; qualify RSS and set deployment/container limits separately.
+The API admits four HTTP requests and uses a four-connection PostgreSQL pool with an eight-second statement timeout. Expensive analyses share one work slot and at most four queued calculations, with a five-second queue wait. The executable uses Bun `--smol` mode for slower heap growth and more frequent garbage collection.
 
 Analysis reads at most 5,000 reports and 100,000 events, with at most 10,000 events per report. Legacy events are hydrated in batches of at most 1,000 reports / 20,000 events. Short repeatable-read snapshots recheck source visibility before payload reads, then release the SQL connection before calculating metrics. Generic JSON reports use 512 KiB payload batches (up to 2 MiB for an individual stored report) and a 16 MiB dataset preflight. Detailed exports also check the combined note/description size before loading text, with a 4 MiB limit. Oversized requests return 413 rather than silently averaging a truncated dataset. Analysis bodies are limited to 64 KiB; report/lifecycle/legacy bodies to 1 MiB. Catalog requests are paginated, with a maximum page of 500.
 
-Source, role, team, formula version and dataset revisions participate in analysis cache keys. Cache lifetime is 15 seconds, in-flight requests coalesce, and Redis cache failures fall back to current calculations. Report writes and invalidation revisions commit together in PostgreSQL. The worker publishes monotonic revisions and delivers durable email/Slack effects with retries. Training submissions create neither competition revisions nor robot warnings.
+The API and Worker share the database helper that commits a report revision and its outbox record in the data transaction. The Worker publishes monotonic revisions and delivers durable email/Slack effects with retries. Training submissions create neither competition revisions nor robot warnings.
+
+`@lovat/api/scopedCache` provides atomic Redis revision validation, bounded and coalesced fills, writer fencing, and reconciliation. Writers establish a fence under the same PostgreSQL advisory locks used by reconciliation. A fill can publish only while every dependency matches its snapshot. Recovery creates a new snapshot identity even when a rolled-back write leaves the durable revision unchanged.
+
+The API executable reads analysis from PostgreSQL while mutation and credential paths are being migrated to the scoped protocol. The earlier analysis cache remains available to benchmarks. Before enabling scoped hits, cover all API, Worker and active legacy writers, add durable recovery and trusted authorization state, and qualify both credential types with PostgreSQL disabled. The current Redis integration suite exercises the shared protocol and does not qualify authenticated HTTP cache hits.
 
 Identity and public recovery/Collection rate limits use atomic Redis budgets and fail closed if controls are unavailable. Public limits currently use the socket peer address; a reverse proxy must be considered during deployment qualification.
 
@@ -75,7 +79,7 @@ For disposable loopback services named `lovat_test`:
 LOVAT_DB_TEST=1 LOVAT_REDIS_TEST=1 DATABASE_URL=postgresql://lovat_test:lovat_test@127.0.0.1:5432/lovat_test REDIS_URL=redis://127.0.0.1:6379 bun run test:integration
 ```
 
-The database suite exercises native HTTP, lifecycle retries, tenant denial, analysis, exports, API keys, signed verification, joining, training and authenticated WebSockets. Redis tests cover atomic budgets, one-time OAuth state and cache expiry. CI provisions disposable PostgreSQL and Redis.
+The database suite exercises native HTTP, lifecycle retries, tenant denial, analysis, exports, API keys, signed verification, joining, training and authenticated WebSockets. Redis tests cover atomic budgets, one-time OAuth state, cache expiry, racing fills, stale writer ownership, rollback reconciliation, and missing revision metadata. CI provisions disposable PostgreSQL and Redis.
 
 `bun run inventory` records each legacy route's replacement module and policy. Its coverage field explicitly describes registration only. `bun run benchmark` measures the pure engine. `tools/benchmark-http.mjs` measures local HTTP, PostgreSQL and Redis with synthetic identity; use the same disposable-service guard above. Neither benchmark establishes production latency or an old/new comparison.
 

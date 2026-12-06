@@ -24,11 +24,11 @@
   "dependencies": {
     "@lovat/api": "link:../../packages/api",
     "@lovat/db": "link:../../packages/db",
+    "@lovat/games": "link:../../packages/games",
+    "elysia": "1.4.32",
     "jose": "6.2.12",
     "redis": "6.2.1",
-    "zod": "4.6.7",
-    "@lovat/games": "link:../../packages/games",
-    "hono": "4.13.19"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "22.20.4",

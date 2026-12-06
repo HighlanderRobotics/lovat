@@ -9,6 +9,7 @@ import { createApi } from "../dist/app.js";
 import { createServices } from "../dist/services/index.js";
 import { createRepository } from "../dist/repository.js";
 import { accessScope } from "../dist/auth.js";
+import { analysisRevisionTransactions } from "@lovat/db/analysisRevisions";
 
 const url = new URL(
   process.env.DATABASE_URL ?? "postgresql://localhost/missing",
@@ -24,6 +25,37 @@ if (
 }
 const { createDb } = await import("@lovat/db");
 const db = createDb(url.href, { maxConnections: 4, statementTimeoutMs: 8000 });
+test("mutation and reconciliation serialize on PostgreSQL revision scope locks", async (t) => {
+  const session = createDb(url.href);
+  t.after(() => session.$disconnect());
+  const transactions = analysisRevisionTransactions(session);
+  const scope = ["reports:" + randomUUID()];
+  const entered = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const ordering = [];
+  const writer = transactions.withLocks(scope, async () => {
+    ordering.push("writer");
+    entered.resolve();
+    await release.promise;
+    ordering.push("writer-finished");
+  });
+  await entered.promise;
+  const repair = transactions.withLocks(scope, async () =>
+    ordering.push("repair"),
+  );
+  await transactions.withLocks(["unrelated:" + randomUUID()], async () => {
+    ordering.push("unrelated");
+  });
+  release.resolve();
+  await Promise.all([writer, repair]);
+  assert.deepEqual(ordering, [
+    "writer",
+    "unrelated",
+    "writer-finished",
+    "repair",
+  ]);
+});
+
 test("rewritten services preserve atomic report lifecycle, idempotency and tenant boundaries", async (t) => {
   const suffix = randomUUID();
   const own = 1000000000 + Math.floor(Math.random() * 100000000);

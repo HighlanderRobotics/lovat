@@ -19,6 +19,10 @@
     "./dashboard": {
       "types": "./dist/dashboard.d.ts",
       "import": "./dist/dashboard.js"
+    },
+    "./scopedCache": {
+      "types": "./dist/scopedCache.d.ts",
+      "import": "./dist/scopedCache.js"
     }
   },
   "files": [

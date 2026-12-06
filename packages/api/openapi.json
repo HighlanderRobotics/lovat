@@ -605,6 +605,13 @@
                               "type": "string",
                               "const": "exclude"
                             },
+                            "rankingDirection": {
+                              "type": "string",
+                              "enum": [
+                                "ascending",
+                                "descending"
+                              ]
+                            },
                             "dependencies": {
                               "type": "array",
                               "items": {
@@ -1642,6 +1649,13 @@
                       "missing": {
                         "type": "string",
                         "const": "exclude"
+                      },
+                      "rankingDirection": {
+                        "type": "string",
+                        "enum": [
+                          "ascending",
+                          "descending"
+                        ]
                       },
                       "dependencies": {
                         "type": "array",

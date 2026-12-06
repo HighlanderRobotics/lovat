@@ -1,4 +1,5 @@
 import { createClient } from "redis";
+import { createRevisionCache } from "@lovat/api/scopedCache";
 import type { RateLimiter } from "./identity.js";
 import { HttpError } from "./errors.js";
 const consumeScript =
@@ -51,6 +52,10 @@ export function createState(url: string, prefix: string) {
     prefix,
     connect,
     limiter,
+    revisions: createRevisionCache(async (script, keys, args) => {
+      await connect();
+      return client.eval(script, { keys, arguments: args });
+    }, prefix + "scoped:"),
     oauth: {
       async put(key: string, value: string, ttl: number) {
         await connect();

@@ -29,9 +29,7 @@ export function startApi(
         const result = sockets.upgrade(request, server);
         if (result !== false) return result;
       }
-      return api.app.fetch(request, {
-        remoteAddress: server.requestIP(request)?.address,
-      });
+      return api.fetch(request, server.requestIP(request)?.address);
     },
   });
   return {
