@@ -4,8 +4,8 @@ The rewrite Dashboard and its API integration run in **lovat / staging** (`19028
 
 | Service | Public URL | Source | Successful deployment |
 | --- | --- | --- | --- |
-| Dashboard | https://lovat-dashboard-staging.up.railway.app | `jackshim/dashboard-home-integration` at `dcdcf1fe` | `932cf057-6260-43e9-af17-2a3b6324adfa` |
-| API | https://lovat-server-staging.up.railway.app | `jackshim/lvt-243-dashboard-api` at `f66d6920`, based on Rohan’s `1cc5a17a` | `d5fcb75b-2e8f-440d-bf43-4cbd54b7a39f` |
+| Dashboard | https://lovat-dashboard-staging.up.railway.app | `jackshim/dashboard-home-integration` at `05544204` | `05e321c9-3da2-45bb-8399-2a3183164309` |
+| API | https://lovat-server-staging.up.railway.app | `jackshim/lvt-243-dashboard-api` at `03e931a9`, based on Rohan’s `1cc5a17a` | `00fd4352-59dc-4195-90e5-15b70e009bdf` |
 
 The reviewed December 5 IaC plan changed only the staging API source branch. Its application succeeded with no other changes or diagnostics. Existing domains, volumes, production settings, Auth0 tenant and exact origin allowlist were retained. The CLI was used because the connected Railway plugin exposes a different workspace.
 
@@ -79,3 +79,18 @@ Pit assignment boards use explicitly selected roster members and support drag/dr
 Dashboard validation: zero Svelte diagnostics, 200 unit tests, connected production build, and 30 phone-sized browser cases. API build/lint/format/inventory, 46 unit tests and three disposable-Postgres integration suites pass. Live reads verify all six Team Lookup sections, regular/flagged report details and timelines, and all eight shifts; temporary staging identities/keys were removed. Both staging health checks return 200.
 
 The signed arm64 iOS build and IPA export succeeded after clearing regenerable build caches to recover disk space. Signature verification passes. The updated app is installed on the paired iPhone 13 (installation sequence 2600). Automatic launch was denied because the phone is locked; authenticated on-device interaction still requires user observation.
+
+
+## Exact visuals, current-season catalog and overview statistics
+
+The current rollout uses the exact 320px Figma coverage popover (5749:7887), 7px matrix corners, the complete match card over a blurred background, and outside-tap focus dismissal. The extra focus title/actions and single-slot overview are removed. Assignment editing is a standalone page with a top-right wand and a fixed bottom save; the wand respects distinct simultaneous stations. Team cards share brand gradients. Empty artwork has 40px top spacing. The Home end state mirrors the Flutter 122px panel and exact wording.
+
+Whiteboards include the five primary swatches, a full 16-color/custom palette, a segment-aware continuous eraser, an exit button and alliance halos. Team Lookup sections animate and embed designed match schedule cards; match-page alliance washes crossfade. Motion respects reduced-motion preferences.
+
+The current staging account’s event INCLUDE list had excluded 2026casnf. That event was added without replacing other preferences. The guarded production copy confirmed all 476 source reports were already present. At the user’s request, 677 non-2026 staging events were deleted in a verified staging-only transaction; 367 current-season events and all 520 current-season reports were preserved. A live catalog read verifies every remaining key starts with 2026. Production remained read only.
+
+Overview values are now real source-filtered raw/accuracy-adjusted scouting scores, TBA OPR and Statbotics EPA. The user-approved provisional xP weights the most recent three adjusted match scores 50/30/20 and normalizes shorter histories; its API response identifies the provisional method. Official total/autonomous scores are served from the worker’s persisted score breakdowns. The correct 2026 field is totalAutoPoints. Auto metric details retain paths and now expose result/history.
+
+Final validation: zero Svelte errors/warnings, 201 frontend unit tests, 35 affected browser cases, staging production build, signed arm64 iOS build, signature verification and IPA export. API build/lint/format/inventory, 50 unit/HTTP tests and three disposable-Postgres suites pass. Own-account live checks return all five overview values, eight auto paths/seven match points, and 182 autonomous scores across 91 matches. Temporary verification keys were removed and the disposable database is stopped.
+
+Both staging services report successful deployments and return 200 health checks. The current app was installed on the paired iPhone 13 (installation sequence 2608) and launched successfully. Authenticated interactive phone flows still require user observation; launching does not establish full production qualification. Draft PRs 171/172 remain unmerged.
