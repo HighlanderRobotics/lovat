@@ -4,7 +4,10 @@ import type { AccessScope } from "../../../auth.js";
 import { HttpError } from "../../../errors.js";
 import type { OperationOutput } from "@lovat/contracts";
 import { games, GameError } from "@lovat/games";
-import type { Authorizer } from "../../platform/authorization.js";
+import type {
+  Authorizer,
+  Authorization,
+} from "../../platform/authorization.js";
 import { canonical, digest } from "../../platform/crypto.js";
 import {
   transaction,
@@ -12,15 +15,12 @@ import {
   type Transaction,
 } from "../../platform/database.js";
 import { fail } from "../../platform/problem.js";
-import {
-  session,
-  type RouteBinding,
-  type RouteContext,
-} from "../../platform/routes.js";
 import type { PreferencesService } from "../preferences/service.js";
+import { projectTeamOverview, overviewScoreMetrics } from "./overview.js";
+import type { createTeamFavoriteService } from "./favorites.js";
 import { cursorCodec } from "../../platform/http.js";
 import { metricObservations } from "./metric-observations.js";
-import { scopeArrays, scopeQueries, teamScope } from "./scope.js";
+import { teamScope, type PageQuery, type TeamSelection } from "./scope.js";
 
 type Metrics = OperationOutput<"team.metrics">;
 type Group = Metrics["groups"][number];
@@ -75,25 +75,31 @@ const humanize = (name: string) =>
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 
-export function teamMetrics(
+export function createTeamMetricsService(
   db: Database,
   authorizer: Authorizer,
   preferences: PreferencesService,
   analyze: Analyze,
   revisionKey: string,
-): RouteBinding[] {
+  favorites: ReturnType<typeof createTeamFavoriteService>,
+) {
   const cursor = cursorCodec(revisionKey);
-  async function project(context: RouteContext, metricId?: string) {
-    const state = session(context);
+  async function project(
+    state: Authorization,
+    selection: TeamSelection & PageQuery,
+    signal: AbortSignal,
+    metricId?: string,
+    overview = false,
+  ) {
     const deadline = performance.now() + 1750;
-    const rawLimit = context.query.limit ?? "50";
+    const rawLimit = selection.limit ?? "50";
     const limit = Number(rawLimit);
     if (metricId && (!/^\d{1,3}$/.test(rawLimit) || limit < 1 || limit > 100))
       fail(400, "invalid_query");
     const read = async (tx: Transaction) => {
       await authorizer.lockCurrent(tx, state);
-      const selection = await teamScope(tx, context, preferences);
-      const { team, scope, events, sources } = selection;
+      const resolved = await teamScope(tx, state, selection, preferences);
+      const { team, scope, events, sources } = resolved;
       let game;
       try {
         game = games.get(scope.season);
@@ -219,7 +225,7 @@ export function teamMetrics(
           .sort()
           .at(-1) ?? null;
       return {
-        ...selection,
+        ...resolved,
         game,
         reportCount,
         total,
@@ -251,7 +257,11 @@ export function teamMetrics(
       fail(422, "renderer_mismatch");
     const definitions = definition
       ? [definition]
-      : catalog.filter((entry) => entry.kind === "number");
+      : catalog.filter(
+          (entry) =>
+            entry.kind === "number" &&
+            (!overview || entry.id === "rawLovatScore"),
+        );
     if (definitions.length > 200) fail(503, "projection_too_large");
     const analysis = { season: scope.season, teams: {} } as Awaited<
       ReturnType<Analyze>
@@ -276,7 +286,7 @@ export function teamMetrics(
         definitions.length && offset < population.length;
         offset += batchSize
       ) {
-        if (context.request.signal.aborted) fail(499, "request_cancelled");
+        if (signal.aborted) fail(499, "request_cancelled");
         if (performance.now() > deadline) fail(504, "deadline_exceeded");
         const batch = await analyze(selected, {
           ...request,
@@ -284,9 +294,15 @@ export function teamMetrics(
         });
         Object.assign(analysis.teams, batch.teams);
       }
-      if (metricId) {
+      const seriesMetrics = overview
+        ? overviewScoreMetrics.filter((id) =>
+            catalog.some((entry) => entry.id === id),
+          )
+        : request.metrics;
+      if ((metricId || overview) && seriesMetrics.length) {
         const history = await analyze(selected, {
           ...request,
+          metrics: seriesMetrics,
           teams: [team.teamNumber],
           timeline: true,
         });
@@ -395,6 +411,22 @@ export function teamMetrics(
     return transaction(db, async (tx) => {
       if ((await read(tx)).inputRevision !== input.inputRevision)
         fail(409, "revision_changed");
+      if (overview) {
+        const view = await projectTeamOverview(tx, {
+          team,
+          scope,
+          events,
+          timeline,
+          inputRevision: input.inputRevision,
+          rawMetric: data.groups.flatMap((group) => group.items)[0],
+          favorite: await favorites.canonical(tx, state, team.teamId),
+        });
+        return {
+          data: view,
+          generatedAt,
+          dataRevision: digest(canonical(view)),
+        };
+      }
       if (!metricId)
         return { data, generatedAt, dataRevision: digest(canonical(data)) };
       const [entry] = data.groups.flatMap((group) => group.items);
@@ -410,7 +442,8 @@ export function teamMetrics(
         ? values.reduce((sum, value) => sum + value, 0) / values.length
         : null;
       const detail = await metricObservations(tx, {
-        context,
+        viewerId: state.identityId,
+        pageCursor: selection.cursor,
         cursor,
         limit,
         timeline,
@@ -463,22 +496,22 @@ export function teamMetrics(
     });
   }
 
-  return [
-    {
-      operationId: "team.metrics",
-      authentication: "session",
-      validator: true,
-      queries: scopeQueries,
-      repeatedQueries: scopeArrays,
-      handle: (context) => project(context),
-    },
-    {
-      operationId: "team.metric.detail",
-      authentication: "session",
-      validator: true,
-      queries: [...scopeQueries, "cursor", "limit"],
-      repeatedQueries: scopeArrays,
-      handle: (context) => project(context, context.params.metricId),
-    },
-  ];
+  return {
+    overview: (
+      state: Authorization,
+      selection: TeamSelection,
+      signal: AbortSignal,
+    ) => project(state, selection, signal, undefined, true),
+    grid: (
+      state: Authorization,
+      selection: TeamSelection,
+      signal: AbortSignal,
+    ) => project(state, selection, signal),
+    detail: (
+      state: Authorization,
+      selection: TeamSelection & PageQuery,
+      signal: AbortSignal,
+      metricId: string,
+    ) => project(state, selection, signal, metricId),
+  };
 }

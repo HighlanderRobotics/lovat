@@ -2030,7 +2030,7 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
             training: index === 2,
             reliability: index === 3 ? "FLAGGED" : "VERIFIED",
             notes: "",
-            robotRoles: ["SCORING"],
+            robotRoles: index === 0 ? ["SCORING", "FEEDING"] : ["SCORING"],
             driverAbility: rating,
             defenseEffectiveness: 0,
             beached: "NEITHER",
@@ -2106,6 +2106,112 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
       ).toBe(304);
       expect(metricCacheEvents.at(-1)).toMatchObject({ misses: 0, stored: 0 });
       expect(metricCacheEvents.at(-1)?.hits).toBeGreaterThan(0);
+      const breakdownPath = historyPath.replace(/\/matches$/, "/breakdowns");
+      const breakdown = await call(
+        breakdownPath + historyQuery,
+        "GET",
+        undefined,
+        headers,
+      );
+      expect(breakdown.response.status).toBe(200);
+      const roles = breakdown.body.data.items.find(
+        (row: { metricId: string }) => row.metricId === "robotRole",
+      );
+      expect(roles).toMatchObject({
+        selectionKind: "multiple",
+        denominatorKind: "report",
+        answeredCount: 1,
+        missingCount: 0,
+      });
+      expect(roles.options).toContainEqual({
+        optionId: "SCORING",
+        label: "Scoring",
+        count: 1,
+        share: 1,
+      });
+      expect(roles.options).toContainEqual({
+        optionId: "FEEDING",
+        label: "Feeding",
+        count: 1,
+        share: 1,
+      });
+      const breakdownDetail = await call(
+        breakdownPath + "/robotRole" + historyQuery + "&optionIds=FEEDING",
+        "GET",
+        undefined,
+        headers,
+      );
+      expect(breakdownDetail.response.status).toBe(200);
+      expect(breakdownDetail.body.data.items).toMatchObject([
+        {
+          matchId: official.matchId,
+          selectedOptionIds: ["SCORING", "FEEDING"],
+          attribution: { scouter: { attributionKind: "unknown" } },
+        },
+      ]);
+      const teamOverviewPath =
+        historyPath.replace(/\/matches$/, "/overview") + historyQuery;
+      const teamOverview = await call(
+        teamOverviewPath,
+        "GET",
+        undefined,
+        headers,
+      );
+      expect(teamOverview.response.status).toBe(200);
+      expect(teamOverview.body.data).toMatchObject({
+        official: { eventId: event.eventId, rank: 1 },
+        participantIds: [roster.body.data.items[0].participantId],
+        scoreSeries: {
+          items: [{ matchId: official.matchId, total: 0, auto: 0, teleop: 0 }],
+        },
+        history: { state: "unavailable" },
+      });
+      const picklistCatalogPath =
+        "/picklists/catalog?season=2026&eventId=" +
+        event.eventId +
+        historyQuery.replace("?", "&");
+      const picklistCatalog = await call(
+        picklistCatalogPath,
+        "GET",
+        undefined,
+        headers,
+      );
+      expect(picklistCatalog.response.status).toBe(200);
+      expect(picklistCatalog.body.data.cohort.teamCount).toBe(2);
+      expect(picklistCatalog.body.data.metrics).toContainEqual(
+        expect.objectContaining({
+          metricId: "driverAbility",
+          direction: "higher",
+          eligible: true,
+        }),
+      );
+      expect(picklistCatalog.body.data.metrics).toContainEqual(
+        expect.objectContaining({
+          metricId: "accuracy",
+          eligible: false,
+          reasonCode: "missing_observations",
+        }),
+      );
+      await redis.del(namespace + ":rate:" + digest("write:" + reportOwner.id));
+      const picklistPreview = await call(
+        "/picklists/preview",
+        "POST",
+        {
+          scope: {
+            season: 2026,
+            eventId: event.eventId,
+            eventIds: [event.eventId],
+            sourceWorkspaceIds: [grant.sourceWorkspaceId],
+          },
+          weights: [{ metricId: "driverAbility", weight: 1.5 }],
+        },
+        owner,
+      );
+      expect(picklistPreview.response.status).toBe(200);
+      expect(picklistPreview.body.data.rows).toMatchObject([
+        { teamNumber: teamNumbers[1], score: 100, position: 1 },
+        { teamNumber: teamNumbers[0], score: 0, position: 2 },
+      ]);
       const detailPath =
         historyPath.replace(/\/matches$/, "/metrics/driverAbility") +
         historyQuery;
@@ -2306,6 +2412,9 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
         ).response.status,
       ).toBe(304);
 
+      await redis.del(
+        namespace + ":rate:" + digest("read:" + fresh.body.data.user.id),
+      );
       const favoritePath =
         "/team/" + roster.body.data.items[0].team.teamId + "/favorite";
       const initial = await call(favoritePath, "GET", undefined, headers);

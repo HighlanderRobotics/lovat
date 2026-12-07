@@ -161,7 +161,7 @@
       "method": "GET",
       "path": "/v2/app/team/{teamId}/overview",
       "specification": "api/team.md#teamoverview",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "team.metrics",
@@ -182,14 +182,14 @@
       "method": "GET",
       "path": "/v2/app/team/{teamId}/breakdowns",
       "specification": "api/team.md#teambreakdowns",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "team.breakdown.detail",
       "method": "GET",
       "path": "/v2/app/team/{teamId}/breakdowns/{metricId}",
       "specification": "api/team.md#teambreakdowndetail",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "team.notes",
@@ -707,7 +707,7 @@
       "method": "GET",
       "path": "/v2/app/picklists/catalog",
       "specification": "api/picklists.md#picklistscatalog",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "picklists.list",
@@ -749,7 +749,7 @@
       "method": "POST",
       "path": "/v2/app/picklists/preview",
       "specification": "api/picklists.md#picklistspreview",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "picklists.update",

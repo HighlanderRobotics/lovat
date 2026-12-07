@@ -5,7 +5,6 @@ import type { Transaction } from "../../platform/database.js";
 import type { cursorCodec } from "../../platform/http.js";
 import { resourceIds } from "../../platform/mapping.js";
 import { fail } from "../../platform/problem.js";
-import { session, type RouteContext } from "../../platform/routes.js";
 import { labelFor } from "../events/schedule.js";
 
 type Detail = OperationOutput<"team.metric.detail">;
@@ -14,7 +13,8 @@ type Timeline = NonNullable<AnalysisResponse["teams"][string]["timeline"]>;
 export async function metricObservations(
   tx: Transaction,
   input: {
-    context: RouteContext;
+    viewerId: string;
+    pageCursor?: string;
     cursor: ReturnType<typeof cursorCodec>;
     timeline: Timeline;
     limit: number;
@@ -28,7 +28,16 @@ export async function metricObservations(
     gameVersion: number;
   },
 ): Promise<Pick<Detail, "items" | "nextCursor">> {
-  const { context, cursor, timeline, team, scope, metricId, limit } = input;
+  const {
+    cursor,
+    timeline,
+    team,
+    scope,
+    metricId,
+    limit,
+    viewerId,
+    pageCursor,
+  } = input;
   if (timeline.length > 5000) fail(503, "projection_too_large");
 
   const eventId = new Map(
@@ -83,22 +92,16 @@ export async function metricObservations(
         a.observationId.localeCompare(b.observationId),
     );
   const cursorScope = digest(
-    canonical([
-      session(context).identityId,
-      team.teamId,
-      scope,
-      metricId,
-      limit,
-    ]),
+    canonical([viewerId, team.teamId, scope, metricId, limit]),
   );
   const revision = digest(canonical([input.inputRevision, ordered]));
   let start = 0;
-  if (context.query.cursor) {
+  if (pageCursor) {
     const saved = cursor.decode<{
       scope: string;
       revision: string;
       last: string;
-    }>(context.query.cursor);
+    }>(pageCursor);
     if (saved.scope !== cursorScope) fail(400, "invalid_cursor");
     if (saved.revision !== revision) fail(409, "cursor_expired");
     const index = ordered.findIndex(

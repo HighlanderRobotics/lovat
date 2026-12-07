@@ -108,6 +108,7 @@ function distribution(
   options: readonly string[],
   calculate: (f: Facts) => readonly string[],
   requires: string[],
+  selectionKind: "single" | "multiple" = "single",
 ) {
   const aggregate = (
     values: readonly Record<string, number>[],
@@ -122,7 +123,15 @@ function distribution(
       ]),
     );
   return defineMetric({
-    metadata: { ...metadata(id, "proportion", requires), kind: "distribution" },
+    metadata: {
+      ...metadata(id, "proportion", requires),
+      kind: "distribution",
+      breakdown: {
+        selectionKind,
+        denominatorKind: selectionKind === "single" ? "robot_match" : "report",
+        options: [...options],
+      },
+    },
     output: z.record(z.string(), z.number()),
     calculate: (f: Facts) =>
       Object.fromEntries(
@@ -162,6 +171,15 @@ export const season2026 = new MetricRegistry<Facts>([
       (f.report.autoClimb === "SUCCEEDED" ? rules2026.autoClimbPoints : 0) +
       (endgamePoints[f.report.endgameClimb] ?? 0),
   ),
+  numberMetric(
+    "rawAutoPoints",
+    "points",
+    ["events", "autoClimb"],
+    (f) =>
+      f.autoPoints +
+      (f.report.autoClimb === "SUCCEEDED" ? rules2026.autoClimbPoints : 0),
+  ),
+  numberMetric("rawTeleopPoints", "points", ["events"], (f) => f.teleopPoints),
   numberMetric(
     "autoPoints",
     "points",
@@ -255,12 +273,14 @@ export const season2026 = new MetricRegistry<Facts>([
     ["CYCLING", "SCORING", "FEEDING", "DEFENDING", "IMMOBILE"],
     (f) => f.report.robotRoles,
     ["robotRoles"],
+    "multiple",
   ),
   distribution(
     "feederType",
     ["CONTINUOUS", "STOP_TO_SHOOT", "DUMP"],
     (f) => f.report.feederTypes,
     ["feederTypes"],
+    "multiple",
   ),
   distribution(
     "fieldTraversal",

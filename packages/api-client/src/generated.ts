@@ -25,8 +25,11 @@ export function generateMethods(request: RequestOperation) {
     eventsMatches: (options: RequestOptions<"events.matches">) => request("events.matches", options),
     eventsRankings: (options: RequestOptions<"events.rankings">) => request("events.rankings", options),
     eventsAlliances: (options: RequestOptions<"events.alliances">) => request("events.alliances", options),
+    teamOverview: (options: RequestOptions<"team.overview">) => request("team.overview", options),
     teamMetrics: (options: RequestOptions<"team.metrics">) => request("team.metrics", options),
     teamMetricDetail: (options: RequestOptions<"team.metric.detail">) => request("team.metric.detail", options),
+    teamBreakdowns: (options: RequestOptions<"team.breakdowns">) => request("team.breakdowns", options),
+    teamBreakdownDetail: (options: RequestOptions<"team.breakdown.detail">) => request("team.breakdown.detail", options),
     teamMatches: (options: RequestOptions<"team.matches">) => request("team.matches", options),
     teamNotes: (options: RequestOptions<"team.notes">) => request("team.notes", options),
     teamFavoriteGet: (options: RequestOptions<"team.favorite.get">) => request("team.favorite.get", options),
@@ -51,5 +54,7 @@ export function generateMethods(request: RequestOperation) {
     scoutingShiftsPreview: (options: RequestOptions<"scouting.shifts.preview">) => request("scouting.shifts.preview", options),
     scoutingShiftsReplace: (options: RequestOptions<"scouting.shifts.replace">) => request("scouting.shifts.replace", options),
     workspaceGet: (options: RequestOptions<"workspace.get">) => request("workspace.get", options),
+    picklistsPreview: (options: RequestOptions<"picklists.preview">) => request("picklists.preview", options),
+    picklistsCatalog: (options: RequestOptions<"picklists.catalog">) => request("picklists.catalog", options),
   };
 }

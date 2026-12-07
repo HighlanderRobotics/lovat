@@ -7,7 +7,7 @@ import { fail } from "../../platform/problem.js";
 import { session, type RouteBinding } from "../../platform/routes.js";
 import type { PreferencesService } from "../preferences/service.js";
 import { eventRankings } from "./rankings.js";
-import { eventSchedule } from "./schedule.js";
+import { createEventScheduleService } from "./schedule.js";
 
 type Home = OperationOutput<"events.home">;
 type Schedule = OperationOutput<"events.matches">;
@@ -139,9 +139,15 @@ export function eventHome(
       const keys = desired.map((match) => match.key);
       const [ranked, scheduled] = await Promise.all([
         readRankings({ ...context, query: { limit: "4", mode: "official" } }),
-        eventSchedule(db, authorizer, preferences, revisionKey, keys).handle({
-          ...context,
-          query: {},
+        createEventScheduleService(
+          db,
+          authorizer,
+          preferences,
+          revisionKey,
+          keys,
+        )(state, {
+          eventId,
+          sourceWorkspaceIds: context.repeatedQuery?.sourceWorkspaceIds,
         }),
       ]);
       const rankings = ranked.data as Rankings;

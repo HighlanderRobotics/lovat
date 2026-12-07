@@ -14,11 +14,11 @@ import { onboardingCatalog } from "./modules/onboarding/catalog.js";
 import { requestTeamCode } from "./modules/onboarding/request-code.js";
 import { joinTeam } from "./modules/onboarding/join.js";
 import { eventAlliances } from "./modules/events/alliances.js";
+import { picklistRoutes } from "./modules/picklists/routes.js";
+import { createPicklistService } from "./modules/picklists/service.js";
+import { teamRoutes } from "./modules/team/routes.js";
+import { createTeamService } from "./modules/team/service.js";
 import type { Analyze } from "../services/analysis.js";
-import { teamMetrics } from "./modules/team/metrics.js";
-import { teamNotes } from "./modules/team/notes.js";
-import { teamMatches } from "./modules/team/matches.js";
-import { favoriteRoutes } from "./modules/team/favorites.js";
 import { eventRankings } from "./modules/events/rankings.js";
 import { eventHome } from "./modules/events/home.js";
 import { eventSchedule } from "./modules/events/schedule.js";
@@ -99,15 +99,23 @@ export function createApp(deps: Dependencies) {
     eventHome(deps.db, deps.authorizer, deps.preferences, deps.revisionKey),
     eventRankings(deps.db, deps.preferences, deps.revisionKey),
     eventAlliances(deps.db, deps.preferences),
-    ...favoriteRoutes(deps.db, deps.authorizer),
-    teamMatches(deps.db, deps.authorizer, deps.preferences, deps.revisionKey),
-    teamNotes(deps.db, deps.authorizer, deps.preferences, deps.revisionKey),
-    ...teamMetrics(
-      deps.db,
-      deps.authorizer,
-      deps.preferences,
-      deps.analyze,
-      deps.revisionKey,
+    ...picklistRoutes(
+      createPicklistService(
+        deps.db,
+        deps.authorizer,
+        deps.preferences,
+        deps.analyze,
+        deps.rateLimit,
+      ),
+    ),
+    ...teamRoutes(
+      createTeamService(
+        deps.db,
+        deps.authorizer,
+        deps.preferences,
+        deps.analyze,
+        deps.revisionKey,
+      ),
     ),
     ...reportAnnotationRoutes(
       deps.db,
@@ -329,6 +337,7 @@ export function createApp(deps: Dependencies) {
       headers.set("Content-Type", "application/problem+json");
       if (status === 401) headers.set("WWW-Authenticate", "Bearer");
       if (status === 429) headers.set("Retry-After", "1");
+      if (problem.code === "preview_not_ready") headers.set("Retry-After", "2");
       return new Response(
         JSON.stringify({
           type: `https://api.lovat.app/problems/${problem.code.replaceAll("_", "-")}`,

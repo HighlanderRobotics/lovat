@@ -4,6 +4,7 @@ import { eventsOperations } from "./events.js";
 import { membersOperations } from "./members.js";
 import { onboardingOperations } from "./onboarding.js";
 import { preferencesOperations } from "./preferences.js";
+import { picklistOperations } from "./picklists.js";
 import { profileOperations } from "./profile.js";
 import { reportsOperations } from "./reports.js";
 import { scoutingOperations } from "./scouting.js";
@@ -23,6 +24,7 @@ export const operations = {
   ...reportsOperations,
   ...scoutingOperations,
   ...workspaceOperations,
+  ...picklistOperations,
 } as const;
 
 export type OperationId = keyof typeof operations;

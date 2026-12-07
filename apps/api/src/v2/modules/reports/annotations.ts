@@ -27,7 +27,7 @@ import {
   type RouteContext,
 } from "../../platform/routes.js";
 import { noteRevision, registerReportId, visibleReport } from "./source.js";
-import { eventSchedule } from "../events/schedule.js";
+import { createEventScheduleService } from "../events/schedule.js";
 import type { PreferencesService } from "../preferences/service.js";
 import { projectReport } from "./detail.js";
 
@@ -219,14 +219,14 @@ export function reportAnnotationRoutes(
           const source = await visibleReport(tx, state, reportId);
           const [overview, latestFlag, latestNotes] = await Promise.all([
             projectReport(tx, source, context, async (matchContext, key) => {
-              const schedule = await eventSchedule(
+              const schedule = await createEventScheduleService(
                 db,
                 authorizer,
                 preferences,
                 revisionKey,
                 [key],
                 tx,
-              ).handle(matchContext);
+              )(state, { eventId: matchContext.params.eventId });
               return schedule.data as OperationOutput<"events.matches">;
             }),
             flag(tx, state, source, reportId),

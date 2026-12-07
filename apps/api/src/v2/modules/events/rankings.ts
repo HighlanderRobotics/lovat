@@ -11,7 +11,7 @@ import type { PreferencesService } from "../preferences/service.js";
 type Rankings = OperationOutput<"events.rankings">;
 type RankingRow = Rankings["items"][number];
 const count = z.number().int().nonnegative();
-const officialSnapshot = z.object({
+export const officialSnapshot = z.object({
   labels: z.array(z.string()).max(32),
   extraLabels: z.array(z.string()).max(32),
   rankings: z

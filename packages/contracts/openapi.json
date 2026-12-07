@@ -9832,6 +9832,886 @@
         }
       }
     },
+    "/v2/app/team/{teamId}/overview": {
+      "get": {
+        "operationId": "team.overview",
+        "parameters": [
+          {
+            "name": "teamId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Lovat-Session",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "season",
+            "schema": {
+              "minimum": 1992,
+              "maximum": 2200,
+              "type": "integer"
+            },
+            "in": "query"
+          },
+          {
+            "name": "eventIds",
+            "schema": {
+              "minItems": 1,
+              "maxItems": 20,
+              "uniqueItems": true,
+              "type": "array",
+              "items": {
+                "minLength": 1,
+                "maxLength": 128,
+                "type": "string"
+              }
+            },
+            "in": "query"
+          },
+          {
+            "name": "sourceWorkspaceIds",
+            "schema": {
+              "minItems": 1,
+              "maxItems": 50,
+              "uniqueItems": true,
+              "type": "array",
+              "items": {
+                "minLength": 1,
+                "maxLength": 128,
+                "type": "string"
+              }
+            },
+            "in": "query"
+          },
+          {
+            "name": "robotBuildId",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 128,
+              "type": "string"
+            },
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "team",
+                        "scope",
+                        "participantIds",
+                        "photoMediaId",
+                        "official",
+                        "metrics",
+                        "history",
+                        "scoreSeries",
+                        "favorite"
+                      ],
+                      "properties": {
+                        "team": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "teamId",
+                            "teamNumber",
+                            "name",
+                            "mediaId"
+                          ],
+                          "properties": {
+                            "teamId": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "teamNumber": {
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "mediaId": {
+                              "anyOf": [
+                                {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "scope": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "season",
+                            "eventIds",
+                            "sourceWorkspaceIds",
+                            "robotBuildId",
+                            "visibilityRevision",
+                            "aggregationPolicyId",
+                            "definitionRevision"
+                          ],
+                          "properties": {
+                            "season": {
+                              "minimum": 1992,
+                              "maximum": 2200,
+                              "type": "integer"
+                            },
+                            "eventIds": {
+                              "maxItems": 2000,
+                              "uniqueItems": true,
+                              "type": "array",
+                              "items": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              }
+                            },
+                            "sourceWorkspaceIds": {
+                              "maxItems": 1001,
+                              "uniqueItems": true,
+                              "type": "array",
+                              "items": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              }
+                            },
+                            "robotBuildId": {
+                              "anyOf": [
+                                {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "visibilityRevision": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "aggregationPolicyId": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "definitionRevision": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "participantIds": {
+                          "maxItems": 2000,
+                          "type": "array",
+                          "items": {
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "type": "string"
+                          }
+                        },
+                        "photoMediaId": {
+                          "anyOf": [
+                            {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "official": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "eventId",
+                            "rank",
+                            "record"
+                          ],
+                          "properties": {
+                            "eventId": {
+                              "anyOf": [
+                                {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "rank": {
+                              "anyOf": [
+                                {
+                                  "minimum": 1,
+                                  "type": "integer"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "record": {
+                              "anyOf": [
+                                {
+                                  "additionalProperties": false,
+                                  "type": "object",
+                                  "required": [
+                                    "wins",
+                                    "losses",
+                                    "ties"
+                                  ],
+                                  "properties": {
+                                    "wins": {
+                                      "minimum": 0,
+                                      "type": "integer"
+                                    },
+                                    "losses": {
+                                      "minimum": 0,
+                                      "type": "integer"
+                                    },
+                                    "ties": {
+                                      "minimum": 0,
+                                      "type": "integer"
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "metrics": {
+                          "maxItems": 5,
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "descriptor",
+                              "result"
+                            ],
+                            "properties": {
+                              "descriptor": {
+                                "additionalProperties": false,
+                                "type": "object",
+                                "required": [
+                                  "metricId",
+                                  "definitionVersion",
+                                  "label",
+                                  "shortLabel",
+                                  "categoryId",
+                                  "unit",
+                                  "precision",
+                                  "direction",
+                                  "renderer",
+                                  "relatedMetricIds",
+                                  "definitionText"
+                                ],
+                                "properties": {
+                                  "metricId": {
+                                    "minLength": 1,
+                                    "maxLength": 128,
+                                    "type": "string"
+                                  },
+                                  "definitionVersion": {
+                                    "minLength": 1,
+                                    "maxLength": 128,
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "shortLabel": {
+                                    "type": "string"
+                                  },
+                                  "categoryId": {
+                                    "minLength": 1,
+                                    "maxLength": 128,
+                                    "type": "string"
+                                  },
+                                  "unit": {
+                                    "type": "string"
+                                  },
+                                  "precision": {
+                                    "minimum": 0,
+                                    "maximum": 6,
+                                    "type": "integer"
+                                  },
+                                  "direction": {
+                                    "anyOf": [
+                                      {
+                                        "const": "higher",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "lower",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "neutral",
+                                        "type": "string"
+                                      }
+                                    ]
+                                  },
+                                  "renderer": {
+                                    "anyOf": [
+                                      {
+                                        "const": "numeric",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "categorical",
+                                        "type": "string"
+                                      }
+                                    ]
+                                  },
+                                  "relatedMetricIds": {
+                                    "type": "array",
+                                    "items": {
+                                      "minLength": 1,
+                                      "maxLength": 128,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "definitionText": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "result": {
+                                "additionalProperties": false,
+                                "type": "object",
+                                "required": [
+                                  "value",
+                                  "availability",
+                                  "reasonCode",
+                                  "samples",
+                                  "rank",
+                                  "provenance"
+                                ],
+                                "properties": {
+                                  "value": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "availability": {
+                                    "anyOf": [
+                                      {
+                                        "const": "available",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "missing",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "insufficient_data",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "unsupported",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "pending",
+                                        "type": "string"
+                                      }
+                                    ]
+                                  },
+                                  "reasonCode": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "samples": {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "reportCount",
+                                      "matchCount",
+                                      "excludedReportCount",
+                                      "missingMatchCount"
+                                    ],
+                                    "properties": {
+                                      "reportCount": {
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      },
+                                      "matchCount": {
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      },
+                                      "excludedReportCount": {
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      },
+                                      "missingMatchCount": {
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      }
+                                    }
+                                  },
+                                  "rank": {
+                                    "anyOf": [
+                                      {
+                                        "additionalProperties": false,
+                                        "type": "object",
+                                        "required": [
+                                          "position",
+                                          "population",
+                                          "scopeLabel",
+                                          "method"
+                                        ],
+                                        "properties": {
+                                          "position": {
+                                            "minimum": 1,
+                                            "type": "integer"
+                                          },
+                                          "population": {
+                                            "minimum": 1,
+                                            "type": "integer"
+                                          },
+                                          "scopeLabel": {
+                                            "type": "string"
+                                          },
+                                          "method": {
+                                            "type": "string"
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "provenance": {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "origin",
+                                      "definitionVersion",
+                                      "inputRevision",
+                                      "updatedAt"
+                                    ],
+                                    "properties": {
+                                      "origin": {
+                                        "anyOf": [
+                                          {
+                                            "const": "lovat",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "tba",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "statbotics",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "match13",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "form",
+                                            "type": "string"
+                                          }
+                                        ]
+                                      },
+                                      "definitionVersion": {
+                                        "minLength": 1,
+                                        "maxLength": 128,
+                                        "type": "string"
+                                      },
+                                      "inputRevision": {
+                                        "minLength": 1,
+                                        "maxLength": 128,
+                                        "type": "string"
+                                      },
+                                      "updatedAt": {
+                                        "anyOf": [
+                                          {
+                                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "history": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "state",
+                            "text",
+                            "generatedAt",
+                            "authoring",
+                            "sources"
+                          ],
+                          "properties": {
+                            "state": {
+                              "anyOf": [
+                                {
+                                  "const": "available",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "pending",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "unavailable",
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "text": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "generatedAt": {
+                              "anyOf": [
+                                {
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "authoring": {
+                              "anyOf": [
+                                {
+                                  "const": "generated",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "curated",
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "sources": {
+                              "maxItems": 20,
+                              "type": "array",
+                              "items": {
+                                "additionalProperties": false,
+                                "type": "object",
+                                "required": [
+                                  "title",
+                                  "url",
+                                  "retrievedAt"
+                                ],
+                                "properties": {
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "url": {
+                                    "format": "uri",
+                                    "type": "string"
+                                  },
+                                  "retrievedAt": {
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "scoreSeries": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "definitionVersion",
+                            "unit",
+                            "items",
+                            "truncated"
+                          ],
+                          "properties": {
+                            "definitionVersion": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "unit": {
+                              "type": "string"
+                            },
+                            "items": {
+                              "maxItems": 100,
+                              "type": "array",
+                              "items": {
+                                "additionalProperties": false,
+                                "type": "object",
+                                "required": [
+                                  "matchId",
+                                  "eventId",
+                                  "label",
+                                  "total",
+                                  "auto",
+                                  "teleop"
+                                ],
+                                "properties": {
+                                  "matchId": {
+                                    "minLength": 1,
+                                    "maxLength": 128,
+                                    "type": "string"
+                                  },
+                                  "eventId": {
+                                    "minLength": 1,
+                                    "maxLength": 128,
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "total": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "auto": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "teleop": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            },
+                            "truncated": {
+                              "type": "boolean"
+                            }
+                          }
+                        },
+                        "favorite": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "teamId",
+                            "isFavorite",
+                            "revision",
+                            "resourceEtag"
+                          ],
+                          "properties": {
+                            "teamId": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "isFavorite": {
+                              "type": "boolean"
+                            },
+                            "revision": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "resourceEtag": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "schemaVersion",
+                        "generatedAt"
+                      ],
+                      "properties": {
+                        "schemaVersion": {
+                          "const": 2,
+                          "type": "number"
+                        },
+                        "generatedAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "dataRevision": {
+                          "minLength": 1,
+                          "maxLength": 1024,
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Authorized unchanged representation"
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code",
+                    "detail",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "fieldErrors": {
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "path",
+                          "code",
+                          "message"
+                        ],
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v2/app/team/{teamId}/metrics": {
       "get": {
         "operationId": "team.metrics",
@@ -10173,7 +11053,6 @@
                                           ]
                                         },
                                         "relatedMetricIds": {
-                                          "maxItems": 200,
                                           "type": "array",
                                           "items": {
                                             "minLength": 1,
@@ -10235,8 +11114,6 @@
                                         "reasonCode": {
                                           "anyOf": [
                                             {
-                                              "minLength": 1,
-                                              "maxLength": 128,
                                               "type": "string"
                                             },
                                             {
@@ -10275,9 +11152,6 @@
                                         "rank": {
                                           "anyOf": [
                                             {
-                                              "type": "null"
-                                            },
-                                            {
                                               "additionalProperties": false,
                                               "type": "object",
                                               "required": [
@@ -10299,11 +11173,12 @@
                                                   "type": "string"
                                                 },
                                                 "method": {
-                                                  "minLength": 1,
-                                                  "maxLength": 128,
                                                   "type": "string"
                                                 }
                                               }
+                                            },
+                                            {
+                                              "type": "null"
                                             }
                                           ]
                                         },
@@ -10787,7 +11662,6 @@
                               ]
                             },
                             "relatedMetricIds": {
-                              "maxItems": 200,
                               "type": "array",
                               "items": {
                                 "minLength": 1,
@@ -10849,8 +11723,6 @@
                             "reasonCode": {
                               "anyOf": [
                                 {
-                                  "minLength": 1,
-                                  "maxLength": 128,
                                   "type": "string"
                                 },
                                 {
@@ -10889,9 +11761,6 @@
                             "rank": {
                               "anyOf": [
                                 {
-                                  "type": "null"
-                                },
-                                {
                                   "additionalProperties": false,
                                   "type": "object",
                                   "required": [
@@ -10913,11 +11782,12 @@
                                       "type": "string"
                                     },
                                     "method": {
-                                      "minLength": 1,
-                                      "maxLength": 128,
                                       "type": "string"
                                     }
                                   }
+                                },
+                                {
+                                  "type": "null"
                                 }
                               ]
                             },
@@ -11128,6 +11998,1036 @@
                               },
                               "reportIdsTruncated": {
                                 "type": "boolean"
+                              }
+                            }
+                          }
+                        },
+                        "nextCursor": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "meta": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "schemaVersion",
+                        "generatedAt"
+                      ],
+                      "properties": {
+                        "schemaVersion": {
+                          "const": 2,
+                          "type": "number"
+                        },
+                        "generatedAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "dataRevision": {
+                          "minLength": 1,
+                          "maxLength": 1024,
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Authorized unchanged representation"
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code",
+                    "detail",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "fieldErrors": {
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "path",
+                          "code",
+                          "message"
+                        ],
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/app/team/{teamId}/breakdowns": {
+      "get": {
+        "operationId": "team.breakdowns",
+        "parameters": [
+          {
+            "name": "teamId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Lovat-Session",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "season",
+            "schema": {
+              "minimum": 1992,
+              "maximum": 2200,
+              "type": "integer"
+            },
+            "in": "query"
+          },
+          {
+            "name": "eventIds",
+            "schema": {
+              "minItems": 1,
+              "maxItems": 20,
+              "uniqueItems": true,
+              "type": "array",
+              "items": {
+                "minLength": 1,
+                "maxLength": 128,
+                "type": "string"
+              }
+            },
+            "in": "query"
+          },
+          {
+            "name": "sourceWorkspaceIds",
+            "schema": {
+              "minItems": 1,
+              "maxItems": 50,
+              "uniqueItems": true,
+              "type": "array",
+              "items": {
+                "minLength": 1,
+                "maxLength": 128,
+                "type": "string"
+              }
+            },
+            "in": "query"
+          },
+          {
+            "name": "robotBuildId",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 128,
+              "type": "string"
+            },
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "team",
+                        "scope",
+                        "items",
+                        "nextCursor"
+                      ],
+                      "properties": {
+                        "team": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "teamId",
+                            "teamNumber",
+                            "name",
+                            "mediaId"
+                          ],
+                          "properties": {
+                            "teamId": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "teamNumber": {
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "mediaId": {
+                              "anyOf": [
+                                {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "scope": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "season",
+                            "eventIds",
+                            "sourceWorkspaceIds",
+                            "robotBuildId",
+                            "visibilityRevision",
+                            "aggregationPolicyId",
+                            "definitionRevision"
+                          ],
+                          "properties": {
+                            "season": {
+                              "minimum": 1992,
+                              "maximum": 2200,
+                              "type": "integer"
+                            },
+                            "eventIds": {
+                              "maxItems": 2000,
+                              "uniqueItems": true,
+                              "type": "array",
+                              "items": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              }
+                            },
+                            "sourceWorkspaceIds": {
+                              "maxItems": 1001,
+                              "uniqueItems": true,
+                              "type": "array",
+                              "items": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              }
+                            },
+                            "robotBuildId": {
+                              "anyOf": [
+                                {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "visibilityRevision": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "aggregationPolicyId": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "definitionRevision": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "items": {
+                          "maxItems": 200,
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "metricId",
+                              "definitionVersion",
+                              "label",
+                              "selectionKind",
+                              "denominatorKind",
+                              "answeredCount",
+                              "missingCount",
+                              "options"
+                            ],
+                            "properties": {
+                              "metricId": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              },
+                              "definitionVersion": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "selectionKind": {
+                                "anyOf": [
+                                  {
+                                    "const": "single",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "multiple",
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "denominatorKind": {
+                                "anyOf": [
+                                  {
+                                    "const": "robot_match",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "report",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "answered_response",
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "answeredCount": {
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "missingCount": {
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "options": {
+                                "maxItems": 100,
+                                "type": "array",
+                                "items": {
+                                  "additionalProperties": false,
+                                  "type": "object",
+                                  "required": [
+                                    "optionId",
+                                    "label",
+                                    "count",
+                                    "share"
+                                  ],
+                                  "properties": {
+                                    "optionId": {
+                                      "minLength": 1,
+                                      "maxLength": 128,
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    },
+                                    "count": {
+                                      "minimum": 0,
+                                      "type": "integer"
+                                    },
+                                    "share": {
+                                      "anyOf": [
+                                        {
+                                          "minimum": 0,
+                                          "maximum": 1,
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "nextCursor": {
+                          "type": "null"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "schemaVersion",
+                        "generatedAt"
+                      ],
+                      "properties": {
+                        "schemaVersion": {
+                          "const": 2,
+                          "type": "number"
+                        },
+                        "generatedAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "dataRevision": {
+                          "minLength": 1,
+                          "maxLength": 1024,
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Authorized unchanged representation"
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code",
+                    "detail",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "fieldErrors": {
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "path",
+                          "code",
+                          "message"
+                        ],
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/app/team/{teamId}/breakdowns/{metricId}": {
+      "get": {
+        "operationId": "team.breakdown.detail",
+        "parameters": [
+          {
+            "name": "teamId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "metricId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Lovat-Session",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "season",
+            "schema": {
+              "minimum": 1992,
+              "maximum": 2200,
+              "type": "integer"
+            },
+            "in": "query"
+          },
+          {
+            "name": "eventIds",
+            "schema": {
+              "minItems": 1,
+              "maxItems": 20,
+              "uniqueItems": true,
+              "type": "array",
+              "items": {
+                "minLength": 1,
+                "maxLength": 128,
+                "type": "string"
+              }
+            },
+            "in": "query"
+          },
+          {
+            "name": "sourceWorkspaceIds",
+            "schema": {
+              "minItems": 1,
+              "maxItems": 50,
+              "uniqueItems": true,
+              "type": "array",
+              "items": {
+                "minLength": 1,
+                "maxLength": 128,
+                "type": "string"
+              }
+            },
+            "in": "query"
+          },
+          {
+            "name": "robotBuildId",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 128,
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "limit",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "integer"
+            },
+            "in": "query"
+          },
+          {
+            "name": "optionIds",
+            "schema": {
+              "minItems": 1,
+              "maxItems": 20,
+              "uniqueItems": true,
+              "type": "array",
+              "items": {
+                "minLength": 1,
+                "maxLength": 128,
+                "type": "string"
+              }
+            },
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "team",
+                        "scope",
+                        "summary",
+                        "items",
+                        "nextCursor"
+                      ],
+                      "properties": {
+                        "team": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "teamId",
+                            "teamNumber",
+                            "name",
+                            "mediaId"
+                          ],
+                          "properties": {
+                            "teamId": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "teamNumber": {
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "mediaId": {
+                              "anyOf": [
+                                {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "scope": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "season",
+                            "eventIds",
+                            "sourceWorkspaceIds",
+                            "robotBuildId",
+                            "visibilityRevision",
+                            "aggregationPolicyId",
+                            "definitionRevision"
+                          ],
+                          "properties": {
+                            "season": {
+                              "minimum": 1992,
+                              "maximum": 2200,
+                              "type": "integer"
+                            },
+                            "eventIds": {
+                              "maxItems": 2000,
+                              "uniqueItems": true,
+                              "type": "array",
+                              "items": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              }
+                            },
+                            "sourceWorkspaceIds": {
+                              "maxItems": 1001,
+                              "uniqueItems": true,
+                              "type": "array",
+                              "items": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              }
+                            },
+                            "robotBuildId": {
+                              "anyOf": [
+                                {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "visibilityRevision": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "aggregationPolicyId": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "definitionRevision": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "summary": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "metricId",
+                            "definitionVersion",
+                            "label",
+                            "selectionKind",
+                            "denominatorKind",
+                            "answeredCount",
+                            "missingCount",
+                            "options"
+                          ],
+                          "properties": {
+                            "metricId": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "definitionVersion": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string"
+                            },
+                            "selectionKind": {
+                              "anyOf": [
+                                {
+                                  "const": "single",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "multiple",
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "denominatorKind": {
+                              "anyOf": [
+                                {
+                                  "const": "robot_match",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "report",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "answered_response",
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "answeredCount": {
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "missingCount": {
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "options": {
+                              "maxItems": 100,
+                              "type": "array",
+                              "items": {
+                                "additionalProperties": false,
+                                "type": "object",
+                                "required": [
+                                  "optionId",
+                                  "label",
+                                  "count",
+                                  "share"
+                                ],
+                                "properties": {
+                                  "optionId": {
+                                    "minLength": 1,
+                                    "maxLength": 128,
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "count": {
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "share": {
+                                    "anyOf": [
+                                      {
+                                        "minimum": 0,
+                                        "maximum": 1,
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "items": {
+                          "maxItems": 100,
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "observationId",
+                              "eventId",
+                              "eventLabel",
+                              "matchId",
+                              "matchLabel",
+                              "selectedOptionIds",
+                              "reportId",
+                              "attribution"
+                            ],
+                            "properties": {
+                              "observationId": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              },
+                              "eventId": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              },
+                              "eventLabel": {
+                                "type": "string"
+                              },
+                              "matchId": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              },
+                              "matchLabel": {
+                                "type": "string"
+                              },
+                              "selectedOptionIds": {
+                                "maxItems": 100,
+                                "type": "array",
+                                "items": {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                }
+                              },
+                              "reportId": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              },
+                              "attribution": {
+                                "additionalProperties": false,
+                                "type": "object",
+                                "required": [
+                                  "sourceWorkspace",
+                                  "scouter",
+                                  "observedAt",
+                                  "submittedAt"
+                                ],
+                                "properties": {
+                                  "sourceWorkspace": {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "workspaceId",
+                                      "displayName",
+                                      "teamNumber"
+                                    ],
+                                    "properties": {
+                                      "workspaceId": {
+                                        "minLength": 1,
+                                        "maxLength": 128,
+                                        "type": "string"
+                                      },
+                                      "displayName": {
+                                        "type": "string"
+                                      },
+                                      "teamNumber": {
+                                        "anyOf": [
+                                          {
+                                            "type": "integer"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "scouter": {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "displayName",
+                                      "attributionKind"
+                                    ],
+                                    "properties": {
+                                      "displayName": {
+                                        "type": "string"
+                                      },
+                                      "attributionKind": {
+                                        "anyOf": [
+                                          {
+                                            "const": "named",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "shared_alias",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "unknown",
+                                            "type": "string"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "observedAt": {
+                                    "anyOf": [
+                                      {
+                                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "submittedAt": {
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                                    "type": "string"
+                                  }
+                                }
                               }
                             }
                           }
@@ -20355,6 +22255,683 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code",
+                    "detail",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "fieldErrors": {
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "path",
+                          "code",
+                          "message"
+                        ],
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/app/picklists/preview": {
+      "post": {
+        "operationId": "picklists.preview",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Lovat-Session",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "scope",
+                  "weights"
+                ],
+                "properties": {
+                  "scope": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "season",
+                      "eventId",
+                      "eventIds",
+                      "sourceWorkspaceIds"
+                    ],
+                    "properties": {
+                      "season": {
+                        "minimum": 1992,
+                        "maximum": 2200,
+                        "type": "integer"
+                      },
+                      "eventId": {
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "type": "string"
+                      },
+                      "eventIds": {
+                        "minItems": 1,
+                        "maxItems": 20,
+                        "uniqueItems": true,
+                        "type": "array",
+                        "items": {
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "type": "string"
+                        }
+                      },
+                      "sourceWorkspaceIds": {
+                        "minItems": 1,
+                        "maxItems": 50,
+                        "uniqueItems": true,
+                        "type": "array",
+                        "items": {
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "type": "string"
+                        }
+                      },
+                      "robotBuildIdsByTeam": {
+                        "maxProperties": 256,
+                        "type": "object",
+                        "patternProperties": {
+                          "^(.*)$": {
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "weights": {
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "type": "array",
+                    "items": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "metricId",
+                        "weight"
+                      ],
+                      "properties": {
+                        "metricId": {
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "type": "string"
+                        },
+                        "weight": {
+                          "minimum": 0,
+                          "maximum": 6,
+                          "multipleOf": 0.5,
+                          "type": "number"
+                        }
+                      }
+                    }
+                  },
+                  "algorithmVersion": {
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "previewId",
+                        "candidateDefinitionHash",
+                        "inputRevision",
+                        "cohortRevision",
+                        "computedAt",
+                        "status",
+                        "rows"
+                      ],
+                      "properties": {
+                        "previewId": {
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "type": "string"
+                        },
+                        "candidateDefinitionHash": {
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "type": "string"
+                        },
+                        "inputRevision": {
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "type": "string"
+                        },
+                        "cohortRevision": {
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "type": "string"
+                        },
+                        "computedAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "status": {
+                          "const": "ready",
+                          "type": "string"
+                        },
+                        "rows": {
+                          "maxItems": 256,
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "teamId",
+                              "teamNumber",
+                              "name",
+                              "position",
+                              "score",
+                              "scoreStatus",
+                              "missingMetricIds"
+                            ],
+                            "properties": {
+                              "teamId": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              },
+                              "teamNumber": {
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "position": {
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "score": {
+                                "anyOf": [
+                                  {
+                                    "minimum": 0,
+                                    "maximum": 100,
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "scoreStatus": {
+                                "anyOf": [
+                                  {
+                                    "const": "complete",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "insufficient_data",
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "missingMetricIds": {
+                                "maxItems": 32,
+                                "type": "array",
+                                "items": {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "schemaVersion",
+                        "generatedAt"
+                      ],
+                      "properties": {
+                        "schemaVersion": {
+                          "const": 2,
+                          "type": "number"
+                        },
+                        "generatedAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "dataRevision": {
+                          "minLength": 1,
+                          "maxLength": 1024,
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code",
+                    "detail",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "fieldErrors": {
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "path",
+                          "code",
+                          "message"
+                        ],
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/app/picklists/catalog": {
+      "get": {
+        "operationId": "picklists.catalog",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Lovat-Session",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "season",
+            "schema": {
+              "minimum": 1992,
+              "maximum": 2200,
+              "type": "integer"
+            },
+            "required": true,
+            "in": "query"
+          },
+          {
+            "name": "eventId",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 128,
+              "type": "string"
+            },
+            "required": true,
+            "in": "query"
+          },
+          {
+            "name": "eventIds",
+            "schema": {
+              "minItems": 1,
+              "maxItems": 20,
+              "uniqueItems": true,
+              "type": "array",
+              "items": {
+                "minLength": 1,
+                "maxLength": 128,
+                "type": "string"
+              }
+            },
+            "in": "query"
+          },
+          {
+            "name": "sourceWorkspaceIds",
+            "schema": {
+              "minItems": 1,
+              "maxItems": 50,
+              "uniqueItems": true,
+              "type": "array",
+              "items": {
+                "minLength": 1,
+                "maxLength": 128,
+                "type": "string"
+              }
+            },
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "catalogVersion",
+                        "metrics",
+                        "cohort",
+                        "availableInputRevision"
+                      ],
+                      "properties": {
+                        "catalogVersion": {
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "type": "string"
+                        },
+                        "metrics": {
+                          "maxItems": 200,
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "metricId",
+                              "label",
+                              "unit",
+                              "valueType",
+                              "direction",
+                              "aggregation",
+                              "minimumSampleCount",
+                              "categoricalMappingVersion",
+                              "eligible",
+                              "reasonCode"
+                            ],
+                            "properties": {
+                              "metricId": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "unit": {
+                                "type": "string"
+                              },
+                              "valueType": {
+                                "anyOf": [
+                                  {
+                                    "const": "numeric",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "categorical",
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "direction": {
+                                "anyOf": [
+                                  {
+                                    "const": "higher",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "lower",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "neutral",
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "aggregation": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              },
+                              "minimumSampleCount": {
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "categoricalMappingVersion": {
+                                "anyOf": [
+                                  {
+                                    "minLength": 1,
+                                    "maxLength": 128,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "eligible": {
+                                "type": "boolean"
+                              },
+                              "reasonCode": {
+                                "anyOf": [
+                                  {
+                                    "minLength": 1,
+                                    "maxLength": 128,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "cohort": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "teamCount",
+                            "revision"
+                          ],
+                          "properties": {
+                            "teamCount": {
+                              "minimum": 0,
+                              "maximum": 256,
+                              "type": "integer"
+                            },
+                            "revision": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "availableInputRevision": {
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "schemaVersion",
+                        "generatedAt"
+                      ],
+                      "properties": {
+                        "schemaVersion": {
+                          "const": 2,
+                          "type": "number"
+                        },
+                        "generatedAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "dataRevision": {
+                          "minLength": 1,
+                          "maxLength": 1024,
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Authorized unchanged representation"
           },
           "default": {
             "description": "Problem",

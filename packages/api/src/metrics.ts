@@ -11,6 +11,13 @@ export const metricMetadataSchema = z.object({
   precision: z.number().int().min(0).max(8),
   missing: z.literal("exclude"),
   rankingDirection: z.enum(["ascending", "descending"]).optional(),
+  breakdown: z
+    .object({
+      selectionKind: z.enum(["single", "multiple"]),
+      denominatorKind: z.enum(["robot_match", "report"]),
+      options: z.array(z.string().min(1)).min(1).max(100),
+    })
+    .optional(),
   dependencies: z.array(z.string()),
   outputSchema: z.record(z.string(), z.json()).optional(),
   requires: z.array(z.string()),

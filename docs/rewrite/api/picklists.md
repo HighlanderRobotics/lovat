@@ -22,6 +22,8 @@ Mutations audit revisions and invalidate dependent ranking/contribution snapshot
 
 Auth: `picklists:read` for an admin or member in the active workspace. Query required `season` and `eventId`, optional canonical source/event filters. Returns `200 {catalogVersion,metrics,cohort:{teamCount,revision},availableInputRevision}`. Include eligibility and missing-input reason for metrics, not arbitrary user-authored code. Private cache key includes normalized scope, catalog and source-policy revision. Test season labels, categorical mapping, unknown metric exclusion and availability without claiming a zero-valued metric.
 
+The catalog checks which numeric metrics have at least one observed value in the selected cohort and scope. Categorical definitions remain visible with `no_scoring_mapping` until a season registers a reviewed scoring mapping.
+
 ### picklists.list
 
 **Route:** `GET /v2/app/picklists`

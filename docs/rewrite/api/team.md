@@ -82,6 +82,8 @@ type TeamOverview = {
 };
 ```
 
+The service reads official standings from stored event snapshots. The current overview returns explicit unavailable states for provider metrics, history, and media when the corresponding projections are absent. The raw score graph uses unadjusted season measurements.
+
 The initial graph contains at most 100 chronological robot-match observations for the active scope. `truncated=true` directs a full history drill-down to `team.metric.detail`; it never pretends the displayed subset is the aggregate population. `official` is event-scoped; a multi-event season scope returns no blended official rank. History sources must be validated citations, and generation is a worker operation. The five designed headline metrics are stable registry IDs for raw score, adjusted score, OPR, EPA, and xP; missing provider data leaves an unavailable value rather than removing its meaning.
 
 ## Lovat metric grid and detail
@@ -132,6 +134,8 @@ Report ID arrays are capped at 100; when more contribute, expose `reportIdsTrunc
 - Acceptance: `TEAM-05`, including option renames, single-choice missing answers, multiple roles per report, and fractions that do not sum to one because selection is multiple.
 
 `share` is a finite fraction 0–1, not an already formatted percentage. It is null if the denominator is zero. `denominatorKind` is `robot_match|report|answered_response`, explicitly selected by the definition. Counts and shares never switch between these denominators silently. A role report may select several options; its summary need not total 100%. Mutually exclusive categories use the reconciled observation policy rather than voting percentages from mixed sources without explanation.
+
+The 2026 multi-select breakdowns count each option independently among answered reports. An empty registered selection contributes an answered report with zero selections. Single-choice breakdowns use a majority of answered reports within each robot-match. A match with no majority contributes to the missing count.
 
 ### team.breakdown.detail
 
