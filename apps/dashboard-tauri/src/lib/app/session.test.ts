@@ -3,6 +3,7 @@ import { DashboardSession } from '#lib/app/session.svelte.ts';
 import { createMockDataSource } from '#lib/data/mock/source.ts';
 import type { DashboardDataSource } from '#lib/data/source.ts';
 import type {
+	EventSchedule,
 	EventSummary,
 	TeamStanding,
 	TournamentSummary,
@@ -59,6 +60,39 @@ describe('shared event context', () => {
 		expect(current).toHaveBeenCalledTimes(1);
 		expect(session.standings).toEqual([]);
 		expect(session.roster?.length).toBe(38);
+	});
+	it('coalesces pending schedules and discards results after a tournament switch', async () => {
+		const old = deferred<EventSchedule>();
+		const next = deferred<EventSchedule>();
+		let selected = 'a';
+		const listSchedule = vi.fn((id: string) =>
+			id === 'a' ? old.promise : next.promise,
+		);
+		const data = source({
+			currentEvent: async () => event(selected),
+			selectTournament: async (choice) => {
+				selected = choice!.key;
+			},
+			listSchedule,
+		});
+		const session = new DashboardSession(data);
+		await session.ensureLoaded();
+		const first = session.loadSchedule();
+		const duplicate = session.loadSchedule();
+		await vi.waitFor(() => expect(listSchedule).toHaveBeenCalledTimes(1));
+		await session.selectTournament(tournament('b'));
+		const latest = session.loadSchedule();
+		const schedule = (id: string): EventSchedule => ({
+			eventId: id,
+			matches: [],
+			breaks: [],
+		});
+		next.resolve(schedule('b'));
+		await latest;
+		old.resolve(schedule('a'));
+		await Promise.all([first, duplicate]);
+		expect(listSchedule.mock.calls).toEqual([['a'], ['b']]);
+		expect(session.schedule?.eventId).toBe('b');
 	});
 	it('ignores an older bootstrap that finishes after a tournament selection', async () => {
 		const old = deferred<TeamStanding[]>();

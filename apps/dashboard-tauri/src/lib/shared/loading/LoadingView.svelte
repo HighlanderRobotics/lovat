@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Button } from '@highlanderrobotics/magnolia-svelte/v2';
-	import MagnifierLoader from './MagnifierLoader.svelte';
+	import SkeletonRows from './SkeletonRows.svelte';
 	let {
 		splash = false,
 		label = 'Loading page',
@@ -45,7 +45,10 @@
 			alt=""
 		/>
 	{:else}
-		<MagnifierLoader />
+		<div class="page-placeholder" aria-hidden="true">
+			<div class="skeleton heading"></div>
+			<SkeletonRows count={4} height={66} />
+		</div>
 	{/if}
 </div>
 
@@ -69,6 +72,17 @@
 		width: min(408px, 100%);
 		height: auto;
 		object-fit: contain;
+	}
+	.page-placeholder {
+		align-self: flex-start;
+		width: 100%;
+		max-width: 393px;
+		padding: 24px 26px;
+	}
+	.page-placeholder .heading {
+		width: 40%;
+		height: 28px;
+		margin: 0 auto 24px;
 	}
 	.design-load-error {
 		max-width: 360px;

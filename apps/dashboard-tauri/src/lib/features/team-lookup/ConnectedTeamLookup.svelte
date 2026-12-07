@@ -7,6 +7,7 @@
 		type MetricRanking,
 	} from '#lib/api/endpoints.ts';
 	import { motionDuration } from '#lib/shared/motion/duration.ts';
+	import { tabFocus } from '#lib/shared/motion/tabFocus.ts';
 	import { fly, slide } from 'svelte/transition';
 	import TeamMatchSchedule from '#lib/features/scouting/TeamMatchSchedule.svelte';
 	import {
@@ -68,18 +69,32 @@
 	let history = $state<{ label: string; color: string; data: MetricDetails }[]>(
 		[],
 	);
-	let section = $state('Overview'),
-		tab = $state('Metrics'),
-		metrics = $state<CategoryMetrics>({}),
+	const section = $derived(session.teamLookup.connectedSection);
+	const tab = $derived(session.teamLookup.tab);
+	const sections = ['Overview', 'Data', 'Matches'];
+	let sectionDirection = $state(1);
+	function selectSection(next: string) {
+		if (section === next) return;
+		sectionDirection = Math.sign(
+			sections.indexOf(next) - sections.indexOf(section),
+		);
+		session.teamLookup.connectedSection = next;
+	}
+	let metrics = $state<CategoryMetrics>({}),
 		breakdown = $state<BreakdownMetrics>({}),
 		notes = $state<Note[]>([]),
 		details = $state<MetricDetails>(),
 		segments = $state<BreakdownDetailsReport[]>([]),
-		loading = $state(false),
+		loading = $state(true),
 		error = $state(''),
+		analysisErrors = $state<Record<string, string>>({}),
+		readyPanels = $state<Record<string, boolean>>({}),
 		editing = $state<Note>(),
 		body = $state(''),
 		saving = $state(false);
+	const visibleError = $derived(
+		error || analysisErrors[section === 'Data' ? tab : section],
+	);
 	let generation = 0;
 	const metric = $derived(
 		metricCategories.flatMap((c) => c.metrics).find((m) => m.path === item),
@@ -87,7 +102,11 @@
 	async function load() {
 		const id = ++generation;
 		tournamentRanks = {};
-		if (session.event)
+		if (
+			session.event &&
+			route !== 'lookup.metric' &&
+			route !== 'lookup.breakdown'
+		)
 			void getTournamentMetricRanks(
 				session.event.id,
 				metricCategories
@@ -108,6 +127,8 @@
 		details = undefined;
 		segments = [];
 		error = '';
+		analysisErrors = {};
+		readyPanels = {};
 		loading = true;
 		try {
 			if (!Number.isSafeInteger(number) || number <= 0)
@@ -116,7 +137,9 @@
 				const [result, ranks] = await Promise.all([
 					metricDetailsQuery(number, item).fn(),
 					session.event
-						? getTournamentMetricRanks(session.event.id, [item])
+						? getTournamentMetricRanks(session.event.id, [item]).catch(
+								() => ({}),
+							)
 						: Promise.resolve({}),
 				]);
 				if (id === generation) tournamentRanks = ranks;
@@ -125,45 +148,67 @@
 				const result = await breakdownDetailsQuery(number, item).fn();
 				if (id === generation) segments = result;
 			} else {
-				const results = await Promise.allSettled([
-					categoryMetricsQuery(number).fn(),
-					breakdownMetricsQuery(number).fn(),
-					notesQuery(number).fn(),
-					metricDetailsQuery(number, 'totalPoints').fn(),
-					metricDetailsQuery(number, 'teleopPoints').fn(),
-					metricDetailsQuery(number, 'autoPoints').fn(),
-					session.event
-						? getOverviewStatistics(number, session.event.id)
-						: Promise.resolve(undefined),
+				async function panel<T>(
+					name: string,
+					request: Promise<T>,
+					apply: (value: T) => void,
+				) {
+					try {
+						const value = await request;
+						if (id === generation) apply(value);
+					} catch (cause) {
+						if (id === generation)
+							analysisErrors[name] =
+								cause instanceof Error
+									? cause.message
+									: 'Analysis is unavailable.';
+					} finally {
+						if (id === generation) readyPanels[name] = true;
+					}
+				}
+				const tracks = [
+					{ metric: 'totalPoints', label: 'Total', color: '#b59aff' },
+					{ metric: 'teleopPoints', label: 'Tele', color: '#f7b95c' },
+					{ metric: 'autoPoints', label: 'Auto', color: '#79d2d5' },
+				];
+				const eventId = session.event?.id;
+				await Promise.all([
+					panel(
+						'Metrics',
+						categoryMetricsQuery(number).fn(),
+						(value) => (metrics = value),
+					),
+					panel(
+						'Breakdowns',
+						breakdownMetricsQuery(number).fn(),
+						(value) => (breakdown = value),
+					),
+					panel('Notes', notesQuery(number).fn(), (value) => (notes = value)),
+					panel(
+						'Overview',
+						Promise.allSettled(
+							tracks.map(({ metric }) =>
+								metricDetailsQuery(number, metric).fn(),
+							),
+						),
+						(values) => {
+							history = values.flatMap((value, index) =>
+								value.status === 'fulfilled'
+									? [{ ...tracks[index], data: value.value }]
+									: [],
+							);
+							if (values.every((value) => value.status === 'rejected'))
+								analysisErrors.Overview = 'Match history is unavailable.';
+						},
+					),
+					panel(
+						'Scoring',
+						eventId
+							? getOverviewStatistics(number, eventId)
+							: Promise.resolve(undefined),
+						(value) => (statistics = value),
+					),
 				]);
-				if (id !== generation) return;
-				if (results[0].status === 'fulfilled') metrics = results[0].value;
-				if (results[1].status === 'fulfilled') breakdown = results[1].value;
-				if (results[2].status === 'fulfilled') notes = results[2].value;
-				if (results[6].status === 'fulfilled') statistics = results[6].value;
-				history = results.slice(3, 6).flatMap((result, index) =>
-					result.status === 'fulfilled'
-						? [
-								{
-									label: ['Total', 'Tele', 'Auto'][index],
-									color: ['#b59aff', '#f7b95c', '#79d2d5'][index],
-									data: result.value as MetricDetails,
-								},
-							]
-						: [],
-				);
-				error = results
-					.slice(0, 3)
-					.flatMap((r) =>
-						r.status === 'rejected'
-							? [
-									r.reason instanceof Error
-										? r.reason.message
-										: 'Some analysis is unavailable.',
-								]
-							: [],
-					)
-					.join(' ');
 			}
 		} catch (e) {
 			if (id === generation)
@@ -245,41 +290,64 @@
 					onerror={() => (brokenPhoto = team.branding.photo ?? '')}
 				/>
 			</div>{/if}
-		{#if overview}<div class="team-header">
-				{#if team.branding.logo}<img
-						src={team.branding.logo}
-						alt=""
-						width="38"
-						height="38"
-					/>{/if}
-				<h2>
-					<strong
-						>{number}<button
-							class="favorite"
-							aria-label="Favorite team"
-							aria-pressed={favorite}
-							onclick={() => {
-								favorite = !favorite;
-								prefs.setInt(`favorite-team:${number}`, favorite ? 1 : 0);
-							}}
-							><img
-								src="/design-assets/491f1.svg"
-								width="24"
-								height="24"
-								alt=""
-							/></button
-						></strong
-					><span>{team.name}</span>
-				</h2>
-				{#if standing}<div class="standing">
-						<strong>{standing.rank === null ? '—' : `#${standing.rank}`}</strong
-						><small>{standing.record ?? '—'}</small>
-					</div>{/if}
+		{#if overview}<div class="lookup-sticky">
+				<div class="team-header">
+					{#if team.branding.logo}<img
+							src={team.branding.logo}
+							alt=""
+							width="38"
+							height="38"
+						/>{/if}
+					<h2>
+						<strong
+							>{number}<button
+								class="favorite"
+								aria-label="Favorite team"
+								aria-pressed={favorite}
+								onclick={() => {
+									favorite = !favorite;
+									prefs.setInt(`favorite-team:${number}`, favorite ? 1 : 0);
+								}}
+								><img
+									src="/design-assets/491f1.svg"
+									width="24"
+									height="24"
+									alt=""
+								/></button
+							></strong
+						><span>{team.name}</span>
+					</h2>
+					{#if standing}<div class="standing">
+							<strong
+								>{standing.rank === null ? '—' : `#${standing.rank}`}</strong
+							><small>{standing.record ?? '—'}</small>
+						</div>{/if}
+				</div>
+				<div
+					class="tabs team-section-tabs"
+					role="tablist"
+					aria-label="Team sections"
+					use:tabFocus={{
+						key: 'connected-team-sections',
+						active: section,
+						variant: 'tabs',
+					}}
+				>
+					{#each sections as name}<button
+							data-motion-tab={name}
+							role="tab"
+							aria-selected={section === name}
+							onclick={() => selectSection(name)}>{name}</button
+						>{/each}
+				</div>
 			</div>{/if}
-		{#if error}<p class="notice danger" role="alert">{error}</p>
-			<Button variant="secondary" onclick={load}>Retry</Button
-			>{/if}{#if loading}<SkeletonRows label="Loading analysis" />{/if}
-		{#if route === 'lookup.metric'}{#if metric && details}<MetricDetail
+		{#if visibleError}
+			<p class="notice danger" role="alert">{visibleError}</p>
+			<Button variant="secondary" onclick={load}>Retry</Button>
+		{/if}
+		{#if loading && (route === 'lookup.metric' || route === 'lookup.breakdown')}
+			<SkeletonRows label="Loading analysis detail" count={3} height={96} />
+		{:else if route === 'lookup.metric'}{#if metric && details}<MetricDetail
 					{metric}
 					choices={metricCategories.find((c) =>
 						c.metrics.some((m) => m.path === item),
@@ -291,7 +359,7 @@
 					onmatch={match}
 					onteam={(team) => onaction({ type: 'lookup.team', team })}
 				/>{/if}
-		{:else if route === 'lookup.breakdown'}<BreakdownDetail
+		{:else if route === 'lookup.breakdown' && !error}<BreakdownDetail
 				path={item}
 				rows={segments}
 				onreport={(row) =>
@@ -303,18 +371,11 @@
 							})
 						: match(row.match.toMediumKey())}
 			/>
-		{:else}
-			<div class="tabs" role="tablist" aria-label="Team sections">
-				{#each ['Overview', 'Data', 'Matches'] as name}<button
-						role="tab"
-						aria-selected={section === name}
-						onclick={() => (section = name)}>{name}</button
-					>{/each}
-			</div>
+		{:else if overview}
 			{#key section}<div
 					class="section-panel"
 					in:fly={{
-						x: section === 'Overview' ? -12 : 12,
+						x: sectionDirection * 10,
 						duration: motionDuration(180),
 					}}
 				>
@@ -324,40 +385,71 @@
 							team={number}
 						/>
 					{:else if section === 'Overview'}
-						<div class="overview-stats">
-							{#each [{ label: 'Raw Lovat Score', value: statistics?.rawLovatScore }, { label: 'Adjusted Lovat Score', value: statistics?.adjustedLovatScore }, { label: 'OPR', value: statistics?.opr }, { label: 'EPA', value: statistics?.epa }, { label: 'xP', value: statistics?.xp }] as stat}{@const label =
-									stat.label}
-								<div class="stat">
-									<strong
-										title={label === 'xP'
-											? 'Provisional estimate from the latest three adjusted match scores'
-											: undefined}
-										>{stat.value == null ? '—' : stat.value.toFixed(1)}</strong
-									><small
-										>{label}{#if label === 'xP'}
-											<img
-												src="/design-assets/3b3d1.png"
-												width="16"
-												height="16"
-												alt=""
-											/>{/if}</small
-									>
-								</div>{/each}
-						</div>
-						<MetricHistoryChart series={history} />
+						{#if loading && !readyPanels.Overview}
+							<SkeletonRows
+								label="Loading team overview"
+								count={2}
+								height={100}
+							/>
+						{:else}
+							<div
+								class="overview-stats"
+								aria-busy={loading && !readyPanels.Scoring}
+							>
+								{#each [{ label: 'Raw Lovat Score', value: statistics?.rawLovatScore }, { label: 'Adjusted Lovat Score', value: statistics?.adjustedLovatScore }, { label: 'OPR', value: statistics?.opr }, { label: 'EPA', value: statistics?.epa }, { label: 'xP', value: statistics?.xp }] as stat}{@const label =
+										stat.label}
+									<div class="stat">
+										<strong
+											title={label === 'xP'
+												? 'Provisional estimate from the latest three adjusted match scores'
+												: undefined}
+											>{#if loading && !readyPanels.Scoring}<span
+													class="skeleton score-placeholder"
+												></span>{:else}{stat.value == null
+													? '—'
+													: stat.value.toFixed(1)}{/if}</strong
+										><small
+											>{label}{#if label === 'xP'}
+												<img
+													src="/design-assets/3b3d1.png"
+													width="16"
+													height="16"
+													alt=""
+												/>{/if}</small
+										>
+									</div>{/each}
+							</div>
+							<MetricHistoryChart series={history} />
+						{/if}
 					{:else}<Select
 							label="Report source"
 							value="lovat"
 							items={[{ value: 'lovat', label: 'Lovat Match Scouting' }]}
 						/>
-						<div class="tabs" role="tablist" aria-label="Analysis tabs">
+						<div
+							class="tabs"
+							role="tablist"
+							aria-label="Analysis tabs"
+							use:tabFocus={{
+								key: 'connected-team-analysis',
+								active: tab,
+								variant: 'tabs',
+							}}
+						>
 							{#each ['Metrics', 'Breakdowns', 'Notes'] as name}<button
+									data-motion-tab={name}
 									role="tab"
 									aria-selected={tab === name}
-									onclick={() => (tab = name)}>{name}</button
+									onclick={() => (session.teamLookup.tab = name)}>{name}</button
 								>{/each}
 						</div>
-						{#if tab === 'Metrics'}{#each metricCategories as category}<h2>
+						{#if loading && !readyPanels[tab]}
+							<SkeletonRows
+								label={`Loading ${tab.toLowerCase()}`}
+								count={3}
+								height={76}
+							/>
+						{:else if tab === 'Metrics'}{#each metricCategories as category}<h2>
 									{category.localizedName === 'Score'
 										? 'Scoring'
 										: category.localizedName === 'Driving & Defense'
@@ -436,10 +528,9 @@
 														/>{/snippet}</IconButton
 												></span
 											>{/if}
-									</div>{/each}{:else}<EmptyState
-									title="No notes"
-									body="No eligible scouting notes are available for this team."
-								/>{/each}{/if}
+									</div>{/each}{:else}{#if !analysisErrors.Notes}<EmptyState
+										title="No notes"
+									/>{/if}{/each}{/if}
 					{/if}
 				</div>{/key}
 		{/if}
@@ -486,6 +577,11 @@
 		text-overflow: ellipsis;
 	}
 
+	.score-placeholder {
+		display: inline-block;
+		width: 40px;
+		height: 20px;
+	}
 	.section-panel {
 		position: relative;
 	}
@@ -558,6 +654,16 @@
 		min-height: 0;
 		overflow: auto;
 		padding: 0 26px 26px;
+	}
+	.lookup-sticky {
+		position: sticky;
+		top: 0;
+		z-index: 5;
+		background: #1f1f1f;
+		padding-block-end: 8px;
+	}
+	.lookup-sticky .team-section-tabs {
+		margin-block: 4px 0;
 	}
 	.team-header {
 		display: flex;

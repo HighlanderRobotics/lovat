@@ -2,7 +2,7 @@
 	import SkeletonRows from '#lib/shared/loading/SkeletonRows.svelte';
 	import { untrack } from 'svelte';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
-	import type { ScheduledMatch } from '#lib/data/model.ts';
+	import { Button } from '@highlanderrobotics/magnolia-svelte/v2';
 	import { numToStringRounded as fixed } from '#lib/metrics.ts';
 	import { officialMatchScores } from '#lib/features/team-lookup/public-results.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -15,86 +15,97 @@
 		onaction: FeaturePageProps['onaction'];
 		team: number;
 	} = $props();
-	let matches = $state<ScheduledMatch[]>([]),
-		error = $state(''),
-		loading = $state(false);
-	$effect(() => {
-		const event = session.event?.id;
-		untrack(() => {
-			if (!event) return;
-			loading = true;
-			error = '';
-			void session.data
-				.listSchedule(event)
-				.then((schedule) => {
-					matches = schedule.matches;
-				})
-				.catch(
-					(e) =>
-						(error = e instanceof Error ? e.message : 'Schedule unavailable.'),
-				)
-				.finally(() => (loading = false));
-		});
-	});
+	let error = $state('');
+	let retry = $state(0);
+	const eventId = $derived(session.event?.id);
+	const loaded = $derived(!!eventId && session.schedule?.eventId === eventId);
 	const selected = $derived(
-		matches.filter((match) => [...match.red, ...match.blue].includes(team)),
+		loaded
+			? session.schedule!.matches.filter((match) =>
+					[...match.red, ...match.blue].includes(team),
+				)
+			: [],
 	);
+	$effect(() => {
+		retry;
+		if (!eventId || loaded) return;
+		let current = true;
+		untrack(() => {
+			error = '';
+			void session.loadSchedule().catch((cause) => {
+				if (current)
+					error =
+						cause instanceof Error ? cause.message : 'Schedule unavailable.';
+			});
+		});
+		return () => {
+			current = false;
+		};
+	});
 </script>
 
 <div class="team-match-schedule" aria-label="Team match schedule">
-	{#if loading}<SkeletonRows label="Loading matches" />{/if}
-	{#if error}<p role="alert">{error}</p>{/if}
-	{#each selected as match (match.key)}
-		{@const fallback = officialMatchScores(
-			session.event!.id,
-			match.number,
-			match.level,
-		)}
-		<article class="team-lookup-match" aria-label="Team lookup match card">
-			<button
-				class="match-heading"
-				onclick={() =>
-					onaction({
-						type: 'navigation.open',
-						route:
-							match.phase === 'completed'
-								? 'match.post.blue'
-								: 'match.pre.blue',
-						params: { match: match.key },
-					})}
-				><span
-					>{match.level === 'qualification' ? 'Qualification' : 'Elimination'}
-					{match.number}</span
-				><img
-					src="/design-assets/49229.svg"
-					width="24"
-					height="24"
-					alt=""
-				/></button
-			>
-			{#each ['blue', 'red'] as color}{@const alliance = color as
-					'red' | 'blue'}
-				<div class="alliance {color}" aria-label={`${color} alliance`}>
-					<div class="teams">
-						{#each match[alliance] as number}<button
-								class:selected={number === team}
-								onclick={() => onaction({ type: 'lookup.team', team: number })}
-								><strong>{number}</strong><small
-									>{session.roster?.find((t) => t.number === number)?.name ??
-										'Team'}</small
-								></button
-							>{/each}
-					</div>
-					<strong class="score"
-						>{fixed(
-							match.scores?.[alliance].score ?? fallback?.[alliance],
-						)}</strong
-					>
-				</div>{/each}
-		</article>
-	{:else}{#if !loading && !error}<EmptyState
-				title="No matches for this team"
-			/>{/if}{/each}
+	{#if error}
+		<p role="alert">{error}</p>
+		<Button variant="secondary" onclick={() => retry++}>Retry</Button>
+	{:else if eventId && !loaded}
+		<SkeletonRows label="Loading matches" height={140} />
+	{:else}
+		{#each selected as match (match.key)}
+			{@const fallback = officialMatchScores(
+				session.event!.id,
+				match.number,
+				match.level,
+			)}
+			<article class="team-lookup-match" aria-label="Team lookup match card">
+				<button
+					class="match-heading"
+					onclick={() =>
+						onaction({
+							type: 'navigation.open',
+							route:
+								match.phase === 'completed'
+									? 'match.post.blue'
+									: 'match.pre.blue',
+							params: { match: match.key },
+						})}
+					><span
+						>{match.level === 'qualification' ? 'Qualification' : 'Elimination'}
+						{match.number}</span
+					><img
+						src="/design-assets/49229.svg"
+						width="24"
+						height="24"
+						alt=""
+					/></button
+				>
+				{#each ['blue', 'red'] as color}{@const alliance = color as
+						'red' | 'blue'}
+					<div class="alliance {color}" aria-label={`${color} alliance`}>
+						<div class="teams">
+							{#each match[alliance] as number}<button
+									class:selected={number === team}
+									onclick={() =>
+										onaction({ type: 'lookup.team', team: number })}
+									><strong>{number}</strong><small
+										>{session.roster?.find((t) => t.number === number)?.name ??
+											'Team'}</small
+									></button
+								>{/each}
+						</div>
+						<strong class="score"
+							>{fixed(
+								match.scores?.[alliance].score ?? fallback?.[alliance],
+							)}</strong
+						>
+					</div>{/each}
+			</article>
+		{:else}
+			<EmptyState
+				title={eventId ? 'No matches for this team' : 'No tournament selected'}
+			/>
+		{/each}
+	{/if}
 </div>
 
 <style>

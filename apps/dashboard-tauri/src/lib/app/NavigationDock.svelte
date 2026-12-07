@@ -78,12 +78,24 @@
 	button[aria-current='page'] {
 		color: var(--mg-primary, #b59aff);
 	}
+	button img {
+		transition:
+			translate 170ms cubic-bezier(0.2, 0.8, 0.2, 1),
+			filter 150ms ease;
+	}
 	button[aria-current='page'] img {
+		translate: 0 -1px;
 		filter: brightness(0) saturate(100%) invert(70%) sepia(26%) saturate(1266%)
 			hue-rotate(211deg);
 	}
 	button:focus-visible {
 		outline: 2px solid var(--mg-primary, #b59aff);
 		outline-offset: -2px;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		button img {
+			transition: none;
+			translate: none;
+		}
 	}
 </style>

@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import SkeletonRows from '#lib/shared/loading/SkeletonRows.svelte';
+	import RefreshSpinner from '#lib/shared/loading/RefreshSpinner.svelte';
 	import {
 		IconButton,
 		MultiSelect,
@@ -21,7 +23,11 @@
 	const assets = '/design-assets/match-schedule';
 
 	const team = $derived(session.values[searchKey] ?? '');
-	const schedule = $derived(session.schedule);
+	const schedule = $derived(
+		session.schedule?.eventId === session.event?.id
+			? session.schedule
+			: undefined,
+	);
 	const rows = $derived(
 		schedule
 			? scheduleRows(schedule, { team, levels: session.scouting.matchLevels })
@@ -31,20 +37,28 @@
 	let refreshing = $state(false);
 	let failed = $state(false);
 	let body: HTMLDivElement;
+	let refreshingEvent: string | undefined;
 
 	async function refresh() {
+		const eventId = session.event?.id;
+		if (!eventId || (refreshing && eventId === refreshingEvent)) return;
+		refreshingEvent = eventId;
 		refreshing = true;
 		failed = false;
 		try {
 			await Promise.all([session.loadSchedule(), session.refreshMatchStatus()]);
-			now = Math.floor(Date.now() / 1000);
+			if (refreshingEvent === eventId) now = Math.floor(Date.now() / 1000);
 		} catch {
-			failed = true;
+			if (refreshingEvent === eventId && session.event?.id === eventId)
+				failed = true;
 		} finally {
-			refreshing = false;
+			if (refreshingEvent === eventId) refreshing = false;
 		}
 	}
 
+	$effect(() => {
+		if (session.event && !schedule) untrack(() => void refresh());
+	});
 	// A changed filter shows its results from the top.
 	let filterKey: string | undefined;
 	$effect(() => {
@@ -180,11 +194,18 @@
 	>
 		{#if failed}
 			<p class="notice" role="alert">
-				Couldn’t refresh the schedule. Showing the last loaded matches.
+				{schedule
+					? 'Couldn’t refresh the schedule. Showing the last loaded matches.'
+					: 'Couldn’t load the schedule.'}
 			</p>
 		{/if}
 
-		{#if !schedule?.matches.length}
+		{#if refreshing && schedule}<RefreshSpinner />{/if}
+		{#if !schedule && session.event && !failed}
+			<SkeletonRows label="Loading match schedule" height={138} />
+		{:else if failed && !schedule}
+			<button class="schedule-retry" onclick={refresh}>Try again</button>
+		{:else if !schedule?.matches.length}
 			<div class="empty">
 				<h2>No matches scheduled yet</h2>
 				<p>The schedule appears here once the event publishes it.</p>
@@ -260,6 +281,10 @@
 </section>
 
 <style>
+	.schedule-retry {
+		color: var(--mg-primary, #b59aff);
+		padding: 12px;
+	}
 	.schedule-page {
 		position: absolute;
 		inset: 0 0 var(--keyboard-inset, 0px);

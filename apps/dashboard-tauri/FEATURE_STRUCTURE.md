@@ -175,6 +175,20 @@ whole bottom bars. Reduced-motion preferences disable decorative transitions and
 make section changes immediate; the existing directional page swipe also respects
 that preference. These UI refinements apply to the Svelte rewrite.
 
+## Loading and refresh
+
+Startup uses the Collection splash. After startup, preloading keeps the current
+screen interactive and shows a slim progress indicator after a short delay.
+A failed navigation can retry the same route with its original parameters.
+Page animations affect content only, and Back restores scroll by route and
+query. The outgoing page keeps its scroll position during the transition.
+
+Use section-shaped skeletons for a first data load, keep loaded content during
+refresh, and show empty states only after a successful response. Schedule
+consumers share an in-flight request for the active event. A response from an
+earlier event cannot update the current schedule. These presentation changes
+apply to the Svelte Dashboard. Flutter has its own navigation and loading UI.
+
 ## Home search
 
 In the rewrite mock, Home suggests teams by number or name using the Official

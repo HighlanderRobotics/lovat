@@ -75,7 +75,20 @@
 	const isPreview = $derived(route === 'forms.template');
 	const isResponse = $derived(route === 'forms.response.detail');
 	let managingShifts = $state(false);
-	let loadingSchedule = $state(false);
+	let scheduleError = $state('');
+	let scheduleRetry = $state(0);
+	const needsSchedule = $derived(
+		route.startsWith('forms.responses') ||
+			route === 'forms.response.detail' ||
+			route === 'forms.assignments.match' ||
+			route === 'forms.assignments.alliance',
+	);
+	const hasSchedule = $derived(
+		!!session.event && session.schedule?.eventId === session.event.id,
+	);
+	const loadingSchedule = $derived(
+		needsSchedule && !!session.event && !hasSchedule && !scheduleError,
+	);
 	function displayResponseDate(value: string) {
 		return new Date(value).toLocaleString(undefined, {
 			month: 'numeric',
@@ -99,23 +112,21 @@
 		return teams.length ? color + ' (' + teams.join(',') + ')' : color;
 	}
 	$effect(() => {
-		if (
-			!route.startsWith('forms.responses') &&
-			route !== 'forms.response.detail' &&
-			route !== 'forms.assignments.match' &&
-			route !== 'forms.assignments.alliance'
-		)
-			return;
-		if (session.event && session.schedule?.eventId !== session.event.id)
-			untrack(() => {
-				loadingSchedule = true;
-				void session
-					.loadSchedule()
-					.catch(() => {})
-					.finally(() => {
-						loadingSchedule = false;
-					});
+		scheduleRetry;
+		const eventId = session.event?.id;
+		if (!needsSchedule || !eventId || hasSchedule) return;
+		let current = true;
+		untrack(() => {
+			scheduleError = '';
+			void session.loadSchedule().catch((cause) => {
+				if (current)
+					scheduleError =
+						cause instanceof Error ? cause.message : 'Schedule unavailable.';
 			});
+		});
+		return () => {
+			current = false;
+		};
 	});
 
 	const activeTab = $derived(
@@ -854,11 +865,18 @@
 						>
 					</div>{/each}{/if}
 		{:else if !managingShifts}
-			<FormMatchAssignments
-				{form}
-				matches={session.schedule?.matches ?? []}
-				loading={loadingSchedule}
-			/>
+			{#if scheduleError && session.event && !hasSchedule}
+				<p role="alert">{scheduleError}</p>
+				<Button variant="secondary" onclick={() => scheduleRetry++}
+					>Retry</Button
+				>
+			{:else}
+				<FormMatchAssignments
+					{form}
+					matches={hasSchedule ? (session.schedule?.matches ?? []) : []}
+					loading={loadingSchedule}
+				/>
+			{/if}
 		{:else}
 			{#each shiftDraft as item}<div class="card">
 					<strong

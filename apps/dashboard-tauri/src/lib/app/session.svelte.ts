@@ -187,19 +187,32 @@ export class DashboardSession {
 	}
 	/** The event's match schedule with scouting state, for the Match Schedule page. */
 	schedule = $state<EventSchedule>();
+	#scheduleRequest?: { epoch: number; promise: Promise<void> };
 	async loadSchedule() {
 		await this.ensureLoaded();
 		const event = this.event;
 		const epoch = this.#epoch;
 		if (!event) return;
-		const schedule = await this.data.listSchedule(event.id);
-		if (
-			epoch === this.#epoch &&
-			event.id === this.event?.id &&
-			schedule.eventId === event.id
-		)
-			this.schedule = schedule;
+		if (this.#scheduleRequest?.epoch === epoch)
+			return this.#scheduleRequest.promise;
+		const promise = this.data
+			.listSchedule(event.id)
+			.then((schedule) => {
+				if (
+					epoch === this.#epoch &&
+					event.id === this.event?.id &&
+					schedule.eventId === event.id
+				)
+					this.schedule = schedule;
+			})
+			.finally(() => {
+				if (this.#scheduleRequest?.promise === promise)
+					this.#scheduleRequest = undefined;
+			});
+		this.#scheduleRequest = { epoch, promise };
+		return promise;
 	}
+
 	loadAssignments() {
 		return this.assignments.load(this.data, this.forms.formId);
 	}

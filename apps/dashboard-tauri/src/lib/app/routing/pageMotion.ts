@@ -38,7 +38,9 @@ export class PageMotion {
 		const snapshot = canvas.cloneNode(true) as HTMLElement;
 		snapshot.inert = true;
 		snapshot.setAttribute('aria-hidden', 'true');
-		for (const element of [snapshot, ...snapshot.querySelectorAll('*')]) {
+		const original = [canvas, ...canvas.querySelectorAll<HTMLElement>('*')];
+		const copies = [snapshot, ...snapshot.querySelectorAll<HTMLElement>('*')];
+		for (const element of copies) {
 			for (const name of [
 				'id',
 				'data-figma-node',
@@ -54,6 +56,25 @@ export class PageMotion {
 		snapshot.style.transform = 'translateX(0)';
 		host.style.zIndex = direction === 'back' ? '3' : '1';
 		host.append(snapshot);
+		copies.forEach((copy, index) => {
+			const source = original[index];
+			if (source.scrollTop || source.scrollLeft) {
+				copy.scrollTop = source.scrollTop;
+				copy.scrollLeft = source.scrollLeft;
+			}
+			if (
+				copy instanceof HTMLInputElement &&
+				source instanceof HTMLInputElement
+			) {
+				if (source.type !== 'file') copy.value = source.value;
+				copy.checked = source.checked;
+			} else if (
+				copy instanceof HTMLTextAreaElement &&
+				source instanceof HTMLTextAreaElement
+			) {
+				copy.value = source.value;
+			}
+		});
 		this.snapshot = snapshot;
 		this.frame.style.setProperty('--live-visibility', 'hidden');
 	}

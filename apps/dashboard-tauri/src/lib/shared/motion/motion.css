@@ -171,3 +171,34 @@
 .design-viewport .mg2-dialog-actions:empty {
 	display: none;
 }
+
+.route-progress {
+	position: absolute;
+	inset: 0 0 auto;
+	height: 2px;
+	overflow: hidden;
+	pointer-events: none;
+	z-index: 35;
+	background: color-mix(in srgb, var(--mg-primary, #b59aff) 18%, transparent);
+}
+.route-progress span {
+	display: block;
+	width: 42%;
+	height: 100%;
+	background: var(--mg-primary, #b59aff);
+	animation: route-progress 1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes route-progress {
+	from {
+		transform: translateX(-100%);
+	}
+	to {
+		transform: translateX(240%);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.route-progress span {
+		width: 100%;
+		animation: none;
+	}
+}

@@ -15,6 +15,24 @@ test('native bottom navigation remains mounted while selection moves', async ({
 		nav.getByRole('button', { name: 'Home', exact: true }),
 	).toHaveAttribute('aria-current', 'page');
 });
+test('page swipes reverse with tab direction and leave no animation snapshot', async ({
+	page,
+}) => {
+	await page.goto('/dashboard/home');
+	const nav = page.getByRole('navigation', { name: 'Dashboard navigation' });
+	await nav.getByRole('button', { name: 'Forms', exact: true }).click();
+	await expect(page.locator('.design-frame')).toHaveAttribute(
+		'data-navigation-direction',
+		'forward',
+	);
+	await expect(page.locator('.design-motion-host > *')).toHaveCount(0);
+	await nav.getByRole('button', { name: 'Home', exact: true }).click();
+	await expect(page.locator('.design-frame')).toHaveAttribute(
+		'data-navigation-direction',
+		'back',
+	);
+	await expect(page.locator('.design-motion-host > *')).toHaveCount(0);
+});
 test('form and question tab focus follows the current native section', async ({
 	page,
 }) => {
