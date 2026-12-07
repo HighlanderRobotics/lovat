@@ -69,6 +69,58 @@ export const teamOperations = {
     ),
     statuses: [200],
   },
+  "team.metric.detail": {
+    method: "GET",
+    path: "/v2/app/team/{teamId}/metrics/{metricId}",
+    http: { conditional: true, query: [...scopeQuery, ...pagination()] },
+    output: Type.Object(
+      {
+        team: TeamRef,
+        scope: TeamScope,
+        descriptor: MetricDescriptor,
+        summary: MetricValue,
+        comparison: Type.Object(
+          {
+            value: Type.Union([Type.Number(), Type.Null()]),
+            availability: Type.Union([
+              Type.Literal("available"),
+              Type.Literal("missing"),
+            ]),
+            eligibleTeamCount: Type.Integer({ minimum: 0 }),
+            definitionText: Type.String(),
+            difference: Type.Union([Type.Number(), Type.Null()]),
+          },
+          { additionalProperties: false },
+        ),
+        items: Type.Array(
+          Type.Object(
+            {
+              observationId: Id,
+              eventId: Id,
+              eventLabel: Type.String(),
+              matchId: Id,
+              matchLabel: Type.String(),
+              participantId: Id,
+              robotBuildId: Type.Union([Id, Type.Null()]),
+              value: Type.Union([Type.Number(), Type.Null()]),
+              availability: Type.Union([
+                Type.Literal("available"),
+                Type.Literal("missing"),
+              ]),
+              reportCount: Type.Integer({ minimum: 0 }),
+              reportIds: Type.Array(Id, { maxItems: 100 }),
+              reportIdsTruncated: Type.Boolean(),
+            },
+            { additionalProperties: false },
+          ),
+          { maxItems: 100 },
+        ),
+        nextCursor: Type.Union([Type.String(), Type.Null()]),
+      },
+      { additionalProperties: false },
+    ),
+    statuses: [200],
+  },
   "team.matches": {
     method: "GET",
     path: "/v2/app/team/{teamId}/matches",

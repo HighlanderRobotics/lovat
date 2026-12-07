@@ -1,5 +1,10 @@
 import { createAnalysisService } from "../../src/analysis.js";
 import { createRepository } from "../../src/repository.js";
+import {
+  createRedisMetricStore,
+  guardMetricStore,
+} from "../../src/metric-cache-redis.js";
+import type { MetricCacheObservation } from "../../src/metric-cache.js";
 import { test, expect } from "bun:test";
 import { createDb } from "@lovat/db";
 import { Redis } from "ioredis";
@@ -95,9 +100,33 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
     bindingKey,
     initialSeason: 2026,
   });
+  const metricPrefix = namespace + ":";
+  const metricRevisions = async (teams: readonly number[]) => {
+    const revisions = await db.analysisRevision.findMany({
+      where: { teamNumber: { in: [...teams] } },
+    });
+    const byTeam = new Map(
+      revisions.map((row) => [row.teamNumber, String(row.revision)]),
+    );
+    return teams.map((team) => byTeam.get(team) ?? "0");
+  };
+  const guardedMetrics = guardMetricStore(
+    createRedisMetricStore(
+      (script, keys, args) => redis.eval(script, keys.length, ...keys, ...args),
+      metricPrefix,
+      true,
+    ),
+    metricRevisions,
+  );
+  const metricCacheEvents: MetricCacheObservation[] = [];
   const runtime = createApp({
     db,
-    analyze: createAnalysisService(createRepository(db)),
+    analyze: createAnalysisService(
+      createRepository(db),
+      guardedMetrics,
+      undefined,
+      (event) => metricCacheEvents.push(event),
+    ),
     tokens,
     authorizer: authz,
     auth,
@@ -1832,6 +1861,7 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
         completedAssignmentCount: 1,
         state: "complete",
       });
+      await redis.del(namespace + ":rate:" + digest("read:" + reportOwner.id));
       const totals = await call(
         operational + "/scouters?q=shift%20fixture",
         "GET",
@@ -2016,7 +2046,18 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
       }
       const metricsPath =
         historyPath.replace(/\/matches$/, "/metrics") + historyQuery;
+      const revisionSubjects = [0, ...teamNumbers];
+      const revisions = await metricRevisions(revisionSubjects);
+      await redis.mset(
+        Object.fromEntries(
+          revisionSubjects.map((team, index) => [
+            metricPrefix + "revision:" + team,
+            revisions[index],
+          ]),
+        ),
+      );
       const metricGrid = await call(metricsPath, "GET", undefined, headers);
+      expect(metricCacheEvents.at(-1)?.stored).toBeGreaterThan(0);
       expect(metricGrid.response.status).toBe(200);
       expect(metricGrid.body.data.sourceSummary).toEqual({
         reportCount: 1,
@@ -2063,6 +2104,80 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
           })
         ).response.status,
       ).toBe(304);
+      expect(metricCacheEvents.at(-1)).toMatchObject({ misses: 0, stored: 0 });
+      expect(metricCacheEvents.at(-1)?.hits).toBeGreaterThan(0);
+      const detailPath =
+        historyPath.replace(/\/matches$/, "/metrics/driverAbility") +
+        historyQuery;
+      const firstDetail = await call(detailPath, "GET", undefined, headers);
+      expect(firstDetail.response.status).toBe(200);
+      expect(firstDetail.body.data).toMatchObject({
+        summary: { value: 3, rank: { position: 2, population: 2 } },
+        comparison: { value: 4, difference: -1, eligibleTeamCount: 2 },
+        items: [
+          {
+            matchId: official.matchId,
+            matchLabel: "Q1",
+            value: 3,
+            reportCount: 1,
+          },
+        ],
+      });
+      const [observation] = firstDetail.body.data.items;
+      const originalReport = await call(
+        "/reports/" + observation.reportIds[0],
+        "GET",
+        undefined,
+        headers,
+      );
+      expect(originalReport.response.status).toBe(200);
+
+      const laterMetricReport = await db.scoutReport.create({
+        data: {
+          teamMatchKey: nextMatch + "_0",
+          scouterUuid: reportScouter.uuid,
+          startTime: instant,
+          submittedAt: instant,
+          notes: "",
+          robotRoles: ["SCORING"],
+          driverAbility: 4,
+          defenseEffectiveness: 0,
+          beached: "NEITHER",
+          intakeType: "GROUND",
+          fieldTraversal: "TRENCH",
+          scoresWhileMoving: false,
+          disrupts: false,
+          endgameClimb: "NOT_ATTEMPTED",
+          autoClimb: "NOT_ATTEMPTED",
+        },
+      });
+      metricReports.push(laterMetricReport.uuid);
+      const firstPage = await call(
+        detailPath + "&limit=1",
+        "GET",
+        undefined,
+        headers,
+      );
+      expect(
+        firstPage.body.data.items.map(
+          (row: { matchLabel: string }) => row.matchLabel,
+        ),
+      ).toEqual(["Q1"]);
+      const nextPage =
+        detailPath + "&limit=1&cursor=" + firstPage.body.data.nextCursor;
+      const secondPage = await call(nextPage, "GET", undefined, headers);
+      expect(
+        secondPage.body.data.items.map(
+          (row: { matchLabel: string }) => row.matchLabel,
+        ),
+      ).toEqual(["Q2"]);
+      await db.scoutReport.update({
+        where: { uuid: laterMetricReport.uuid },
+        data: { driverAbility: 2 },
+      });
+      expect(
+        (await call(nextPage, "GET", undefined, headers)).response.status,
+      ).toBe(409);
       await db.scoutReport.deleteMany({
         where: { uuid: { in: metricReports } },
       });

@@ -175,7 +175,7 @@
       "method": "GET",
       "path": "/v2/app/team/{teamId}/metrics/{metricId}",
       "specification": "api/team.md#teammetricdetail",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "team.breakdowns",

@@ -102,7 +102,13 @@ export function createApp(deps: Dependencies) {
     ...favoriteRoutes(deps.db, deps.authorizer),
     teamMatches(deps.db, deps.authorizer, deps.preferences, deps.revisionKey),
     teamNotes(deps.db, deps.authorizer, deps.preferences, deps.revisionKey),
-    teamMetrics(deps.db, deps.authorizer, deps.preferences, deps.analyze),
+    ...teamMetrics(
+      deps.db,
+      deps.authorizer,
+      deps.preferences,
+      deps.analyze,
+      deps.revisionKey,
+    ),
     ...reportAnnotationRoutes(
       deps.db,
       deps.authorizer,

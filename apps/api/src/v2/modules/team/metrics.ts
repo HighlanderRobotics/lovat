@@ -6,10 +6,20 @@ import type { OperationOutput } from "@lovat/contracts";
 import { games, GameError } from "@lovat/games";
 import type { Authorizer } from "../../platform/authorization.js";
 import { canonical, digest } from "../../platform/crypto.js";
-import { transaction, type Database } from "../../platform/database.js";
+import {
+  transaction,
+  type Database,
+  type Transaction,
+} from "../../platform/database.js";
 import { fail } from "../../platform/problem.js";
-import { session, type RouteBinding } from "../../platform/routes.js";
+import {
+  session,
+  type RouteBinding,
+  type RouteContext,
+} from "../../platform/routes.js";
 import type { PreferencesService } from "../preferences/service.js";
+import { cursorCodec } from "../../platform/http.js";
+import { metricObservations } from "./metric-observations.js";
 import { scopeArrays, scopeQueries, teamScope } from "./scope.js";
 
 type Metrics = OperationOutput<"team.metrics">;
@@ -70,311 +80,405 @@ export function teamMetrics(
   authorizer: Authorizer,
   preferences: PreferencesService,
   analyze: Analyze,
-): RouteBinding {
-  return {
-    operationId: "team.metrics",
-    authentication: "session",
-    validator: true,
-    queries: scopeQueries,
-    repeatedQueries: scopeArrays,
-    async handle(context) {
-      const state = session(context);
-      const deadline = performance.now() + 1750;
-      const read = () =>
-        transaction(db, async (tx) => {
-          await authorizer.lockCurrent(tx, state);
-          const selection = await teamScope(tx, context, preferences);
-          const { team, scope, events, sources } = selection;
-          let game;
-          try {
-            game = games.get(scope.season);
-          } catch (error) {
-            if (!(error instanceof GameError)) throw error;
-            fail(422, "unsupported_season");
-          }
-          const base = {
-            training: false,
-            scouter: {
-              sourceTeamNumber: { in: sources.map((row) => row.team) },
-            },
-          };
-          const eligible = {
-            ...base,
-            reliability: {
-              in: ["VERIFIED", "UNVERIFIED"] as ("VERIFIED" | "UNVERIFIED")[],
-            },
-          };
-          const competition = {
-            tournamentKey: { in: events.map((event) => event.key) },
-            matchType: { not: "PRACTICE" as const },
-          };
-          // Match the storage provider selected by the shared game analysis service.
-          const legacy =
-            game.descriptor.id === "frc-2026" && game.descriptor.version === 1;
-          const provider = {
-            seasonYear: scope.season,
-            gameId: game.descriptor.id,
-            gameVersion: game.descriptor.version,
-          };
-          const includedGame = { ...eligible, ...provider };
-          const [cohort, slots, total] =
-            sources.length && events.length
-              ? await Promise.all([
-                  tx.teamMatchData.groupBy({
-                    by: ["teamNumber"],
-                    orderBy: { teamNumber: "asc" },
-                    take: 1001,
+  revisionKey: string,
+): RouteBinding[] {
+  const cursor = cursorCodec(revisionKey);
+  async function project(context: RouteContext, metricId?: string) {
+    const state = session(context);
+    const deadline = performance.now() + 1750;
+    const rawLimit = context.query.limit ?? "50";
+    const limit = Number(rawLimit);
+    if (metricId && (!/^\d{1,3}$/.test(rawLimit) || limit < 1 || limit > 100))
+      fail(400, "invalid_query");
+    const read = async (tx: Transaction) => {
+      await authorizer.lockCurrent(tx, state);
+      const selection = await teamScope(tx, context, preferences);
+      const { team, scope, events, sources } = selection;
+      let game;
+      try {
+        game = games.get(scope.season);
+      } catch (error) {
+        if (!(error instanceof GameError)) throw error;
+        fail(422, "unsupported_season");
+      }
+      const base = {
+        training: false,
+        scouter: {
+          sourceTeamNumber: { in: sources.map((row) => row.team) },
+        },
+      };
+      const eligible = {
+        ...base,
+        reliability: {
+          in: ["VERIFIED", "UNVERIFIED"] as ("VERIFIED" | "UNVERIFIED")[],
+        },
+      };
+      const competition = {
+        tournamentKey: { in: events.map((event) => event.key) },
+        matchType: { not: "PRACTICE" as const },
+      };
+      // Match the storage provider selected by the shared game analysis service.
+      const legacy =
+        game.descriptor.id === "frc-2026" && game.descriptor.version === 1;
+      const provider = {
+        seasonYear: scope.season,
+        gameId: game.descriptor.id,
+        gameVersion: game.descriptor.version,
+      };
+      const includedGame = { ...eligible, ...provider };
+      const [cohort, slots, total] =
+        sources.length && events.length
+          ? await Promise.all([
+              tx.teamMatchData.groupBy({
+                by: ["teamNumber"],
+                orderBy: { teamNumber: "asc" },
+                take: 1001,
+                where: {
+                  ...competition,
+                  ...(legacy
+                    ? { scoutReports: { some: eligible } }
+                    : { gameReports: { some: includedGame } }),
+                },
+              }),
+              legacy
+                ? tx.scoutReport.groupBy({
+                    by: ["teamMatchKey"],
+                    orderBy: { teamMatchKey: "asc" },
+                    take: 5001,
                     where: {
-                      ...competition,
-                      ...(legacy
-                        ? { scoutReports: { some: eligible } }
-                        : { gameReports: { some: includedGame } }),
+                      ...eligible,
+                      teamMatchData: {
+                        ...competition,
+                        teamNumber: team.teamNumber,
+                      },
+                    },
+                    _count: { _all: true },
+                  })
+                : tx.gameReport.groupBy({
+                    by: ["teamMatchKey"],
+                    orderBy: { teamMatchKey: "asc" },
+                    take: 5001,
+                    where: {
+                      ...includedGame,
+                      teamMatchData: {
+                        ...competition,
+                        teamNumber: team.teamNumber,
+                      },
+                    },
+                    _count: { _all: true },
+                  }),
+              legacy
+                ? tx.scoutReport.count({
+                    where: {
+                      ...base,
+                      teamMatchData: {
+                        ...competition,
+                        teamNumber: team.teamNumber,
+                      },
+                    },
+                  })
+                : tx.gameReport.count({
+                    where: {
+                      ...base,
+                      ...provider,
+                      teamMatchData: {
+                        ...competition,
+                        teamNumber: team.teamNumber,
+                      },
                     },
                   }),
-                  legacy
-                    ? tx.scoutReport.groupBy({
-                        by: ["teamMatchKey"],
-                        orderBy: { teamMatchKey: "asc" },
-                        take: 5001,
-                        where: {
-                          ...eligible,
-                          teamMatchData: {
-                            ...competition,
-                            teamNumber: team.teamNumber,
-                          },
-                        },
-                        _count: { _all: true },
-                      })
-                    : tx.gameReport.groupBy({
-                        by: ["teamMatchKey"],
-                        orderBy: { teamMatchKey: "asc" },
-                        take: 5001,
-                        where: {
-                          ...includedGame,
-                          teamMatchData: {
-                            ...competition,
-                            teamNumber: team.teamNumber,
-                          },
-                        },
-                        _count: { _all: true },
-                      }),
-                  legacy
-                    ? tx.scoutReport.count({
-                        where: {
-                          ...base,
-                          teamMatchData: {
-                            ...competition,
-                            teamNumber: team.teamNumber,
-                          },
-                        },
-                      })
-                    : tx.gameReport.count({
-                        where: {
-                          ...base,
-                          ...provider,
-                          teamMatchData: {
-                            ...competition,
-                            teamNumber: team.teamNumber,
-                          },
-                        },
-                      }),
-                ])
-              : ([[], [], 0] as const);
-          if (cohort.length > 1000 || slots.length > 5000)
-            fail(503, "projection_too_large");
-          const reportCount = slots.reduce((n, row) => n + row._count._all, 0);
-          const population = [
-            ...new Set([
-              ...cohort.map((row) => row.teamNumber),
-              team.teamNumber,
-            ]),
-          ];
-          const revisions = await tx.analysisRevision.findMany({
-            where: { teamNumber: { in: [0, ...population] } },
-            orderBy: { teamNumber: "asc" },
-            select: { teamNumber: true, revision: true, updatedAt: true },
-          });
-          const inputRevision = digest(
-            canonical([
-              scope,
-              population,
-              reportCount,
-              total,
-              slots.length,
-              revisions.map(({ teamNumber, revision }) => [
-                teamNumber,
-                String(revision),
-              ]),
-            ]),
-          );
-          const updatedAt =
-            revisions
-              .map((row) => row.updatedAt.toISOString())
-              .sort()
-              .at(-1) ?? null;
-          return {
-            ...selection,
-            game,
-            reportCount,
-            total,
-            matchCount: slots.length,
-            population,
-            inputRevision,
-            updatedAt,
-          };
-        });
+            ])
+          : ([[], [], 0] as const);
+      if (cohort.length > 1000 || slots.length > 5000)
+        fail(503, "projection_too_large");
+      const reportCount = slots.reduce((n, row) => n + row._count._all, 0);
+      const population = [
+        ...new Set([...cohort.map((row) => row.teamNumber), team.teamNumber]),
+      ];
+      const revisions = await tx.analysisRevision.findMany({
+        where: { teamNumber: { in: [0, ...population] } },
+        orderBy: { teamNumber: "asc" },
+        select: { teamNumber: true, revision: true, updatedAt: true },
+      });
+      const inputRevision = digest(
+        canonical([
+          scope,
+          population,
+          reportCount,
+          total,
+          slots.length,
+          revisions.map(({ teamNumber, revision }) => [
+            teamNumber,
+            String(revision),
+          ]),
+        ]),
+      );
+      const updatedAt =
+        revisions
+          .map((row) => row.updatedAt.toISOString())
+          .sort()
+          .at(-1) ?? null;
+      return {
+        ...selection,
+        game,
+        reportCount,
+        total,
+        matchCount: slots.length,
+        population,
+        inputRevision,
+        updatedAt,
+        revisions,
+      };
+    };
 
-      const input = await read();
-      const { game, team, scope, events, sources, population } = input;
-      const selected: AccessScope = {
-        userId: state.identityId,
-        teamNumber: state.workspace!.teamNumber,
-        role: state.role!,
-        sources: {
-          teams: { mode: "INCLUDE", items: sources.map((row) => row.team) },
-          tournaments: { mode: "INCLUDE", items: events.map((row) => row.key) },
+    const input = await transaction(db, read);
+    const { game, team, scope, events, sources, population } = input;
+    const selected: AccessScope = {
+      userId: state.identityId,
+      teamNumber: state.workspace!.teamNumber,
+      role: state.role!,
+      sources: {
+        teams: { mode: "INCLUDE", items: sources.map((row) => row.team) },
+        tournaments: { mode: "INCLUDE", items: events.map((row) => row.key) },
+      },
+    };
+    const catalog = game.metrics.metadata();
+    const definition = metricId
+      ? catalog.find(({ id }) => id === metricId)
+      : undefined;
+    if (metricId && !definition) fail(404, "metric_not_found");
+    if (definition && definition.kind !== "number")
+      fail(422, "renderer_mismatch");
+    const definitions = definition
+      ? [definition]
+      : catalog.filter((entry) => entry.kind === "number");
+    if (definitions.length > 200) fail(503, "projection_too_large");
+    const analysis = { season: scope.season, teams: {} } as Awaited<
+      ReturnType<Analyze>
+    >;
+    const request = {
+      season: scope.season,
+      metrics: definitions.map(({ id }) => id),
+      timeline: false,
+    };
+    // Identical team inputs stay reusable across cohorts. Bound sequential batches
+    // so one season read cannot monopolize the cold-analysis budget.
+    const batchSize = Math.max(
+      1,
+      Math.min(64, Math.floor(512 / Math.max(1, definitions.length))),
+    );
+    let timeline: NonNullable<
+      Awaited<ReturnType<Analyze>>["teams"][string]["timeline"]
+    > = [];
+    try {
+      for (
+        let offset = 0;
+        definitions.length && offset < population.length;
+        offset += batchSize
+      ) {
+        if (context.request.signal.aborted) fail(499, "request_cancelled");
+        if (performance.now() > deadline) fail(504, "deadline_exceeded");
+        const batch = await analyze(selected, {
+          ...request,
+          teams: population.slice(offset, offset + batchSize),
+        });
+        Object.assign(analysis.teams, batch.teams);
+      }
+      if (metricId) {
+        const history = await analyze(selected, {
+          ...request,
+          teams: [team.teamNumber],
+          timeline: true,
+        });
+        timeline = history.teams[String(team.teamNumber)].timeline ?? [];
+      }
+    } catch (error) {
+      if (error instanceof HttpError) fail(503, "projection_unavailable");
+      throw error;
+    }
+    const categories: readonly {
+      id: string;
+      label: string;
+      metrics: readonly string[];
+    }[] = categoriesBySeason.get(scope.season) ?? [];
+    const rankRoster = population.map((teamNumber) => ({
+      teamNumber,
+      name: "",
+    }));
+    const groups = new Map<string, Group>();
+    for (const metric of definitions) {
+      const category = categories.find(({ metrics }) =>
+        metrics.includes(metric.id),
+      );
+      const categoryId = category?.id ?? "general";
+      const label = humanize(metric.label);
+      const definitionVersion = String(metric.version);
+      const observation =
+        analysis.teams[String(team.teamNumber)]?.metrics[metric.id];
+      const value =
+        typeof observation?.value === "number" &&
+        Number.isFinite(observation.value)
+          ? observation.value
+          : null;
+      const direction = metric.rankingDirection ?? "descending";
+      const ordered =
+        value === null
+          ? []
+          : rankTeams(rankRoster, analysis, metric.id, direction);
+      const ranked = ordered.find(
+        ({ team: number }) => number === team.teamNumber,
+      );
+      const matchCount = observation?.samples ?? 0;
+      const item: Entry = {
+        descriptor: {
+          metricId: metric.id,
+          definitionVersion,
+          label,
+          shortLabel: label,
+          categoryId,
+          unit: metric.unit,
+          precision: Math.min(metric.precision, 6),
+          direction: direction === "ascending" ? "lower" : "higher",
+          renderer: "numeric",
+          relatedMetricIds: metric.dependencies,
+          definitionText: label,
+        },
+        result: {
+          value,
+          availability: value === null ? "missing" : "available",
+          reasonCode: value === null ? "missing_observation" : null,
+          samples: {
+            reportCount: input.reportCount,
+            matchCount,
+            missingMatchCount: input.matchCount - matchCount,
+            excludedReportCount: input.total - input.reportCount,
+          },
+          rank: ranked
+            ? {
+                position: ranked.rank,
+                population: ordered.length,
+                scopeLabel:
+                  events.length === 1 ? events[0].name : String(scope.season),
+                method: "competition:v1",
+              }
+            : null,
+          provenance: {
+            origin: "lovat",
+            definitionVersion,
+            inputRevision: input.inputRevision,
+            updatedAt: input.updatedAt,
+          },
         },
       };
-      const definitions = game.metrics
-        .metadata()
-        .filter((entry) => entry.kind === "number");
-      if (definitions.length > 200) fail(503, "projection_too_large");
-      const analysis = { season: scope.season, teams: {} } as Awaited<
-        ReturnType<Analyze>
-      >;
-      const request = {
-        season: scope.season,
-        metrics: definitions.map(({ id }) => id),
-        timeline: false,
+      const group = groups.get(categoryId) ?? {
+        categoryId,
+        label: category?.label ?? "General",
+        order: category ? categories.indexOf(category) : categories.length,
+        items: [],
       };
-      // Identical team inputs stay reusable across cohorts. Bound sequential batches
-      // so one season read cannot monopolize the cold-analysis budget.
-      const batchSize = Math.max(
-        1,
-        Math.floor(512 / Math.max(1, definitions.length)),
-      );
-      try {
-        for (
-          let offset = 0;
-          definitions.length && offset < population.length;
-          offset += batchSize
-        ) {
-          if (context.request.signal.aborted) fail(499, "request_cancelled");
-          if (performance.now() > deadline) fail(504, "deadline_exceeded");
-          const batch = await analyze(selected, {
-            ...request,
-            teams: population.slice(offset, offset + batchSize),
-          });
-          Object.assign(analysis.teams, batch.teams);
-        }
-      } catch (error) {
-        if (error instanceof HttpError) fail(503, "projection_unavailable");
-        throw error;
-      }
-      // Analysis uses its own Redis/database connections. Validate the complete
-      // population and grants again before any bytes or 304 can leave the route.
-      if ((await read()).inputRevision !== input.inputRevision)
+      group.items.push(item);
+      groups.set(categoryId, group);
+    }
+    const data: Metrics = {
+      team,
+      scope,
+      sourceSummary: {
+        reportCount: input.reportCount,
+        matchCount: input.matchCount,
+      },
+      groups: [...groups.values()].sort((a, b) => a.order - b.order),
+    };
+    const generatedAt =
+      input.updatedAt ?? new Date(Date.UTC(scope.season, 0, 1)).toISOString();
+    // The analysis service has separate connections. Verify the full source
+    // policy and durable data versions again before delivering the result.
+    return transaction(db, async (tx) => {
+      if ((await read(tx)).inputRevision !== input.inputRevision)
         fail(409, "revision_changed");
-
-      const categories: readonly {
-        id: string;
-        label: string;
-        metrics: readonly string[];
-      }[] = categoriesBySeason.get(scope.season) ?? [];
-      const rankRoster = population.map((teamNumber) => ({
-        teamNumber,
-        name: "",
-      }));
-      const groups = new Map<string, Group>();
-      for (const metric of definitions) {
-        const category = categories.find(({ metrics }) =>
-          metrics.includes(metric.id),
-        );
-        const categoryId = category?.id ?? "general";
-        const label = humanize(metric.label);
-        const definitionVersion = String(metric.version);
-        const observation =
-          analysis.teams[String(team.teamNumber)]?.metrics[metric.id];
-        const value =
-          typeof observation?.value === "number" &&
-          Number.isFinite(observation.value)
-            ? observation.value
-            : null;
-        const direction = metric.rankingDirection ?? "descending";
-        const ordered =
-          value === null
-            ? []
-            : rankTeams(rankRoster, analysis, metric.id, direction);
-        const ranked = ordered.find(
-          ({ team: number }) => number === team.teamNumber,
-        );
-        const matchCount = observation?.samples ?? 0;
-        const item: Entry = {
-          descriptor: {
-            metricId: metric.id,
-            definitionVersion,
-            label,
-            shortLabel: label,
-            categoryId,
-            unit: metric.unit,
-            precision: Math.min(metric.precision, 6),
-            direction: direction === "ascending" ? "lower" : "higher",
-            renderer: "numeric",
-            relatedMetricIds: metric.dependencies,
-            definitionText: label,
-          },
-          result: {
-            value,
-            availability: value === null ? "missing" : "available",
-            reasonCode: value === null ? "missing_observation" : null,
-            samples: {
-              reportCount: input.reportCount,
-              matchCount,
-              missingMatchCount: input.matchCount - matchCount,
-              excludedReportCount: input.total - input.reportCount,
-            },
-            rank: ranked
-              ? {
-                  position: ranked.rank,
-                  population: ordered.length,
-                  scopeLabel:
-                    events.length === 1 ? events[0].name : String(scope.season),
-                  method: "competition:v1",
-                }
-              : null,
-            provenance: {
-              origin: "lovat",
-              definitionVersion,
-              inputRevision: input.inputRevision,
-              updatedAt: input.updatedAt,
-            },
-          },
-        };
-        const group = groups.get(categoryId) ?? {
-          categoryId,
-          label: category?.label ?? "General",
-          order: category ? categories.indexOf(category) : categories.length,
-          items: [],
-        };
-        group.items.push(item);
-        groups.set(categoryId, group);
-      }
-      const data: Metrics = {
+      if (!metricId)
+        return { data, generatedAt, dataRevision: digest(canonical(data)) };
+      const [entry] = data.groups.flatMap((group) => group.items);
+      const values = Object.values(analysis.teams).flatMap(({ metrics }) => {
+        const metric = metrics[metricId];
+        return metric?.samples &&
+          typeof metric.value === "number" &&
+          Number.isFinite(metric.value)
+          ? [metric.value]
+          : [];
+      });
+      const comparisonValue = values.length
+        ? values.reduce((sum, value) => sum + value, 0) / values.length
+        : null;
+      const detail = await metricObservations(tx, {
+        context,
+        cursor,
+        limit,
+        timeline,
         team,
         scope,
-        sourceSummary: {
-          reportCount: input.reportCount,
-          matchCount: input.matchCount,
+        metricId,
+        inputRevision: input.inputRevision,
+        eventKeys: events.map(({ key }) => key),
+        sourceTeams: sources.map(({ team }) => team),
+        gameId: game.descriptor.id,
+        gameVersion: game.descriptor.version,
+      });
+      const observedRevisions = await tx.analysisRevision.findMany({
+        where: { teamNumber: { in: [0, ...population] } },
+        orderBy: { teamNumber: "asc" },
+        select: { teamNumber: true, revision: true, updatedAt: true },
+      });
+      if (
+        observedRevisions.length !== input.revisions.length ||
+        observedRevisions.some(
+          (row, index) =>
+            row.teamNumber !== input.revisions[index].teamNumber ||
+            row.revision !== input.revisions[index].revision,
+        )
+      )
+        fail(409, "revision_changed");
+      const projection: OperationOutput<"team.metric.detail"> = {
+        team,
+        scope,
+        descriptor: entry.descriptor,
+        summary: entry.result,
+        comparison: {
+          value: comparisonValue,
+          availability: comparisonValue === null ? "missing" : "available",
+          eligibleTeamCount: values.length,
+          definitionText:
+            "Arithmetic mean of eligible team aggregates in the selected event and source scope.",
+          difference:
+            comparisonValue === null || entry.result.value === null
+              ? null
+              : entry.result.value - comparisonValue,
         },
-        groups: [...groups.values()].sort((a, b) => a.order - b.order),
+        ...detail,
       };
       return {
-        data,
-        generatedAt:
-          input.updatedAt ??
-          new Date(Date.UTC(scope.season, 0, 1)).toISOString(),
-        dataRevision: digest(canonical(data)),
+        data: projection,
+        generatedAt,
+        dataRevision: digest(canonical(projection)),
       };
+    });
+  }
+
+  return [
+    {
+      operationId: "team.metrics",
+      authentication: "session",
+      validator: true,
+      queries: scopeQueries,
+      repeatedQueries: scopeArrays,
+      handle: (context) => project(context),
     },
-  };
+    {
+      operationId: "team.metric.detail",
+      authentication: "session",
+      validator: true,
+      queries: [...scopeQueries, "cursor", "limit"],
+      repeatedQueries: scopeArrays,
+      handle: (context) => project(context, context.params.metricId),
+    },
+  ];
 }
