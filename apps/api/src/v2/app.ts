@@ -14,6 +14,8 @@ import { onboardingCatalog } from "./modules/onboarding/catalog.js";
 import { requestTeamCode } from "./modules/onboarding/request-code.js";
 import { joinTeam } from "./modules/onboarding/join.js";
 import { eventAlliances } from "./modules/events/alliances.js";
+import type { Analyze } from "../services/analysis.js";
+import { teamMetrics } from "./modules/team/metrics.js";
 import { teamNotes } from "./modules/team/notes.js";
 import { teamMatches } from "./modules/team/matches.js";
 import { favoriteRoutes } from "./modules/team/favorites.js";
@@ -45,6 +47,7 @@ import type { ProjectionCache } from "./platform/projection-cache.js";
 
 export type Dependencies = {
   db: Database;
+  analyze: Analyze;
   tokens: Tokens;
   authorizer: Authorizer;
   auth: AuthService;
@@ -99,6 +102,7 @@ export function createApp(deps: Dependencies) {
     ...favoriteRoutes(deps.db, deps.authorizer),
     teamMatches(deps.db, deps.authorizer, deps.preferences, deps.revisionKey),
     teamNotes(deps.db, deps.authorizer, deps.preferences, deps.revisionKey),
+    teamMetrics(deps.db, deps.authorizer, deps.preferences, deps.analyze),
     ...reportAnnotationRoutes(
       deps.db,
       deps.authorizer,

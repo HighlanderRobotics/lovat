@@ -1,3 +1,5 @@
+import { createAnalysisService } from "../../src/analysis.js";
+import { createRepository } from "../../src/repository.js";
 import { test, expect } from "bun:test";
 import { createDb } from "@lovat/db";
 import { Redis } from "ioredis";
@@ -95,6 +97,7 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
   });
   const runtime = createApp({
     db,
+    analyze: createAnalysisService(createRepository(db)),
     tokens,
     authorizer: authz,
     auth,
@@ -1986,6 +1989,83 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
         headers,
       );
       expect(scheduleNext.body.data.items[0].match.label).toBe("Q2");
+      const metricReports = [];
+      for (const [index, rating] of [3, 5, 1, 4].entries()) {
+        const legacy = await db.scoutReport.create({
+          data: {
+            teamMatchKey: competition + "_" + (index === 1 ? 1 : 0),
+            scouterUuid: reportScouter.uuid,
+            startTime: instant,
+            submittedAt: instant,
+            training: index === 2,
+            reliability: index === 3 ? "FLAGGED" : "VERIFIED",
+            notes: "",
+            robotRoles: ["SCORING"],
+            driverAbility: rating,
+            defenseEffectiveness: 0,
+            beached: "NEITHER",
+            intakeType: "GROUND",
+            fieldTraversal: "TRENCH",
+            scoresWhileMoving: false,
+            disrupts: false,
+            endgameClimb: "NOT_ATTEMPTED",
+            autoClimb: "NOT_ATTEMPTED",
+          },
+        });
+        metricReports.push(legacy.uuid);
+      }
+      const metricsPath =
+        historyPath.replace(/\/matches$/, "/metrics") + historyQuery;
+      const metricGrid = await call(metricsPath, "GET", undefined, headers);
+      expect(metricGrid.response.status).toBe(200);
+      expect(metricGrid.body.data.sourceSummary).toEqual({
+        reportCount: 1,
+        matchCount: 1,
+      });
+      const metrics = metricGrid.body.data.groups.flatMap(
+        (group: { items: unknown[] }) => group.items,
+      );
+      expect(metrics).toContainEqual(
+        expect.objectContaining({
+          descriptor: expect.objectContaining({ metricId: "driverAbility" }),
+          result: expect.objectContaining({
+            value: 3,
+            samples: {
+              reportCount: 1,
+              matchCount: 1,
+              missingMatchCount: 0,
+              excludedReportCount: 1,
+            },
+            rank: expect.objectContaining({ position: 2, population: 2 }),
+          }),
+        }),
+      );
+      expect(metrics).toContainEqual(
+        expect.objectContaining({
+          descriptor: expect.objectContaining({ metricId: "accuracy" }),
+          result: expect.objectContaining({
+            value: null,
+            rank: null,
+            samples: {
+              reportCount: 1,
+              matchCount: 0,
+              missingMatchCount: 1,
+              excludedReportCount: 1,
+            },
+          }),
+        }),
+      );
+      expect(
+        (
+          await call(metricsPath, "GET", undefined, {
+            ...headers,
+            "If-None-Match": metricGrid.response.headers.get("etag")!,
+          })
+        ).response.status,
+      ).toBe(304);
+      await db.scoutReport.deleteMany({
+        where: { uuid: { in: metricReports } },
+      });
       await db.appSourceGrant.update({
         where: { viewerWorkspaceId_sourceWorkspaceId: grantKey },
         data: { revokedAt: new Date() },

@@ -25,6 +25,7 @@ export function generateMethods(request: RequestOperation) {
     eventsMatches: (options: RequestOptions<"events.matches">) => request("events.matches", options),
     eventsRankings: (options: RequestOptions<"events.rankings">) => request("events.rankings", options),
     eventsAlliances: (options: RequestOptions<"events.alliances">) => request("events.alliances", options),
+    teamMetrics: (options: RequestOptions<"team.metrics">) => request("team.metrics", options),
     teamMatches: (options: RequestOptions<"team.matches">) => request("team.matches", options),
     teamNotes: (options: RequestOptions<"team.notes">) => request("team.notes", options),
     teamFavoriteGet: (options: RequestOptions<"team.favorite.get">) => request("team.favorite.get", options),

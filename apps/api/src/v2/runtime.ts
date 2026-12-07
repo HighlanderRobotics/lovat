@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@lovat/db";
+import type { Analyze } from "../services/analysis.js";
 import { Redis } from "ioredis";
 import { ProjectionCache } from "./platform/projection-cache.js";
 import { createApp } from "./app.js";
@@ -11,6 +12,7 @@ import { createTokens } from "./platform/tokens.js";
 
 export async function startV2(options: {
   db: PrismaClient;
+  analyze: Analyze;
   issuer: string;
   audience: string;
   origins: readonly string[];
@@ -138,6 +140,7 @@ export async function startV2(options: {
 
   const app = createApp({
     db,
+    analyze: options.analyze,
     tokens,
     authorizer,
     auth,

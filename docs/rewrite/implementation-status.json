@@ -168,7 +168,7 @@
       "method": "GET",
       "path": "/v2/app/team/{teamId}/metrics",
       "specification": "api/team.md#teammetrics",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "team.metric.detail",

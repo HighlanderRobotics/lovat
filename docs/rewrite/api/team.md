@@ -96,6 +96,8 @@ The initial graph contains at most 100 chronological robot-match observations fo
 - Cache: report revisions, authorized source policy, registry version. Batch read all visible cards; no per-metric database query loop.
 - Acceptance: `TEAM-02`, `TEAM-03`, `TEAM-07`; bounded schema, empty data, source exclusion before counts, and multiple reports per match.
 
+The Metrics route uses the analysis engine's season registry, competition tie ranks, and per-metric Redis entries. Ranking includes only teams with a finite value from the same selected reports and events. Training attempts stay outside sample counts. The route checks the report revisions and source grants again after analysis, before returning a response or a conditional hit. The 2026 v1 registry continues to read the legacy capture store.
+
 ### team.metric.detail
 
 - Method/path: `GET /v2/app/team/{teamId}/metrics/{metricId}`.

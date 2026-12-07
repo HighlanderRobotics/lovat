@@ -9,7 +9,13 @@ import {
   seasonQuery,
   sourceWorkspacesQuery,
 } from "./http.js";
-import { FavoriteInput, FavoriteState, TeamScope } from "../schemas/teams.js";
+import {
+  FavoriteInput,
+  FavoriteState,
+  MetricDescriptor,
+  MetricValue,
+  TeamScope,
+} from "../schemas/teams.js";
 
 const scopeQuery = [
   seasonQuery(),
@@ -22,6 +28,47 @@ const scopeQuery = [
 ] as const;
 
 export const teamOperations = {
+  "team.metrics": {
+    method: "GET",
+    path: "/v2/app/team/{teamId}/metrics",
+    http: { conditional: true, query: scopeQuery },
+    output: Type.Object(
+      {
+        team: TeamRef,
+        scope: TeamScope,
+        sourceSummary: Type.Object(
+          {
+            reportCount: Type.Integer({ minimum: 0 }),
+            matchCount: Type.Integer({ minimum: 0 }),
+          },
+          { additionalProperties: false },
+        ),
+        groups: Type.Array(
+          Type.Object(
+            {
+              categoryId: Id,
+              label: Type.String(),
+              order: Type.Integer({ minimum: 0 }),
+              items: Type.Array(
+                Type.Object(
+                  {
+                    descriptor: MetricDescriptor,
+                    result: MetricValue,
+                  },
+                  { additionalProperties: false },
+                ),
+                { maxItems: 200 },
+              ),
+            },
+            { additionalProperties: false },
+          ),
+          { maxItems: 200 },
+        ),
+      },
+      { additionalProperties: false },
+    ),
+    statuses: [200],
+  },
   "team.matches": {
     method: "GET",
     path: "/v2/app/team/{teamId}/matches",

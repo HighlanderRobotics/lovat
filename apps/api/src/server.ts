@@ -40,15 +40,6 @@ const useMetricCache = process.env.LOVAT_METRIC_CACHE === "1";
 const state = createState(redisUrl, prefix, {
   guardMetricRevisionsInPostgres: useMetricCache,
 });
-const v2 = await startV2({
-  db,
-  issuer,
-  audience,
-  origins,
-  redisUrl,
-  prefix,
-  env: process.env,
-});
 const identity = createIdentityService(db, {
   issuer,
   audience,
@@ -82,6 +73,16 @@ const analyze = createAnalysisService(
         console.log(JSON.stringify({ event: "metric_cache", ...counts }))
     : undefined,
 );
+const v2 = await startV2({
+  db,
+  analyze,
+  issuer,
+  audience,
+  origins,
+  redisUrl,
+  prefix,
+  env: process.env,
+});
 const services = createServices({
   slack: {
     baseUrl: process.env.BASE_URL ?? "https://api.lovat.app",
