@@ -14,6 +14,8 @@ import { onboardingCatalog } from "./modules/onboarding/catalog.js";
 import { requestTeamCode } from "./modules/onboarding/request-code.js";
 import { joinTeam } from "./modules/onboarding/join.js";
 import { eventAlliances } from "./modules/events/alliances.js";
+import { matchRoutes } from "./modules/matches/routes.js";
+import { createMatchService } from "./modules/matches/service.js";
 import { picklistRoutes } from "./modules/picklists/routes.js";
 import { createPicklistService } from "./modules/picklists/service.js";
 import { teamRoutes } from "./modules/team/routes.js";
@@ -114,6 +116,14 @@ export function createApp(deps: Dependencies) {
         deps.authorizer,
         deps.preferences,
         deps.analyze,
+        deps.revisionKey,
+      ),
+    ),
+    ...matchRoutes(
+      createMatchService(
+        deps.db,
+        deps.authorizer,
+        deps.preferences,
         deps.revisionKey,
       ),
     ),

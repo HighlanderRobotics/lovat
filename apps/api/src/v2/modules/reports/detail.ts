@@ -1,7 +1,6 @@
 import type { OperationOutput } from "@lovat/contracts";
 import { games, GameError } from "@lovat/games";
 import { legacyAnalysisInput } from "@lovat/games/2026";
-import type { RouteContext } from "../../platform/routes.js";
 import type { Transaction } from "../../platform/database.js";
 import { canonical, digest } from "../../platform/crypto.js";
 import { fail } from "../../platform/problem.js";
@@ -12,7 +11,7 @@ type Detail = OperationOutput<"reports.detail">;
 type EventSchedule = OperationOutput<"events.matches">;
 type Source = Awaited<ReturnType<typeof visibleReport>>;
 
-const reliability: Record<string, Detail["reliability"]> = {
+export const reliability: Record<string, Detail["reliability"]> = {
   UNVERIFIED: "unverified",
   VERIFIED: "verified",
   FLAGGED: "flagged",
@@ -29,8 +28,9 @@ const label = (value: string) =>
 export async function projectReport(
   tx: Transaction,
   source: Source,
-  context: RouteContext,
-  readMatch: (context: RouteContext, key: string) => Promise<EventSchedule>,
+  reportId: string,
+  readMatch: (eventId: string, key: string) => Promise<EventSchedule>,
+  metricId?: string,
 ) {
   const selection = {
     reliability: true,
@@ -139,10 +139,7 @@ export async function projectReport(
   };
   let match: Detail["match"] | undefined;
   if (target.matchKey) {
-    const schedule = await readMatch(
-      { ...context, params: { eventId }, query: {}, repeatedQuery: {} },
-      matchKey,
-    );
+    const schedule = await readMatch(eventId, matchKey);
     const item = schedule.items.find(
       (entry) => entry.kind === "match" && entry.match.matchId === matchId,
     );
@@ -224,9 +221,12 @@ export async function projectReport(
     };
     const metrics = game.metrics
       .metadata()
-      .filter((metric) => metric.kind === "number");
+      .filter(
+        (metric) =>
+          metric.kind === "number" && (!metricId || metric.id === metricId),
+      );
     try {
-      if ("data" in row && recordedGame === "frc-2026") {
+      if (!metricId && "data" in row && recordedGame === "frc-2026") {
         const data = game.validate(row.data, reportVersion);
         if (Array.isArray(data.robotRoles)) {
           roles = data.robotRoles
@@ -324,7 +324,7 @@ export async function projectReport(
     }
   }
   return {
-    reportId: context.params.reportId,
+    reportId,
     captureRevision,
     reportSchemaVersion: source.captureVersion,
     event,

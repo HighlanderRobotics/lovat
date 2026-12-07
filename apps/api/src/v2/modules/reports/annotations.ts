@@ -218,7 +218,7 @@ export function reportAnnotationRoutes(
           await authorizer.lockCurrent(tx, state);
           const source = await visibleReport(tx, state, reportId);
           const [overview, latestFlag, latestNotes] = await Promise.all([
-            projectReport(tx, source, context, async (matchContext, key) => {
+            projectReport(tx, source, reportId, async (eventId, key) => {
               const schedule = await createEventScheduleService(
                 db,
                 authorizer,
@@ -226,7 +226,7 @@ export function reportAnnotationRoutes(
                 revisionKey,
                 [key],
                 tx,
-              )(state, { eventId: matchContext.params.eventId });
+              )(state, { eventId });
               return schedule.data as OperationOutput<"events.matches">;
             }),
             flag(tx, state, source, reportId),

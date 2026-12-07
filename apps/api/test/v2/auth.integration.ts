@@ -1987,6 +1987,27 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
       expect(note.text).toBe(noteResource.body.data.text);
       expect(note.noteRevision).toBe(noteResource.body.data.revision);
 
+      const matchReportPath = "/matches/" + official.matchId + "/reports";
+      const matchReportList = await call(
+        matchReportPath + "?" + permitted + "&alliance=red&hasNotes=true",
+        "GET",
+        undefined,
+        headers,
+      );
+      expect(matchReportList.response.status).toBe(200);
+      expect(matchReportList.body.data).toMatchObject({
+        matchId: official.matchId,
+        visibleReportCount: 1,
+        items: [
+          {
+            reportId: note.reportId,
+            participantId:
+              official.alliances.red.stations[0].participant.participantId,
+            attribution: { scouter: { attributionKind: "unknown" } },
+            note: { text: note.text },
+          },
+        ],
+      });
       const permittedTwice = await call(
         eventSchedulePath + "?" + permitted + "&" + permitted,
         "GET",

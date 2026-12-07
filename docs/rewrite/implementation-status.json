@@ -238,7 +238,7 @@
       "method": "GET",
       "path": "/v2/app/matches/{matchId}/reports",
       "specification": "api/matches-and-reports.md#matchesreports",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "reports.detail",

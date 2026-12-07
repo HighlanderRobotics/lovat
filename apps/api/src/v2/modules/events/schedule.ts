@@ -617,7 +617,7 @@ export function createEventScheduleService(
             )
           ? "partial"
           : "published";
-      const freshness = {
+      const freshness: Schedule["freshness"] = {
         updatedAt: event.officialDataUpdatedAt?.toISOString() ?? null,
         state: event.officialDataUpdatedAt ? "current" : "pending",
       };

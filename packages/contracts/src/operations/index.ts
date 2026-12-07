@@ -1,6 +1,7 @@
 import { authOperations } from "./auth.js";
 import { contactOperations } from "./contact.js";
 import { eventsOperations } from "./events.js";
+import { matchOperations } from "./matches.js";
 import { membersOperations } from "./members.js";
 import { onboardingOperations } from "./onboarding.js";
 import { preferencesOperations } from "./preferences.js";
@@ -22,6 +23,7 @@ export const operations = {
   ...membersOperations,
   ...contactOperations,
   ...reportsOperations,
+  ...matchOperations,
   ...scoutingOperations,
   ...workspaceOperations,
   ...picklistOperations,

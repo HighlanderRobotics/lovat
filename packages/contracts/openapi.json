@@ -19494,6 +19494,716 @@
         }
       }
     },
+    "/v2/app/matches/{matchId}/reports": {
+      "get": {
+        "operationId": "matches.reports",
+        "parameters": [
+          {
+            "name": "matchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Lovat-Session",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "participantId",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 128,
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "alliance",
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "allianceId",
+                "number",
+                "name",
+                "members",
+                "playoffStatus",
+                "nextMatchId",
+                "eliminationMatchId",
+                "statusLabel"
+              ],
+              "properties": {
+                "allianceId": {
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "number": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "name": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "members": {
+                  "maxItems": 9,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "slot",
+                      "role",
+                      "pickOrder",
+                      "participant",
+                      "active"
+                    ],
+                    "properties": {
+                      "slot": {
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "role": {
+                        "anyOf": [
+                          {
+                            "const": "captain",
+                            "type": "string"
+                          },
+                          {
+                            "const": "pick",
+                            "type": "string"
+                          },
+                          {
+                            "const": "backup",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "pickOrder": {
+                        "anyOf": [
+                          {
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "participant": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "participantId",
+                              "team",
+                              "robotBuildId",
+                              "surrogate",
+                              "disqualified"
+                            ],
+                            "properties": {
+                              "participantId": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              },
+                              "team": {
+                                "additionalProperties": false,
+                                "type": "object",
+                                "required": [
+                                  "teamId",
+                                  "teamNumber",
+                                  "name",
+                                  "mediaId"
+                                ],
+                                "properties": {
+                                  "teamId": {
+                                    "minLength": 1,
+                                    "maxLength": 128,
+                                    "type": "string"
+                                  },
+                                  "teamNumber": {
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "mediaId": {
+                                    "anyOf": [
+                                      {
+                                        "minLength": 1,
+                                        "maxLength": 128,
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                }
+                              },
+                              "robotBuildId": {
+                                "anyOf": [
+                                  {
+                                    "minLength": 1,
+                                    "maxLength": 128,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "surrogate": {
+                                "type": "boolean"
+                              },
+                              "disqualified": {
+                                "type": "boolean"
+                              }
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "active": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                },
+                "playoffStatus": {
+                  "anyOf": [
+                    {
+                      "const": "unknown",
+                      "type": "string"
+                    },
+                    {
+                      "const": "not_started",
+                      "type": "string"
+                    },
+                    {
+                      "const": "active",
+                      "type": "string"
+                    },
+                    {
+                      "const": "eliminated",
+                      "type": "string"
+                    },
+                    {
+                      "const": "finalist",
+                      "type": "string"
+                    },
+                    {
+                      "const": "winner",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "nextMatchId": {
+                  "anyOf": [
+                    {
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "eliminationMatchId": {
+                  "anyOf": [
+                    {
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "statusLabel": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "in": "query"
+          },
+          {
+            "name": "hasNotes",
+            "schema": {
+              "type": "boolean"
+            },
+            "in": "query"
+          },
+          {
+            "name": "metricId",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 128,
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "sourceWorkspaceIds",
+            "schema": {
+              "minItems": 1,
+              "maxItems": 50,
+              "uniqueItems": true,
+              "type": "array",
+              "items": {
+                "minLength": 1,
+                "maxLength": 128,
+                "type": "string"
+              }
+            },
+            "in": "query"
+          },
+          {
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "limit",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "integer"
+            },
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "matchId",
+                        "items",
+                        "visibleReportCount",
+                        "nextCursor"
+                      ],
+                      "properties": {
+                        "matchId": {
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "type": "string"
+                        },
+                        "items": {
+                          "maxItems": 100,
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "reportId",
+                              "participantId",
+                              "matchId",
+                              "captureRevision",
+                              "reportSchemaVersion",
+                              "attribution",
+                              "reliability",
+                              "metric",
+                              "note",
+                              "isFlaggedByMe"
+                            ],
+                            "properties": {
+                              "reportId": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              },
+                              "participantId": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              },
+                              "matchId": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              },
+                              "captureRevision": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              },
+                              "reportSchemaVersion": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              },
+                              "attribution": {
+                                "additionalProperties": false,
+                                "type": "object",
+                                "required": [
+                                  "sourceWorkspace",
+                                  "scouter",
+                                  "observedAt",
+                                  "submittedAt"
+                                ],
+                                "properties": {
+                                  "sourceWorkspace": {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "workspaceId",
+                                      "displayName",
+                                      "teamNumber"
+                                    ],
+                                    "properties": {
+                                      "workspaceId": {
+                                        "minLength": 1,
+                                        "maxLength": 128,
+                                        "type": "string"
+                                      },
+                                      "displayName": {
+                                        "type": "string"
+                                      },
+                                      "teamNumber": {
+                                        "anyOf": [
+                                          {
+                                            "type": "integer"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "scouter": {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "displayName",
+                                      "attributionKind"
+                                    ],
+                                    "properties": {
+                                      "displayName": {
+                                        "type": "string"
+                                      },
+                                      "attributionKind": {
+                                        "anyOf": [
+                                          {
+                                            "const": "named",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "shared_alias",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "unknown",
+                                            "type": "string"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "observedAt": {
+                                    "anyOf": [
+                                      {
+                                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "submittedAt": {
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "reliability": {
+                                "anyOf": [
+                                  {
+                                    "const": "unverified",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "verified",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "flagged",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "bad_report",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "unknown",
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "metric": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "metricId",
+                                      "value",
+                                      "unit",
+                                      "precision"
+                                    ],
+                                    "properties": {
+                                      "metricId": {
+                                        "minLength": 1,
+                                        "maxLength": 128,
+                                        "type": "string"
+                                      },
+                                      "value": {
+                                        "anyOf": [
+                                          {
+                                            "type": "number"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "unit": {
+                                        "type": "string"
+                                      },
+                                      "precision": {
+                                        "minimum": 0,
+                                        "maximum": 6,
+                                        "type": "integer"
+                                      }
+                                    }
+                                  }
+                                ]
+                              },
+                              "note": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "text",
+                                      "revision",
+                                      "correctedAt"
+                                    ],
+                                    "properties": {
+                                      "text": {
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "minLength": 1,
+                                        "maxLength": 128,
+                                        "type": "string"
+                                      },
+                                      "correctedAt": {
+                                        "anyOf": [
+                                          {
+                                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  }
+                                ]
+                              },
+                              "isFlaggedByMe": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        },
+                        "visibleReportCount": {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "nextCursor": {
+                          "anyOf": [
+                            {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "type": "string"
+                            },
+                            {
+                              "maxLength": 2048,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "meta": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "schemaVersion",
+                        "generatedAt"
+                      ],
+                      "properties": {
+                        "schemaVersion": {
+                          "const": 2,
+                          "type": "number"
+                        },
+                        "generatedAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "dataRevision": {
+                          "minLength": 1,
+                          "maxLength": 1024,
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Authorized unchanged representation"
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code",
+                    "detail",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "fieldErrors": {
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "path",
+                          "code",
+                          "message"
+                        ],
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v2/app/scouting/{eventId}/assignees": {
       "get": {
         "operationId": "scouting.assignees",
