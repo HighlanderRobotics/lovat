@@ -14,6 +14,8 @@ import { onboardingCatalog } from "./modules/onboarding/catalog.js";
 import { requestTeamCode } from "./modules/onboarding/request-code.js";
 import { joinTeam } from "./modules/onboarding/join.js";
 import { eventAlliances } from "./modules/events/alliances.js";
+import { teamNotes } from "./modules/team/notes.js";
+import { teamMatches } from "./modules/team/matches.js";
 import { favoriteRoutes } from "./modules/team/favorites.js";
 import { eventRankings } from "./modules/events/rankings.js";
 import { eventHome } from "./modules/events/home.js";
@@ -95,6 +97,8 @@ export function createApp(deps: Dependencies) {
     eventRankings(deps.db, deps.preferences, deps.revisionKey),
     eventAlliances(deps.db, deps.preferences),
     ...favoriteRoutes(deps.db, deps.authorizer),
+    teamMatches(deps.db, deps.authorizer, deps.preferences, deps.revisionKey),
+    teamNotes(deps.db, deps.authorizer, deps.preferences, deps.revisionKey),
     ...reportAnnotationRoutes(
       deps.db,
       deps.authorizer,

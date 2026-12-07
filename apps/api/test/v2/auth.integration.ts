@@ -1879,6 +1879,81 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
       expect(
         official.alliances.red.stations[0].coverage.displayReport,
       ).toBeNull();
+      const historyPath =
+        "/team/" + roster.body.data.items[0].team.teamId + "/matches";
+      const historyQuery = "?eventIds=" + event.eventId + "&" + permitted;
+      const history = await call(
+        historyPath + historyQuery,
+        "GET",
+        undefined,
+        headers,
+      );
+      expect(history.response.status).toBe(200);
+      expect(history.body.data).toMatchObject({
+        team: { teamNumber: teamNumbers[0] },
+        scope: {
+          season: 2026,
+          eventIds: [event.eventId],
+          sourceWorkspaceIds: [grant.sourceWorkspaceId],
+        },
+      });
+      expect(history.body.data.items[0]).toMatchObject({
+        matchId: official.matchId,
+        label: "Q1",
+        coverage: { sharedReportCount: 1 },
+      });
+      expect(
+        (
+          await call(historyPath + historyQuery, "GET", undefined, {
+            ...headers,
+            "If-None-Match": history.response.headers.get("etag")!,
+          })
+        ).response.status,
+      ).toBe(304);
+      expect(
+        (
+          await call(
+            historyPath + historyQuery + "&level=playoff",
+            "GET",
+            undefined,
+            headers,
+          )
+        ).body.data.items,
+      ).toEqual([]);
+      expect(
+        (
+          await call(
+            historyPath + historyQuery + "&season=2025",
+            "GET",
+            undefined,
+            headers,
+          )
+        ).response.status,
+      ).toBe(422);
+      const teamNotesPath =
+        historyPath.replace(/\/matches$/, "/notes") + historyQuery;
+      const noteList = await call(teamNotesPath, "GET", undefined, headers);
+      expect(noteList.response.status).toBe(200);
+      const [note] = noteList.body.data.items;
+      expect(note).toMatchObject({
+        eventId: event.eventId,
+        matchId: official.matchId,
+        matchLabel: "Q1",
+        attribution: {
+          scouter: { displayName: "Scouter", attributionKind: "unknown" },
+        },
+        canEditNotes: false,
+      });
+      const noteResource = await call(
+        "/reports/" + note.reportId + "/notes",
+        "GET",
+        undefined,
+        headers,
+      );
+      expect(noteResource.response.status).toBe(200);
+      expect(note.text).toBe(noteResource.body.data.text);
+      expect(note.noteRevision).toBe(noteResource.body.data.revision);
+
       const permittedTwice = await call(
         eventSchedulePath + "?" + permitted + "&" + permitted,
         "GET",
@@ -1924,6 +1999,13 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
             headers,
           )
         ).response.status,
+      ).toBe(403);
+      expect(
+        (await call(historyPath + historyQuery, "GET", undefined, headers))
+          .response.status,
+      ).toBe(403);
+      expect(
+        (await call(teamNotesPath, "GET", undefined, headers)).response.status,
       ).toBe(403);
       const publicFacts = await call(
         eventSchedulePath + "?limit=1",

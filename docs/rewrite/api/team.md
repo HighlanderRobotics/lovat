@@ -218,6 +218,8 @@ Underlying observation lists use `forms.responses.list`: `GET /v2/app/forms/{for
 - Cache: participation, result, prediction, report coverage, and selected source revisions. Order by event start/event ID and official display order/match ID. Counts reflect only visible reports; official matches are not removed merely because scouting is absent.
 - Acceptance: `TEAM-01`, `TEAM-08`, qualification/playoff separation, no session-gap rows, future predictions labeled, and focused-team alliance selection.
 
+Team match history reads authoritative schedule and report coverage for the resolved scope and returns a validator and snapshot-bound cursor. Current imports provide team and event participation. Build-specific requests return `422 incompatible_scope` until durable builds are available. Match predictions appear as unavailable while the prediction projection is pending.
+
 ## User favorite resource
 
 ### team.favorite.get

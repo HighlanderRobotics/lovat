@@ -26,7 +26,7 @@ import {
   type RouteBinding,
   type RouteContext,
 } from "../../platform/routes.js";
-import { registerReportId, visibleReport } from "./source.js";
+import { noteRevision, registerReportId, visibleReport } from "./source.js";
 import { eventSchedule } from "../events/schedule.js";
 import type { PreferencesService } from "../preferences/service.js";
 import { projectReport } from "./detail.js";
@@ -143,7 +143,7 @@ export function reportAnnotationRoutes(
     });
     const revision = corrected
       ? String(corrected.revision)
-      : digest(canonical([source.notes, source.submittedAt.toISOString()]));
+      : noteRevision(source.notes, source.submittedAt);
     const data = {
       reportId,
       text: corrected?.text ?? source.notes,

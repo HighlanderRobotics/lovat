@@ -37,7 +37,7 @@ const bonusKinds = [
   ["superchargedAchieved", "supercharged", "Supercharged"],
   ["traversalAchieved", "traversal", "Traversal"],
 ] as const;
-const labelFor = (level: Level, number: number, set: number | null) =>
+export const labelFor = (level: Level, number: number, set: number | null) =>
   level === "qualification"
     ? "Q" + number
     : level === "practice"
@@ -53,6 +53,10 @@ export function eventSchedule(
   revisionKey: string,
   matchKeys?: readonly string[],
   publicMatchTransaction?: Transaction,
+  scopedProjection?: {
+    tx: Transaction;
+    sourceWorkspaceIds: readonly string[];
+  },
 ): RouteBinding {
   const cursor = cursorCodec(revisionKey);
   return {
@@ -62,8 +66,11 @@ export function eventSchedule(
     queries: ["level", "teamId", "cursor", "limit"],
     repeatedQueries: { sourceWorkspaceIds: 50 },
     async handle(context) {
-      const state = session(context),
-        prefs = publicMatchTransaction ? null : preferences.get(state);
+      const state = session(context);
+      const prefs =
+        publicMatchTransaction || scopedProjection
+          ? null
+          : preferences.get(state);
       const { eventId } = context.params;
       const { teamId, limit: rawLimit } = context.query;
       const level = (context.query.level ?? "qualification") as Level;
@@ -78,7 +85,8 @@ export function eventSchedule(
       )
         fail(400, "invalid_query");
       const read = async (tx: Transaction) => {
-        if (!publicMatchTransaction) await authorizer.lockCurrent(tx, state);
+        if (!publicMatchTransaction && !scopedProjection)
+          await authorizer.lockCurrent(tx, state);
         const workspace = state.workspace!;
         const mapping = await tx.appResourceMapping.findUnique({
           where: { id: eventId },
@@ -125,6 +133,7 @@ export function eventSchedule(
         const number = knownTeam ? Number(knownTeam.legacyKey) : null;
         if (
           number !== null &&
+          !scopedProjection &&
           !event.teams.some((row) => row.teamNumber === number)
         )
           fail(422, "team_not_at_event");
@@ -150,8 +159,11 @@ export function eventSchedule(
           explicit?.some((id) => !authorized.some((source) => source.id === id))
         )
           fail(403, "source_scope_denied");
-        const sources =
-          prefs && allows(prefs.tournamentSourceRule, mapping.legacyKey)
+        const sources = scopedProjection
+          ? authorized.filter((source) =>
+              scopedProjection.sourceWorkspaceIds.includes(source.id),
+            )
+          : prefs && allows(prefs.tournamentSourceRule, mapping.legacyKey)
             ? authorized.filter((source) =>
                 explicit
                   ? explicit.includes(source.id)
@@ -311,8 +323,13 @@ export function eventSchedule(
           ...legacy.map((row) => ({
             ...row,
             submitted: row.submittedAt ?? row.inProgress?.submittedAt ?? null,
+            reportKey: JSON.stringify(["legacy", row.uuid]),
           })),
-          ...game.map((row) => ({ ...row, submitted: row.createdAt })),
+          ...game.map((row) => ({
+            ...row,
+            submitted: row.createdAt,
+            reportKey: JSON.stringify(["game", row.uuid]),
+          })),
         ];
         const reportBySlot = new Map<string, (typeof reports)[number][]>();
         let date = event.officialDataUpdatedAt ?? event.startDate;
@@ -332,7 +349,14 @@ export function eventSchedule(
         ];
         const participantKey = (n: string) =>
           JSON.stringify([mapping.legacyKey, n]);
-        const [matches, teams, participants] = await Promise.all([
+        const ownReportKeys = reports
+          .filter(
+            (row) =>
+              row.submitted &&
+              row.scouter.sourceTeamNumber === workspace.teamNumber,
+          )
+          .map((row) => row.reportKey);
+        const [matches, teams, participants, reportIds] = await Promise.all([
           resourceIds(
             tx,
             "match",
@@ -340,6 +364,7 @@ export function eventSchedule(
           ),
           resourceIds(tx, "team", teamKeys),
           resourceIds(tx, "participant", teamKeys.map(participantKey)),
+          resourceIds(tx, "report", ownReportKeys),
         ]);
         const built: Item[] = [];
         const order = new Map<string, number>();
@@ -375,7 +400,7 @@ export function eventSchedule(
               const displayReport =
                 newest && source
                   ? {
-                      reportId: newest.uuid,
+                      reportId: reportIds.get(newest.reportKey)!,
                       attribution: {
                         sourceWorkspace: {
                           workspaceId: source.id,
@@ -630,7 +655,9 @@ export function eventSchedule(
           if (index < 0) fail(409, "cursor_expired");
           start = index + 1;
         }
-        const items = built.slice(start, start + limit);
+        const items = scopedProjection
+          ? built
+          : built.slice(start, start + limit);
         const last = items.at(-1);
         return {
           data: {
@@ -644,7 +671,7 @@ export function eventSchedule(
             },
             freshness,
             nextCursor:
-              last && start + items.length < built.length
+              !scopedProjection && last && start + items.length < built.length
                 ? cursor.encode({ scope, revision, last: itemId(last) })
                 : null,
           },
@@ -652,8 +679,10 @@ export function eventSchedule(
           dataRevision: revision,
         };
       };
-      return publicMatchTransaction
-        ? read(publicMatchTransaction)
+      const existingTransaction =
+        publicMatchTransaction ?? scopedProjection?.tx;
+      return existingTransaction
+        ? read(existingTransaction)
         : transaction(db, read);
     },
   };

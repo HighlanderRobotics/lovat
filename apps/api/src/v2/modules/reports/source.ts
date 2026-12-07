@@ -9,6 +9,11 @@ const reportKey = z.tuple([
   z.string().min(1).max(128),
 ]);
 const optionalNote = z.object({ notes: z.string().optional() });
+export const capturedNote = (data: unknown) =>
+  optionalNote.safeParse(data).data?.notes ?? "";
+export function noteRevision(text: string, submittedAt: Date) {
+  return digest(canonical([text, submittedAt.toISOString()]));
+}
 
 export async function visibleReport(
   tx: Transaction,
@@ -112,7 +117,7 @@ export async function visibleReport(
     kind: "game" as const,
     own,
     canEdit: own && state.role === "admin",
-    notes: optionalNote.safeParse(row.data).data?.notes ?? "",
+    notes: capturedNote(row.data),
     startTime: row.startTime,
     submittedAt: row.createdAt,
     captureVersion: String(row.reportVersion),

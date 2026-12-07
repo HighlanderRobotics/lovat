@@ -196,7 +196,7 @@
       "method": "GET",
       "path": "/v2/app/team/{teamId}/notes",
       "specification": "api/team.md#teamnotes",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "team.forms",
@@ -210,7 +210,7 @@
       "method": "GET",
       "path": "/v2/app/team/{teamId}/matches",
       "specification": "api/team.md#teammatches",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "team.favorite.get",
