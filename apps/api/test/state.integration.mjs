@@ -310,3 +310,42 @@ test("durable revisions reject cached results before worker publication", async 
   assert.equal(await store.publish([42], snapshot, []), false);
   assert.equal(publications, 1);
 });
+
+test("a missing Redis revision is zero only when the durable revision agrees", async (t) => {
+  const { guardMetricStore } = await import("../dist/metric-cache-redis.js");
+  const prefix = "lovat:metric-zero:" + randomUUID() + ":";
+  const state = createState(url.href, prefix, {
+    guardMetricRevisionsInPostgres: true,
+  });
+  await state.connect();
+  t.after(async () => {
+    await state.client.del([
+      prefix + "metric:v1:example",
+      prefix + "revision:42",
+    ]);
+    await state.close();
+  });
+  let committed = "0";
+  const store = guardMetricStore(state.metrics, async () => [committed]);
+  const snapshot = await store.snapshot([42]);
+  assert.deepEqual(snapshot.revisions, ["0"]);
+  assert.deepEqual(await store.read([42], snapshot, ["example"]), [null]);
+  assert.equal(
+    await store.publish([42], snapshot, [{ key: "example", value: "value" }]),
+    true,
+  );
+  assert.deepEqual(await store.read([42], snapshot, ["example"]), ["value"]);
+  committed = "1";
+  assert.equal(await store.read([42], snapshot, ["example"]), null);
+  assert.equal(
+    await store.publish([42], snapshot, [{ key: "example", value: "stale" }]),
+    false,
+  );
+  await state.client.set(prefix + "revision:42", "1");
+  assert.equal(await store.read([42], snapshot, ["example"]), null);
+  const updated = await store.snapshot([42]);
+  assert.deepEqual(updated.revisions, ["1"]);
+  assert.deepEqual(await store.read([42], updated, ["new-revision-key"]), [
+    null,
+  ]);
+});

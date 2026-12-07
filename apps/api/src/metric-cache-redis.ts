@@ -8,17 +8,22 @@ type Eval = (
 
 const redisScript = `
 local operation = ARGV[1]
+local missingRevision = string.sub(operation, -1) == "0" and "0" or false
+if missingRevision then operation = string.sub(operation, 1, -2) end
+local function revision(key)
+  return redis.call("GET", key) or missingRevision
+end
 local count = tonumber(ARGV[2])
 local epoch = string.match(redis.call("INFO", "server"), "run_id:([0-9a-f]+)")
 if not epoch then return false end
 if operation == "snapshot" then
   local result = {epoch}
-  for i=1,count do result[i+1] = redis.call("GET", KEYS[i]) or false end
+  for i=1,count do result[i+1] = revision(KEYS[i]) end
   return result
 end
 if epoch ~= ARGV[3] then return false end
 for i=1,count do
-  if redis.call("GET", KEYS[i]) ~= ARGV[i+3] then return false end
+  if revision(KEYS[i]) ~= ARGV[i+3] then return false end
 end
 if operation == "read" then
   local result = {}
@@ -42,14 +47,17 @@ return 1
 export function createRedisMetricStore(
   evaluate: Eval,
   prefix: string,
+  allowMissingRevisionWithDurableGuard = false,
 ): MetricCacheStore {
+  const operation = (name: string) =>
+    allowMissingRevisionWithDurableGuard ? name + "0" : name;
   const revisions = (teams: readonly number[]) =>
     teams.map((team) => prefix + "revision:" + team);
   const cacheKey = (id: string) => prefix + "metric:v1:" + id;
   return {
     async snapshot(teams) {
       const row = await evaluate(redisScript, revisions(teams), [
-        "snapshot",
+        operation("snapshot"),
         String(teams.length),
       ]);
       if (!Array.isArray(row) || typeof row[0] !== "string")
@@ -70,7 +78,7 @@ export function createRedisMetricStore(
         redisScript,
         [...revisions(teams), ...ids.map(cacheKey)],
         [
-          "read",
+          operation("read"),
           String(teams.length),
           snapshot.epoch,
           ...snapshot.revisions.map((v) => v ?? ""),
@@ -86,7 +94,7 @@ export function createRedisMetricStore(
           redisScript,
           [...revisions(teams), ...entries.map((entry) => cacheKey(entry.key))],
           [
-            "publish",
+            operation("publish"),
             String(teams.length),
             snapshot.epoch,
             ...snapshot.revisions.map((v) => v ?? ""),

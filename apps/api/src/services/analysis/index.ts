@@ -6,6 +6,7 @@ import type { MatchScouting } from "../matches/index.js";
 import {
   createMetricCache,
   type MetricCacheStore,
+  type MetricCacheObservation,
 } from "../../metric-cache.js";
 import { HttpError } from "../../errors.js";
 import { selectAnalysisSources } from "./scope.js";
@@ -16,6 +17,7 @@ export function createAnalysisService(
   matches: MatchScouting,
   store?: MetricCacheStore,
   catalog: GameCatalog = games,
+  observe?: (event: MetricCacheObservation) => void,
 ) {
   const caches = new Map<GamePack, ReturnType<typeof createMetricCache>>();
   return async (scope: AccessScope, request: AnalysisRequest) => {
@@ -62,7 +64,7 @@ export function createAnalysisService(
     if (!store) return compute(request);
     let cached = caches.get(game);
     if (!cached) {
-      cached = createMetricCache(store, game);
+      cached = createMetricCache(store, game, observe);
       caches.set(game, cached);
     }
     return cached(effective, request, compute);

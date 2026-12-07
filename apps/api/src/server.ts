@@ -36,7 +36,10 @@ const origins = (process.env.CORS_ALLOWED_ORIGINS ?? "")
   .split(",")
   .map((origin) => origin.trim())
   .filter(Boolean);
-const state = createState(redisUrl, prefix);
+const useMetricCache = process.env.LOVAT_METRIC_CACHE === "1";
+const state = createState(redisUrl, prefix, {
+  guardMetricRevisionsInPostgres: useMetricCache,
+});
 const v2 = await startV2({
   db,
   issuer,
@@ -52,7 +55,6 @@ const identity = createIdentityService(db, {
   limiter: state.limiter,
   provision: createProvisioner(db, issuer),
 });
-const useMetricCache = process.env.LOVAT_METRIC_CACHE === "1";
 if (useMetricCache) {
   const [installed] = await db.$queryRaw<{ ready: boolean }[]>`
     SELECT to_regprocedure('lovat_metric_subjects_changed()') IS NOT NULL AS ready
@@ -73,6 +75,11 @@ const analyze = createAnalysisService(
         );
         return teams.map((team) => byTeam.get(team) ?? "0");
       })
+    : undefined,
+  undefined,
+  process.env.RAILWAY_ENVIRONMENT_NAME === "staging"
+    ? (counts) =>
+        console.log(JSON.stringify({ event: "metric_cache", ...counts }))
     : undefined,
 );
 const services = createServices({

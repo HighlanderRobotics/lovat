@@ -96,7 +96,17 @@ function assemble(
   return response;
 }
 
-export function createMetricCache(store: MetricCacheStore, game: GamePack) {
+export type MetricCacheObservation = {
+  hits: number;
+  misses: number;
+  stored: number;
+};
+
+export function createMetricCache(
+  store: MetricCacheStore,
+  game: GamePack,
+  observe?: (event: MetricCacheObservation) => void,
+) {
   const fingerprints = new Map<string, string>();
   const formula = (id: string) => {
     let result = fingerprints.get(id);
@@ -195,6 +205,12 @@ export function createMetricCache(store: MetricCacheStore, game: GamePack) {
       }
     }
 
+    const hits = [...results.values()].reduce(
+      (count, team) => count + team.size,
+      0,
+    );
+    const misses = keys.length - hits;
+
     // A team appears in exactly one calculation batch, so its report facts are
     // prepared once even when only part of its requested metrics are cached.
     const batches = new Map<string, { teams: number[]; metrics: string[] }>();
@@ -234,7 +250,10 @@ export function createMetricCache(store: MetricCacheStore, game: GamePack) {
     }
     const response = assemble(request, teams, metrics, results);
     if (!response) return compute(request);
-    if (!batches.size) return response;
+    if (!batches.size) {
+      observe?.({ hits, misses, stored: 0 });
+      return response;
+    }
 
     // Validate the entire input revision after combining cached and fresh
     // values. A racing change discards the mixed result and reads the database.
@@ -248,7 +267,10 @@ export function createMetricCache(store: MetricCacheStore, game: GamePack) {
       return [{ key: item.key, value }];
     });
     try {
-      if (await store.publish(dependencies, snapshot, writes)) return response;
+      if (await store.publish(dependencies, snapshot, writes)) {
+        observe?.({ hits, misses, stored: writes.length });
+        return response;
+      }
     } catch {
       // Fall back to a fresh read on Redis failure or invalidation.
     }

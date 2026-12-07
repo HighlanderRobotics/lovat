@@ -5,7 +5,11 @@ import type { RateLimiter } from "./identity.js";
 import { HttpError } from "./errors.js";
 const consumeScript =
   "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[2]) end; return n<=tonumber(ARGV[1]) and 1 or 0";
-export function createState(url: string, prefix: string) {
+export function createState(
+  url: string,
+  prefix: string,
+  options: { guardMetricRevisionsInPostgres?: boolean } = {},
+) {
   if (!prefix || /[*?\[\]\\]/.test(prefix))
     throw new Error("A non-glob Redis key prefix is required");
   const client = createClient({
@@ -53,10 +57,14 @@ export function createState(url: string, prefix: string) {
     prefix,
     connect,
     limiter,
-    metrics: createRedisMetricStore(async (script, keys, args) => {
-      await connect();
-      return client.eval(script, { keys, arguments: args });
-    }, prefix),
+    metrics: createRedisMetricStore(
+      async (script, keys, args) => {
+        await connect();
+        return client.eval(script, { keys, arguments: args });
+      },
+      prefix,
+      options.guardMetricRevisionsInPostgres,
+    ),
     revisions: createRevisionCache(async (script, keys, args) => {
       await connect();
       return client.eval(script, { keys, arguments: args });
