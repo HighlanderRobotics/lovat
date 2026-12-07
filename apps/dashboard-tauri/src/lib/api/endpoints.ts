@@ -21,7 +21,7 @@ import {
 } from '#lib/models/types.ts';
 import { prefs } from '#lib/storage.ts';
 import { currentTournament, tournamentFromJson, type Tournament } from '#lib/tournament.svelte.ts';
-import { LovatAPIException, apiErrorFromBody, lovatAPI as api, raise } from './client';
+import { LovatAPIException, apiErrorFromBody, lovatAPI as api, raise, type ApiResponse } from './client';
 import type { CachedQuery } from './query.svelte';
 
 function tournamentQuery() {
@@ -666,6 +666,12 @@ export async function updateNote(uuid: string, note: string) {
 
 export type CategoryMetrics = Record<string, unknown>;
 
+function analysisBody(response: ApiResponse): unknown {
+	const text = response.body.trim();
+	if (text === 'NO_DATA_FOR_TEAM' || text === 'TEAM_DOES_NOT_EXIST') return text;
+	return response.json();
+}
+
 function categoryMetricsFromJson(value: unknown): CategoryMetrics {
 	if (value === 'NO_DATA_FOR_TEAM') return {};
 	if (value === 'TEAM_DOES_NOT_EXIST') throw new LovatAPIException('Team does not exist.');
@@ -677,9 +683,7 @@ export function categoryMetricsQuery(team: number): CachedQuery<CategoryMetrics>
 	return cachedQuery(['categoryMetrics', team], 'category metrics', path, undefined, categoryMetricsFromJson, async () => {
 		const r = await api.get(path);
 		if (r.status !== 200) raise(r, 'Failed to get category metrics');
-		let value: unknown;
-		try { value = r.json<unknown>(); } catch { value = r.body; }
-		return categoryMetricsFromJson(value);
+		return categoryMetricsFromJson(analysisBody(r));
 	});
 }
 
@@ -687,7 +691,7 @@ export type BreakdownMetrics = Record<string, Record<string, number>>;
 
 export function breakdownMetricsQuery(team: number): CachedQuery<BreakdownMetrics> {
 	const path = `/v1/analysis/breakdown/team/${team}`;
-	return cachedQuery(['breakdownMetrics', team], 'breakdown metrics', path, undefined, (json) => {
+	const parse = (json: unknown): BreakdownMetrics => {
 		if (json === 'NO_DATA_FOR_TEAM') return {};
 		if (json === 'TEAM_DOES_NOT_EXIST') throw new LovatAPIException('Team does not exist.');
 		const out: BreakdownMetrics = {};
@@ -695,6 +699,11 @@ export function breakdownMetricsQuery(team: number): CachedQuery<BreakdownMetric
 			out[b] = Object.fromEntries(Object.entries(segments ?? {}).map(([s, v]) => [s, v ?? 0]));
 		}
 		return out;
+	};
+	return cachedQuery(['breakdownMetrics', team], 'breakdown metrics', path, undefined, parse, async () => {
+		const response = await api.get(path);
+		if (response.status !== 200) raise(response, 'Failed to get breakdown metrics');
+		return parse(analysisBody(response));
 	});
 }
 
