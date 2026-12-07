@@ -61,6 +61,13 @@ export const membersOperations = {
     output: Member,
     statuses: [200],
   },
+  "members.remove": {
+    method: "DELETE",
+    path: "/v2/app/members/{membershipId}",
+    http: { ifMatch: true },
+    output: Type.Null(),
+    statuses: [204],
+  },
   "members.update": {
     method: "PATCH",
     path: "/v2/app/members/{membershipId}",

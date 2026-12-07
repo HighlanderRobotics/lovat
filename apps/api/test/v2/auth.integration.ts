@@ -331,6 +331,13 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
       displayName: owner.displayName,
       workspaceDisplayNameOverride: null,
     });
+    const keepOwner = await call(memberPath, "DELETE", undefined, {
+      ...admin,
+      "If-Match": restored.response.headers.get("etag")!,
+      "Idempotency-Key": crypto.randomUUID(),
+    });
+    expect(keepOwner.response.status).toBe(409);
+    expect(keepOwner.body.code).toBe("last_admin");
     const assigned = await db.appMembership.create({
       data: {
         identityId: boot.body.data.user.id,
@@ -446,6 +453,29 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
       (await call("/auth/bootstrap", "GET", undefined, first.headers)).body.data
         .role,
     ).toBe("member");
+    const addedPath = "/members/" + assigned.id;
+    const promotedDetail = await call(addedPath, "GET", undefined, admin);
+    const removalHeaders = {
+      ...admin,
+      "If-Match": promotedDetail.response.headers.get("etag")!,
+      "Idempotency-Key": crypto.randomUUID(),
+    };
+    const removed = await call(addedPath, "DELETE", undefined, removalHeaders);
+    expect(removed.response.status).toBe(204);
+    expect(removed.body).toBeNull();
+    expect(
+      (await call(addedPath, "GET", undefined, admin)).response.status,
+    ).toBe(404);
+    const removalReplay = await call(
+      addedPath,
+      "DELETE",
+      undefined,
+      removalHeaders,
+    );
+    expect(removalReplay.response.status).toBe(204);
+    expect(removalReplay.response.headers.get("Idempotency-Replayed")).toBe(
+      "true",
+    );
     await db.appMembership.delete({ where: { id: assigned.id } });
     expect(
       (
@@ -457,6 +487,11 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
         )
       ).response.status,
     ).toBe(409);
+    // Membership operations have their own test window before session writes.
+    await redis.del(
+      namespace + ":rate:" + digest("write:" + boot.body.data.user.id),
+      namespace + ":rate:" + digest("write:" + owner.userId),
+    );
     const contactHeaders = {
       ...first.headers,
       "Idempotency-Key": crypto.randomUUID(),

@@ -81,7 +81,14 @@ type ResponseMetadata = {
 };
 export type ApiResponse<K extends OperationId> = ResponseMetadata &
   (
-    | { status: number; ok: true; body: ApiEnvelope<K> }
+    | {
+        status: Exclude<Operation<K>["statuses"][number], 204>;
+        ok: true;
+        body: ApiEnvelope<K>;
+      }
+    | (204 extends Operation<K>["statuses"][number]
+        ? { status: 204; ok: true; body: null }
+        : never)
     | (Operation<K> extends { http: { conditional: true } }
         ? { status: 304; ok: false; body: null }
         : never)
@@ -220,6 +227,14 @@ export function createTransport(config: ClientOptions): RequestOperation {
     };
     if (http.conditional && response.status === 304)
       return { ...metadata, ok: false, body: null } as ApiResponse<K>;
+
+    if (response.status === 204 && operation.statuses.includes(204))
+      return {
+        ...metadata,
+        status: 204,
+        ok: true,
+        body: null,
+      } as ApiResponse<K>;
 
     const data: unknown = await response.json().catch((error: unknown) => {
       signal.throwIfAborted();

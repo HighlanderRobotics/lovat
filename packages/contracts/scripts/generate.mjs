@@ -40,7 +40,11 @@ for (const [operationId, op] of Object.entries(operations)) {
       status,
       {
         description: "Success",
-        content: { "application/json": { schema: Envelope(op.output) } },
+        ...(status === 204
+          ? {}
+          : {
+              content: { "application/json": { schema: Envelope(op.output) } },
+            }),
       },
     ]),
   );

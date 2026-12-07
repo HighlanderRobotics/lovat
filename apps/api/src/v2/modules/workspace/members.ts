@@ -23,7 +23,11 @@ import {
 import { cursorCodec, etag, representation } from "../../platform/http.js";
 import { requireAdmin } from "../../platform/policy.js";
 import { fail } from "../../platform/problem.js";
-import { session, type RouteBinding } from "../../platform/routes.js";
+import {
+  session,
+  type RouteBinding,
+  type RouteResult,
+} from "../../platform/routes.js";
 import type { PreferencesService } from "../preferences/service.js";
 
 const fields = {
@@ -366,6 +370,131 @@ export function memberRoutes(
             ),
           );
         });
+      },
+    },
+    {
+      operationId: "members.remove",
+      authentication: "session",
+      finalAuthorization: "revocation-acknowledgement",
+      async handle(context) {
+        const state = session(context);
+        preferences.get(state);
+        requireAdmin(state.role);
+        if (
+          Date.now() - new Date(state.session.authenticatedAt).getTime() >
+          300000
+        )
+          fail(403, "reauthentication_required");
+        const expected = context.request.headers.get("if-match");
+        if (!expected) fail(428, "precondition_required");
+        if (!/^"[A-Za-z0-9_-]{43}"$/.test(expected))
+          fail(400, "invalid_validator");
+        const workspace = state.workspace!;
+        const id = context.params.membershipId;
+        const where = { id, workspaceId: workspace.id };
+        const candidate = await db.appMembership.findFirst({
+          where,
+          select: promotionFields,
+        });
+        if (!candidate) fail(404, "resource_not_found");
+        const { issuer, subject } = candidate.identity;
+        return authorizer.mutateIdentity<RouteResult>(
+          issuer,
+          subject,
+          async (tx) => {
+            await lock(tx, "workspace-members:" + workspace.id);
+            await authorizer.lockCurrent(tx, state);
+            await lock(tx, "member-label:" + id);
+            const row = await tx.appMembership.findFirst({
+              where,
+              select: promotionFields,
+            });
+            if (!row) fail(404, "resource_not_found");
+            const entry = await receipt(
+              tx,
+              {
+                principalId: state.identityId,
+                workspaceId: workspace.id,
+                operationId: "members.remove",
+                key: context.key,
+              },
+              { id, expected },
+            );
+            if (entry.previous) {
+              return {
+                result: { data: null, status: 204, replayed: true },
+                revisions: [String(row.identity.revision)],
+              };
+            }
+            if (row.state !== "active") fail(404, "resource_not_found");
+            const dto = project(row, state);
+            if (etag(representation(dto, dto.updatedAt)) !== expected)
+              fail(412, "revision_conflict");
+            if (
+              row.role === "admin" &&
+              (await tx.appMembership.count({
+                where: {
+                  workspaceId: workspace.id,
+                  role: "admin",
+                  state: "active",
+                },
+              })) <= 1
+            )
+              fail(409, "last_admin");
+            const next = await tx.appMembership.update({
+              where: { id },
+              data: { state: "removed", revision: { increment: 1 } },
+              select: { revision: true },
+            });
+            await tx.appSession.updateMany({
+              where: {
+                identityId: row.identityId,
+                activeWorkspaceId: workspace.id,
+                revokedAt: null,
+              },
+              data: { activeWorkspaceId: null, revision: { increment: 1 } },
+            });
+            if (row.identity.legacyUserId)
+              await tx.user.updateMany({
+                where: {
+                  id: row.identity.legacyUserId,
+                  teamNumber: workspace.teamNumber,
+                },
+                data: { teamNumber: null, role: "ANALYST" },
+              });
+            const identity = await tx.appIdentity.update({
+              where: { id: row.identityId },
+              data: { revision: { increment: 1 } },
+              select: { revision: true },
+            });
+            await tx.appAudit.create({
+              data: {
+                operationId: "members.remove",
+                actorId: state.identityId,
+                resourceId: id,
+                workspaceId: workspace.id,
+                revision: next.revision,
+              },
+            });
+            await tx.appOutbox.create({
+              data: {
+                aggregateId: id,
+                revision: next.revision,
+                eventType: "member.removed",
+                payload: {
+                  membershipId: id,
+                  workspaceId: workspace.id,
+                  identityId: row.identityId,
+                },
+              },
+            });
+            await entry.save({ removed: true });
+            return {
+              result: { data: null, status: 204 },
+              revisions: [String(identity.revision)],
+            };
+          },
+        );
       },
     },
     {

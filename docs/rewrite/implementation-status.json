@@ -630,7 +630,7 @@
       "method": "DELETE",
       "path": "/v2/app/members/{membershipId}",
       "specification": "api/settings-and-administration.md#membersremove",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "apiKeys.list",

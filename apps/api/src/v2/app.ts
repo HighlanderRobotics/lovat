@@ -236,7 +236,8 @@ export function createApp(deps: Dependencies) {
     if (Buffer.byteLength(serialized) > 2 * 1024 * 1024)
       fail(503, "projection_too_large");
     if (result.replayed) headers.set("Idempotency-Replayed", "true");
-    headers.set("Content-Type", "application/json; charset=utf-8");
+    if (status !== 204)
+      headers.set("Content-Type", "application/json; charset=utf-8");
     headers.set("Cache-Control", "no-store");
     if (binding.validator) {
       const tag = etag(body);
@@ -262,7 +263,7 @@ export function createApp(deps: Dependencies) {
     if (id === "preferences.get" || id === "profile.get") {
       headers.set("X-Lovat-Cache", authorizationCacheHit ? "hit" : "miss");
     }
-    return new Response(status === 304 ? null : serialized, {
+    return new Response(status === 304 || status === 204 ? null : serialized, {
       status,
       headers,
     });
