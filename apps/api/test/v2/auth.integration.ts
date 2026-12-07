@@ -364,6 +364,88 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
         (row: { membershipId: string }) => row.membershipId,
       ),
     ).toEqual([assigned.id]);
+    const candidate = await call(
+      "/members/" + assigned.id,
+      "GET",
+      undefined,
+      admin,
+    );
+    const body = {
+      members: [
+        {
+          membershipId: assigned.id,
+          etag: candidate.response.headers.get("etag")!,
+        },
+      ],
+    };
+    const promoteHeaders = { ...admin, "Idempotency-Key": crypto.randomUUID() };
+    expect(
+      (
+        await call("/members/promotions", "POST", body, {
+          ...first.headers,
+          "Idempotency-Key": crypto.randomUUID(),
+        })
+      ).response.status,
+    ).toBe(403);
+    expect(
+      (
+        await call(
+          "/members/promotions",
+          "POST",
+          {
+            members: [body.members[0], body.members[0]],
+          },
+          promoteHeaders,
+        )
+      ).response.status,
+    ).toBe(422);
+    expect(
+      (
+        await call(
+          "/members/promotions",
+          "POST",
+          {
+            members: [
+              body.members[0],
+              {
+                membershipId: owner.membershipId,
+                etag: restored.response.headers.get("etag")!,
+              },
+            ],
+          },
+          { ...promoteHeaders, "Idempotency-Key": crypto.randomUUID() },
+        )
+      ).response.status,
+    ).toBe(409);
+    expect(
+      (await db.appMembership.findUniqueOrThrow({ where: { id: assigned.id } }))
+        .role,
+    ).toBe("member");
+    const promoted = await call(
+      "/members/promotions",
+      "POST",
+      body,
+      promoteHeaders,
+    );
+    expect(promoted.response.status).toBe(200);
+    expect(promoted.body.data).toMatchObject({
+      promotedIds: [assigned.id],
+      role: "admin",
+    });
+    const promotionReplay = await call(
+      "/members/promotions",
+      "POST",
+      body,
+      promoteHeaders,
+    );
+    expect(promotionReplay.response.headers.get("Idempotency-Replayed")).toBe(
+      "true",
+    );
+    expect(promotionReplay.body).toEqual(promoted.body);
+    expect(
+      (await call("/auth/bootstrap", "GET", undefined, first.headers)).body.data
+        .role,
+    ).toBe("member");
     await db.appMembership.delete({ where: { id: assigned.id } });
     expect(
       (
@@ -1097,6 +1179,11 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
       await redis.del(
         namespace + ":rate:" + digest("read:" + fresh.body.data.user.id),
       );
+      const reportOwner = await db.appIdentity.findUniqueOrThrow({
+        where: { issuer_subject: { issuer, subject: subjects[1] } },
+        select: { id: true },
+      });
+      await redis.del(namespace + ":rate:" + digest("write:" + reportOwner.id));
       const reportId = crypto.randomUUID();
       const reportScouter = await db.scouter.create({
         data: {
@@ -1124,6 +1211,29 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
             ],
           },
         },
+      });
+      const writerRevision = await db.analysisRevision.findUniqueOrThrow({
+        where: { teamNumber: teamNumbers[0] },
+      });
+      await db.gameReport.update({
+        where: { uuid: reportId },
+        data: { reliability: "VERIFIED" },
+      });
+      const publishedRevision = await db.analysisRevision.findUniqueOrThrow({
+        where: { teamNumber: teamNumbers[0] },
+      });
+      expect(publishedRevision.revision).toBe(writerRevision.revision + 1n);
+      expect(
+        await db.apiOutbox.count({
+          where: {
+            dedupeKey:
+              "analysis:" + teamNumbers[0] + ":" + publishedRevision.revision,
+          },
+        }),
+      ).toBe(1);
+      await db.gameReport.update({
+        where: { uuid: reportId },
+        data: { reliability: "UNVERIFIED" },
       });
       const owner = sessions[1].headers;
       const notesPath = "/reports/" + reportId + "/notes";

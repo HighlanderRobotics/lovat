@@ -460,7 +460,7 @@ test.skipIf(!enabled)(
     const revision = await db.analysisRevision.findUniqueOrThrow({
       where: { teamNumber },
     });
-    expect(revision.revision).toBe(priorRevision.revision + 1n);
+    expect(revision.revision).toBeGreaterThan(priorRevision.revision);
     const effect = await db.apiOutbox.findUniqueOrThrow({
       where: { dedupeKey: "analysis:" + teamNumber + ":" + revision.revision },
     });

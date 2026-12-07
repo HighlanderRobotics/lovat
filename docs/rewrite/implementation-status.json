@@ -623,7 +623,7 @@
       "method": "POST",
       "path": "/v2/app/members/promotions",
       "specification": "api/settings-and-administration.md#memberspromote",
-      "status": "pending"
+      "status": "implemented"
     },
     {
       "operationId": "members.remove",

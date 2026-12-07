@@ -10,6 +10,7 @@ import { createSignatureVerifier } from "./signatures.js";
 import { createServices } from "./services/index.js";
 import { createRepository } from "./repository.js";
 import { startV2 } from "./v2/runtime.js";
+import { guardMetricStore } from "./metric-cache-redis.js";
 
 const issuer = process.env.AUTH0_ISSUER;
 const audience = process.env.AUTH0_AUDIENCE;
@@ -51,8 +52,29 @@ const identity = createIdentityService(db, {
   limiter: state.limiter,
   provision: createProvisioner(db, issuer),
 });
-// Live readers stay authoritative until every writer fences the relevant scopes.
-const analyze = createAnalysisService(repository);
+const useMetricCache = process.env.LOVAT_METRIC_CACHE === "1";
+if (useMetricCache) {
+  const [installed] = await db.$queryRaw<{ ready: boolean }[]>`
+    SELECT to_regprocedure('lovat_metric_subjects_changed()') IS NOT NULL AS ready
+  `;
+  if (!installed?.ready)
+    throw new Error("Metric writer revision migration is required");
+}
+const analyze = createAnalysisService(
+  repository,
+  useMetricCache
+    ? guardMetricStore(state.metrics, async (teams) => {
+        const rows = await db.analysisRevision.findMany({
+          where: { teamNumber: { in: [...teams] } },
+          select: { teamNumber: true, revision: true },
+        });
+        const byTeam = new Map(
+          rows.map((row) => [row.teamNumber, String(row.revision)]),
+        );
+        return teams.map((team) => byTeam.get(team) ?? "0");
+      })
+    : undefined,
+);
 const services = createServices({
   slack: {
     baseUrl: process.env.BASE_URL ?? "https://api.lovat.app",

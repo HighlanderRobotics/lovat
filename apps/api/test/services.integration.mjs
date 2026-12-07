@@ -438,7 +438,7 @@ test("rewritten services preserve atomic report lifecycle, idempotency and tenan
   const revision = await db.analysisRevision.findUniqueOrThrow({
     where: { teamNumber: robot },
   });
-  assert.equal(revision.revision, 1n);
+  assert.equal(revision.revision, 4n);
   assert.equal(
     await db.apiOutbox.count({
       where: { dedupeKey: "analysis:" + robot + ":1" },
@@ -529,6 +529,10 @@ test("rewritten services preserve atomic report lifecycle, idempotency and tenan
   const attemptHeaders = {
     Authorization: "Bearer " + participant.attemptToken,
   };
+  const beforeTraining = await db.analysisRevision.findUniqueOrThrow({
+    where: { teamNumber: robot },
+    select: { revision: true },
+  });
   const trainingUuid = randomUUID();
   assert.equal(
     (
@@ -680,7 +684,7 @@ test("rewritten services preserve atomic report lifecycle, idempotency and tenan
         where: { teamNumber: robot },
       })
     ).revision,
-    1n,
+    beforeTraining.revision,
   );
   const privateSnapshot = await call(
     "GET",

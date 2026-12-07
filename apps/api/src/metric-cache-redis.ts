@@ -97,3 +97,34 @@ export function createRedisMetricStore(
     },
   };
 }
+
+/** Compare Redis against committed revisions after an atomic read or publish. */
+export function guardMetricStore(
+  store: MetricCacheStore,
+  revisions: (teams: readonly number[]) => Promise<readonly string[]>,
+): MetricCacheStore {
+  const current = async (
+    teams: readonly number[],
+    snapshot: Awaited<ReturnType<MetricCacheStore["snapshot"]>>,
+  ) => {
+    const durable = await revisions(teams);
+    return (
+      durable.length === snapshot.revisions.length &&
+      durable.every((revision, index) => revision === snapshot.revisions[index])
+    );
+  };
+  return {
+    snapshot: (teams) => store.snapshot(teams),
+    async read(teams, snapshot, keys) {
+      const rows = await store.read(teams, snapshot, keys);
+      return rows && (await current(teams, snapshot)) ? rows : null;
+    },
+    async publish(teams, snapshot, entries) {
+      if (!(await current(teams, snapshot))) return false;
+      return (
+        (await store.publish(teams, snapshot, entries)) &&
+        (await current(teams, snapshot))
+      );
+    },
+  };
+}

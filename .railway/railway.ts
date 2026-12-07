@@ -38,7 +38,7 @@ export default defineRailway((ctx) => {
 
   const dashboard = service("dashboard", {
     source: source("/apps/dashboard"),
-    env: keep("LOVAT_API_BASE", "LOVAT_WEBSITE_URL", "PORT"),
+    env: keep("LOVAT_API_BASE", "LOVAT_WEBSITE_URL", "LOVAT_SANDBOX_APP_V2", "PORT"),
     build: {
       builder: "DOCKERFILE",
       dockerfilePath: "Dockerfile",
@@ -75,6 +75,7 @@ export default defineRailway((ctx) => {
       "DATABASE_URL",
       "DIRECT_DATABASE_URL",
       "LOVAT_SIGNING_KEY",
+      "LOVAT_METRIC_CACHE",
       "LOVAT_WEBSITE",
       "PIT_DISPLAY_KEY",
       "PORT",

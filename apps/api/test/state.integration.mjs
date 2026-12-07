@@ -281,3 +281,32 @@ test("per-metric Redis entries reuse overlaps and reject a Worker revision durin
   const missed = await cache(scope, first, compute);
   assert.equal(missed.teams["42"].metrics.totalPoints.value, 3);
 });
+
+test("durable revisions reject cached results before worker publication", async () => {
+  const { guardMetricStore } = await import("../dist/metric-cache-redis.js");
+  let revision = "1";
+  let publications = 0;
+  const snapshot = { epoch: "test", revisions: ["1"] };
+  const store = guardMetricStore(
+    {
+      snapshot: async () => snapshot,
+      read: async () => ["old-result"],
+      publish: async () => {
+        publications++;
+        revision = "3";
+        return true;
+      },
+    },
+    async () => [revision],
+  );
+  assert.deepEqual(await store.read([42], snapshot, ["metric"]), [
+    "old-result",
+  ]);
+  revision = "2";
+  assert.equal(await store.read([42], snapshot, ["metric"]), null);
+  assert.equal(await store.publish([42], snapshot, []), false);
+  assert.equal(publications, 0);
+  revision = "1";
+  assert.equal(await store.publish([42], snapshot, []), false);
+  assert.equal(publications, 1);
+});

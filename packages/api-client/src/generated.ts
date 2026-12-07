@@ -27,6 +27,7 @@ export function generateMethods(request: RequestOperation) {
     eventsAlliances: (options: RequestOptions<"events.alliances">) => request("events.alliances", options),
     teamFavoriteGet: (options: RequestOptions<"team.favorite.get">) => request("team.favorite.get", options),
     teamFavoriteSet: (options: RequestOptions<"team.favorite.set">) => request("team.favorite.set", options),
+    membersPromote: (options: RequestOptions<"members.promote">) => request("members.promote", options),
     membersList: (options: RequestOptions<"members.list">) => request("members.list", options),
     membersGet: (options: RequestOptions<"members.get">) => request("members.get", options),
     membersUpdate: (options: RequestOptions<"members.update">) => request("members.update", options),

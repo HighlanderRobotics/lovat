@@ -1,10 +1,38 @@
-import { Role } from "../schemas/common.js";
+import { Id, Role } from "../schemas/common.js";
 import type { OperationDefinition } from "./http.js";
 import { parameter, pagination, searchQuery } from "./http.js";
 import { Member } from "../schemas/members.js";
 import { Type } from "@sinclair/typebox";
 
 export const membersOperations = {
+  "members.promote": {
+    method: "POST",
+    path: "/v2/app/members/promotions",
+    input: Type.Object(
+      {
+        members: Type.Array(
+          Type.Object(
+            {
+              membershipId: Id,
+              etag: Type.String({ pattern: '^"[A-Za-z0-9_-]{43}"$' }),
+            },
+            { additionalProperties: false },
+          ),
+          { minItems: 1, maxItems: 100 },
+        ),
+      },
+      { additionalProperties: false },
+    ),
+    output: Type.Object(
+      {
+        promotedIds: Type.Array(Id, { minItems: 1, maxItems: 100 }),
+        role: Type.Literal("admin"),
+        membershipRevision: Id,
+      },
+      { additionalProperties: false },
+    ),
+    statuses: [200],
+  },
   "members.list": {
     method: "GET",
     path: "/v2/app/members",

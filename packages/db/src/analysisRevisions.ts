@@ -4,24 +4,12 @@ export async function recordAnalysisRevision(
   tx: Prisma.TransactionClient,
   teamNumber: number,
 ): Promise<string> {
-  const row = await tx.analysisRevision.upsert({
+  await tx.$queryRaw`SELECT lovat_record_metric_subjects(ARRAY[${teamNumber}::integer])::text`;
+  const row = await tx.analysisRevision.findUniqueOrThrow({
     where: { teamNumber },
-    create: { teamNumber, revision: 1n },
-    update: { revision: { increment: 1n } },
+    select: { revision: true },
   });
-  const revision = row.revision.toString();
-
-  await tx.apiOutbox.upsert({
-    where: { dedupeKey: "analysis:" + teamNumber + ":" + revision },
-    update: {},
-    create: {
-      dedupeKey: "analysis:" + teamNumber + ":" + revision,
-      kind: "cache.revision",
-      payload: { kind: "cache.revision", teamNumber, revision },
-    },
-  });
-
-  return revision;
+  return row.revision.toString();
 }
 
 export function analysisRevisionTransactions(db: PrismaClient) {

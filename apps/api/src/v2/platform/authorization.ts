@@ -398,20 +398,38 @@ export class Authorizer {
       tx: Transaction,
     ) => Promise<{ result: T; revisions: readonly string[] }>,
   ) {
-    const scope = this.identityScope(issuer, subject);
+    return this.mutateIdentities([{ issuer, subject }], (tx) => change(tx));
+  }
+
+  async mutateIdentities<T>(
+    identities: readonly { issuer: string; subject: string }[],
+    change: (
+      tx: Transaction,
+      orderedScopes: readonly string[],
+    ) => Promise<{ result: T; revisions: readonly string[] }>,
+  ) {
+    const scopes = identities.map(({ issuer, subject }) =>
+      this.identityScope(issuer, subject),
+    );
     try {
-      return await this.mutations.mutate([scope], change);
+      return await this.mutations.mutate(scopes, change);
     } catch (error) {
       await this.mutations
-        .reconcile([scope], async (tx) => {
-          const row = await tx.appIdentity.findUnique({
-            where: { issuer_subject: { issuer, subject } },
-            select: { revision: true },
+        .reconcile(scopes, async (tx, ordered) => {
+          const rows = await tx.appIdentity.findMany({
+            where: { OR: [...identities] },
+            select: { issuer: true, subject: true, revision: true },
           });
-          return [String(row?.revision ?? 0)];
+          const revisions = new Map(
+            rows.map((row) => [
+              this.identityScope(row.issuer, row.subject),
+              String(row.revision),
+            ]),
+          );
+          return ordered.map((scope) => revisions.get(scope) ?? "0");
         })
         .catch(() => {
-          // An unavailable cache remains fenced and the original error is returned.
+          // Durable state repairs a fenced cache after recovery.
         });
       throw error;
     }

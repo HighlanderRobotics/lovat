@@ -1,8 +1,11 @@
 import {
   Member as MemberSchema,
+  operations,
+  Timestamp,
   type OperationInput,
   type OperationOutput,
 } from "@lovat/contracts";
+import { Type } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
 import type { Prisma } from "@lovat/db";
 import type {
@@ -76,7 +79,171 @@ export function memberRoutes(
   revisionKey: string,
 ): RouteBinding[] {
   const cursor = cursorCodec(revisionKey);
+  const promotionReceipt = Type.Object({
+    data: operations["members.promote"].output,
+    generatedAt: Timestamp,
+  });
+  const promotionFields = {
+    ...fields,
+    state: true,
+    identity: {
+      select: {
+        ...fields.identity.select,
+        issuer: true,
+        subject: true,
+        legacyUserId: true,
+      },
+    },
+  } satisfies Prisma.AppMembershipSelect;
   return [
+    {
+      operationId: "members.promote",
+      authentication: "session",
+      maxBodyBytes: 24000,
+      async handle(context) {
+        const state = session(context);
+        preferences.get(state);
+        requireAdmin(state.role);
+        if (
+          Date.now() - new Date(state.session.authenticatedAt).getTime() >
+          300000
+        )
+          fail(403, "reauthentication_required");
+        const workspace = state.workspace!;
+        const input = context.input as OperationInput<"members.promote">;
+        const targets = [...input.members].sort((a, b) =>
+          byText(a.membershipId, b.membershipId),
+        );
+        const ids = targets.map(({ membershipId }) => membershipId);
+        if (new Set(ids).size !== ids.length) fail(422, "duplicate_membership");
+        const where = { workspaceId: workspace.id, id: { in: ids } };
+        const candidate = await db.appMembership.findMany({
+          where,
+          select: promotionFields,
+        });
+        if (candidate.length !== ids.length) fail(404, "resource_not_found");
+        const identities = candidate.map(({ identity }) => ({
+          issuer: identity.issuer,
+          subject: identity.subject,
+        }));
+        return authorizer.mutateIdentities(
+          identities,
+          async (tx, orderedScopes) => {
+            await lock(tx, "workspace-members:" + workspace.id);
+            await authorizer.lockCurrent(tx, state);
+            for (const id of ids) await lock(tx, "member-label:" + id);
+            const rows = await tx.appMembership.findMany({
+              where,
+              select: promotionFields,
+              orderBy: { id: "asc" },
+            });
+            if (rows.length !== ids.length) fail(404, "resource_not_found");
+            const entry = await receipt(
+              tx,
+              {
+                principalId: state.identityId,
+                workspaceId: workspace.id,
+                operationId: "members.promote",
+                key: context.key,
+              },
+              { members: targets },
+            );
+            const revisions = new Map(
+              rows.map(({ identity }) => [
+                authorizer.identityScope(identity.issuer, identity.subject),
+                String(identity.revision),
+              ]),
+            );
+            const publish = (response: {
+              data: OperationOutput<"members.promote">;
+              generatedAt: string;
+              replayed?: boolean;
+            }) => ({
+              result: response,
+              revisions: orderedScopes.map((scope) => revisions.get(scope)!),
+            });
+            if (entry.previous) {
+              if (!Value.Check(promotionReceipt, entry.previous.result))
+                fail(503, "projection_unavailable");
+              return publish({ ...entry.previous.result, replayed: true });
+            }
+            for (const [index, row] of rows.entries()) {
+              if (row.state !== "active" || row.role !== "member")
+                fail(
+                  409,
+                  "eligibility_changed",
+                  "Membership " + row.id + " is no longer eligible.",
+                );
+              const dto = project(row, state);
+              if (
+                etag(representation(dto, dto.updatedAt)) !== targets[index].etag
+              )
+                fail(
+                  412,
+                  "revision_conflict",
+                  "Membership " + row.id + " changed.",
+                );
+            }
+            const identityIds = rows.map((row) => row.identityId);
+            const legacyIds = rows.flatMap(({ identity }) =>
+              identity.legacyUserId ? [identity.legacyUserId] : [],
+            );
+            await tx.user.updateMany({
+              where: {
+                id: { in: legacyIds },
+                teamNumber: workspace.teamNumber,
+                role: "ANALYST",
+              },
+              data: { role: "SCOUTING_LEAD" },
+            });
+            await tx.appMembership.updateMany({
+              where: { ...where, state: "active", role: "member" },
+              data: { role: "admin", revision: { increment: 1 } },
+            });
+            const updated = await tx.appIdentity.updateManyAndReturn({
+              where: { id: { in: identityIds } },
+              data: { revision: { increment: 1 } },
+              select: { issuer: true, subject: true, revision: true },
+            });
+            for (const row of updated) {
+              revisions.set(
+                authorizer.identityScope(row.issuer, row.subject),
+                String(row.revision),
+              );
+            }
+            await tx.appAudit.createMany({
+              data: rows.map((row) => ({
+                actorId: state.identityId,
+                workspaceId: workspace.id,
+                operationId: "members.promote",
+                resourceId: row.id,
+                revision: row.revision + 1,
+              })),
+            });
+            await tx.appOutbox.createMany({
+              data: rows.map((row) => ({
+                aggregateId: row.id,
+                revision: row.revision + 1,
+                eventType: "member.promoted",
+                payload: { membershipId: row.id, workspaceId: workspace.id },
+              })),
+            });
+            const response = {
+              data: {
+                promotedIds: ids,
+                role: "admin" as const,
+                membershipRevision: digest(
+                  canonical(rows.map(({ id, revision }) => [id, revision + 1])),
+                ),
+              },
+              generatedAt: new Date().toISOString(),
+            };
+            await entry.save(response);
+            return publish(response);
+          },
+        );
+      },
+    },
     {
       operationId: "members.list",
       authentication: "session",
