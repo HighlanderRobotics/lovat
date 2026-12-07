@@ -149,6 +149,8 @@ Add `--shifts` to the same launcher to replace only team 8033’s staging `2026c
 
 The new version-1 `rawLovatScore` metric adds reported autonomous/teleop points and successful climb points before accuracy adjustment; existing metrics keep their semantics. Provisional xP is a 50/30/20 weighted mean of the latest three adjusted match scores, normalized when fewer are available. The response identifies `recent-three-adjusted-50-30-20-v1` and `provisionalXP: true`; it is not a published external rating.
 
+Dashboard Team Lookup uses the raw Lovat score and the scope-filtered averages of total, autonomous, and teleoperated points. The overview service computes OPR from completed qualification alliance scores stored for the event. The fit returns no value for teams without a complete scored alliance. The existing adjusted Lovat, EPA, and provisional xP fields remain available to existing clients.
+
 Match responses expose total and autonomous alliance scores from the worker’s persisted `MatchAlliance.score` and `scoreBreakdown.totalAutoPoints` (with a legacy `autoPoints` fallback). Missing scores remain null, including before results. Autonomous metric detail responses retain auto paths and now also return metric result/history for the overview chart. No additional database migration is required.
 
 ### Figma dashboard follow-up (December 5, 2026)

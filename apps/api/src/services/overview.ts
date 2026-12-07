@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { overviewStatisticsSchema } from "@lovat/api/dashboard";
 import { legacyAnalysisScope } from "../auth.js";
-import type { OfficialReader } from "../official.js";
 import type { Analyze } from "./analysis.js";
 import { ServiceRouter, input, user, positive } from "../http/router.js";
 import { restrictToTournament } from "./analysis/scope.js";
+import { readEventOpr } from "./analysis/opr.js";
 export function provisionalXP(values: readonly number[]) {
   const recent = values.filter(Number.isFinite).slice(-3).reverse();
   const weights = [0.5, 0.3, 0.2];
@@ -16,7 +16,6 @@ export function provisionalXP(values: readonly number[]) {
 export function registerOverview(
   router: ServiceRouter,
   analyze: Analyze,
-  official: OfficialReader,
   epa: (team: number, event: string) => Promise<number | null>,
 ) {
   router.add(
@@ -31,22 +30,21 @@ export function registerOverview(
         );
       const scope = restrictToTournament(legacyAnalysisScope(user(ctx)), event);
       const visible = scope.sources.tournaments.items.length > 0;
-      const [scouting, oprs, expected] = await Promise.all([
+      const [scouting, rating, expected] = await Promise.all([
         visible
           ? analyze(scope, {
               teams: [team],
-              metrics: ["rawLovatScore", "totalPoints"],
+              metrics: [
+                "rawLovatScore",
+                "totalPoints",
+                "autoPoints",
+                "teleopPoints",
+              ],
               season: 2026,
               timeline: true,
             })
           : Promise.resolve(null),
-        official(
-          event,
-          "oprs",
-          z.object({
-            oprs: z.record(z.string(), z.number().finite()).nullable(),
-          }),
-        ).catch(() => null),
+        readEventOpr(ctx.db, event, team),
         epa(team, event).catch(() => null),
       ]);
       const result = scouting?.teams[String(team)];
@@ -67,7 +65,10 @@ export function registerOverview(
         tournamentKey: event,
         rawLovatScore: number("rawLovatScore"),
         adjustedLovatScore: number("totalPoints"),
-        opr: oprs?.oprs?.["frc" + team] ?? null,
+        opr: rating,
+        averageTotal: number("totalPoints"),
+        averageAuto: number("autoPoints"),
+        averageTeleop: number("teleopPoints"),
         epa: expected,
         xp: provisionalXP(recent),
         xpMethod: "recent-three-adjusted-50-30-20-v1",

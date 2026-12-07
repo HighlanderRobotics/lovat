@@ -47,7 +47,6 @@ export function createServices(options: ServiceOptions) {
         registerOverview(
           router,
           legacyAnalyze,
-          official,
           options.statistics ?? createPublicStatisticsReader(),
         ),
     ],

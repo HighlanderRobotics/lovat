@@ -147,7 +147,6 @@ test("rewritten services preserve atomic report lifecycle, idempotency and tenan
       router: createServices({
         baseUrl: "https://api.example",
         commit: "test",
-        official: async () => ({ oprs: { ["frc" + robot]: 55 } }),
         statistics: async () => 62,
         analyze: createAnalysisService(repository),
       }),
@@ -756,7 +755,8 @@ test("rewritten services preserve atomic report lifecycle, idempotency and tenan
   );
   assert.equal(overview.status, 200);
   const stats = await overview.json();
-  assert.equal(stats.opr, 55);
+  assert.equal(stats.opr, null);
+  assert.equal(typeof stats.averageTotal, "number");
   assert.equal(stats.epa, 62);
   assert.equal(typeof stats.rawLovatScore, "number");
   assert.equal(typeof stats.xp, "number");
