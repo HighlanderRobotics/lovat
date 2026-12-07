@@ -29,6 +29,7 @@
 	} from '#lib/api/endpoints.ts';
 	import { lovatAPI as api, raise } from '#lib/api/client.ts';
 	import type { MatchSummary } from '#lib/data/model.ts';
+	import { toast } from '#lib/toast.svelte.ts';
 	let { session, route, onaction }: FeaturePageProps = $props();
 	const store = $derived(session.strategy),
 		admin = $derived(session.user?.role === 'admin'),
@@ -46,7 +47,6 @@
 	let query = $state(''),
 		picker = $state<number | null>(null),
 		error = $state(''),
-		notice = $state(''),
 		loading = $state(false),
 		prediction = $state<MatchPrediction>(),
 		forecast = $state<
@@ -60,6 +60,23 @@
 			}[]
 		>([]),
 		request = 0;
+	$effect(() => {
+		const message = store.storageNotice;
+		const canRetry = admin;
+		if (!message || message === 'Saving…') return;
+		untrack(() =>
+			toast.show(message, {
+				tone: 'error',
+				action: canRetry
+					? { label: 'Retry', run: () => store.retrySync() }
+					: undefined,
+			}),
+		);
+	});
+	$effect(() => {
+		const message = error;
+		if (message && picker === null) untrack(() => toast.error(message));
+	});
 	$effect(() => {
 		const params = (page.shallow?.url ?? page.url).searchParams;
 		const id = params.get('plan');
@@ -76,10 +93,7 @@
 			].includes(phase)
 		)
 			untrack(() => (store.phase = phase as Phase));
-		if (id)
-			untrack(() => {
-				if (store.plans.some((plan) => plan.id === id)) store.planId = id;
-			});
+		if (id) untrack(() => (store.planId = id));
 	});
 	$effect(() => {
 		const id = plan?.id;
@@ -449,18 +463,7 @@
 			</IconButton>
 		{/if}
 	{/snippet}
-	{#if store.storageNotice}<p role="status" class="notice">
-			{store.storageNotice}
-		</p>
-		{#if admin && store.storageNotice !== 'Saving…'}<Button
-				variant="secondary"
-				onclick={() => store.retrySync()}>Retry saving</Button
-			>{/if}{/if}
-	{#if error}<p class="notice danger" role="alert">
-			{error}
-		</p>{/if}{#if notice}<p class="notice" role="status">
-			{notice}
-		</p>{/if}{#if loading}<div
+	{#if loading}<div
 			class="forecast-loading"
 			aria-label="Loading forecast"
 			role="status"
@@ -530,7 +533,7 @@
 					class="list-row card"
 					onclick={() =>
 						run(() => {
-							store.quick(event?.id ?? 'none');
+							store.quick(event?.id);
 							store.phase = 'auto';
 							onaction({
 								type: 'navigation.open',
@@ -598,6 +601,7 @@
 				onmarkers={(markers) => store.saveMarkers(markers)}
 				strokes={phaseStrokes(store.phase)}
 				editable={admin}
+				temporary={plan.private && plan.matchKey === null}
 				onsave={(strokes) => store.saveBoard(strokes)}
 				onclose={back}
 			/>{:else}<EmptyState

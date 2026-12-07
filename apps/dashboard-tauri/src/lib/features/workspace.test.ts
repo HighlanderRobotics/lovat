@@ -194,13 +194,18 @@ describe('strategy drafts and composition', () => {
 		expect(() => store.saveNote('1', 'secret')).toThrow('Read-only');
 		expect(() => store.saveBoard([])).toThrow('Read-only');
 	});
-	it('resumes quick boards while keeping event identities separate', () => {
+	it('starts a blank Quick Whiteboard each time and never stores it as a plan', () => {
 		const store = new StrategyStore();
 		store.canEdit = () => true;
 		store.load('mock', admin, 'event');
-		const first = store.quick('event');
-		expect(store.quick('event').id).toBe(first.id);
-		expect(store.quick('another').id).not.toBe(first.id);
+		const first = store.quick();
+		store.saveBoard([
+			{ id: 'stroke', color: '#fff', width: 3, points: [[0, 0]] },
+		]);
+		expect(store.plan?.boards.auto).toHaveLength(1);
+		expect(store.plans).toHaveLength(0);
+		expect(store.quick().id).not.toBe(first.id);
+		expect(store.plan?.boards.auto).toEqual([]);
 	});
 });
 describe('administration boundaries and durable storage', () => {

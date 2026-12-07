@@ -40,15 +40,13 @@
 <MagnoliaUIRoot theme="dark">
 	{#if designMode}
 		<DashboardApp />
+	{:else if bare}
+		{@render children()}
 	{:else}
-		{#if bare}
-			{@render children()}
-		{:else}
-			<NavDrawer />
-			<main class="shell">{@render children()}</main>
-		{/if}
-		<ToastHost />
+		<NavDrawer />
+		<main class="shell">{@render children()}</main>
 	{/if}
+	<ToastHost />
 </MagnoliaUIRoot>
 
 <style>

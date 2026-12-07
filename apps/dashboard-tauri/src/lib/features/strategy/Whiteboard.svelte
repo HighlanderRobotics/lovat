@@ -1,6 +1,8 @@
 <script lang="ts">
 	import Icon from '#lib/components/Icon.svelte';
+	import { Popover } from '@highlanderrobotics/magnolia-svelte/v2';
 	import { untrack } from 'svelte';
+	import { toast } from '#lib/toast.svelte.ts';
 	import type { TeamSummary } from '#lib/data/model.ts';
 	import type { Stroke, TeamMarker } from '#lib/features/strategy/model.ts';
 	import { pointInField } from '#lib/features/strategy/model.ts';
@@ -12,6 +14,7 @@
 		blueTeams = [],
 		onmarkers = () => {},
 		editable,
+		temporary = false,
 		onsave,
 		onclose,
 	}: {
@@ -22,6 +25,7 @@
 		blueTeams?: number[];
 		onmarkers?: (markers: TeamMarker[]) => void;
 		editable: boolean;
+		temporary?: boolean;
 		onsave: (strokes: Stroke[]) => void;
 		onclose: () => void;
 	} = $props();
@@ -30,7 +34,6 @@
 		drawing = $state<Stroke>(),
 		color = $state('#dddddd'),
 		erase = $state(false),
-		error = $state(''),
 		dirty = $state(false);
 	let pointer: number | undefined;
 	let field: HTMLDivElement;
@@ -57,7 +60,9 @@
 		try {
 			onmarkers(positions);
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'Could not save team positions.';
+			toast.error(
+				e instanceof Error ? e.message : 'Could not save team positions.',
+			);
 		}
 	}
 	function markerKey(event: KeyboardEvent, team: number) {
@@ -128,9 +133,8 @@
 		try {
 			onsave(draft);
 			dirty = false;
-			error = '';
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'Could not save the board.';
+			toast.error(e instanceof Error ? e.message : 'Could not save the board.');
 		}
 	}
 	function eraseAt(pt: [number, number]) {
@@ -271,7 +275,6 @@
 					/>{:else}{marker.team}{/if}</button
 			>{/each}
 	</div>
-	{#if error}<p role="alert">{error}</p>{/if}
 	<div class="palette" role="toolbar" aria-label="Whiteboard tools">
 		{#each colors as value}<button
 				disabled={!editable}
@@ -284,37 +287,18 @@
 					erase = false;
 				}}
 			></button>{/each}
-		<button
-			class="tool"
-			disabled={!editable}
-			aria-label="More colors"
-			aria-expanded={paletteOpen}
-			onclick={() => (paletteOpen = !paletteOpen)}
-			><Icon name="palette" /></button
-		>
-		<button
-			class="tool"
-			disabled={!editable}
-			aria-label="Eraser"
-			aria-pressed={erase}
-			onclick={() => {
-				erase = !erase;
-				paletteOpen = false;
-			}}><Icon name="ink_eraser" /></button
-		>
-		<button
-			class="close-board"
-			aria-label="Exit whiteboard"
-			onclick={() => {
-				if (dirty && editable) commit();
-				onclose();
-			}}><Icon name="close" /></button
-		>
-		{#if paletteOpen}<div
-				class="full-palette"
-				role="group"
-				aria-label="Color palette"
-			>
+		<Popover title="Color palette" bind:open={paletteOpen}>
+			{#snippet trigger(attributes)}
+				<button
+					{...attributes}
+					class="tool"
+					disabled={!editable}
+					aria-label="More colors"
+				>
+					<Icon name="palette" />
+				</button>
+			{/snippet}
+			<div class="full-palette" role="group" aria-label="Color palette">
 				{#each ['#ffffff', '#bdbdbd', '#757575', '#000000', '#ff3b40', '#ff8c00', '#ffd500', '#b4d932', '#22c45b', '#00bfa5', '#00bcd4', '#008cff', '#3747dc', '#7c4dff', '#b842d1', '#ff4081'] as value}<button
 						class="swatch"
 						style:background={value}
@@ -336,35 +320,47 @@
 						}}
 					/></label
 				>
-			</div>{/if}
+			</div>
+		</Popover>
+		<button
+			class="tool"
+			disabled={!editable}
+			aria-label="Eraser"
+			aria-pressed={erase}
+			onclick={() => {
+				erase = !erase;
+				paletteOpen = false;
+			}}><Icon name="ink_eraser" /></button
+		>
+		<button
+			class="close-board"
+			aria-label="Exit whiteboard"
+			onclick={() => {
+				if (dirty && editable) commit();
+				onclose();
+			}}><Icon name="close" /></button
+		>
 	</div>
-	<p class="save-state" role="status">
-		{editable
-			? dirty
-				? 'Unsaved changes'
-				: 'Saved on this device'
-			: 'Read-only board'}
-	</p>
+	{#if !temporary}
+		<p class="save-state" role="status">
+			{editable
+				? dirty
+					? 'Unsaved changes'
+					: 'Saved on this device'
+				: 'Read-only board'}
+		</p>
+	{/if}
 </div>
 
 <style>
 	.full-palette {
-		position: absolute;
-		bottom: 73px;
-		left: 10px;
-		right: 10px;
 		display: grid;
-		grid-template-columns: repeat(8, 1fr);
+		grid-template-columns: repeat(8, minmax(0, 1fr));
 		gap: 8px;
-		background: #292929;
-		border: 1px solid #424242;
-		border-radius: 12px;
-		padding: 12px;
-		box-shadow: 0 8px 20px #0008;
 	}
 	.swatch {
-		width: 30px;
-		height: 30px;
+		width: 100%;
+		aspect-ratio: 1;
 		border: 1px solid #aaa6;
 		border-radius: 50%;
 	}

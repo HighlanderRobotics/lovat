@@ -1120,9 +1120,17 @@ export async function getCSVExport(tournamentKey: string, format: CSVExportForma
 	return r.body;
 }
 
-export interface OverviewStatistics {rawLovatScore:number|null;adjustedLovatScore:number|null;opr:number|null;epa:number|null;xp:number|null;provisionalXP:boolean;}
-export async function getOverviewStatistics(team:number,tournamentKey:string):Promise<OverviewStatistics>{
- const r=await api.get('/v1/analysis/overview/team/'+team,{tournamentKey});if(!r.ok)raise(r,'Could not load overview statistics.');return r.json<OverviewStatistics>();
+export interface OverviewStatistics {
+	rawLovatScore: number | null;
+	opr: number | null;
+	averageTotal: number | null;
+	averageAuto: number | null;
+	averageTeleop: number | null;
+}
+export async function getOverviewStatistics(team: number, tournamentKey: string) {
+	const r = await api.get('/v1/analysis/overview/team/' + team, { tournamentKey });
+	if (!r.ok) raise(r, 'Could not load overview statistics.');
+	return r.json<OverviewStatistics>();
 }
 
 export interface AllianceNotes {

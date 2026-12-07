@@ -19,6 +19,7 @@ export class WorkspaceSync<T extends { id: string }> {
 		private kind: 'forms' | 'templates' | 'strategies',
 		private notice: (message: string) => void,
 		private canWrite: () => boolean,
+		private isLocalOnly?: (item: T) => boolean,
 	) {
 		this.state = loadDraft<State<T>>(partition, `sync:${kind}`, { revisions: {}, values: {}, pending: [] });
 		if (!this.state || !Array.isArray(this.state.pending) || !this.state.revisions || !this.state.values)
@@ -37,6 +38,23 @@ export class WorkspaceSync<T extends { id: string }> {
 			const page = response.json<{ items: Resource<T>[]; nextSkip: number | null }>();
 			rows.push(...page.items); skip = page.nextSkip;
 		} while (skip !== null);
+		if (this.isLocalOnly) {
+			const ignore = this.isLocalOnly;
+			const ignoredIds = new Set(rows.filter(row => ignore(row.value)).map(row => row.id));
+			for (const [id, value] of Object.entries(this.state.values)) {
+				if (ignore(JSON.parse(value))) ignoredIds.add(id);
+			}
+			for (const {id, value} of this.state.pending) {
+				if (value && ignore(value)) ignoredIds.add(id);
+			}
+			this.state.pending = this.state.pending.filter(command => !ignoredIds.has(command.id));
+			for (const id of ignoredIds) {
+				delete this.state.revisions[id];
+				delete this.state.values[id];
+			}
+			rows.splice(0, rows.length, ...rows.filter(row => !ignoredIds.has(row.id)));
+			local = local.filter(item => !ignore(item));
+		}
 		const known = new Set(Object.keys(this.state.values));
 		const values = new Map(rows.map(row => [row.id, row.value]));
 		if (!this.state.pending.length) {

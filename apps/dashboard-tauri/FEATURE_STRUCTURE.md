@@ -292,3 +292,8 @@ uses implemented compatibility reads through the existing signed-in client,
 without inventing an event API or redirecting production traffic. Every change
 in this slice stays in `apps/dashboard-tauri`; neither API branch is modified.
 The shipping Flutter app retains its current Home behavior until migration.
+### Strategy and scoring
+
+Quick Whiteboards are temporary, open as a blank canvas, and stay outside the strategy workspace sync. Match boards still use the existing local draft and conditional save flow.
+
+Team Lookup Overview renders the event OPR calculated by the API and the scope-filtered Lovat scouting averages. These changes are specific to the Svelte rewrite. The Flutter Dashboard still uses its existing strategy and score presentation.

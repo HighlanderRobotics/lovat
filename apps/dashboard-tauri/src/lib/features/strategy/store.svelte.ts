@@ -7,6 +7,10 @@ import type {
 	Stroke,
 	TeamMarker,
 } from '#lib/features/strategy/model.ts';
+
+const quickBoard = (plan: StrategyPlan) =>
+	plan?.private && plan.matchKey === null;
+
 export class StrategyStore {
 	tab = $state('Overview');
 	notes = $state('');
@@ -44,6 +48,7 @@ export class StrategyStore {
 						plan.boards &&
 						plan.notes &&
 						Array.isArray(plan.participants) &&
+						!quickBoard(plan) &&
 						(!plan.private || user?.role === 'admin'),
 				)
 			: [];
@@ -55,6 +60,7 @@ export class StrategyStore {
 					this.storageNotice = message;
 				},
 				() => this.canEdit(),
+				quickBoard,
 			);
 			try {
 				this.plans = await this.remote.load(this.plans);
@@ -107,16 +113,9 @@ export class StrategyStore {
 			false,
 		);
 	}
-	quick(eventId: string) {
+	quick(eventId = 'none') {
 		if (!this.canEdit())
 			throw new Error('Quick Whiteboard is only available to an Admin.');
-		const existing = this.plans.find(
-			(plan) => plan.private && plan.eventId === eventId,
-		);
-		if (existing) {
-			this.planId = existing.id;
-			return existing;
-		}
 		return this.create(eventId, null, 'Quick Whiteboard', [], true);
 	}
 	private create(
@@ -144,9 +143,13 @@ export class StrategyStore {
 			},
 			updatedAt: new Date().toISOString(),
 		};
-		this.plans.push(plan);
 		this.planId = plan.id;
-		this.persist();
+		if (quickBoard(plan)) {
+			this.preview = plan;
+		} else {
+			this.plans.push(plan);
+			this.persist();
+		}
 		return plan;
 	}
 	saveNote(team: string, text: string) {
@@ -172,7 +175,7 @@ export class StrategyStore {
 			throw new Error('The board exceeds its drawing limits.');
 		this.plan.boards[this.phase] = JSON.parse(JSON.stringify(strokes));
 		this.plan.updatedAt = new Date().toISOString();
-		this.persist();
+		if (!quickBoard(this.plan)) this.persist();
 	}
 	saveMarkers(markers: TeamMarker[]) {
 		if (!this.canEdit()) throw new Error('Read-only strategy access.');
@@ -187,7 +190,7 @@ export class StrategyStore {
 			throw new Error('Invalid team position.');
 		this.plan.markers ??= {};
 		this.plan.markers[this.phase] = JSON.parse(JSON.stringify(markers));
-		this.persist();
+		if (!quickBoard(this.plan)) this.persist();
 	}
 
 	persist() {

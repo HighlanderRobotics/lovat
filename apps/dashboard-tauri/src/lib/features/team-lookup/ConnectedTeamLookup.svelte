@@ -60,6 +60,13 @@
 	);
 	let tournamentRanks = $state<Record<string, MetricRanking[]>>({});
 	let statistics = $state<OverviewStatistics>();
+	const scoringCards = [
+		{ label: 'Lovat', key: 'rawLovatScore' },
+		{ label: 'OPR', key: 'opr' },
+		{ label: 'Avg. Total', key: 'averageTotal' },
+		{ label: 'Avg. Auto', key: 'averageAuto' },
+		{ label: 'Avg. Teleop', key: 'averageTeleop' },
+	] as const;
 	let brokenPhoto = $state('');
 	let favorite = $state(false);
 	$effect(() => {
@@ -396,27 +403,16 @@
 								class="overview-stats"
 								aria-busy={loading && !readyPanels.Scoring}
 							>
-								{#each [{ label: 'Raw Lovat Score', value: statistics?.rawLovatScore }, { label: 'Adjusted Lovat Score', value: statistics?.adjustedLovatScore }, { label: 'OPR', value: statistics?.opr }, { label: 'EPA', value: statistics?.epa }, { label: 'xP', value: statistics?.xp }] as stat}{@const label =
-										stat.label}
+								{#each scoringCards as { label, key } (key)}
+									{@const value = statistics?.[key]}
 									<div class="stat">
 										<strong
-											title={label === 'xP'
-												? 'Provisional estimate from the latest three adjusted match scores'
-												: undefined}
 											>{#if loading && !readyPanels.Scoring}<span
 													class="skeleton score-placeholder"
-												></span>{:else}{stat.value == null
+												></span>{:else}{value == null
 													? '—'
-													: stat.value.toFixed(1)}{/if}</strong
-										><small
-											>{label}{#if label === 'xP'}
-												<img
-													src="/design-assets/3b3d1.png"
-													width="16"
-													height="16"
-													alt=""
-												/>{/if}</small
-										>
+													: value.toFixed(1)}{/if}</strong
+										><small>{label}</small>
 									</div>{/each}
 							</div>
 							<MetricHistoryChart series={history} />
