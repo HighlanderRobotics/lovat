@@ -1,3 +1,4 @@
+import { registerEventRankings } from "./eventRankings.js";
 import { registerAllianceNotes } from "./allianceNotes.js";
 import { registerMetricRanks } from "./metricRanks.js";
 import { registerOverview } from "./overview.js";
@@ -51,6 +52,7 @@ export function createServices(options: ServiceOptions) {
         ),
     ],
     ["dashboard", () => registerDashboard(router)],
+    ["eventRankings", () => registerEventRankings(router)],
     ["allianceNotes", () => registerAllianceNotes(router)],
     ["metricRanks", () => registerMetricRanks(router, legacyAnalyze)],
     ["apiKeys", () => registerApiKeys(router)],

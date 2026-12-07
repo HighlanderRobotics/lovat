@@ -1,3 +1,7 @@
+import {
+  qualificationRankings,
+  qualificationScores,
+} from "../../../domain/qualificationRankings.js";
 import { z } from "zod";
 import type { OperationOutput } from "@lovat/contracts";
 import { canonical, digest } from "../../platform/crypto.js";
@@ -75,23 +79,8 @@ export function eventRankings(
             take: 1001,
           },
           matches: {
-            where: {
-              competitionLevel: "QUALIFICATION",
-              status: "COMPLETED",
-            },
-            select: {
-              winningAlliance: true,
-              alliances: { select: { color: true, score: true } },
-              teamSlots: {
-                select: {
-                  teamNumber: true,
-                  alliance: true,
-                  disqualified: true,
-                  surrogate: true,
-                },
-              },
-            },
-            take: mode.data === "official" ? 0 : 1001,
+            ...qualificationScores,
+            take: mode.data === "official" ? 0 : qualificationScores.take,
           },
         },
       });
@@ -198,91 +187,17 @@ export function eventRankings(
               : "not_published";
         }
       } else {
-        const stats = new Map(
-          numbers.map((team) => [
-            team,
-            {
-              wins: 0,
-              losses: 0,
-              ties: 0,
-              included: 0,
-              excluded: 0,
-              score: 0,
-              unresolved: false,
-            },
-          ]),
-        );
-        for (const match of event.matches ?? []) {
-          const red = match.alliances.find(
-            (side) => side.color === "RED",
-          )?.score;
-          const blue = match.alliances.find(
-            (side) => side.color === "BLUE",
-          )?.score;
-          const seen = new Set<number>();
-          for (const slot of match.teamSlots) {
-            const row = stats.get(slot.teamNumber);
-            if (!row) continue;
-            if (seen.has(slot.teamNumber)) {
-              row.unresolved = true;
-              continue;
-            }
-            seen.add(slot.teamNumber);
-            if (slot.surrogate) {
-              row.excluded++;
-              continue;
-            }
-            if (
-              !slot.alliance ||
-              slot.surrogate === null ||
-              slot.disqualified !== false ||
-              red == null ||
-              blue == null ||
-              red < 0 ||
-              blue < 0 ||
-              (!match.winningAlliance && red !== blue)
-            ) {
-              row.excluded++;
-              row.unresolved = true;
-              continue;
-            }
-            row.included++;
-            if (slot.alliance === match.winningAlliance) row.wins++;
-            else if (match.winningAlliance) row.losses++;
-            else row.ties++;
-            row.score += slot.alliance === "RED" ? red : blue;
-          }
-        }
-        const computed = [...stats]
-          .map(([team, row]) => ({
-            ...refs(team),
-            value:
-              row.included && !row.unresolved
-                ? mode.data === "record"
-                  ? (row.wins + 0.5 * row.ties) / row.included
-                  : row.score / row.included
-                : null,
-            unit:
-              mode.data === "record"
-                ? ("win_fraction" as const)
-                : ("points" as const),
-            record: { wins: row.wins, losses: row.losses, ties: row.ties },
-            includedMatches: row.included,
-            excludedMatches: row.excluded,
-          }))
-          .sort(
-            (a, b) =>
-              (b.value ?? -Infinity) - (a.value ?? -Infinity) ||
-              a.team.teamNumber - b.team.teamNumber,
-          );
-        let last: number | null = null;
-        let rank = 0;
-        rows = computed.map((row, index) => {
-          if (row.value !== last) rank = index + 1;
-          last = row.value;
-          return { ...row, rank: row.value === null ? null : rank };
-        });
-        status = computed.some((row) => row.value !== null)
+        const unit = mode.data === "record" ? "win_fraction" : "points";
+        rows = qualificationRankings(
+          numbers,
+          event.matches ?? [],
+          mode.data,
+        ).map(({ teamNumber, ...row }) => ({
+          ...refs(teamNumber),
+          ...row,
+          unit,
+        }));
+        status = rows.some((row) => "value" in row && row.value !== null)
           ? "available"
           : "insufficient_data";
       }

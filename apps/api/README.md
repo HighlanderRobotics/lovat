@@ -151,6 +151,8 @@ The new version-1 `rawLovatScore` metric adds reported autonomous/teleop points 
 
 Dashboard Team Lookup uses the raw Lovat score and the scope-filtered averages of total, autonomous, and teleoperated points. The overview service computes OPR from completed qualification alliance scores stored for the event. The fit returns no value for teams without a complete scored alliance. The existing adjusted Lovat, EPA, and provisional xP fields remain available to existing clients.
 
+The Dashboard's session-authenticated `/v1/analysis/tournament/:event/average-score` and `/v1/analysis/tournament/:event/record` reads share the calculation used by the v2 event rankings. They return ordered competition ranks from completed qualification matches. Average Score uses official alliance scores. Record gives a tied match half a win. Surrogate slots are excluded, and teams without reliable eligible results keep a missing value.
+
 Match responses expose total and autonomous alliance scores from the worker’s persisted `MatchAlliance.score` and `scoreBreakdown.totalAutoPoints` (with a legacy `autoPoints` fallback). Missing scores remain null, including before results. Autonomous metric detail responses retain auto paths and now also return metric result/history for the overview chart. No additional database migration is required.
 
 ### Figma dashboard follow-up (December 5, 2026)
