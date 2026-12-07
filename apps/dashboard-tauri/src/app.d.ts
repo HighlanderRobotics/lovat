@@ -9,6 +9,7 @@ declare global {
 		readonly LOVAT_SANDBOX_AUTH0_DOMAIN?: string;
 		readonly LOVAT_SANDBOX_AUTH0_WEB_CLIENT_ID?: string;
 		readonly LOVAT_SANDBOX_AUTH0_AUDIENCE?: string;
+		readonly LOVAT_SANDBOX_APP_V2?: string;
 	}
 	namespace App {
 		interface PageState {

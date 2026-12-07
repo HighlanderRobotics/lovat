@@ -1,6 +1,24 @@
 import { SignInRequiredError, type LoginOptions } from './errors.ts';
 import type { Auth0Client } from '@auth0/auth0-spa-js';
-import { authScopes, webAuth } from '#lib/config.ts';
+import {
+	appVersion,
+	authScopes,
+	defaultApiBase,
+	webAuth,
+} from '#lib/config.ts';
+
+import { createV2WebAuth } from './web-v2.ts';
+
+const useV2 = import.meta.env.LOVAT_SANDBOX_APP_V2 === '1';
+const stagingApiOrigin = 'https://lovat-server-staging.up.railway.app';
+if (useV2 && defaultApiBase.replace(/\/$/, '') !== stagingApiOrigin)
+	throw new Error('App API browser login is available only on staging.');
+const v2 = useV2
+	? createV2WebAuth(
+			{ ...webAuth, sandboxApiOrigin: stagingApiOrigin },
+			appVersion,
+		)
+	: undefined;
 
 let clientPromise: Promise<Auth0Client> | null = null;
 
@@ -40,6 +58,7 @@ function client(): Promise<Auth0Client> {
 let loginInFlight: Promise<void> | null = null;
 
 export async function login(options: LoginOptions = {}): Promise<void> {
+	if (v2) return v2.login(options);
 	const auth0 = await client();
 	loginInFlight ??= auth0
 		.loginWithPopup({
@@ -73,6 +92,7 @@ export async function login(options: LoginOptions = {}): Promise<void> {
 }
 
 export async function getAccessToken(): Promise<string> {
+	if (v2) return v2.getAccessToken();
 	const auth0 = await client();
 	try {
 		return (await auth0.getTokenSilently()) as string;
@@ -82,10 +102,12 @@ export async function getAccessToken(): Promise<string> {
 }
 
 export async function isAuthenticated(): Promise<boolean> {
+	if (v2) return v2.isAuthenticated();
 	return (await client()).isAuthenticated();
 }
 
 export async function logout(): Promise<void> {
+	if (v2) return v2.logout();
 	const auth0 = await client();
 	await auth0.logout({ logoutParams: { returnTo: window.location.origin } });
 }
