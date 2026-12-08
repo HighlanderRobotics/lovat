@@ -2,7 +2,7 @@ import { MagnoliaProvider } from "@highlanderrobotics/magnolia-react-native/v2";
 import { Roboto_400Regular, Roboto_500Medium } from "@expo-google-fonts/roboto";
 import { TrainingConnection } from "../lib/training/TrainingConnection";
 import { SplashScreen, Stack } from "expo-router";
-import { NativeModules } from "react-native";
+import { Image, NativeModules, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { colors } from "../lib/colors";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -83,19 +83,6 @@ export default function Layout() {
   });
 
   useEffect(() => {
-    if (fontsLoaded || fontError) {
-      SplashScreen.hideAsync();
-    }
-  }, [fontsLoaded, fontError]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      SplashScreen.hideAsync();
-    }, 1000);
-    return () => clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
     let active = true;
     let interval: ReturnType<typeof setInterval> | undefined;
     (async () => {
@@ -123,7 +110,22 @@ export default function Layout() {
   }, []);
 
   if (!startupReady || (!fontsLoaded && !fontError)) {
-    return null;
+    return (
+      <View
+        accessible
+        accessibilityLabel="Loading Collection"
+        accessibilityRole="progressbar"
+        onLayout={SplashScreen.hide}
+        style={styles.loadingScreen}
+      >
+        <Image
+          defaultSource={require("../assets/splash.png")}
+          source={require("../assets/startup-binoculars.gif")}
+          style={styles.loadingLogo}
+          resizeMode="contain"
+        />
+      </View>
+    );
   }
 
   return (
@@ -135,6 +137,7 @@ export default function Layout() {
       <KeyboardProvider>
         <TrainingConnection />
         <GestureHandlerRootView
+          onLayout={SplashScreen.hide}
           style={{ backgroundColor: colors.background.default, flex: 1 }}
         >
           <Stack
@@ -150,3 +153,16 @@ export default function Layout() {
     </MagnoliaProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  loadingScreen: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#262626",
+  },
+  loadingLogo: {
+    width: 200,
+    height: 150,
+  },
+});
