@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { TeamRanking } from '#lib/api/endpoints.ts';
 	import { teamGradientColor, teamPrimaryColor } from '#lib/teamColors.ts';
-	import Icon from './Icon.svelte';
+	import TeamLogo from '#lib/shared/components/TeamLogo.svelte';
 
 	let { ranking }: { ranking: TeamRanking } = $props();
 
@@ -14,11 +14,9 @@
 	);
 
 	let primary = $state<string | null>(null);
-	let avatarFailed = $state(false);
 
 	$effect(() => {
 		primary = null;
-		avatarFailed = false;
 		let cancelled = false;
 		void teamPrimaryColor(teamNumber).then((c) => {
 			if (!cancelled) primary = c;
@@ -34,17 +32,12 @@
 		? `linear-gradient(90deg, color-mix(in srgb, ${teamGradientColor(primary)} 45%, #292929), #292929)`
 		: undefined}
 >
-	<div class="avatar" style:background={primary ?? '#292929'}>
-		{#if avatarFailed}
-			<Icon name="groups" size={24} />
-		{:else}
-			<img
-				src="https://avatars.frc.sh/teams/{encodeURIComponent(teamNumber)}.png"
-				alt="Team {teamNumber} image"
-				onerror={() => (avatarFailed = true)}
-			/>
-		{/if}
-	</div>
+	<TeamLogo
+		number={ranking.number}
+		src={`https://avatars.frc.sh/teams/${encodeURIComponent(teamNumber)}.png`}
+		color={primary ?? undefined}
+		imageSize={24}
+	/>
 	<div class="info">
 		<div class="number">{teamNumber}</div>
 		<div class="score">{score}</div>
@@ -65,22 +58,6 @@
 		color: #e0e0e0;
 		text-decoration: none;
 		overflow: hidden;
-	}
-	.avatar {
-		width: 38px;
-		height: 39px;
-		padding: 7px;
-		border-radius: 4px;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		flex-shrink: 0;
-		color: rgba(255, 255, 255, 0.7);
-	}
-	.avatar img {
-		max-width: 100%;
-		max-height: 100%;
-		object-fit: contain;
 	}
 	.info {
 		flex: 1;

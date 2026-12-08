@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { toast } from '#lib/toast.svelte.ts';
+	import Icon from '#lib/components/Icon.svelte';
+	import { robotRoleNames } from '#lib/models/types.ts';
 	import SkeletonRows from '#lib/shared/loading/SkeletonRows.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { page } from '$app/state';
@@ -135,13 +137,12 @@
 			aria-pressed={flagged ?? false}
 			disabled={!id || flagged === undefined || flagSaving}
 			onclick={toggleFlag}
-			>{#snippet icon()}<img
-					class:flagged
-					src="/design-assets/feb58.svg"
-					width="24"
-					height="24"
-					alt=""
-				/>{/snippet}</IconButton
+			>{#snippet icon()}{#if flagged}<Icon name="flag" fill />{:else}<img
+						src="/design-assets/feb58.svg"
+						width="24"
+						height="24"
+						alt=""
+					/>{/if}{/snippet}</IconButton
 		>{/snippet}
 	<div class="tabs" role="tablist" aria-label="Report sections">
 		{#each ['Overview', 'Timeline'] as tabName, i}<button
@@ -180,7 +181,10 @@
 			<div class="stat">
 				<strong
 					>{analysis.robotRoles.length
-						? analysis.robotRoles.join(', ')
+						? analysis.robotRoles
+								.map((role) => robotRoleNames[role])
+								.filter(Boolean)
+								.join(', ') || '—'
 						: '—'}</strong
 				><small>Roles</small>
 			</div>
@@ -218,9 +222,6 @@
 </Page>
 
 <style>
-	.flagged {
-		filter: invert(45%) sepia(45%) saturate(1300%) hue-rotate(334deg);
-	}
 	h2 {
 		margin: 10px 0;
 		font:

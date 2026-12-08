@@ -26,7 +26,8 @@
 	import { IconButton, Select } from '@highlanderrobotics/magnolia-svelte/v2';
 	import Segments from '#lib/features/team-lookup/Segments.svelte';
 	import MetricHistoryChart from '#lib/features/team-lookup/MetricHistoryChart.svelte';
-	import { favoriteTeams, setTeamFavorite } from './favorites.ts';
+	import FavoriteTeamButton from './FavoriteTeamButton.svelte';
+	import TeamLogo from '#lib/shared/components/TeamLogo.svelte';
 	import { metricCategories, breakdowns, formatMetric } from '#lib/metrics.ts';
 	import {
 		categoryMetricsQuery,
@@ -69,11 +70,6 @@
 	] as const;
 	let brokenPhoto = $state('');
 	const account = $derived(session.user?.email ?? 'demo');
-	let favorite = $state(false);
-	$effect(() => {
-		const id = number;
-		favorite = favoriteTeams(account).includes(id);
-	});
 	let history = $state<{ label: string; color: string; data: MetricDetails }[]>(
 		[],
 	);
@@ -300,28 +296,10 @@
 			</div>{/if}
 		{#if overview}<div class="lookup-sticky">
 				<div class="team-header">
-					{#if team.branding.logo}<img
-							src={team.branding.logo}
-							alt=""
-							width="38"
-							height="38"
-						/>{/if}
+					<TeamLogo {number} src={team.branding.logo} imageSize={38} />
 					<h2>
 						<strong
-							>{number}<button
-								class="favorite"
-								aria-label="Favorite team"
-								aria-pressed={favorite}
-								onclick={() => {
-									favorite = !favorite;
-									setTeamFavorite(account, number, favorite);
-								}}
-								><img
-									src="/design-assets/491f1.svg"
-									width="24"
-									height="24"
-									alt=""
-								/></button
+							>{number}<FavoriteTeamButton {account} {number} />
 							></strong
 						><span>{team.name}</span>
 					</h2>
@@ -582,20 +560,6 @@
 	.section-panel {
 		position: relative;
 	}
-	.favorite {
-		display: inline-flex;
-		align-items: center;
-		vertical-align: middle;
-		padding: 0;
-		margin-left: 5px;
-		background: transparent;
-		width: 24px;
-		height: 24px;
-	}
-	.favorite[aria-pressed='true'] {
-		background: #b59aff30;
-		border-radius: 4px;
-	}
 	:global(.connected-lookup .mg2-select > label) {
 		position: absolute;
 		width: 1px;
@@ -668,10 +632,6 @@
 		gap: 10px;
 		min-height: 62px;
 		margin-bottom: 10px;
-	}
-	.team-header img {
-		object-fit: contain;
-		border-radius: 4px;
 	}
 	.team-header h2 {
 		flex: 1;

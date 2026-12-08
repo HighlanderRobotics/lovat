@@ -1,4 +1,5 @@
 <script lang="ts">
+	import TeamLogo from '#lib/shared/components/TeamLogo.svelte';
 	import SkeletonRows from '#lib/shared/loading/SkeletonRows.svelte';
 	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -264,13 +265,14 @@
 							onclick={() =>
 								onaction({ type: 'lookup.team', team: standing.team.number })}
 						>
-							{#if standing.team.branding.logo}<img
-									class:light-logo={standing.team.number === 840}
-									src={standing.team.branding.logo}
-									alt=""
-									width="38"
-									height="38"
-								/>{/if}<span class="team-summary"
+							<TeamLogo
+								number={standing.team.number}
+								src={standing.team.branding.logo}
+								color={standing.team.number === 840
+									? '#292929'
+									: 'var(--team-primary, #292929)'}
+								imageSize={24}
+							/><span class="team-summary"
 								><strong>{standing.team.number}</strong><small
 									>{standing.rankingPoints ?? '—'} RP / {standing.played ?? '—'} QM</small
 								></span
@@ -506,16 +508,6 @@
 			color-mix(in srgb, var(--team-primary, #292929) 45%, #292929),
 			#292929
 		);
-	}
-	.team-row img {
-		background: var(--team-primary, #292929);
-		padding: 7px;
-		object-fit: contain;
-		border-radius: 4px;
-		flex-shrink: 0;
-	}
-	.team-row .light-logo {
-		background: #292929;
 	}
 	.team-summary {
 		min-width: 0;

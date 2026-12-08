@@ -185,6 +185,8 @@ test('edit shift centers the dialog and adds a scouter to the unassigned pool', 
 	await page.getByRole('button', { name: 'Add shift', exact: true }).click();
 	const dialog = page.getByRole('dialog', { name: 'Edit shift' });
 	await expect(dialog).toBeVisible();
+	const pool = dialog.locator('[data-shift-station="unassigned"]');
+	await expect(pool.locator('.shift-scout')).toHaveCount(0);
 	await expect
 		.poll(async () => {
 			const bounds = (await dialog.boundingBox())!;
@@ -198,7 +200,6 @@ test('edit shift centers the dialog and adds a scouter to the unassigned pool', 
 		.getByRole('textbox', { name: 'Scouter name', exact: true })
 		.fill('New Fixture Scout');
 	await dialog.getByRole('button', { name: 'Add', exact: true }).click();
-	await expect(
-		dialog.locator('[data-shift-station="unassigned"]'),
-	).toContainText('New Fixture Scout');
+	await expect(pool.locator('.shift-scout')).toHaveCount(1);
+	await expect(pool).toContainText('New Fixture Scout');
 });

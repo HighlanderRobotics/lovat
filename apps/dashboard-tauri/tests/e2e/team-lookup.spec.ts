@@ -135,6 +135,14 @@ test('favorite teams appear in Home search after reloading', async ({
 			name: /8033.*Highlander Robotics/,
 		}),
 	).toBeVisible();
+	await page.getByRole('option', { name: /8033.*Highlander Robotics/ }).click();
+	await expect(favorite).toHaveAttribute('aria-pressed', 'true');
+	await favorite.click();
+	await page.goto('/dashboard/home');
+	await page.getByRole('button', { name: 'search', exact: true }).click();
+	await expect(
+		page.getByRole('listbox', { name: 'Favorite teams' }),
+	).toHaveCount(0);
 });
 
 test('team lookup restores the overview scroll after a detail visit', async ({

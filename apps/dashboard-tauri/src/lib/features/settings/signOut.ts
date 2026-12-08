@@ -1,10 +1,10 @@
 import { lovatAPI } from '#lib/api/client.ts';
 import { queryCache } from '#lib/api/query.svelte.ts';
 import { auth } from '#lib/auth/index.ts';
+import { favoriteStoragePrefix } from '#lib/features/team-lookup/favorites.svelte.ts';
 
 /**
- * Signs out and clears Lovat's data on this device, the same sequence the
- * existing app's Reset uses. Server data is untouched.
+ * Clear session data on logout. Account-scoped favorite teams are device preferences.
  */
 export async function signOut() {
 	queryCache.clearAll();
@@ -12,7 +12,11 @@ export async function signOut() {
 	try {
 		await auth.logout();
 	} finally {
-		localStorage.clear();
+		for (let index = localStorage.length - 1; index >= 0; index--) {
+			const key = localStorage.key(index);
+			if (key && !key.startsWith(favoriteStoragePrefix))
+				localStorage.removeItem(key);
+		}
 		location.replace('/');
 	}
 }

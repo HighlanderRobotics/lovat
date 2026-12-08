@@ -159,6 +159,9 @@
 		border-radius: 7px;
 		padding: 7px;
 	}
+	.teams button {
+		min-height: 52px;
+	}
 	.match {
 		margin: 0 0 8px;
 		width: 100%;

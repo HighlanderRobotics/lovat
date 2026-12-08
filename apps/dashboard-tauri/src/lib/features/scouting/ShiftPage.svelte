@@ -36,17 +36,22 @@
 	let adding = $state(false);
 	let savingScouter = $state(false);
 	let scouterName = $state('');
+	let pool = $state<string[]>([]);
 	async function addToPool() {
 		const name = scouterName.trim();
 		if (!editable || !name || savingScouter) return;
 		savingScouter = true;
 		error = '';
 		try {
+			const existing = people.find(
+				(person) => person.name.toLowerCase() === name.toLowerCase(),
+			);
 			const person =
-				session.data.kind === 'api'
+				existing ??
+				(session.data.kind === 'api'
 					? await addScouter(name)
-					: { id: crypto.randomUUID(), name };
-			if (session.data.kind === 'mock') {
+					: { id: crypto.randomUUID(), name });
+			if (!existing && session.data.kind === 'mock') {
 				const added = loadDraft<typeof people>(
 					'demo',
 					'scouter-directory:added',
@@ -58,7 +63,8 @@
 				]);
 				if (failure) throw new Error(failure);
 			}
-			people = [...people, person];
+			if (!existing) people = [...people, person];
+			assign(person.id, 'unassigned');
 			adding = false;
 			scouterName = '';
 		} catch (cause) {
@@ -78,7 +84,19 @@
 		}
 		if (stations.includes(station))
 			editing.slots[station] = [...editing.slots[station], id];
+		pool = [
+			...pool.filter((value) => value !== id),
+			...(station === 'unassigned' ? [id] : []),
+		];
 	}
+	$effect(() => {
+		void editing?.id;
+		untrack(() => {
+			pool = [];
+			adding = false;
+			scouterName = '';
+		});
+	});
 	function moveScout(event: PointerEvent) {
 		if (!dragged) return;
 		dragged.x = event.clientX;
@@ -395,7 +413,7 @@
 								>
 							{/if}
 						{/if}
-						{#each people.filter( (person) => (station === 'unassigned' ? !stations.some( (slot) => editing?.slots[slot]?.includes(person.id) ) : editing?.slots[station]?.includes(person.id)) ) as person (person.id)}
+						{#each people.filter( (person) => (station === 'unassigned' ? pool : editing?.slots[station])?.includes(person.id) ) as person (person.id)}
 							<div class="shift-scout">
 								<button
 									class="shift-grip"
@@ -485,10 +503,17 @@
 		gap: 8px;
 	}
 	.shift-station {
-		border: 1px solid #424242;
-		border-radius: 8px;
+		border: 1px solid var(--mg-line-subtle, #424242);
+		border-radius: 7px;
+		background: var(--mg-overlay, #292929);
 		padding: 7px;
 		min-height: 60px;
+	}
+	.shift-station[data-shift-station^='R'] {
+		border-color: #793f3e;
+	}
+	.shift-station[data-shift-station^='B'] {
+		border-color: #364077;
 	}
 	.shift-station:first-child {
 		grid-column: 1 / -1;
@@ -502,11 +527,14 @@
 		grid-column: 1 / -1;
 	}
 	.shift-station.target {
-		border-color: #b59aff;
-		background: #322840;
+		border-color: var(--mg-line-accent, #b59aff);
+		background: var(--mg-control-selected, #373737);
 	}
 	.shift-station h2 {
 		margin: 0 0 5px;
+		font:
+			500 15px/20px Roboto,
+			sans-serif;
 	}
 	.shift-scout {
 		display: flex;

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import TeamLogo from '#lib/shared/components/TeamLogo.svelte';
 	import AllianceNotes from './AllianceNotes.svelte';
 	import PredictionBar from '#lib/components/PredictionBar.svelte';
 	import { allianceWash } from '#lib/shared/workspace/allianceWash.ts';
@@ -538,11 +539,16 @@
 					/></button
 				>{/each}
 			{#if admin}
-				<Button
-					variant="secondary"
+				<button
+					class="list-row card"
 					onclick={() =>
 						onaction({ type: 'navigation.open', route: 'settings.export' })}
-					>Export data</Button
+					><span class="text"><strong>Export Data</strong></span><img
+						src="/design-assets/ee233.svg"
+						width="16"
+						height="16"
+						alt=""
+					/></button
 				>
 				<button
 					class="list-row card"
@@ -654,13 +660,12 @@
 					onclick={() =>
 						onaction({ type: 'lookup.team', team: row.teamNumber })}
 				>
-					{#if row.team?.branding.logo}<img
-							class="forecast-logo"
-							src={row.team.branding.logo}
-							alt=""
-							width="38"
-							height="38"
-						/>{/if}
+					<TeamLogo
+						number={row.teamNumber}
+						src={row.team?.branding.logo}
+						color={row.team?.branding.color}
+						imageSize={38}
+					/>
 					<span class="slot-label">
 						<strong
 							>{row.teamNumber}{row.team ? ' - ' + row.team.name : ''}<img
@@ -784,12 +789,12 @@
 										picker = index;
 										query = '';
 									}}
-									>{#if team}{#if team.branding.logo}<img
-												src={team.branding.logo}
-												width="38"
-												height="38"
-												alt=""
-											/>{/if}<span class="slot-label"
+									>{#if team}<TeamLogo
+											number={team.number}
+											src={team.branding.logo}
+											color={team.branding.color}
+											imageSize={38}
+										/><span class="slot-label"
 											><strong>{team.number}</strong><small>{team.name}</small
 											></span
 										>{:else}Choose team{/if}</button
@@ -823,12 +828,12 @@
 						use:teamColor={number}
 						onclick={() => onaction({ type: 'lookup.team', team: number })}
 					>
-						{#if team?.branding.logo}<img
-								src={team.branding.logo}
-								width="38"
-								height="38"
-								alt=""
-							/>{/if}
+						<TeamLogo
+							{number}
+							src={team?.branding.logo}
+							color={team?.branding.color}
+							imageSize={38}
+						/>
 						<span class="text"
 							><strong>{number}</strong><small>{team?.name ?? 'Team'}</small
 							></span
@@ -901,12 +906,6 @@
 		background-color: #292929;
 		color: inherit;
 		text-align: start;
-	}
-	.forecast-logo {
-		flex: none;
-		border-radius: 4px;
-		background: var(--team-primary, #292929);
-		object-fit: contain;
 	}
 	.forecast-team .slot-label strong {
 		display: flex;
@@ -1052,9 +1051,6 @@
 	}
 	.single .slot {
 		width: 100%;
-		flex-direction: column;
-		justify-content: center;
-		text-align: center;
 	}
 	.predicted-team {
 		min-height: 52px;
@@ -1161,10 +1157,6 @@
 	.empty-slot {
 		justify-content: center;
 		text-align: center;
-	}
-	.single .slot-label {
-		text-align: center;
-		width: 100%;
 	}
 	.slot :global(.name) {
 		font-size: 13px;

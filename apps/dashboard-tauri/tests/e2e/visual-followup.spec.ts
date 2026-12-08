@@ -109,6 +109,13 @@ test('whiteboard shows an editable full palette, eraser, exit and alliance halos
 	await page.mouse.move(b!.x + 140, b!.y + 150, { steps: 5 });
 	await page.mouse.up();
 	await expect(field.locator('path')).toHaveAttribute('stroke', '#ff4081');
+	const boardUrl = page.url();
+	await page.reload();
+	await expect(page).toHaveURL(boardUrl);
+	await expect(field.locator('path')).toHaveAttribute('stroke', '#ff4081');
+	await expect(
+		page.getByText(/your draft is kept|unsynced changes/i),
+	).toHaveCount(0);
 	await page.getByRole('button', { name: 'Eraser', exact: true }).click();
 	await field.click({ position: { x: 82, y: 100 } });
 	await expect(field.locator('path')).toHaveCount(0);
@@ -161,11 +168,37 @@ test('Team Lookup sections animate and Matches embeds complete designed cards', 
 	).toHaveCount(6);
 	await expect(schedule.locator('.match-heading img').first()).toHaveAttribute(
 		'src',
-		'/design-assets/49229.svg',
+		'/design-assets/6a8ca.svg',
 	);
+	await expect(schedule.locator('.alliance').first()).toHaveCSS(
+		'min-height',
+		'42px',
+	);
+	await expect(
+		schedule.locator('.match-heading .status').first(),
+	).toBeVisible();
 	await page.screenshot({ path: '/tmp/lovat-team-embedded-schedule.png' });
 	await sections.getByRole('button', { name: 'Data', exact: true }).click();
 	await expect(
 		page.getByRole('combobox', { name: /Data source/ }),
 	).toBeVisible();
+});
+
+test('report flag fills and stays selected after reopening', async ({
+	page,
+}) => {
+	await page.goto('/dashboard/raw-report?report=fixture-flag&team=8033');
+	await page.getByRole('button', { name: 'Flag report' }).click();
+	const flagged = page.getByRole('button', { name: 'Remove flag' });
+	await expect(flagged).toHaveAttribute('aria-pressed', 'true');
+	await expect(flagged.locator('.material-symbols-outlined')).toHaveCSS(
+		'font-variation-settings',
+		'"FILL" 1',
+	);
+	await page.reload();
+	await expect(flagged).toHaveAttribute('aria-pressed', 'true');
+	await flagged.click();
+	await expect(
+		page.getByRole('button', { name: 'Flag report' }),
+	).toHaveAttribute('aria-pressed', 'false');
 });

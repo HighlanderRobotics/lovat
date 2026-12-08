@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { favoriteTeams } from '#lib/features/team-lookup/favorites.ts';
+	import { favoriteTeams } from '#lib/features/team-lookup/favorites.svelte.ts';
 	import { onMount } from 'svelte';
 	import type { TeamStanding, TeamSummary } from '#lib/data/model.ts';
 	import TeamRow from '#lib/shared/components/TeamRow.svelte';
@@ -29,8 +29,13 @@
 	const matches = $derived(
 		query.trim()
 			? searchTeams(teams ?? [], query)
-			: (teams ?? []).filter((team) =>
-					favoriteTeams(account).includes(team.number),
+			: favoriteTeams(account).map(
+					(number) =>
+						(teams ?? []).find((team) => team.number === number) ?? {
+							number,
+							name: `Team ${number}`,
+							branding: {},
+						},
 				),
 	);
 	onMount(() => input.focus({ preventScroll: true }));
@@ -105,7 +110,7 @@
 {#if failed && teams !== undefined}<p class="stale" role="status">
 		Using the last loaded team directory.
 	</p>{/if}
-{#if teams === undefined}
+{#if teams === undefined && !matches.length}
 	<div class="suggestions">
 		<p role="status">
 			Team directory unavailable. Search results may be incomplete.

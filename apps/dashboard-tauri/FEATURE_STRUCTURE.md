@@ -312,3 +312,5 @@ Returning registered accounts skip data-source setup. Signing out returns to the
 Scouting links to the legacy QR scanner. Scouter rows offer rename and archive actions. Report flags use the existing server flag writer and a session-scoped read. Favorite teams appear in Home search and are stored on this device by account.
 
 The Alliances screen reads official selections, plus playoff matches from the schedule. Strategy resumes queued match-board saves and preserves the local draft if a sync fails. Match whiteboards seed both alliances, including when opening older boards with stored positions for only one side.
+
+Favorite teams stay in account-scoped device preferences after sign-out and appear when Home search opens. `TeamLogo` renders a numbered gray tile for missing or broken logos. Team Lookup match cards use the schedule's scores, status and ranking bonuses. Each shift editor starts with an empty unassigned pool and retains the shift’s existing station assignments.

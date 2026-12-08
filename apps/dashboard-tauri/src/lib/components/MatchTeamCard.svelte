@@ -3,6 +3,7 @@
 	import { numToStringRounded as fixed } from '#lib/metrics.ts';
 	import type { TeamSummary } from '#lib/data/model.ts';
 	import type { Snippet } from 'svelte';
+	import TeamLogo from '#lib/shared/components/TeamLogo.svelte';
 	let {
 		team,
 		value = null,
@@ -39,14 +40,12 @@
 		{onclick}
 		aria-expanded={children ? expanded : undefined}
 	>
-		<span class="avatar"
-			>{#if team.branding.logo}<img
-					src={team.branding.logo}
-					width="24"
-					height="24"
-					alt=""
-				/>{/if}</span
-		>
+		<TeamLogo
+			number={team.number}
+			src={team.branding.logo}
+			color="var(--team-primary, #292929)"
+			imageSize={24}
+		/>
 		<span class="identity"
 			><strong
 				>{team.number}{#if roleAsset}<img
@@ -93,18 +92,6 @@
 		background: transparent;
 		color: #e0e0e0;
 		text-align: left;
-	}
-	.avatar {
-		display: grid;
-		place-items: center;
-		width: 38px;
-		height: 38px;
-		border-radius: 4px;
-		background: var(--team-primary, #292929);
-		flex-shrink: 0;
-	}
-	.avatar img {
-		object-fit: contain;
 	}
 	.identity {
 		display: grid;
