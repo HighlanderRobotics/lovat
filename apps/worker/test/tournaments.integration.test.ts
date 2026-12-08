@@ -5,7 +5,7 @@ import { importTournaments } from "../src/jobs/tournaments";
 
 const enabled = process.env.LOVAT_DB_TEST === "1";
 const fixture = crypto.randomUUID();
-const years = [2090, 2091, 2092];
+const year = 2026;
 
 let db: PrismaClient;
 
@@ -53,7 +53,7 @@ afterAll(async () => {
     });
     await db.season.deleteMany({
       where: {
-        year: { in: years },
+        year,
         tournaments: { none: {} },
         teamSeasons: { none: {} },
         districtSeasons: { none: {} },
@@ -63,7 +63,7 @@ afterAll(async () => {
       where: {
         provider: "tba",
         resourceKey: {
-          in: years.map((year) => `events/${year}?schema=weeks-v1`),
+          equals: `events/${year}?schema=weeks-v1`,
         },
       },
     });
@@ -73,19 +73,19 @@ afterAll(async () => {
 });
 
 test.skipIf(!enabled)(
-  "imports inclusive years, district parents, dates and child-first event lists",
+  "imports only 2026 from an inclusive range, including district and parent metadata",
   async () => {
     const calls: number[] = [];
     let cached = false;
 
-    const parent = tournament(`${fixture}-parent`, 2091);
+    const parent = tournament(`${fixture}-parent`, 2026);
 
     const child = {
-      ...tournament(`${fixture}-child`, 2091),
+      ...tournament(`${fixture}-child`, 2026),
       parent_event_key: parent.key,
       district: {
         key: `${fixture}-district`,
-        year: 2091,
+        year: 2026,
         abbreviation: fixture,
         display_name: "District fixture",
       },
@@ -107,16 +107,16 @@ test.skipIf(!enabled)(
 
         return {
           modified: true as const,
-          data: year === 2090 ? [] : [child, parent],
+          data: [child, parent],
           etag: `year-${year}`,
           lastModified: null,
         };
       },
     };
 
-    await importTournaments(2090, 2091, { db, tba });
+    await importTournaments(2025, 2027, { db, tba });
 
-    expect(calls).toEqual([2090, 2091]);
+    expect(calls).toEqual([2026]);
 
     const saved = await db.tournament.findUniqueOrThrow({
       where: { key: child.key },
@@ -125,8 +125,8 @@ test.skipIf(!enabled)(
 
     expect(saved.parentTournamentKey).toBe(parent.key);
     expect(saved.district?.name).toBe("District fixture");
-    expect(saved.startDate?.toISOString()).toBe("2091-03-01T00:00:00.000Z");
-    expect(saved.date).toBe("2091-03-01");
+    expect(saved.startDate?.toISOString()).toBe("2026-03-01T00:00:00.000Z");
+    expect(saved.date).toBe("2026-03-01");
     expect(saved.timezone).toBe("America/Los_Angeles");
     expect(saved.week).toBe(2);
 
@@ -138,9 +138,9 @@ test.skipIf(!enabled)(
     cached = true;
     calls.length = 0;
 
-    await importTournaments(2090, 2091, { db, tba });
+    await importTournaments(2025, 2027, { db, tba });
 
-    expect(calls).toEqual([2090, 2091]);
+    expect(calls).toEqual([2026]);
     expect(
       await db.tournament.count({ where: { key: { startsWith: fixture } } }),
     ).toBe(2);
@@ -152,11 +152,11 @@ test.skipIf(!enabled)(
 );
 
 test.skipIf(!enabled)(
-  "missing parents roll back the season, tournaments and cache update",
+  "missing parents roll back the tournament and cache update",
   async () => {
     const identity = {
       provider: "tba",
-      resourceKey: "events/2092?schema=weeks-v1",
+      resourceKey: "events/2026?schema=weeks-v1",
     };
 
     await db.fetchState.upsert({
@@ -166,7 +166,7 @@ test.skipIf(!enabled)(
     });
 
     await expect(
-      importTournaments(2092, 2092, {
+      importTournaments(2026, 2026, {
         db,
         tba: {
           async getTournaments() {
@@ -174,7 +174,7 @@ test.skipIf(!enabled)(
               modified: true,
               data: [
                 {
-                  ...tournament(`${fixture}-failed`, 2092),
+                  ...tournament(`${fixture}-failed`, 2026),
                   parent_event_key: `${fixture}-missing`,
                 },
               ],
@@ -189,7 +189,6 @@ test.skipIf(!enabled)(
     expect(
       await db.tournament.count({ where: { key: `${fixture}-failed` } }),
     ).toBe(0);
-    expect(await db.season.findUnique({ where: { year: 2092 } })).toBeNull();
     expect(
       (
         await db.fetchState.findUniqueOrThrow({
@@ -203,4 +202,9 @@ test.skipIf(!enabled)(
 test("rejects invalid year ranges before loading clients", async () => {
   await expect(importTournaments(2026, 2025)).rejects.toThrow("ascending");
   await expect(importTournaments(1991, 2026)).rejects.toThrow("1992");
+});
+
+test("excludes years before and after 2026 without loading clients", async () => {
+  await expect(importTournaments(2023, 2025)).resolves.toBeUndefined();
+  await expect(importTournaments(2027, 2030)).resolves.toBeUndefined();
 });
