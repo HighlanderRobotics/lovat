@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { favoriteTeams, setTeamFavorite } from './favorites.ts';
 	import { motionDuration } from '#lib/shared/motion/duration.ts';
 	import { fly } from 'svelte/transition';
 	import TeamMatchSchedule from '#lib/features/scouting/TeamMatchSchedule.svelte';
@@ -47,6 +48,11 @@
 			? requestedTeam
 			: lookup.team,
 	);
+	const account = $derived(session.user?.email ?? 'demo');
+	let favorite = $state(false);
+	$effect(() => {
+		favorite = favoriteTeams(account).includes(teamNumber);
+	});
 	const team = $derived(data.teams.find((team) => team.number === teamNumber));
 	const source = $derived(
 		data.sources.find(
@@ -422,6 +428,15 @@
 				<h2>
 					<strong>{teamNumber}</strong>{#if team}<span>{team.name}</span>{/if}
 				</h2>
+				<button
+					class="favorite-team"
+					aria-label="Favorite team"
+					aria-pressed={favorite}
+					onclick={() => {
+						favorite = !favorite;
+						setTeamFavorite(account, teamNumber, favorite);
+					}}>{favorite ? '★' : '☆'}</button
+				>
 				{#if source.teamStandings?.[teamNumber]}
 					<div class="team-standing">
 						<strong>#{source.teamStandings[teamNumber].rank}</strong><small
@@ -933,6 +948,14 @@
 		align-items: center;
 		gap: 10px;
 		min-height: 57px;
+	}
+	.favorite-team {
+		background: transparent;
+		color: inherit;
+		font-size: 24px;
+	}
+	.favorite-team[aria-pressed='true'] {
+		color: #ffc35a;
 	}
 	.team-header img {
 		width: 38px;

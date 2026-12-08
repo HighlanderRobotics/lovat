@@ -1,3 +1,4 @@
+import { teamGradientColor } from '#lib/teamColors.ts';
 import type { RouteName } from '#lib/app/routing/routes.ts';
 import type {
 	MatchStatus,
@@ -36,7 +37,7 @@ function brandTile(row: DesignNode, standing: TeamStanding) {
 	if (tile && !logo && photo && icon) icon.style += ';width:38px;height:38px';
 	row.style +=
 		logo && tint
-			? `;background-image:linear-gradient(90deg, ${tint} 0%, rgba(0,0,0,0) 100%), linear-gradient(90deg, #292929 0%, #292929 100%)`
+			? `;background-image:linear-gradient(90deg, ${teamGradientColor(tint)} 0%, rgba(0,0,0,0) 100%), linear-gradient(90deg, #292929 0%, #292929 100%)`
 			: neutralRow;
 }
 
@@ -209,7 +210,6 @@ export function populateHomeEvent(
 	const photo = all.find((node) => node.id === '5775:9819');
 	if (photo && (!event || !eventArtwork.has(event.id))) {
 		photo.children = [];
-		photo.style +=
-			';background:linear-gradient(135deg, #3a2f5c 0%, #292929 70%)';
+		photo.style += ';background:#292929';
 	}
 }

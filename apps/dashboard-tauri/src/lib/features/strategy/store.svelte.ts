@@ -24,6 +24,12 @@ export class StrategyStore {
 	private partition = '';
 	private context = '';
 	storageNotice = $state('');
+	private shownStorageNotice = '';
+	showStorageNotice(message: string) {
+		if (this.shownStorageNotice === message) return false;
+		this.shownStorageNotice = message;
+		return true;
+	}
 	private remote?: WorkspaceSync<StrategyPlan>;
 	canEdit = () => false;
 	async load(
@@ -34,6 +40,8 @@ export class StrategyStore {
 		const context = `${kind}:${user?.email ?? 'anonymous'}:${eventId}`;
 		if (this.context === context) return;
 		this.context = context;
+		this.storageNotice = '';
+		this.shownStorageNotice = '';
 		this.preview = undefined;
 		this.partition =
 			kind === 'mock'
@@ -58,9 +66,11 @@ export class StrategyStore {
 				'strategies',
 				(message) => {
 					this.storageNotice = message;
+					if (!message) this.shownStorageNotice = '';
 				},
 				() => this.canEdit(),
 				quickBoard,
+				true,
 			);
 			try {
 				this.plans = await this.remote.load(this.plans);
@@ -148,7 +158,7 @@ export class StrategyStore {
 			this.preview = plan;
 		} else {
 			this.plans.push(plan);
-			this.persist();
+			this.persist(false);
 		}
 		return plan;
 	}
@@ -193,9 +203,9 @@ export class StrategyStore {
 		if (!quickBoard(this.plan)) this.persist();
 	}
 
-	persist() {
+	persist(sync = true) {
 		const warning = saveDraft(this.partition, 'strategy', this.plans);
 		if (warning) throw new Error(warning);
-		this.remote?.save(JSON.parse(JSON.stringify(this.plans)));
+		if (sync) this.remote?.save(JSON.parse(JSON.stringify(this.plans)));
 	}
 }

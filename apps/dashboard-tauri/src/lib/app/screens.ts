@@ -49,6 +49,7 @@ export const featureScreens: Partial<Record<RouteName, FeatureScreen>> = {
 	'match.pre.red': { component: MatchPage },
 	'scouting.shifts': { component: ShiftPage },
 	'alliances.home': { component: AlliancesPage },
+	'alliances.bracket': { component: AlliancesPage },
 	'alliances.waiting': { component: AlliancesPage },
 	'alliances.scheduled': { component: AlliancesPage },
 	'alliances.selecting': { component: AlliancesPage },

@@ -63,7 +63,12 @@
 	$effect(() => {
 		const message = store.storageNotice;
 		const canRetry = admin;
-		if (!message || message === 'Saving…') return;
+		if (
+			!message ||
+			message === 'Saving…' ||
+			!untrack(() => store.showStorageNotice(message))
+		)
+			return;
 		untrack(() =>
 			toast.show(message, {
 				tone: 'error',
@@ -197,14 +202,17 @@
 				})()
 			: [],
 	);
-	const boardParticipants = $derived(
-		ownAlliance.length
-			? ownAlliance
-			: (plan?.participants.slice(
-					store.selectedAlliance === 'red' ? 0 : 3,
-					store.selectedAlliance === 'red' ? 3 : 6,
-				) ?? []),
-	);
+	const boardParticipants = $derived(plan?.participants ?? []);
+	$effect(() => {
+		const target = route;
+		if (target === 'strategy.predictor' || target === 'strategy.alliance')
+			return () => {
+				request++;
+				store.slots = [null, null, null, null, null, null];
+				store.selectedAlliance = 'blue';
+				picker = null;
+			};
+	});
 	const opponents = $derived(
 		plan?.participants.filter((team) => !ownAlliance.includes(team)) ?? [],
 	);
@@ -529,7 +537,14 @@
 						alt=""
 					/></button
 				>{/each}
-			{#if admin}<button
+			{#if admin}
+				<Button
+					variant="secondary"
+					onclick={() =>
+						onaction({ type: 'navigation.open', route: 'settings.export' })}
+					>Export data</Button
+				>
+				<button
 					class="list-row card"
 					onclick={() =>
 						run(() => {
@@ -592,12 +607,16 @@
 				teams={session.roster ?? []}
 				redTeams={plan.participants.slice(0, 3)}
 				blueTeams={plan.participants.slice(3, 6)}
-				markers={plan.markers?.[store.phase] ??
-					boardParticipants.map((team, index) => ({
-						team,
-						x: 0.25 + index * 0.25,
-						y: plan.participants.indexOf(team) < 3 ? 0.8 : 0.2,
-					}))}
+				markers={boardParticipants.map(
+					(team, index) =>
+						plan.markers?.[store.phase]?.find(
+							(marker) => marker.team === team,
+						) ?? {
+							team,
+							x: 0.25 + (index % 3) * 0.25,
+							y: index < 3 ? 0.8 : 0.2,
+						},
+				)}
 				onmarkers={(markers) => store.saveMarkers(markers)}
 				strokes={phaseStrokes(store.phase)}
 				editable={admin}
@@ -758,6 +777,7 @@
 									(team) => team.number === store.slots[index],
 								)}<button
 									class="slot"
+									class:empty-slot={!team}
 									use:teamColor={team?.number ?? 0}
 									aria-label={`${alliance === 0 ? 'R' : 'B'}${station + 1}: ${team?.number ?? 'Choose team'}`}
 									onclick={() => {
@@ -893,12 +913,19 @@
 		align-items: center;
 		gap: 3px;
 	}
+	.forecast-team .slot-label strong {
+		display: block;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		font-size: 14px;
+	}
 	.forecast-value {
 		margin-inline-start: auto;
 		padding-inline-end: 12px;
 		white-space: nowrap;
 		font:
-			500 24px/32px Heebo,
+			500 20px/28px Heebo,
 			sans-serif;
 	}
 	.strategy-versus {
@@ -1019,12 +1046,15 @@
 	.single {
 		gap: 5px;
 	}
-	.single > div {
-		display: flex;
+	.alliances.single > div {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 5px;
 	}
 	.single .slot {
-		width: calc((100% - 10px) / 3);
+		width: 100%;
+		flex-direction: column;
+		justify-content: center;
+		text-align: center;
 	}
 	.predicted-team {
 		min-height: 52px;
@@ -1127,6 +1157,14 @@
 		border-radius: 8px;
 		text-align: start;
 		overflow: hidden;
+	}
+	.empty-slot {
+		justify-content: center;
+		text-align: center;
+	}
+	.single .slot-label {
+		text-align: center;
+		width: 100%;
 	}
 	.slot :global(.name) {
 		font-size: 13px;

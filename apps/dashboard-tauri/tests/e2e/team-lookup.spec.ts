@@ -120,6 +120,23 @@ test('team lookup keeps scope and form selection while opening scouting reports'
 	await expect(live.getByText('Scouted by Jack S')).toBeVisible();
 });
 
+test('favorite teams appear in Home search after reloading', async ({
+	page,
+}) => {
+	await page.goto('/dashboard/team-lookup?source=regional');
+	const favorite = page.getByRole('button', { name: 'Favorite team' });
+	await expect(favorite).toHaveAttribute('aria-pressed', 'false');
+	await favorite.click();
+	await expect(favorite).toHaveAttribute('aria-pressed', 'true');
+	await page.goto('/dashboard/home');
+	await page.getByRole('button', { name: 'search', exact: true }).click();
+	await expect(
+		page.getByRole('listbox', { name: 'Favorite teams' }).getByRole('option', {
+			name: /8033.*Highlander Robotics/,
+		}),
+	).toBeVisible();
+});
+
 test('team lookup restores the overview scroll after a detail visit', async ({
 	page,
 }) => {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { teamGradientColor } from '#lib/teamColors.ts';
 	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import { Button, IconButton } from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
@@ -139,7 +140,7 @@
 						{@const brand = team.branding}
 						<li
 							style:--team-tint={brand?.logo && brand.tint
-								? brand.tint
+								? teamGradientColor(brand.tint)
 								: 'transparent'}
 						>
 							<button

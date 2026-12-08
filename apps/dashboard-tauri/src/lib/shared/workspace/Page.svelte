@@ -85,15 +85,6 @@
 		background: var(--mg-base, #1f1f1f);
 		color: var(--mg-fg-primary, #e6e6e6);
 	}
-	.wash {
-		background: var(--mg-base, #1f1f1f);
-		background-image: linear-gradient(
-			var(--color-wash-accent, #2b2534),
-			transparent
-		);
-		background-size: 100% 400px;
-		background-repeat: no-repeat;
-	}
 	header {
 		flex-shrink: 0;
 		padding: 12px 4px 9px;

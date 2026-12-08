@@ -1,9 +1,11 @@
 <script lang="ts">
+	import { favoriteTeams } from '#lib/features/team-lookup/favorites.ts';
 	import { onMount } from 'svelte';
 	import type { TeamStanding, TeamSummary } from '#lib/data/model.ts';
 	import TeamRow from '#lib/shared/components/TeamRow.svelte';
 	import { searchTeams } from '#lib/features/home/model.ts';
 	let {
+		account,
 		teams,
 		standings,
 		query = $bindable(''),
@@ -12,6 +14,7 @@
 		onselect,
 		onretry,
 	}: {
+		account: string;
 		teams: TeamSummary[] | undefined;
 		standings: TeamStanding[];
 		query?: string;
@@ -23,7 +26,13 @@
 	let input: HTMLInputElement;
 	let active = $state(-1);
 	const listId = $props.id();
-	const matches = $derived(searchTeams(teams ?? [], query));
+	const matches = $derived(
+		query.trim()
+			? searchTeams(teams ?? [], query)
+			: (teams ?? []).filter((team) =>
+					favoriteTeams(account).includes(team.number),
+				),
+	);
 	onMount(() => input.focus({ preventScroll: true }));
 	function close() {
 		input.blur();
@@ -108,7 +117,7 @@
 		class="suggestions"
 		id={listId}
 		role="listbox"
-		aria-label="Matching teams"
+		aria-label={query.trim() ? 'Matching teams' : 'Favorite teams'}
 	>
 		{#each matches as team, index (team.number)}
 			<button

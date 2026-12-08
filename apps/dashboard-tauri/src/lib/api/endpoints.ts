@@ -643,6 +643,28 @@ export async function getScoutReportsByLongMatchKey(key: string): Promise<Minima
 	}));
 }
 
+export interface AllianceSelection {
+	teams: number[];
+	backup: { in: number; out: number } | null;
+}
+export async function getAllianceSelections(eventId: string): Promise<AllianceSelection[]> {
+	const r = await api.get(`/v1/manager/tournament/${encodeURIComponent(eventId)}/alliances`);
+	if (!r.ok) raise(r, 'Could not load alliance selections.');
+	return r.json<{ alliances: AllianceSelection[] }>().alliances;
+}
+
+export async function getScoutReportFlag(id: string) {
+	const r = await api.get(`/v1/manager/scoutreports/${encodeURIComponent(id)}/flag`);
+	if (!r.ok) raise(r, 'Could not load report flag.');
+	return r.json<{ flagged: boolean }>().flagged;
+}
+
+export async function setScoutReportFlag(id: string, flag: boolean) {
+	const r = await api.post(`/v1/manager/scoutreports/setflag/${encodeURIComponent(id)}`, undefined, { flag: String(flag) });
+	if (!r.ok) raise(r, 'Could not save report flag.');
+	return r.json<{ flagged: boolean }>().flagged;
+}
+
 export async function getScoutReportAnalysis(id: string): Promise<SingleScoutReportAnalysis> {
 	const r = await api.get(`/v1/analysis/metrics/scoutreport/${id}`);
 	if (r.status !== 200) raise(r, 'Failed to get scout report analysis');

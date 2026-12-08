@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { TeamRanking } from '#lib/api/endpoints.ts';
-	import { teamPrimaryColor } from '#lib/teamColors.ts';
+	import { teamGradientColor, teamPrimaryColor } from '#lib/teamColors.ts';
 	import Icon from './Icon.svelte';
 
 	let { ranking }: { ranking: TeamRanking } = $props();
@@ -10,7 +10,7 @@
 	const score = $derived(
 		ranking.rankingPoints == null
 			? 'RP unavailable'
-			: `${ranking.rankingPoints} RP${ranking.matchesPlayed == null ? '' : ` / ${ranking.matchesPlayed} QM`}`
+			: `${ranking.rankingPoints} RP${ranking.matchesPlayed == null ? '' : ` / ${ranking.matchesPlayed} QM`}`,
 	);
 
 	let primary = $state<string | null>(null);
@@ -30,7 +30,9 @@
 <a
 	class="team-card"
 	href="/team_lookup?team={teamNumber}"
-	style:background={primary ? `linear-gradient(90deg, color-mix(in srgb, ${primary} 45%, #292929), #292929)` : undefined}
+	style:background={primary
+		? `linear-gradient(90deg, color-mix(in srgb, ${teamGradientColor(primary)} 45%, #292929), #292929)`
+		: undefined}
 >
 	<div class="avatar" style:background={primary ?? '#292929'}>
 		{#if avatarFailed}

@@ -9,7 +9,10 @@ import { auth } from '#lib/auth/index.ts';
 export async function signOut() {
 	queryCache.clearAll();
 	lovatAPI.cache.clear();
-	localStorage.clear();
-	await auth.logout();
-	location.href = '/';
+	try {
+		await auth.logout();
+	} finally {
+		localStorage.clear();
+		location.replace('/');
+	}
 }

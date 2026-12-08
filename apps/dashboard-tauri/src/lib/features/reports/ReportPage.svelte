@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { toast } from '#lib/toast.svelte.ts';
 	import SkeletonRows from '#lib/shared/loading/SkeletonRows.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { page } from '$app/state';
@@ -9,6 +10,8 @@
 	import {
 		getScoutReportAnalysis,
 		getEventsForScoutReport,
+		getScoutReportFlag,
+		setScoutReportFlag,
 	} from '#lib/api/endpoints.ts';
 	import {
 		describeEvent,
@@ -26,7 +29,8 @@
 		events = $state<ScoutReportEvent[]>([]),
 		error = $state(''),
 		loading = $state(false),
-		flagged = $state(false);
+		flagged = $state<boolean>(),
+		flagSaving = $state(false);
 	let generation = 0;
 	const partition = $derived(`${session.user?.team}:${session.user?.email}`);
 	async function load() {
@@ -45,6 +49,11 @@
 				error =
 					'This demo report confirms a submission. Its scoring metrics and capture timeline are not included in the demo dataset.';
 			} else {
+				void getScoutReportFlag(id)
+					.then((value) => {
+						if (request === generation) flagged = value;
+					})
+					.catch(() => {});
 				const result = await Promise.allSettled([
 					getScoutReportAnalysis(id),
 					getEventsForScoutReport(id),
@@ -71,13 +80,37 @@
 	$effect(() => {
 		const key = id + session.dataRevision;
 		untrack(() => {
-			flagged = loadDraft(partition, `report-flag:${id}`, false);
+			flagged =
+				session.data.kind === 'mock'
+					? loadDraft(partition, `report-flag:${id}`, false)
+					: undefined;
 			void load();
 		});
 		return () => {
 			generation++;
 		};
 	});
+	async function toggleFlag() {
+		const report = id;
+		const next = !flagged;
+		flagSaving = true;
+		try {
+			if (session.data.kind === 'mock') {
+				const warning = saveDraft(partition, `report-flag:${report}`, next);
+				if (warning) throw new Error(warning);
+				flagged = next;
+			} else {
+				const saved = await setScoutReportFlag(report, next);
+				if (id === report) flagged = saved;
+			}
+		} catch (error) {
+			toast.error(
+				error instanceof Error ? error.message : 'Could not save report flag.',
+			);
+		} finally {
+			flagSaving = false;
+		}
+	}
 	function tab(timeline: boolean) {
 		onaction({
 			type: 'navigation.open',
@@ -98,14 +131,12 @@
 >
 	{#snippet actions()}<IconButton
 			variant="tertiary"
-			label={flagged ? 'Flagged' : 'Flag'}
-			disabled={!id}
-			onclick={() => {
-				flagged = !flagged;
-				const warning = saveDraft(partition, `report-flag:${id}`, flagged);
-				if (warning) error = warning;
-			}}
+			label={flagged ? 'Remove flag' : 'Flag report'}
+			aria-pressed={flagged ?? false}
+			disabled={!id || flagged === undefined || flagSaving}
+			onclick={toggleFlag}
 			>{#snippet icon()}<img
+					class:flagged
 					src="/design-assets/feb58.svg"
 					width="24"
 					height="24"
@@ -187,6 +218,9 @@
 </Page>
 
 <style>
+	.flagged {
+		filter: invert(45%) sepia(45%) saturate(1300%) hue-rotate(334deg);
+	}
 	h2 {
 		margin: 10px 0;
 		font:

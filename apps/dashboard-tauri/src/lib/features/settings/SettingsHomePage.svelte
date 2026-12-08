@@ -149,7 +149,6 @@
 
 		<h2>Integrations</h2>
 		{@render row('Lovat API', keys, admin ? 'apiKeys.list' : null)}
-		{#if admin}{@render row('Export data', '', 'settings.export')}{/if}
 
 		{#if admin}
 			<h2>Team</h2>

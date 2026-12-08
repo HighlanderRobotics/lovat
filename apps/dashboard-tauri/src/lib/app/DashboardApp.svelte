@@ -61,22 +61,6 @@
 	const catalog = $derived(page.url.pathname === '/design');
 	const reference = $derived(page.url.searchParams.has('reference'));
 	const nativeScreen = $derived(reference ? undefined : screenFor(id, runtime));
-	$effect(() => {
-		const wash =
-			!reference &&
-			(routes[id].profile ||
-				routes[id].feature === 'members' ||
-				routes[id].feature === 'strategy');
-		untrack(() => {
-			if (typeof document === 'undefined') return;
-			const color = wash ? '#2b2534' : '#1f1f1f';
-			document.documentElement.style.backgroundColor = color;
-			document.body.style.backgroundColor = color;
-			document
-				.querySelector('meta[name="theme-color"]')
-				?.setAttribute('content', color);
-		});
-	});
 	const BackgroundScreen = $derived(
 		page.state.modalOrigin && !reference
 			? screenFor(page.state.modalOrigin, runtime)?.component

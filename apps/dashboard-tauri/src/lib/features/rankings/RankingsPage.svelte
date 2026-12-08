@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { teamGradientColor } from '#lib/teamColors.ts';
 	import {
 		Button,
 		IconButton,
@@ -26,7 +27,7 @@
 
 	let searching = $state(false);
 	let header: HTMLElement;
-	let body: HTMLDivElement;
+	let body = $state<HTMLDivElement>();
 	let pullStart: { x: number; y: number } | undefined;
 	let results = $state<Record<string, QualificationRanking[]>>({});
 	let loading = $state<Record<string, boolean>>({});
@@ -196,7 +197,7 @@
 				value={query}
 				oninput={(event) => {
 					session.values['search:rankings'] = event.currentTarget.value;
-					body.scrollTop = 0;
+					if (body) body.scrollTop = 0;
 				}}
 				onkeydown={(event) => {
 					if (event.key === 'Escape') {
@@ -242,13 +243,14 @@
 						aria-busy={pending}
 						data-layout-role="body"
 						bind:this={body}
-						onscroll={() => {
-							if (!pending) session.scrolls[scrollKey] = body.scrollTop;
+						onscroll={(event) => {
+							if (!pending)
+								session.scrolls[scrollKey] = event.currentTarget.scrollTop;
 						}}
 						ontouchstart={(event) => {
 							const touch = event.touches[0];
 							pullStart =
-								body.scrollTop === 0 && touch
+								event.currentTarget.scrollTop === 0 && touch
 									? { x: touch.clientX, y: touch.clientY }
 									: undefined;
 						}}
@@ -291,7 +293,8 @@
 									<button
 										class="team-row"
 										use:teamColor={row.team.number}
-										style:--team-card-tint={row.team.branding.tint}
+										style:--team-card-tint={row.team.branding.tint &&
+											teamGradientColor(row.team.branding.tint)}
 										onclick={() => openTeam(row.team)}
 									>
 										<span

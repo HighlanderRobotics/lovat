@@ -26,7 +26,7 @@
 	import { IconButton, Select } from '@highlanderrobotics/magnolia-svelte/v2';
 	import Segments from '#lib/features/team-lookup/Segments.svelte';
 	import MetricHistoryChart from '#lib/features/team-lookup/MetricHistoryChart.svelte';
-	import { prefs } from '#lib/storage.ts';
+	import { favoriteTeams, setTeamFavorite } from './favorites.ts';
 	import { metricCategories, breakdowns, formatMetric } from '#lib/metrics.ts';
 	import {
 		categoryMetricsQuery,
@@ -68,10 +68,11 @@
 		{ label: 'Avg. Teleop', key: 'averageTeleop' },
 	] as const;
 	let brokenPhoto = $state('');
+	const account = $derived(session.user?.email ?? 'demo');
 	let favorite = $state(false);
 	$effect(() => {
 		const id = number;
-		favorite = prefs.getInt(`favorite-team:${id}`) === 1;
+		favorite = favoriteTeams(account).includes(id);
 	});
 	let history = $state<{ label: string; color: string; data: MetricDetails }[]>(
 		[],
@@ -313,7 +314,7 @@
 								aria-pressed={favorite}
 								onclick={() => {
 									favorite = !favorite;
-									prefs.setInt(`favorite-team:${number}`, favorite ? 1 : 0);
+									setTeamFavorite(account, number, favorite);
 								}}
 								><img
 									src="/design-assets/491f1.svg"

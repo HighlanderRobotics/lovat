@@ -30,34 +30,22 @@ test('empty illustration has space below search and team cards use the legacy co
 	await page.screenshot({ path: '/tmp/lovat-team-gradients.png' });
 });
 
-test('profile gradient extends through the top device safe area', async ({
+test('profile uses a neutral background through the device safe area', async ({
 	page,
 }) => {
 	await page.goto('/dashboard/members/profile/self');
-	await expect(page.locator('.workspace-page.wash')).toBeVisible();
-	await expect(page.locator('html')).toHaveCSS(
-		'background-color',
-		'rgb(43, 37, 52)',
-	);
-	await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
-		'content',
-		'#2b2534',
-	);
-
+	await expect(page.locator('.workspace-page')).toBeVisible();
 	await page.addStyleTag({
 		content: '.design-viewport {padding-top:47px!important}',
 	});
-	await page.evaluate(() => window.dispatchEvent(new Event('resize')));
-	const viewport = page.locator('.design-viewport');
-	expect(
-		await viewport.evaluate((node) => getComputedStyle(node).backgroundImage),
-	).toContain('linear-gradient');
-	expect(
-		await page
-			.locator('.workspace-page.wash')
-			.evaluate((node) => getComputedStyle(node).backgroundColor),
-	).toBe('rgba(0, 0, 0, 0)');
-	await page.screenshot({ path: '/tmp/lovat-profile-gradient-top.png' });
+	await expect(page.locator('.design-viewport')).toHaveCSS(
+		'background-image',
+		'none',
+	);
+	await expect(page.locator('.design-viewport')).toHaveCSS(
+		'background-color',
+		'rgb(31, 31, 31)',
+	);
 });
 
 test('picklist teams reorder by touch drag and the saved order survives reload', async ({

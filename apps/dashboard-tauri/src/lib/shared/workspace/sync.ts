@@ -20,6 +20,7 @@ export class WorkspaceSync<T extends { id: string }> {
 		private notice: (message: string) => void,
 		private canWrite: () => boolean,
 		private isLocalOnly?: (item: T) => boolean,
+		private resumePending = false,
 	) {
 		this.state = loadDraft<State<T>>(partition, `sync:${kind}`, { revisions: {}, values: {}, pending: [] });
 		if (!this.state || !Array.isArray(this.state.pending) || !this.state.revisions || !this.state.values)
@@ -77,7 +78,10 @@ export class WorkspaceSync<T extends { id: string }> {
 		// Device-only drafts from the previous release are retained until explicitly edited.
 		for (const item of local) if (!values.has(item.id) && !known.has(item.id) && !this.state.pending.some(c=>c.id===item.id && c.value===null)) values.set(item.id,item);
 		this.ready = true; this.persist(); this.requested = clone([...values.values()]);
-		if (this.state.pending.length) this.notice(this.canWrite() ? 'You have unsynced changes. Review them and save to retry.' : 'Pending changes require Admin review.');
+		if (this.state.pending.length) {
+			if (this.resumePending && this.canWrite()) void this.flush();
+			else if (!this.resumePending) this.notice(this.canWrite() ? 'You have unsynced changes. Review them and save to retry.' : 'Pending changes require Admin review.');
+		}
 		return [...values.values()];
 	}
 	save(items: T[]) {

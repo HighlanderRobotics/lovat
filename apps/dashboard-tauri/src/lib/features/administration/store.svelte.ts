@@ -1,3 +1,4 @@
+import { roleFromLegacy } from '#lib/contracts/roles.ts';
 import type { DashboardDataSource } from '#lib/data/source.ts';
 import type { UserSummary, ApiKeySummary } from '#lib/data/model.ts';
 import { lovatAPI as api, raise } from '#lib/api/client.ts';
@@ -96,7 +97,14 @@ export class AdministrationStore {
 					raise(response, 'Could not load team members.');
 				const ids = new Set((analysts ?? []).map((person) => person.id));
 				this.members = response
-					.json<Array<{ id: string; username: string | null; email: string }>>()
+					.json<
+						Array<{
+							id: string;
+							username: string | null;
+							email: string;
+							role?: string;
+						}>
+					>()
 					.map((person) => ({
 						id: person.id,
 						name: person.username || person.email,
@@ -105,9 +113,8 @@ export class AdministrationStore {
 						role:
 							person.email === user.email
 								? user.role
-								: ids.has(person.id)
-									? 'member'
-									: null,
+								: (roleFromLegacy(person.role) ??
+									(ids.has(person.id) ? 'member' : null)),
 					}));
 				this.email = email;
 				this.keys = keys;
@@ -125,9 +132,9 @@ export class AdministrationStore {
 				};
 			if (this.demo) this.rules = loadDraft('demo', 'sources', this.rules);
 			else {
-				const response=await api.get('/v1/manager/settings/sources');
-				if(!response.ok)raise(response,'Could not load data sources.');
-				this.rules=response.json<SourcePreferences>();
+				const response = await api.get('/v1/manager/settings/sources');
+				if (!response.ok) raise(response, 'Could not load data sources.');
+				this.rules = response.json<SourcePreferences>();
 			}
 			this.loaded = true;
 		})().catch((error) => {
@@ -212,8 +219,11 @@ export class AdministrationStore {
 		if (!this.demo) {
 			if (member.self) await setUsername(name.trim());
 			else {
-				const response=await api.put('/v1/manager/users/'+encodeURIComponent(id),{username:name.trim()});
-				if(!response.ok)raise(response,'Could not rename this member.');
+				const response = await api.put(
+					'/v1/manager/users/' + encodeURIComponent(id),
+					{ username: name.trim() },
+				);
+				if (!response.ok) raise(response, 'Could not rename this member.');
 			}
 		}
 		member.name = name.trim();
@@ -251,8 +261,10 @@ export class AdministrationStore {
 		)
 			throw new Error('Keep at least one Admin on the team.');
 		if (!this.demo) {
-			const response=await api.delete('/v1/manager/users/'+encodeURIComponent(id));
-			if(!response.ok)raise(response,'Could not remove this membership.');
+			const response = await api.delete(
+				'/v1/manager/users/' + encodeURIComponent(id),
+			);
+			if (!response.ok) raise(response, 'Could not remove this membership.');
 		}
 		this.members = this.members.filter((item) => item.id !== id);
 		this.persistMembers();
@@ -287,9 +299,13 @@ export class AdministrationStore {
 	}
 	async applySources(rules: SourcePreferences, scope: 'team' | 'tournament') {
 		if (!this.demo) {
-			const merged={...this.rules,[scope === 'team' ? 'teamSourceRule' : 'tournamentSourceRule']:rules[scope === 'team' ? 'teamSourceRule' : 'tournamentSourceRule']};
-			const response=await api.put('/v1/manager/settings/sources',merged);
-			if(!response.ok)raise(response,'Could not save data sources.');
+			const merged = {
+				...this.rules,
+				[scope === 'team' ? 'teamSourceRule' : 'tournamentSourceRule']:
+					rules[scope === 'team' ? 'teamSourceRule' : 'tournamentSourceRule'],
+			};
+			const response = await api.put('/v1/manager/settings/sources', merged);
+			if (!response.ok) raise(response, 'Could not save data sources.');
 		}
 		this.rules = JSON.parse(JSON.stringify(rules));
 		if (this.demo) saveDraft('demo', 'sources', this.rules);
@@ -301,10 +317,13 @@ export class AdministrationStore {
 	): Promise<string> {
 		this.admin();
 		if (!this.demo) {
-
 			return getCSVExport(
 				event,
-				grain === 'report' ? 'reportcsv' : grain === 'team-match' ? 'matchcsv' : 'csvplain',
+				grain === 'report'
+					? 'reportcsv'
+					: grain === 'team-match'
+						? 'matchcsv'
+						: 'csvplain',
 				'',
 			);
 		}

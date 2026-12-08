@@ -1,3 +1,4 @@
+import { SignInRequiredError } from '#lib/auth/errors.ts';
 import { auth } from '#lib/auth/index.ts';
 import { appVersion, buildNumber, defaultApiBase, isTauri, operatingSystem, webAuth } from '#lib/config.ts';
 import { prefs } from '#lib/storage.ts';
@@ -137,7 +138,10 @@ export class LovatAPI {
 	}
 
 	private async headers(jsonBody = false): Promise<Record<string, string>> {
-		const token = await this.tokenProvider();
+		const token = await this.tokenProvider().catch((error) => {
+			if (error instanceof SignInRequiredError && this === lovatAPI) returnToSignIn();
+			throw error;
+		});
 		// Tokens stay in memory. Persisted responses are never reused before this
 		// client knows which identity it is serving.
 		if (!this.hasCacheIdentity || token !== this.lastToken) {
@@ -171,6 +175,7 @@ export class LovatAPI {
 
 		const fetch = await this.fetcher();
 		const response = await this.limitedRead(fetch, key, { headers });
+		if (response.status === 401 && this === lovatAPI) returnToSignIn();
 		const body = response.status === 304 ? '' : await response.text();
 
 		if (response.status === 304 && cached && generation === this.cacheGeneration) {
@@ -202,6 +207,7 @@ export class LovatAPI {
 			method === 'GET'
 				? await this.limitedRead(fetch, this.url(path, query), requestInit)
 				: await fetch(this.url(path, query), requestInit);
+		if (response.status === 401 && this === lovatAPI) returnToSignIn();
 		return toResponse(response.status, await response.text(), response.headers);
 	}
 
@@ -256,6 +262,11 @@ export const lovatAPI = new LovatAPI(
 	sandboxOrigin !== undefined,
 	devToken ? async () => devToken : undefined
 );
+
+function returnToSignIn() {
+	if (typeof location !== 'undefined' && !['/', '/onboarding'].includes(location.pathname))
+		location.replace('/onboarding');
+}
 
 export function initializeApi() {
 	lovatAPI.cache.load();

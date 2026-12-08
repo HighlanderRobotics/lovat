@@ -304,3 +304,11 @@ The Rankings tabs replace the current history entry. Official Rank uses provider
 Quick Whiteboards are temporary, open as a blank canvas, and stay outside the strategy workspace sync. Match boards still use the existing local draft and conditional save flow.
 
 Team Lookup Overview renders the event OPR calculated by the API and the scope-filtered Lovat scouting averages. These changes are specific to the Svelte rewrite. The Flutter Dashboard still uses its existing strategy and score presentation.
+
+### Dashboard session and scouting polish
+
+Returning registered accounts skip data-source setup. Signing out returns to the app entry point, and a rejected session opens the sign-in screen from protected pages.
+
+Scouting links to the legacy QR scanner. Scouter rows offer rename and archive actions. Report flags use the existing server flag writer and a session-scoped read. Favorite teams appear in Home search and are stored on this device by account.
+
+The Alliances screen reads official selections, plus playoff matches from the schedule. Strategy resumes queued match-board saves and preserves the local draft if a sync fails. Match whiteboards seed both alliances, including when opening older boards with stored positions for only one side.

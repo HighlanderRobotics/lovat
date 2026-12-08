@@ -65,10 +65,7 @@ test('schedule uses actual shift boundaries, an exact info icon, and a blurred h
 		),
 	).toContain('blur');
 	await page.screenshot({ path: '/tmp/lovat-match-hold-preview.png' });
-	await expect(dialog.getByRole('button')).toHaveCount(1);
-	await expect(
-		dialog.getByRole('button', { name: 'Close', exact: true }),
-	).toBeVisible();
+	await expect(dialog.getByRole('button')).toHaveCount(0);
 	const second = row.locator('..').locator('tr').nth(1);
 	const secondBox = (await second.boundingBox())!;
 	await page.mouse.click(secondBox.x + 5, secondBox.y + 5);
@@ -77,7 +74,7 @@ test('schedule uses actual shift boundaries, an exact info icon, and a blurred h
 	await expect(
 		dialog.getByText('Qualification 2', { exact: true }),
 	).toBeVisible();
-	await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+	await page.keyboard.press('Escape');
 	await expect(dialog).toHaveCount(0);
 });
 
@@ -146,9 +143,10 @@ test('swipe archives a scouter and the archive can restore them', async ({
 	const swipe = async (item: typeof card) => {
 		await item.click({ trial: true });
 		const box = (await item.boundingBox())!;
-		await page.mouse.move(box.x + box.width - 25, box.y + box.height / 2);
+		const start = box.x + box.width / 2;
+		await page.mouse.move(start, box.y + box.height / 2);
 		await page.mouse.down();
-		await page.mouse.move(box.x + box.width - 120, box.y + box.height / 2, {
+		await page.mouse.move(start - 95, box.y + box.height / 2, {
 			steps: 6,
 		});
 		await page.mouse.up();
@@ -168,6 +166,15 @@ test('swipe archives a scouter and the archive can restore them', async ({
 		.click();
 	await expect(
 		page.getByText('No archived scouters', { exact: true }),
+	).toBeVisible();
+});
+
+test('Scouting opens the existing QR scanner', async ({ page }) => {
+	await page.goto('/dashboard/scouting');
+	await page.getByRole('button', { name: 'Scan QR code', exact: true }).click();
+	await expect(page).toHaveURL(/\/scan_qr_codes\/?$/);
+	await expect(
+		page.getByText('Scan QR codes from Lovat Collection'),
 	).toBeVisible();
 });
 

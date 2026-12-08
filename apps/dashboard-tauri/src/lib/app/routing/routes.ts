@@ -704,7 +704,7 @@ const definitions = {
 	'settings.export': {
 		path: '/dashboard/settings/export',
 		feature: 'settings',
-		parent: 'settings.home',
+		parent: 'strategy.home',
 		title: 'Export data',
 	},
 	'apiKeys.create': {

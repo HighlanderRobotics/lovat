@@ -45,6 +45,7 @@
 	let teamEmail = $state<string | null>(null);
 	let busy = $state(false);
 	let signingIn = $state(false);
+	let choseTeam = false;
 	let error = $state<string | null>(null);
 
 	function go(next: Phase) {
@@ -125,7 +126,7 @@
 				case 'PENDING_TEAM_VERIFICATION':
 					return go('teamVerification');
 				case 'REGISTERED_ON_TEAM':
-					return go('teamDataSettings');
+					return choseTeam ? go('teamDataSettings') : complete();
 				case 'PENDING':
 					return go('otherUserRegistering');
 				default:
@@ -289,7 +290,13 @@
 						></div>{/each}
 				{:else}
 					{#each teamResults as t (t.number)}
-						<button class="list-item" onclick={() => toRegistrationStatus(t)}>
+						<button
+							class="list-item"
+							onclick={() => {
+								choseTeam = true;
+								void toRegistrationStatus(t);
+							}}
+						>
 							<span class="grow"
 								><span class="team-number">{t.number}</span><span
 									class="team-name">{t.name}</span

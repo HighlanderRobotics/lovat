@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '#lib/components/Icon.svelte';
 	import {
 		Button,
 		Dialog,
@@ -10,6 +11,7 @@
 	import {
 		addScouter,
 		archiveScouter,
+		renameScouter,
 		getScouts,
 		unarchiveScouter,
 	} from '#lib/api/endpoints.ts';
@@ -30,6 +32,7 @@
 	let list = $state<Scout[]>([]),
 		query = $state(''),
 		loading = $state(true);
+	let renaming = $state<Scout>();
 	let name = $state(''),
 		saving = $state(false),
 		error = $state('');
@@ -62,7 +65,20 @@
 								...(await session.data.listScouters()),
 								...demoScouts('added'),
 							].filter((p) => !removed.some((v) => v.id === p.id));
-			if (request === generation) list = result;
+			if (request === generation) {
+				const names =
+					session.data.kind === 'mock'
+						? loadDraft<Record<string, string>>(
+								'demo',
+								'scouter-directory:names',
+								{},
+							)
+						: {};
+				list = result.map((person) => ({
+					...person,
+					name: names[person.id] ?? person.name,
+				}));
+			}
 		} catch (e) {
 			if (request === generation)
 				error = e instanceof Error ? e.message : 'Could not load scouters.';
@@ -100,6 +116,18 @@
 							? demoScouts('archive').filter((row) => row.id !== person.id)
 							: [...demoScouts('archive'), person],
 					);
+			} else if (renaming) {
+				if (session.data.kind === 'api')
+					await renameScouter(renaming.id, label);
+				else
+					saveDraft('demo', 'scouter-directory:names', {
+						...loadDraft<Record<string, string>>(
+							'demo',
+							'scouter-directory:names',
+							{},
+						),
+						[renaming.id]: label,
+					});
 			} else if (session.data.kind === 'api') await addScouter(label);
 			else
 				saveDraft('demo', 'scouter-directory:added', [
@@ -107,6 +135,7 @@
 					{ id: crypto.randomUUID(), name: label },
 				]);
 			revealed = '';
+			renaming = undefined;
 			adding = false;
 			name = '';
 			await load();
@@ -163,30 +192,35 @@
 				}}
 			>
 				<span class="text"><strong>{person.name}</strong></span>
-				<img
-					src="/design-assets/111c6.svg"
-					width="16"
-					height="16"
-					alt=""
-					draggable="false"
-				/>
 			</button>
-			{#if admin}<button
-					class="archive"
-					type="button"
-					onclick={() => change(person)}
-					aria-label={(archived ? 'Restore ' : 'Archive ') + person.name}
-					>{archived ? 'Restore' : 'Archive'}</button
-				>{/if}
+			{#if admin}
+				<div class="row-actions">
+					{#if !archived}<button
+							type="button"
+							aria-label={`Rename ${person.name}`}
+							onclick={() => {
+								renaming = person;
+								name = person.name;
+								error = '';
+							}}><Icon name="edit" /></button
+						>{/if}
+					<button
+						type="button"
+						onclick={() => change(person)}
+						aria-label={(archived ? 'Restore ' : 'Archive ') + person.name}
+						><Icon name={archived ? 'unarchive' : 'archive'} /></button
+					>
+				</div>{/if}
 		</div>
 	{:else}<EmptyState
 			title={archived ? 'No archived scouters' : 'No scouters found'}
 		/>{/each}
 {/if}
 <Dialog
-	open={adding}
-	title="Add scouter"
+	open={adding || !!renaming}
+	title={renaming ? 'Rename scouter' : 'Add scouter'}
 	onclose={() => {
+		renaming = undefined;
 		adding = false;
 		name = '';
 	}}
@@ -194,7 +228,7 @@
 	<TextField label="Name" bind:value={name} />
 	{#snippet actions()}<Button
 			disabled={saving || !name.trim()}
-			onclick={() => change()}>Add scouter</Button
+			onclick={() => change()}>{renaming ? 'Save name' : 'Add scouter'}</Button
 		>{/snippet}
 </Dialog>
 
@@ -210,24 +244,30 @@
 		z-index: 1;
 		transition: transform 160ms ease;
 	}
-	.scouter-swipe.revealed .list-row {
-		transform: translateX(-86px);
+	.scouter-swipe .list-row {
+		padding-inline-end: 92px;
 	}
-	.archive {
+	.row-actions {
 		position: absolute;
-		inset: 0 0 0 auto;
-		width: 84px;
-		color: #fff;
-		background: #793f3e;
-		border-radius: 7px;
-	}
-	.scouter-swipe:not(.revealed) .archive:not(:focus-visible) {
-		opacity: 0;
-		pointer-events: none;
-	}
-	.archive:focus-visible {
+		inset: 0 6px 0 auto;
 		z-index: 2;
+		display: flex;
+		align-items: center;
+		gap: 3px;
 	}
+	.row-actions button {
+		display: grid;
+		place-items: center;
+		width: 35px;
+		height: 38px;
+		background: transparent;
+		color: inherit;
+		border-radius: 6px;
+	}
+	.scouter-swipe.revealed .row-actions button:last-child {
+		background: #793f3e;
+	}
+
 	.skeleton {
 		height: 50px;
 		margin: 8px 0;

@@ -27,7 +27,7 @@
 	}
 
 	const bare = $derived(
-		['/', '/onboarding', '/set-url'].includes(page.url.pathname),
+		['/', '/onboarding', '/set-url', '/scan_qr_codes'].includes(page.url.pathname),
 	);
 	const designMode = $derived(
 		(import.meta.env.VITE_DASHBOARD_MOCK === 'true' && !bare) ||

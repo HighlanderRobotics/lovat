@@ -861,7 +861,7 @@
 
 	.choice.chosen {
 		border-color: #b59aff;
-		background: linear-gradient(#b59aff1a, #b59aff1a), #262626;
+		background: #312b38;
 	}
 	.choice :global(.mg2-choice-field) {
 		width: 20px;
@@ -884,7 +884,7 @@
 		align-items: center;
 		min-height: 52px;
 		padding: 6px;
-		background: linear-gradient(100deg, #30263f, #292929);
+		background: #292929;
 		border: 1px solid #424242;
 		border-radius: 7px;
 	}

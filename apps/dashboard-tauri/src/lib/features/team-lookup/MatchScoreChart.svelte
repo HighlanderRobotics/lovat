@@ -33,7 +33,9 @@
 			{#each [1, 0.75, 0.5, 0.25, 0] as step}
 				{@const y = 176 - step * 153}
 				<path d={`M30 ${y}H298`} stroke="#424242" />
-				<text x="0" y={y + 3}>{Math.round(top * step)}</text>
+				<text x="26" {y} text-anchor="end" dominant-baseline="middle"
+					>{Math.round(top * step)}</text
+				>
 			{/each}
 			<polyline
 				points={points('scoreFor')}

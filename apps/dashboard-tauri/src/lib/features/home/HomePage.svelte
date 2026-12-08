@@ -84,6 +84,7 @@
 	<header>
 		{#if searchOpen}
 			<TeamSearch
+				account={session.user?.email ?? 'demo'}
 				teams={session.roster}
 				standings={session.standings}
 				bind:query

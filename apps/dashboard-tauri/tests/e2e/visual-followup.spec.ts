@@ -89,7 +89,7 @@ test('whiteboard shows an editable full palette, eraser, exit and alliance halos
 	await expect(
 		page.getByRole('button', { name: 'Undo', exact: true }),
 	).toHaveCount(0);
-	await expect(page.locator('.team-marker.red')).toHaveCount(0);
+	await expect(page.locator('.team-marker.red')).toHaveCount(3);
 	await expect(page.locator('.team-marker.blue')).toHaveCount(3);
 	await page.getByRole('button', { name: 'More colors', exact: true }).click();
 	await expect(

@@ -1,10 +1,13 @@
 <script lang="ts">
 	import { Dialog as FocusDialog } from '@highlanderrobotics/magnolia-svelte';
+	import { goto } from '$app/navigation';
+	import Icon from '#lib/components/Icon.svelte';
 	import CoverageLegend from './CoverageLegend.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import {
 		Button,
 		Dialog,
+		IconButton,
 		SearchField,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import { untrack, onDestroy } from 'svelte';
@@ -304,13 +307,21 @@
 <Page
 	title={route === 'scouting.archived' ? 'Archived Scouters' : 'Scouting'}
 	large={route !== 'scouting.archived'}
-	wash
 	docked
 	back={route === 'scouting.archived'
 		? () => onaction({ type: 'navigation.back' })
 		: undefined}
 >
 	{#snippet actions()}
+		{#if route === 'scouting.home'}
+			<IconButton
+				label="Scan QR code"
+				variant="tertiary"
+				onclick={() => goto('/scan_qr_codes')}
+			>
+				{#snippet icon()}<Icon name="qr_code_scanner" />{/snippet}
+			</IconButton>
+		{/if}
 		{#if route === 'scouting.scouters'}
 			<Button
 				variant="tertiary"
@@ -320,7 +331,6 @@
 			>
 		{/if}
 	{/snippet}
-	<span hidden class="scouting-wash-anchor"></span>
 	{#if route !== 'scouting.archived'}
 		<div
 			class="tabs"
@@ -465,22 +475,13 @@
 	onclose={() => (preview = undefined)}
 	ariaLabel="Match scouting focus"
 	class="match-focus"
-	initialFocus="button"
 >
 	{#if preview}
 		<MatchPreview match={preview} />
-		<div class="focus-exit">
-			<Button variant="secondary" onclick={() => (preview = undefined)}
-				>Close</Button
-			>
-		</div>
 	{/if}
 </FocusDialog>
 
 <style>
-	:global(.design-viewport:has(.scouting-wash-anchor)) {
-		background: linear-gradient(#2b2534, #1f1f1f 450px);
-	}
 	:global(dialog.match-focus) {
 		padding: 0;
 		border: 0;
@@ -496,10 +497,6 @@
 		backdrop-filter: blur(5px);
 	}
 
-	.focus-exit {
-		display: grid;
-		margin-top: 8px;
-	}
 	.coverage-card {
 		padding: 7px 7px 14px;
 		display: grid;
