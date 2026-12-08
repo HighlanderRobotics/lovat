@@ -587,7 +587,19 @@
 				? (traversalDirection ?? (navigation.delta < 0 ? 'back' : 'forward'))
 				: nextDirection;
 		traversalDirection = undefined;
-		if (allowed) motion.prepare(canvas, motionHost, direction);
+		const target = navigation.to && resolveRoute(navigation.to.url.pathname);
+		const homeAndSettings =
+			(target?.startsWith('home') &&
+				(id === 'settings.home' || id === 'settings.analyst')) ||
+			(id.startsWith('home') &&
+				(target === 'settings.home' || target === 'settings.analyst'));
+		if (allowed)
+			motion.prepare(
+				canvas,
+				motionHost,
+				direction,
+				homeAndSettings ? 'Y' : 'X',
+			);
 		else motion.finish();
 	});
 	afterNavigate(({ to }) => {
@@ -629,7 +641,11 @@
 	}
 	function back() {
 		if (page.state.modalOrigin) void open(page.state.modalOrigin, false);
-		else if (page.state.dashboardHistory?.length) history.back();
+		else if (runtime.scope(id) === 'rankings') {
+			const delta = revisitDelta(page.state.dashboardHistory ?? [], 'home');
+			if (delta) history.go(delta);
+			else void open('home', false, 'back');
+		} else if (page.state.dashboardHistory?.length) history.back();
 		else void open(parentRoute(id), false, 'back');
 	}
 	function act(action: AppAction) {

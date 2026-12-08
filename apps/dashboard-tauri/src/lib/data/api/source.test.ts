@@ -170,6 +170,7 @@ describe('createApiDataSource', () => {
 			},
 		],
 		rankings: async () => [],
+		qualificationRankings: async () => [],
 		teams: async () => [],
 		matches: async () => matches,
 		...overrides,

@@ -53,6 +53,19 @@ test('form and question tab focus follows the current native section', async ({
 		page.getByRole('tablist', { name: 'Question editor' }),
 	).toHaveAttribute('data-motion-active', 'Options');
 });
+test('Settings rises from Home and dismisses downward on Back', async ({
+	page,
+}) => {
+	await page.goto('/dashboard/home');
+	const frame = page.locator('.design-frame');
+	await page.getByRole('button', { name: 'Settings', exact: true }).click();
+	await expect(frame).toHaveAttribute('data-navigation-axis', 'y');
+	await expect(frame).toHaveAttribute('data-navigation-direction', 'forward');
+	await page.getByRole('button', { name: 'Back', exact: true }).click();
+	await expect(page).toHaveURL(/dashboard\/home$/);
+	await expect(frame).toHaveAttribute('data-navigation-axis', 'y');
+	await expect(frame).toHaveAttribute('data-navigation-direction', 'back');
+});
 test('reduced motion preserves selected controls and disables dialog animation', async ({
 	page,
 }) => {

@@ -113,19 +113,22 @@ test('no team association never follows the sample team', async ({ page }) => {
 	await expect(page.locator('.home-body .team-row')).toHaveCount(4);
 });
 
-test('match card opens its opaque key in the schedule and Back restores Home', async ({
+test('Home opens the schedule from Matches and the match page from a card', async ({
 	page,
 }) => {
 	await page.goto('/dashboard/home');
 	const card = page.getByRole('article', { name: /Q57, Up next for 8033/ });
 	await expect(card).toBeVisible();
-	await card.getByRole('button', { name: /View in schedule/ }).click();
-	await expect(page).toHaveURL(/focus=2026casnf_qm57/);
-	await expect(page.locator('[data-match-key="2026casnf_qm57"]')).toBeVisible();
+	await card.getByRole('button', { name: /Open Q57 match page/ }).click();
+	await expect(page).toHaveURL(
+		/matches\/pre\/(blue|red)\?match=2026casnf_qm57/,
+	);
 	await page.getByRole('button', { name: 'Back', exact: true }).click();
 	await expect(
 		page.getByRole('heading', { name: 'Lovat', exact: true }),
 	).toBeVisible();
+	await page.getByRole('button', { name: 'Matches', exact: true }).click();
+	await expect(page).toHaveURL(/\/dashboard\/scouting\/matches$/);
 });
 
 test('Home keeps mobile geometry during refresh and search', async ({
@@ -144,6 +147,14 @@ test('Home keeps mobile geometry during refresh and search', async ({
 			changedTouches: [{ identifier: 1, clientY: 190 }],
 		});
 		await expect(page.locator('.home-body .team-row')).toHaveCount(4);
+		const bottomRow = await page
+			.locator('.home-body .team-row')
+			.last()
+			.boundingBox();
+		const dock = await page
+			.getByRole('navigation', { name: 'Dashboard navigation' })
+			.boundingBox();
+		expect(bottomRow!.y + bottomRow!.height).toBeLessThanOrEqual(dock!.y);
 		await expect
 			.poll(() =>
 				page

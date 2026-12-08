@@ -5,6 +5,7 @@ import {
 	getTournaments,
 	getMatches,
 	getTeamRankings,
+	getQualificationRankings,
 	getTeamsAtTournament,
 	getUserProfile,
 	type ApiKeyRecord,
@@ -49,6 +50,7 @@ export interface LovatReads {
 	tournamentSource(): Promise<string[]>;
 	apiKeys(): Promise<ApiKeyRecord[]>;
 	rankings(eventId: string): Promise<TeamRanking[]>;
+	qualificationRankings: typeof getQualificationRankings;
 	teams(eventId: string): Promise<{ number: number; name: string }[]>;
 	matches(eventId: string): Promise<MatchScheduleMatch[]>;
 }
@@ -74,6 +76,7 @@ export const lovatReads: LovatReads = {
 	tournamentSource: getSourceTournamentKeys,
 	apiKeys: getApiKeys,
 	rankings: getTeamRankings,
+	qualificationRankings: getQualificationRankings,
 	teams: getTeamsAtTournament,
 	matches: getMatches,
 };
@@ -338,6 +341,8 @@ export function createApiDataSource(
 			]);
 			return standingsFromApi(eventId, rankings, roster);
 		},
+		listQualificationRankings: (eventId, mode) =>
+			reads.qualificationRankings(eventId, mode),
 		matchStatus: async (eventId) => {
 			const team = await reads.teamNumber();
 			// The replacement match endpoint requires a verified team. Browsing the

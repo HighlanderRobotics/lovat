@@ -1,11 +1,12 @@
 <script lang="ts">
-	import RefreshSpinner from '#lib/shared/loading/RefreshSpinner.svelte';
+	import SkeletonRows from '#lib/shared/loading/SkeletonRows.svelte';
 	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { Button, IconButton } from '@highlanderrobotics/magnolia-svelte/v2';
 	import { untrack } from 'svelte';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import TeamSearch from '#lib/features/home/TeamSearch.svelte';
+	import type { MatchSummary } from '#lib/data/model.ts';
 	import { leadingTeams, matchCards } from '#lib/features/home/model.ts';
 	let { session, route, onaction }: FeaturePageProps = $props();
 	const event = $derived(session.event);
@@ -58,13 +59,23 @@
 		if (route === 'home.search')
 			onaction({ type: 'navigation.open', route: 'home', replace: true });
 	}
-	function viewMatch(key: string) {
+	function openSchedule() {
 		session.values['search:scouting.matches'] = '';
 		session.scouting.matchLevels = [];
+		onaction({ type: 'navigation.open', route: 'scouting.matches' });
+	}
+	function viewMatch(match: MatchSummary, completed: boolean) {
+		const red = event?.team != null && match.red.includes(event.team);
 		onaction({
 			type: 'navigation.open',
-			route: 'scouting.matches',
-			params: { focus: key },
+			route: completed
+				? red
+					? 'match.post.red'
+					: 'match.post.blue'
+				: red
+					? 'match.pre.red'
+					: 'match.pre.blue',
+			params: { match: match.key },
 		});
 	}
 </script>
@@ -125,12 +136,19 @@
 		data-layout-role="body"
 		bind:this={body}
 	>
-		{#if refreshing}<RefreshSpinner />{/if}
 		{#if failed}<p role="alert">
 				Couldn’t refresh Home. Showing the last loaded event data.
 			</p>
 			<Button variant="secondary" onclick={refresh}>Retry</Button>{/if}
-		{#if !event}
+		{#if refreshing && event}
+			<SkeletonRows label="Refreshing tournament" count={1} height={160} />
+			<SkeletonRows label="Loading matches" count={2} height={106} />
+			<div class="leaders">
+				{#each [0, 1] as column (column)}
+					<SkeletonRows label="Loading teams" count={2} height={52} />
+				{/each}
+			</div>
+		{:else if !event}
 			<EmptyState
 				title="No tournament selected"
 				body="Choose a tournament in Settings to see its matches and teams."
@@ -159,8 +177,7 @@
 				<button
 					class="section-title"
 					aria-label="Matches"
-					onclick={() =>
-						onaction({ type: 'navigation.open', route: 'scouting.matches' })}
+					onclick={openSchedule}
 					><h2 id="home-matches">Matches</h2>
 					<img
 						src="/design-assets/3f77d.svg"
@@ -174,28 +191,28 @@
 						class="match-card"
 						aria-label={`${card.match.label}, ${card.label}`}
 					>
-						<div class="match-title">
-							<h3>
+						<button
+							class="match-title"
+							aria-label={`Open ${card.match.label} match page`}
+							onclick={() => viewMatch(card.match, card.label === 'Last match')}
+						>
+							<span class="match-name">
 								{card.match.label.startsWith('Q')
 									? `Qualification ${card.match.number}`
 									: card.match.label.startsWith('E')
 										? `Elimination ${card.match.number}`
 										: card.match.label}
-							</h3>
+							</span>
 							<span class="badge" class:live={card.confirmed}>{card.label}</span
 							>
-							<button
+							<img
 								class="open-match"
-								aria-label="View in schedule"
-								onclick={() => viewMatch(card.match.key)}
-								><img
-									src="/design-assets/afeb0.svg"
-									alt=""
-									width="18"
-									height="18"
-								/></button
-							>
-						</div>
+								src="/design-assets/afeb0.svg"
+								alt=""
+								width="18"
+								height="18"
+							/>
+						</button>
 						<div class="alliance blue" aria-label="Blue alliance">
 							{#each card.match.blue as team}<button
 									class:followed={team === event.team}
@@ -247,6 +264,7 @@
 								onaction({ type: 'lookup.team', team: standing.team.number })}
 						>
 							{#if standing.team.branding.logo}<img
+									class:light-logo={standing.team.number === 840}
 									src={standing.team.branding.logo}
 									alt=""
 									width="38"
@@ -301,7 +319,7 @@
 	}
 	.home-native {
 		position: absolute;
-		inset: 0 0 var(--keyboard-inset, 0px);
+		inset: 0 0 max(61px, var(--keyboard-inset, 0px));
 		display: flex;
 		flex-direction: column;
 		background: #1f1f1f;
@@ -343,12 +361,12 @@
 		flex: 1;
 		min-height: 0;
 		overflow: auto;
-		padding: 10px 26px 85px;
+		padding: 10px 26px 12px;
 	}
 	.event-header {
 		position: relative;
 		width: 100%;
-		height: 186px;
+		height: 160px;
 		padding: 13px;
 		border-radius: 7px;
 		overflow: hidden;
@@ -384,10 +402,10 @@
 		align-items: center;
 		gap: 3px;
 		width: 100%;
-		min-height: 50px;
+		min-height: 42px;
 		color: inherit;
 		background: transparent;
-		padding: 8px 0;
+		padding: 4px 0;
 		text-align: start;
 	}
 	h2 {
@@ -396,7 +414,7 @@
 			500 20px/32px Heebo,
 			sans-serif;
 	}
-	h3 {
+	.match-name {
 		margin: 0;
 		font:
 			500 14px/21px Heebo,
@@ -410,11 +428,14 @@
 		background: #292929;
 	}
 	.match-title {
+		width: 100%;
 		display: flex;
 		align-items: center;
 		gap: 7px;
-		padding: 7px 10px;
-		min-height: 41px;
+		padding: 5px 10px;
+		min-height: 38px;
+		background: transparent;
+		color: inherit;
 	}
 	.badge {
 		border-radius: 5px;
@@ -429,10 +450,6 @@
 	.open-match {
 		margin-left: auto;
 		flex-shrink: 0;
-		padding: 0;
-		width: 24px;
-		height: 27px;
-		background: transparent;
 	}
 	.alliance {
 		display: grid;
@@ -447,8 +464,8 @@
 	}
 	.alliance button {
 		min-width: 0;
-		min-height: 38px;
-		padding: 7px 0;
+		min-height: 34px;
+		padding: 5px 0;
 		text-align: center;
 		background: transparent;
 		color: inherit;
@@ -495,6 +512,9 @@
 		object-fit: contain;
 		border-radius: 4px;
 		flex-shrink: 0;
+	}
+	.team-row .light-logo {
+		background: #292929;
 	}
 	.team-summary {
 		min-width: 0;

@@ -2,6 +2,7 @@
 // and status handling mirror apps/dashboard/lib/reusable/lovat_api.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+import type { QualificationRanking, QualificationRankingMode } from '#lib/data/model.ts';
 import { AutoPath } from '#lib/models/autoPath.ts';
 import { GameMatchIdentity, type Alliance, MatchType } from '#lib/models/match.ts';
 import {
@@ -338,6 +339,15 @@ async function loadStatusRankings(key: string, teams: TeamRanking[]): Promise<Te
 	};
 	await Promise.all([worker(), worker(), worker(), worker()]);
 	return results;
+}
+
+export async function getQualificationRankings(
+	eventId: string,
+	mode: QualificationRankingMode,
+): Promise<QualificationRanking[]> {
+	const response = await api.get(`/v1/analysis/tournament/${encodeURIComponent(eventId)}/${mode}`);
+	if (!response.ok) raise(response, 'Could not load qualification rankings.');
+	return response.json<QualificationRanking[]>();
 }
 
 export async function getTeamRankings(key: string): Promise<TeamRanking[]> {

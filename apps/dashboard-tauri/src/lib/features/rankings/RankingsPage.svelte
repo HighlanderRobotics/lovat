@@ -1,179 +1,338 @@
 <script lang="ts">
-	import RefreshSpinner from '#lib/shared/loading/RefreshSpinner.svelte';
-	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import {
+		Button,
 		IconButton,
-		SearchField,
+		SegmentedControl,
+		TextField,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
-	import type { RouteName } from '#lib/app/routing/routes.ts';
+	import type { QualificationRanking, TeamSummary } from '#lib/data/model.ts';
+	import { teamSummary } from '#lib/data/mock/fixtures.ts';
+	import SkeletonRows from '#lib/shared/loading/SkeletonRows.svelte';
+	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import {
 		rankingMode,
 		rankingModes,
 		rankingRows,
 		type RankingMode,
 	} from './model.ts';
-	import TeamRow from '#lib/shared/components/TeamRow.svelte';
-	import { tabFocus } from '#lib/shared/motion/tabFocus.ts';
 
 	let { session, route, onaction }: FeaturePageProps = $props();
 	const mode = $derived(rankingMode(route));
+	const eventId = $derived(session.event?.id);
 	const query = $derived(session.values['search:rankings'] ?? '');
-	const rows = $derived(
-		rankingRows(session.standings, session.event?.id ?? '', mode, query),
-	);
-	const available = $derived(
-		rankingRows(session.standings, session.event?.id ?? '', mode).some(
-			(row) => row.value !== null,
+	const modes = rankingModes.map(({ mode, label }) => ({ value: mode, label }));
+
+	let searching = $state(false);
+	let header: HTMLElement;
+	let body: HTMLDivElement;
+	let pullStart: { x: number; y: number } | undefined;
+	let results = $state<Record<string, QualificationRanking[]>>({});
+	let loading = $state<Record<string, boolean>>({});
+	let failures = $state<Record<string, boolean>>({});
+	const key = $derived(`${session.dataRevision}:${eventId}:${mode}`);
+	const standings = $derived(
+		new Map(
+			session.standings
+				.filter((row) => row.eventId === eventId)
+				.map((row) => [row.team.number, row]),
 		),
 	);
-	let refreshing = $state(false);
-	let failed = $state(false);
-	let body: HTMLDivElement;
-	const shown = (value: string | number | null) =>
-		value === null ? '—' : String(value);
-	const scrollKey = () => `rankings:${session.event?.id}:${mode}`;
-	function changeMode(next: RankingMode) {
-		session.scrolls[scrollKey()] = body.scrollTop;
-		const target: RouteName =
+	const roster = $derived(
+		new Map(session.roster?.map((team) => [team.number, team])),
+	);
+	const rows = $derived.by(() => {
+		const term = query.trim().toLocaleLowerCase();
+		const official = [...standings.values()];
+		if (mode === 'official') {
+			return rankingRows(official, eventId ?? '', mode, term).map(
+				({ standing, value }) => ({
+					team: standing.team,
+					value,
+					played: standing.played,
+					record: null,
+				}),
+			);
+		}
+		return (results[key] ?? [])
+			.map(({ teamNumber, value, record, includedMatches }) => {
+				const team =
+					standings.get(teamNumber)?.team ??
+					roster.get(teamNumber) ??
+					teamSummary(teamNumber, 'Team ' + teamNumber);
+				return { team, value, record, played: includedMatches };
+			})
+			.filter(
+				({ team }) =>
+					!term ||
+					`${team.number} ${team.name}`.toLocaleLowerCase().includes(term),
+			);
+	});
+	const available = $derived(
+		mode === 'official'
+			? [...standings.values()].some(({ rank }) => rank !== null)
+			: results[key]?.some(({ value }) => value !== null),
+	);
+	const pending = $derived(
+		!!eventId &&
+			(loading[key] ||
+				(mode !== 'official' && results[key] === undefined && !failures[key])),
+	);
+	const searchOpen = $derived(searching || !!query || route.endsWith('search'));
+
+	function changeMode(next: string) {
+		if (next === mode) return;
+		const target =
 			next === 'official'
 				? 'scouting.rankings'
 				: next === 'score'
 					? 'scouting.rankings.score'
 					: 'scouting.rankings.record';
-		onaction({ type: 'navigation.open', route: target });
+		onaction({ type: 'navigation.open', route: target, replace: true });
 	}
-	async function refresh() {
-		if (!session.event || refreshing) return;
-		const eventId = session.event.id;
-		const revision = session.dataRevision;
-		refreshing = true;
-		failed = false;
-		try {
-			const standings = await session.data.listStandings(eventId);
-			if (session.event?.id === eventId && session.dataRevision === revision)
-				session.standings = standings;
-		} catch {
-			failed = true;
-		} finally {
-			refreshing = false;
+	function back() {
+		onaction({ type: 'navigation.back' });
+	}
+	async function startSearch() {
+		searching = true;
+		await tick();
+		header?.querySelector('input')?.focus({ preventScroll: true });
+	}
+	function stopSearch() {
+		header?.querySelector('input')?.blur();
+		session.values['search:rankings'] = '';
+		searching = false;
+		if (route.endsWith('search')) {
+			const routeForMode = {
+				official: 'scouting.rankings',
+				score: 'scouting.rankings.score',
+				record: 'scouting.rankings.record',
+			} as const;
+			onaction({
+				type: 'navigation.open',
+				route: routeForMode[mode],
+				replace: true,
+			});
 		}
 	}
+
+	async function load(event: string, ranking: RankingMode, requestKey: string) {
+		if (loading[requestKey]) return;
+		loading[requestKey] = true;
+		failures[requestKey] = false;
+		try {
+			if (ranking === 'official') {
+				const data = await session.data.listStandings(event);
+				if (key === requestKey) session.standings = data;
+			} else {
+				results[requestKey] = await session.data.listQualificationRankings(
+					event,
+					ranking === 'score' ? 'average-score' : 'record',
+				);
+			}
+		} catch {
+			failures[requestKey] = true;
+		} finally {
+			loading[requestKey] = false;
+		}
+	}
+	function refresh() {
+		if (eventId) void load(eventId, mode, key);
+	}
 	$effect(() => {
-		const key = scrollKey();
+		const event = eventId;
+		const ranking = mode;
+		const requestKey = key;
 		untrack(() => {
-			if (body) body.scrollTop = session.scrolls[key] ?? 0;
+			if (
+				event &&
+				ranking !== 'official' &&
+				results[requestKey] === undefined &&
+				!failures[requestKey]
+			)
+				void load(event, ranking, requestKey);
 		});
-		return () => {
-			if (body) session.scrolls[key] = body.scrollTop;
-		};
 	});
+	const scrollKey = $derived(`rankings:${eventId}:${mode}`);
+	$effect(() => {
+		const id = scrollKey;
+		const ready = !pending;
+		if (ready)
+			void tick().then(() => {
+				if (id === scrollKey && body) body.scrollTop = session.scrolls[id] ?? 0;
+			});
+	});
+	function valueLabel(row: (typeof rows)[number]) {
+		if (row.value === null) return '—';
+		if (mode === 'score') return row.value.toFixed(1);
+		if (mode === 'record' && row.record)
+			return `${row.record.wins}-${row.record.losses}-${row.record.ties}`;
+		return String(row.value);
+	}
+	const shown = (value: number | null | undefined) => value ?? '—';
+	function openTeam(team: TeamSummary) {
+		header?.querySelector('input')?.blur();
+		onaction({ type: 'lookup.team', team: team.number });
+	}
 </script>
 
 <section class="rankings-page">
-	<header>
-		<IconButton
-			variant="tertiary"
-			label="Back"
-			onclick={() => onaction({ type: 'navigation.back' })}
-		>
+	<header class:searchOpen bind:this={header}>
+		<IconButton variant="tertiary" label="Back" onclick={back}>
 			{#snippet icon()}<img
-					src="/design-assets/match-schedule/back.svg"
+					src="/design-assets/0ccbb.svg"
 					width="20"
 					height="20"
 					alt=""
 				/>{/snippet}
 		</IconButton>
-		<h1>Team Rankings</h1>
-		<IconButton
-			variant="tertiary"
-			label="Refresh rankings"
-			disabled={refreshing}
-			onclick={refresh}
-		>
-			{#snippet icon()}<img
-					src="/design-assets/match-schedule/refresh.svg"
-					width="20"
-					height="20"
-					alt=""
-				/>{/snippet}
-		</IconButton>
-	</header>
-	<p class="event">{session.event?.name ?? 'No tournament selected'}</p>
-	<nav
-		aria-label="Ranking mode"
-		use:tabFocus={{ key: 'rankings', active: mode, variant: 'tabs' }}
-	>
-		{#each rankingModes as item}
-			<button
-				data-motion-tab={item.mode}
-				aria-pressed={mode === item.mode}
-				onclick={() => changeMode(item.mode)}>{item.label}</button
-			>
-		{/each}
-	</nav>
-	<div class="search">
-		<SearchField
-			label="Search teams"
-			placeholder="Search teams"
-			value={query}
-			oninput={(event) => {
-				session.values['search:rankings'] = event.currentTarget.value;
-				body.scrollTop = 0;
-			}}
-		/>
-	</div>
-	<div class="rankings-body" data-layout-role="body" bind:this={body}>
-		{#if refreshing}<RefreshSpinner />{/if}
-		{#if failed}<p role="alert">
-				Couldn’t refresh rankings. Showing the last loaded standings.
-			</p>
-			<button class="retry" onclick={refresh}>Retry</button>{/if}
-		{#if mode === 'score'}<p class="definition">
-				Average official alliance score, not individual robot contribution.
-			</p>{:else if mode === 'record'}<p class="definition">
-				Wins–losses–ties, ordered by wins divided by played matches.
-			</p>{/if}
-		{#if !available}
-			<p role="status">
-				{mode === 'official'
-					? 'Official rankings have not been published.'
-					: mode === 'score'
-						? 'Average scores are unavailable for this event.'
-						: 'Records are unavailable for this event.'}
-			</p>
-		{:else if !rows.length}
-			<p role="status">No matching teams.</p>
-			<button
-				class="retry"
-				onclick={() => (session.values['search:rankings'] = '')}
-				>Clear search</button
-			>
+		{#if searchOpen}
+			<TextField
+				class="ranking-search"
+				label="Search teams"
+				placeholder="Search teams"
+				type="search"
+				value={query}
+				oninput={(event) => {
+					session.values['search:rankings'] = event.currentTarget.value;
+					body.scrollTop = 0;
+				}}
+				onkeydown={(event) => {
+					if (event.key === 'Escape') {
+						event.preventDefault();
+						stopSearch();
+					}
+				}}
+			/>
+			<IconButton variant="tertiary" label="Close search" onclick={stopSearch}>
+				{#snippet icon()}<img
+						src="/design-assets/4a41a.svg"
+						width="24"
+						height="24"
+						alt=""
+					/>{/snippet}
+			</IconButton>
 		{:else}
-			{#each rows as { standing, rank } (standing.team.number)}
-				<button
-					class="team-row"
-					use:teamColor={standing.team.number}
-					onclick={() =>
-						onaction({ type: 'lookup.team', team: standing.team.number })}
-				>
-					<TeamRow
-						team={standing.team}
-						{standing}
-						summary={`${mode === 'official' ? '' : `#${shown(standing.rank)} / `}${shown(standing.rankingPoints)} RP / ${shown(standing.played)} QM`}
-					>
-						{#snippet value()}{mode === 'official'
-								? shown(rank)
-								: mode === 'record'
-									? shown(standing.record)
-									: shown(standing.averageScore)}{#if mode !== 'official'}<small
-									>Rank {shown(rank)}</small
-								>{/if}{/snippet}
-					</TeamRow>
-				</button>
-			{/each}
+			<h1>Teams</h1>
+			<IconButton variant="tertiary" label="Search teams" onclick={startSearch}>
+				{#snippet icon()}<img
+						src={mode === 'official'
+							? '/design-assets/1f35c.svg'
+							: '/design-assets/cc651.svg'}
+						width="24"
+						height="24"
+						alt=""
+					/>{/snippet}
+			</IconButton>
 		{/if}
+	</header>
+	<div class="mode">
+		<SegmentedControl
+			label="Ranking mode"
+			items={modes}
+			bind:value={() => mode, changeMode}
+		>
+			{#snippet children(tab)}
+				{#if tab === mode}
+					<div
+						class="rankings-body"
+						role="region"
+						aria-label="Tournament rankings"
+						aria-busy={pending}
+						data-layout-role="body"
+						bind:this={body}
+						onscroll={() => {
+							if (!pending) session.scrolls[scrollKey] = body.scrollTop;
+						}}
+						ontouchstart={(event) => {
+							const touch = event.touches[0];
+							pullStart =
+								body.scrollTop === 0 && touch
+									? { x: touch.clientX, y: touch.clientY }
+									: undefined;
+						}}
+						ontouchend={(event) => {
+							const touch = event.changedTouches[0];
+							if (
+								pullStart &&
+								touch &&
+								touch.clientY - pullStart.y > 70 &&
+								Math.abs(touch.clientX - pullStart.x) < 45
+							)
+								refresh();
+							pullStart = undefined;
+						}}
+						ontouchcancel={() => (pullStart = undefined)}
+					>
+						{#if pending}
+							<SkeletonRows label="Loading rankings" count={4} height={53} />
+						{:else}
+							{#if failures[key]}
+								<p role="alert">Couldn’t load rankings.</p>
+								<Button variant="secondary" onclick={refresh}>Retry</Button>
+							{/if}
+							{#if !available && !failures[key]}
+								<p role="status">
+									{mode === 'official'
+										? 'Official rankings have not been published.'
+										: mode === 'score'
+											? 'Average scores are unavailable for this event.'
+											: 'Records are unavailable for this event.'}
+								</p>
+							{:else if available && !rows.length}
+								<p role="status">No matching teams.</p>
+								<Button variant="secondary" onclick={stopSearch}
+									>Clear search</Button
+								>
+							{:else if available}
+								{#each rows as row (row.team.number)}
+									{@const standing = standings.get(row.team.number)}
+									<button
+										class="team-row"
+										use:teamColor={row.team.number}
+										style:--team-card-tint={row.team.branding.tint}
+										onclick={() => openTeam(row.team)}
+									>
+										<span
+											class="logo"
+											class:light-logo={row.team.number === 840}
+											style:--logo-color={row.team.branding.color}
+										>
+											{#if row.team.branding.logo}<img
+													src={row.team.branding.logo}
+													width="38"
+													height="38"
+													alt=""
+												/>{/if}
+										</span>
+										<span class="identity">
+											<span class="name">
+												<span>{row.team.number} - {row.team.name}</span>
+												<img
+													src="/design-assets/a620f.svg"
+													width="16"
+													height="16"
+													alt=""
+												/>
+											</span>
+											<small
+												>{mode !== 'official' && standing?.rank != null
+													? `#${standing.rank} / `
+													: ''}{shown(standing?.rankingPoints)} RP / {shown(
+													standing?.played ?? row.played,
+												)} QM</small
+											>
+										</span>
+										<strong>{valueLabel(row)}</strong>
+									</button>
+								{/each}
+							{/if}
+						{/if}
+					</div>
+				{/if}
+			{/snippet}
+		</SegmentedControl>
 	</div>
 </section>
 
@@ -183,93 +342,148 @@
 		inset: 0 0 var(--keyboard-inset, 0px);
 		display: flex;
 		flex-direction: column;
-		background: var(--mg-base, #1f1f1f);
-		color: var(--mg-on-base, #e6e6e6);
+		background: #1f1f1f;
+		color: #e0e0e0;
 	}
 	header {
+		flex: none;
 		display: grid;
-		grid-template-columns: 44px 1fr 44px;
+		grid-template-columns: 44px minmax(0, 1fr) 44px;
 		align-items: center;
-		padding: 12px 4px 0;
+		height: 60px;
+		padding: 8px 4px 0;
+	}
+	header.searchOpen {
+		height: 72px;
+		padding-bottom: 4px;
+	}
+	header :global(.ranking-search label) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
 	}
 	h1 {
-		margin: 0;
 		text-align: center;
+		margin: 0;
 		font:
 			500 17px/24px Roboto,
 			sans-serif;
 	}
-	.event {
-		text-align: center;
-		margin: 8px 20px;
-		font-size: 13px;
-		color: var(--mg-on-surface-variant, #aaa);
-	}
-	nav {
-		position: relative;
-		display: flex;
-		margin: 8px 26px;
-		border-radius: 10px;
-		background: var(--mg-surface, #292929);
-	}
-	nav button {
+	.mode {
 		flex: 1;
-		min-width: 0;
-		min-height: 44px;
-		padding: 8px 4px;
-		color: inherit;
-		font:
-			500 13px/18px Roboto,
-			sans-serif;
-		background: transparent;
-		z-index: 1;
+		min-height: 0;
 	}
-	.search {
-		padding: 8px 26px 12px;
+	.mode :global(.mg2-segmented),
+	.mode :global(.mg-tabs),
+	.mode :global([role='tabpanel']:not([hidden])) {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-height: 0;
+	}
+	.mode :global(.mg2-segmented) {
+		height: 100%;
+	}
+	.mode :global([role='tabpanel']) {
+		padding: 0;
+	}
+	.mode :global(.mg-tab-list) {
+		display: flex;
+		flex: none;
+		margin: 0 26px 10px;
+	}
+	.mode :global(.mg-tab-list button:last-child) {
+		flex: 1;
+	}
+	@media (max-width: 370px) {
+		.mode :global(.mg-tab-list button) {
+			padding-inline: 6px;
+			font-size: 13px;
+		}
 	}
 	.rankings-body {
 		flex: 1;
 		min-height: 0;
 		overflow: auto;
-		padding: 0 26px calc(120px + env(safe-area-inset-bottom));
+		overscroll-behavior: contain;
+		padding: 0 26px 26px;
 	}
 	.team-row {
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: 8px;
 		width: 100%;
-		min-height: 64px;
-		margin-bottom: 8px;
-		padding: 12px;
+		height: 53px;
+		margin-bottom: 10px;
+		padding: 6px 16px 6px 6px;
 		text-align: start;
-		background: var(--mg-surface, #292929);
+		background-color: #292929;
+		border: 1px solid #424242;
 		color: inherit;
-		border-radius: 10px;
+		border-radius: 7px;
+	}
+	.logo {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 38px;
+		height: 38px;
+		border-radius: 4px;
+		overflow: hidden;
+		background: var(--logo-color, var(--team-primary, #292929));
+	}
+	.logo img {
+		object-fit: contain;
+	}
+	.logo.light-logo {
+		background: #292929;
+	}
+	.identity {
+		display: grid;
+		flex: 1;
+		min-width: 0;
+		gap: 2px;
+	}
+	.name {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		min-width: 0;
+		font:
+			400 16px/21px Heebo,
+			sans-serif;
+	}
+	.name span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.name img {
+		flex: none;
 	}
 	small {
-		display: block;
 		font:
-			400 12px/18px Roboto,
+			400 10px/15px Heebo,
 			sans-serif;
-		color: var(--mg-on-surface-variant, #aaa);
+		white-space: nowrap;
 	}
-	.definition,
+	strong {
+		flex: none;
+		font:
+			400 24px/32px Heebo,
+			sans-serif;
+	}
 	[role='status'],
 	[role='alert'] {
 		font:
 			400 13px/20px Roboto,
 			sans-serif;
-		color: var(--mg-on-surface-variant, #aaa);
-	}
-	.retry {
-		min-height: 44px;
-		padding: 8px 16px;
-		color: inherit;
-		border: 1px solid currentColor;
-		border-radius: 8px;
+		color: #b7b7b7;
 	}
 	button:focus-visible {
-		outline: 2px solid var(--mg-primary, #bea1ef);
-		outline-offset: 2px;
+		outline: 2px solid #bea1ef;
+		outline-offset: -2px;
 	}
 </style>

@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import SkeletonRows from '#lib/shared/loading/SkeletonRows.svelte';
-	import RefreshSpinner from '#lib/shared/loading/RefreshSpinner.svelte';
 	import {
 		IconButton,
 		MultiSelect,
@@ -180,7 +179,10 @@
 			<MultiSelect
 				label="Match type"
 				items={matchLevelFilters.map((value) => ({ value, label: value }))}
-				bind:value={session.scouting.matchLevels}
+				bind:value={
+					() => session.scouting.matchLevels,
+					(value) => (session.scouting.matchLevels = value)
+				}
 			/>
 		</div>
 	</div>
@@ -200,8 +202,7 @@
 			</p>
 		{/if}
 
-		{#if refreshing && schedule}<RefreshSpinner />{/if}
-		{#if !schedule && session.event && !failed}
+		{#if refreshing || (!schedule && session.event && !failed)}
 			<SkeletonRows label="Loading match schedule" height={138} />
 		{:else if failed && !schedule}
 			<button class="schedule-retry" onclick={refresh}>Try again</button>

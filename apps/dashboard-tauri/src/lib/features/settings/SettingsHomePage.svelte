@@ -100,7 +100,7 @@
 {/snippet}
 
 <section class="settings-page">
-	<header class="sr-only">
+	<header>
 		<IconButton
 			variant="tertiary"
 			label="Back"
@@ -190,14 +190,6 @@
 </Dialog>
 
 <style>
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		padding: 0;
-		overflow: hidden;
-		clip-path: inset(50%);
-	}
 	.settings-page {
 		position: absolute;
 		inset: 0 0 var(--keyboard-inset, 0px);
@@ -207,6 +199,7 @@
 		color: #e6e6e6;
 	}
 	header {
+		flex-shrink: 0;
 		display: grid;
 		grid-template-columns: 44px 1fr 44px;
 		align-items: center;
@@ -226,7 +219,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
-		padding: 26px 26px calc(90px + env(safe-area-inset-bottom));
+		padding: 12px 26px calc(90px + env(safe-area-inset-bottom));
 	}
 	h2 {
 		margin: 12px 10px 0;

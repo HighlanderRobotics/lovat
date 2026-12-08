@@ -41,6 +41,16 @@ export interface TeamStanding {
 	averageScore: number | null;
 }
 
+export type QualificationRankingMode = 'average-score' | 'record';
+
+export interface QualificationRanking {
+	teamNumber: TeamNumber;
+	rank: number | null;
+	value: number | null;
+	record: { wins: number; losses: number; ties: number };
+	includedMatches: number;
+}
+
 export interface FormSummary {
 	id: string;
 	name: string;

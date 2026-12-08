@@ -1,5 +1,6 @@
 import type { AssignmentChange, TeamAssignment } from '#lib/data/model.ts';
 import { DataSourceError, type DashboardDataSource } from '#lib/data/source.ts';
+import { rankingRows } from '#lib/features/rankings/model.ts';
 import { createFixtures, type MockFixtures } from '#lib/data/mock/fixtures.ts';
 import { scheduledMatch } from '#lib/data/mock/scouting.ts';
 
@@ -132,6 +133,24 @@ export function createMockDataSource(
 		listStandings: (eventId) =>
 			respond(() =>
 				state.standings.filter((standing) => standing.eventId === eventId),
+			),
+		listQualificationRankings: (eventId, mode) =>
+			respond(() =>
+				rankingRows(
+					state.standings,
+					eventId,
+					mode === 'record' ? 'record' : 'score',
+				).map(({ standing, rank, value }) => {
+					const [wins = 0, losses = 0, ties = 0] =
+						standing.record?.split('-').map(Number) ?? [];
+					return {
+						teamNumber: standing.team.number,
+						rank,
+						value,
+						record: { wins, losses, ties },
+						includedMatches: standing.played ?? 0,
+					};
+				}),
 			),
 		matchStatus: (eventId) =>
 			respond(() => {

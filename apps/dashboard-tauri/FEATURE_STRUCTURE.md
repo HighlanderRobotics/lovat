@@ -292,6 +292,13 @@ uses implemented compatibility reads through the existing signed-in client,
 without inventing an event API or redirecting production traffic. Every change
 in this slice stays in `apps/dashboard-tauri`; neither API branch is modified.
 The shipping Flutter app retains its current Home behavior until migration.
+
+### Home and Rankings
+
+The Matches heading opens the schedule. Individual match cards link to their preview or results. Home reserves the dock height below its scroll area.
+
+The Rankings tabs replace the current history entry. Official Rank uses provider standings. Average Score and Record use the qualification rankings compatibility reads and share computation with the v2 event-ranking modes. The Flutter Dashboard retains its existing Rankings presentation.
+
 ### Strategy and scoring
 
 Quick Whiteboards are temporary, open as a blank canvas, and stay outside the strategy workspace sync. Match boards still use the existing local draft and conditional save flow.
