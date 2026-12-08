@@ -1,6 +1,25 @@
 import { z } from "zod";
 import { HttpError } from "./errors.js";
 const eventKey = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
+const count = z.number().int().nonnegative();
+export const officialSnapshot = z.object({
+  labels: z.array(z.string()).max(32),
+  extraLabels: z.array(z.string()).max(32),
+  rankings: z
+    .array(
+      z.object({
+        teamNumber: z.number().int().positive(),
+        rank: z.number().int().positive(),
+        matchesPlayed: count,
+        record: z
+          .object({ wins: count, losses: count, ties: count })
+          .nullable(),
+        sortOrders: z.array(z.number()).max(32),
+        extras: z.array(z.number()).max(32),
+      }),
+    )
+    .max(1000),
+});
 export const rankingSchema = z.object({
   rankings: z
     .array(

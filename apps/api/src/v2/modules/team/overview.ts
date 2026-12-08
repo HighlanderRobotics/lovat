@@ -4,7 +4,7 @@ import type { Transaction } from "../../platform/database.js";
 import { etag, representation } from "../../platform/http.js";
 import { resourceIds } from "../../platform/mapping.js";
 import { fail } from "../../platform/problem.js";
-import { officialSnapshot } from "../events/rankings.js";
+import { officialSnapshot } from "../../../official.js";
 import { labelFor } from "../events/schedule.js";
 
 type Overview = OperationOutput<"team.overview">;

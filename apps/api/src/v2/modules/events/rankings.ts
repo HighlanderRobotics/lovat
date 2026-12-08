@@ -3,6 +3,7 @@ import {
   qualificationScores,
 } from "../../../domain/qualificationRankings.js";
 import { z } from "zod";
+import { officialSnapshot } from "../../../official.js";
 import type { OperationOutput } from "@lovat/contracts";
 import { canonical, digest } from "../../platform/crypto.js";
 import type { Database } from "../../platform/database.js";
@@ -14,25 +15,6 @@ import type { PreferencesService } from "../preferences/service.js";
 
 type Rankings = OperationOutput<"events.rankings">;
 type RankingRow = Rankings["items"][number];
-const count = z.number().int().nonnegative();
-export const officialSnapshot = z.object({
-  labels: z.array(z.string()).max(32),
-  extraLabels: z.array(z.string()).max(32),
-  rankings: z
-    .array(
-      z.object({
-        teamNumber: z.number().int().positive(),
-        rank: z.number().int().positive(),
-        matchesPlayed: count,
-        record: z
-          .object({ wins: count, losses: count, ties: count })
-          .nullable(),
-        sortOrders: z.array(z.number()).max(32),
-        extras: z.array(z.number()).max(32),
-      }),
-    )
-    .max(1000),
-});
 const modes = z.enum(["official", "average_score", "record"]);
 
 export function eventRankings(

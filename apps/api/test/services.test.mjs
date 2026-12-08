@@ -91,6 +91,54 @@ test("Dashboard read routes coexist with legacy routes in the HTTP app", async (
     assert.equal(result.status, 401, path);
   }
 });
+test("legacy event rankings can use the stored event snapshot without the provider", async () => {
+  const analyze = async () => response;
+  const authenticate = async () => ({ tokenType: "jwt", user: {} });
+  const router = createServices({
+    baseUrl: "https://api.example",
+    commit: "test",
+    analyze,
+    official: async () =>
+      assert.fail("Stored rankings should avoid a provider read"),
+  });
+  const db = {
+    team: { findMany: async () => [{ number: 8033, seasons: [] }] },
+    tournament: {
+      findUnique: async () => ({
+        officialRankings: {
+          labels: ["Ranking Score"],
+          extraLabels: [],
+          rankings: [
+            {
+              teamNumber: 8033,
+              rank: 1,
+              matchesPlayed: 2,
+              record: null,
+              sortOrders: [2.5],
+              extras: [],
+            },
+          ],
+        },
+      }),
+    },
+  };
+  const { app } = createApi({
+    authenticate,
+    analyze,
+    repository: {},
+    ready: async () => true,
+    services: { router, authenticate, db },
+  });
+  const result = await app.fetch(
+    new Request(
+      "https://api.example/v1/manager/tournament/2026example/rankedTeams",
+    ),
+  );
+  assert.equal(result.status, 200);
+  assert.deepEqual(await result.json(), [
+    { number: 8033, avatar: null, rank: 1, rankingPoints: 5, matchesPlayed: 2 },
+  ]);
+});
 test("cache shares concurrent calculations and isolates scopes and revisions", async () => {
   let computes = 0,
     revision = "0";

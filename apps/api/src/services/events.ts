@@ -12,11 +12,16 @@ import {
   team,
   user,
   notFound,
+  type Context,
 } from "../http/router.js";
 import { stationFields, stationSelect, matchTypes } from "./collection.js";
 import { sourceFilter } from "./reports.js";
 import { parseJson, type Analyze } from "./analysis.js";
-import { rankingSchema, type OfficialReader } from "../official.js";
+import {
+  officialSnapshot,
+  rankingSchema,
+  type OfficialReader,
+} from "../official.js";
 import { legacyAnalysisScope as accessScope } from "../auth.js";
 import { analyzeReports } from "../metrics/engine.js";
 import { season2026 } from "../metrics/season2026.js";
@@ -38,6 +43,34 @@ const statusSchema = z.record(
       .nullish(),
   }),
 );
+async function readTeamStatuses(
+  ctx: Context,
+  event: string,
+  official: OfficialReader,
+) {
+  const tournament = await ctx.db.tournament.findUnique({
+    where: { key: event },
+    select: { officialRankings: true },
+  });
+  const snapshot = officialSnapshot.safeParse(tournament?.officialRankings);
+  if (!snapshot.success || !snapshot.data.rankings.length)
+    return official(event, "teams/statuses", statusSchema);
+  return Object.fromEntries(
+    snapshot.data.rankings.map((rank) => [
+      `frc${rank.teamNumber}`,
+      {
+        qual: {
+          ranking: {
+            rank: rank.rank,
+            matches_played: rank.matchesPlayed,
+            sort_orders: rank.sortOrders,
+            ranking_points: null,
+          },
+        },
+      },
+    ]),
+  );
+}
 export function registerEvents(
   router: ServiceRouter,
   analyze: Analyze,
@@ -117,7 +150,7 @@ export function registerEvents(
         take: 1000,
       });
       if (!rows.length) notFound("Tournament or teams not found");
-      const statuses = await official(event, "teams/statuses", statusSchema);
+      const statuses = await readTeamStatuses(ctx, event, official);
       return rows.map(({ seasons, ...row }) => {
         const rank = statuses["frc" + row.number]?.qual?.ranking;
         return {
@@ -157,7 +190,7 @@ export function registerEvents(
             matchType: "QUALIFICATION",
           },
         }),
-        official(data.tournamentKey, "teams/statuses", statusSchema),
+        readTeamStatuses(ctx, data.tournamentKey, official),
       ]);
       if (!row || !count) notFound("Team not in tournament");
       const r = statuses["frc" + row.number]?.qual?.ranking;
