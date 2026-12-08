@@ -8,7 +8,7 @@ import { importTournamentDetails } from "./jobs/tournament-details";
 import { importMatches } from "./jobs/matches";
 import { refreshTournamentGaps } from "./jobs/gaps";
 import { validateSeason, validateTarget } from "./jobs/shared";
-import { TbaHttpError } from "./providers/tba";
+import { TbaHttpError, TbaSchemaError } from "./providers/tba";
 import { day, hour, minute, tournamentCadence } from "./schedule";
 
 export const jobKinds = [
@@ -26,6 +26,8 @@ export const jobKinds = [
 export type JobKind = (typeof jobKinds)[number];
 
 const leaseMs = 90_000;
+const schemaPauseRunAt = new Date("9999-01-01T00:00:00Z");
+const schemaPauseAfter = 3;
 
 export async function enqueueImport(
   db: PrismaClient,
@@ -48,6 +50,28 @@ export async function enqueueImport(
     update: {},
     create: { kind, targetKey, runAt },
   });
+}
+
+export async function retryPausedImport(
+  db: PrismaClient,
+  targetKey: string,
+  now = new Date(),
+) {
+  validateTarget(targetKey);
+
+  const result = await db.importJob.updateMany({
+    where: {
+      kind: "tournament-details",
+      targetKey,
+      runAt: schemaPauseRunAt,
+      lastError: { startsWith: "TBA schema mismatch: " },
+      leaseExpiresAt: null,
+      leaseToken: null,
+    },
+    data: { attempts: 0, lastError: null, runAt: now },
+  });
+
+  return result.count === 1;
 }
 
 async function ensureRecurring(
@@ -364,34 +388,45 @@ export async function runNextJob(
   } catch (error) {
     const now = new Date();
     // Avoid persisting raw upstream bodies or database errors containing secrets.
+    const schemaFailure = error instanceof TbaSchemaError;
     const lastError =
-      error instanceof TbaHttpError
+      error instanceof TbaHttpError || schemaFailure
         ? error.message
         : error instanceof Error
           ? error.name
           : "Unknown import error";
+    // Protect optional event enrichment from permanent payload failures without
+    // altering retries for match results, catalogs, timeouts or HTTP failures.
+    const repeatable = schemaFailure && job.kind === "tournament-details";
+    const sameFailure =
+      job.lastError === lastError || job.lastError === "ZodError";
+    const attempts = repeatable && !sameFailure ? 1 : job.attempts + 1;
+    const paused = repeatable && attempts >= schemaPauseAfter;
+    const delay = retryDelay(attempts - 1, error, now);
 
     if (!lostLease) {
-      await db.importJob.updateMany({
+      const failed = await db.importJob.updateMany({
         where: {
           id: job.id,
           leaseToken: job.leaseToken,
           leaseExpiresAt: { gt: now },
         },
         data: {
-          runAt: new Date(now.getTime() + retryDelay(job.attempts, error, now)),
-          attempts: { increment: 1 },
+          runAt: paused ? schemaPauseRunAt : new Date(now.getTime() + delay),
+          attempts,
           lastError,
           leaseToken: null,
           leaseExpiresAt: null,
         },
       });
-    }
 
-    log("job.failed", {
-      error: lastError,
-      retryDelayMs: retryDelay(job.attempts, error, now),
-    });
+      if (failed.count === 1) {
+        log(paused ? "job.paused" : "job.failed", {
+          error: lastError,
+          ...(paused ? {} : { retryDelayMs: delay }),
+        });
+      }
+    }
   } finally {
     clearInterval(heartbeat);
     await renewal;

@@ -294,6 +294,17 @@ cadence. Each event snapshot and its validators commit together; each team avata
 commits separately so a failed media request can resume without discarding event
 data. A fresh empty response clears withdrawn data, while HTTP 304 preserves it.
 
+If the same TBA schema mismatch fails three consecutive tournament-detail
+attempts, the Worker pauses that job and logs the endpoint, field paths and
+validation codes (not response values). Match imports and transient retries
+are unchanged. After correcting the reported schema, requeue the paused event:
+
+```sh
+bun run enqueue tournament-details 2026casj --retry-paused
+```
+
+This command only requeues a paused job and does not touch leases or other jobs.
+
 ### Historical seasons
 
 Run `bun run backfill 1992 2025` with the target database and TBA credentials configured to queue archived season imports. With no arguments, it queues every season from 1992 through the current year. Existing jobs keep their leases and retry schedules. Tournament and district imports queue event and district details through the existing scheduler, so the backfill continues on the worker.

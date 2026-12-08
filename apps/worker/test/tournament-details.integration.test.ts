@@ -136,6 +136,23 @@ test.skipIf(!enabled)(
       (await db.tournament.findUniqueOrThrow({ where: { key: eventKey } }))
         .allianceSelections,
     ).toEqual(event.allianceSelections);
+
+    await importTournamentDetails(eventKey, {
+      db,
+      tba: {
+        ...tba,
+        getSelections: async () => ({ ...fresh(null), etag: "unavailable" }),
+        getAwards: async () => fresh([]),
+      },
+    });
+    const afterUnavailable = await db.tournament.findUniqueOrThrow({
+      where: { key: eventKey },
+    });
+    expect(afterUnavailable.allianceSelections).toEqual(
+      event.allianceSelections,
+    );
+    expect(afterUnavailable.awards).toEqual([]);
+    await importTournamentDetails(eventKey, { db, tba });
   },
 );
 

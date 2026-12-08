@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import { createTbaClient, TbaHttpError } from "../src/providers/tba";
+import {
+  createTbaClient,
+  TbaHttpError,
+  TbaSchemaError,
+} from "../src/providers/tba";
 import type { TbaMatch } from "../src/providers/tba";
 
 function clientWith(
@@ -161,6 +165,29 @@ describe("TBA requests", () => {
       Response.json({ max_team_page: "25" }),
     );
     await expect(client.getStatus()).rejects.toThrow();
+  });
+
+  test("accepts unavailable alliance selections from TBA", async () => {
+    const client = clientWith(async () => Response.json(null));
+    expect(await client.getSelections("2026casj")).toMatchObject({
+      modified: true,
+      data: null,
+    });
+  });
+
+  test("reports the provider endpoint and invalid field without the response value", async () => {
+    const client = clientWith(async () =>
+      Response.json([{ picks: ["frc254"], backup: { in: null, out: "frc1" } }]),
+    );
+    const result = await client
+      .getSelections("2026casj")
+      .catch((error) => error);
+    expect(result).toBeInstanceOf(TbaSchemaError);
+    expect(result.message).toBe(
+      "TBA schema mismatch: event/2026casj/alliances ([].backup.in:invalid_type)",
+    );
+    expect(result.message).not.toContain("frc254");
+    expect(result.message).not.toContain("frc1");
   });
 
   test("validates full match responses and event metadata without remappings", async () => {
