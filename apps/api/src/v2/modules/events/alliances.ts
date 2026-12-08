@@ -1,20 +1,10 @@
-import { z } from "zod";
+import { selectionSchema } from "../../../domain/allianceSelections.js";
 import { canonical, digest } from "../../platform/crypto.js";
 import type { Database } from "../../platform/database.js";
 import { resourceIds } from "../../platform/mapping.js";
 import { fail } from "../../platform/problem.js";
 import { session, type RouteBinding } from "../../platform/routes.js";
 import type { PreferencesService } from "../preferences/service.js";
-
-const number = z.number().int().positive().max(2147483647);
-const selectionSchema = z
-  .array(
-    z.object({
-      teams: z.array(number).max(8),
-      backup: z.object({ in: number, out: number }).nullable(),
-    }),
-  )
-  .max(32);
 
 export function eventAlliances(
   db: Database,

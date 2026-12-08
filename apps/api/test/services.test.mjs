@@ -47,7 +47,18 @@ test("every inventoried legacy HTTP route has exactly one replacement", () => {
       1,
       route.method + " " + route.path,
     );
-  assert.equal(router.endpoints.length, routes.length + 16);
+  assert.equal(router.endpoints.length, routes.length + 20);
+  for (const path of [
+    "/v1/manager/scoutreports/:report/flag",
+    "/v1/manager/tournament/:event/alliances",
+  ])
+    assert.equal(
+      router.endpoints.filter(
+        (e) => e.method === "GET" && e.path === path && e.policy === "session",
+      ).length,
+      1,
+      "GET " + path,
+    );
   assert.equal(
     router.endpoints.filter((e) => e.module.endsWith("/dashboard.ts")).length,
     4,

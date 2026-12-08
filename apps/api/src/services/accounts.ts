@@ -68,7 +68,13 @@ export function registerAccounts(router: ServiceRouter) {
   router.add("GET", "/v1/manager/users", "verified", async (ctx) =>
     ctx.db.user.findMany({
       where: { teamNumber: team(ctx) },
-      select: { teamNumber: true, username: true, email: true, id: true },
+      select: {
+        teamNumber: true,
+        username: true,
+        email: true,
+        id: true,
+        role: true,
+      },
       take: 1000,
     }),
   );

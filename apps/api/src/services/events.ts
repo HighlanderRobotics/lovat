@@ -1,3 +1,4 @@
+import { selectionSchema } from "../domain/allianceSelections.js";
 import { loadDetailedReports } from "../repository.js";
 import { analysisBudget } from "../budget.js";
 import { prediction } from "../domain/prediction.js";
@@ -42,6 +43,23 @@ export function registerEvents(
   analyze: Analyze,
   official: OfficialReader,
 ) {
+  router.add(
+    "GET",
+    "/v1/manager/tournament/:event/alliances",
+    "session",
+    async (ctx) => {
+      const tournament = await ctx.db.tournament.findUnique({
+        where: { key: input(identifier, ctx.params.event) },
+        select: { allianceSelections: true },
+      });
+      if (!tournament) notFound("Tournament not found");
+      const selections = selectionSchema.safeParse(
+        tournament.allianceSelections,
+      );
+      return { alliances: selections.success ? selections.data : [] };
+    },
+  );
+
   router.add(
     "GET",
     "/v1/manager/upcoming-entered-tournaments",

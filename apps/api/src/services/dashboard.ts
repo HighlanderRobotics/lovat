@@ -209,18 +209,42 @@ export function registerDashboard(router: ServiceRouter) {
             select: { key: true },
           });
           if (!event) notFound("Tournament not found");
-          if (
-            value.matchKey &&
-            !(await tx.match.findFirst({
-              where: { key: value.matchKey, tournamentKey: value.eventId },
+          if (value.matchKey) {
+            const legacyPrefix = value.eventId + "_em";
+            const suffix = value.matchKey.startsWith(legacyPrefix)
+              ? value.matchKey.slice(legacyPrefix.length)
+              : "";
+            const legacyNumber = /^\d{1,4}$/.test(suffix)
+              ? Number(suffix)
+              : null;
+            const match = await tx.match.findFirst({
+              where: {
+                tournamentKey: value.eventId,
+                OR: [
+                  { key: value.matchKey },
+                  ...(legacyNumber === null
+                    ? []
+                    : [
+                        {
+                          teamSlots: {
+                            some: {
+                              matchType: "ELIMINATION" as const,
+                              matchNumber: legacyNumber,
+                            },
+                          },
+                        },
+                      ]),
+                ],
+              },
               select: { key: true },
-            }))
-          )
-            throw new HttpError(
-              400,
-              "INVALID_MATCH",
-              "Match does not belong to this tournament",
-            );
+            });
+            if (!match)
+              throw new HttpError(
+                400,
+                "INVALID_MATCH",
+                "Match does not belong to this tournament",
+              );
+          }
         }
         const row = await tx.dashboardResource.upsert({
           where: { teamNumber_kind_id: key },
