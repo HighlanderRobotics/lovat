@@ -500,11 +500,11 @@ export function registerReports(router: ServiceRouter) {
   });
   router.add(
     "GET",
-    "/v1/manager/scoutreports/:report/flag",
+    "/v1/manager/scoutreports/:uuid/flag",
     "session",
     async (ctx) => {
       const report = await ctx.db.scoutReport.findFirst({
-        where: { AND: [sourceFilter(ctx), { uuid: ctx.params.report }] },
+        where: { AND: [sourceFilter(ctx), { uuid: ctx.params.uuid }] },
         select: {
           flaggedBy: {
             where: { id: user(ctx).id },

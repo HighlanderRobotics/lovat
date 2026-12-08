@@ -45,11 +45,11 @@ export function registerEvents(
 ) {
   router.add(
     "GET",
-    "/v1/manager/tournament/:event/alliances",
+    "/v1/manager/tournament/:tournament/alliances",
     "session",
     async (ctx) => {
       const tournament = await ctx.db.tournament.findUnique({
-        where: { key: input(identifier, ctx.params.event) },
+        where: { key: input(identifier, ctx.params.tournament) },
         select: { allianceSelections: true },
       });
       if (!tournament) notFound("Tournament not found");

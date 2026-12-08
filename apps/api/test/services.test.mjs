@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { createApi } from "../dist/app.js";
+import { HttpError } from "../dist/errors.js";
 import { createServices } from "../dist/services/index.js";
 import { createAnalysisCache } from "../dist/cache.js";
 import { createIdentityService } from "../dist/identity.js";
@@ -49,8 +51,8 @@ test("every inventoried legacy HTTP route has exactly one replacement", () => {
     );
   assert.equal(router.endpoints.length, routes.length + 20);
   for (const path of [
-    "/v1/manager/scoutreports/:report/flag",
-    "/v1/manager/tournament/:event/alliances",
+    "/v1/manager/scoutreports/:uuid/flag",
+    "/v1/manager/tournament/:tournament/alliances",
   ])
     assert.equal(
       router.endpoints.filter(
@@ -63,6 +65,31 @@ test("every inventoried legacy HTTP route has exactly one replacement", () => {
     router.endpoints.filter((e) => e.module.endsWith("/dashboard.ts")).length,
     4,
   );
+});
+test("Dashboard read routes coexist with legacy routes in the HTTP app", async () => {
+  const authenticate = async () => {
+    throw new HttpError(401, "UNAUTHORIZED", "Denied");
+  };
+  const analyze = async () => response;
+  const router = createServices({
+    baseUrl: "https://api.example",
+    commit: "test",
+    analyze,
+  });
+  const { app } = createApi({
+    authenticate,
+    analyze,
+    repository: {},
+    ready: async () => true,
+    services: { router, authenticate, db: {} },
+  });
+  for (const path of [
+    "/v1/manager/scoutreports/00000000-0000-0000-0000-000000000000/flag",
+    "/v1/manager/tournament/2026casnf/alliances",
+  ]) {
+    const result = await app.fetch(new Request("https://api.example" + path));
+    assert.equal(result.status, 401, path);
+  }
 });
 test("cache shares concurrent calculations and isolates scopes and revisions", async () => {
   let computes = 0,
