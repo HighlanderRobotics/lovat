@@ -5,6 +5,7 @@
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import type { ScheduledMatch } from '#lib/data/model.ts';
 	import Page from '#lib/shared/workspace/Page.svelte';
+	import SkeletonRows from '#lib/shared/loading/SkeletonRows.svelte';
 	import MatchTeamCard from '#lib/components/MatchTeamCard.svelte';
 	import PredictionBar from '#lib/components/PredictionBar.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -22,7 +23,7 @@
 		type Note,
 		type MatchPrediction,
 	} from '#lib/api/endpoints.ts';
-	import { officialMatchScores } from '#lib/features/team-lookup/public-results.ts';
+	import { bonusNames, matchScoreboard } from './matchScoreboard.ts';
 	let { session, route, onaction }: FeaturePageProps = $props();
 	const key = $derived(
 		(page.shallow?.url ?? page.url).searchParams.get('match') ?? '',
@@ -36,7 +37,7 @@
 		prediction = $state<MatchPrediction>(),
 		expanded = $state<number>(),
 		error = $state(''),
-		loading = $state(false),
+		loading = $state(true),
 		outcome = $state<'win' | 'tie' | 'loss'>('win'),
 		projected = $state<number[]>([]);
 	let generation = 0,
@@ -71,6 +72,11 @@
 			: output - (metricNumber(number, 'totalBallsFed') ?? 0);
 	};
 	const official = $derived(match?.scores ?? null);
+	const scoreboard = $derived(
+		match && session.event && !pre
+			? matchScoreboard(session.event.id, match)
+			: null,
+	);
 	function raw(report: string, number: number) {
 		onaction({
 			type: 'navigation.open',
@@ -105,6 +111,8 @@
 	}
 	async function load() {
 		const id = ++generation;
+		rankingRequest++;
+		expanded = undefined;
 		loading = true;
 		error = '';
 		match = undefined;
@@ -135,7 +143,7 @@
 						if (id === generation)
 							error = e instanceof Error ? e.message : 'Prediction unavailable';
 					}
-					void rankOutcome(outcome);
+					if (id === generation) void rankOutcome(outcome);
 				} else {
 					const requests = await Promise.allSettled([
 						matchAnalysis(teams, selected.key, event),
@@ -204,63 +212,77 @@
 	title={`${session.event?.name ?? 'Event'} - ${match?.label ?? 'Match'}`}
 	back={() => onaction({ type: 'navigation.back' })}
 >
-	{#if loading}<div
-			class="skeleton"
-			role="status"
-			aria-label="Loading match"
-			style="height:52px"
-		></div>{/if}{#if error}<p role="alert">
-			{error}
-		</p>{/if}
-	{#if match}
+	{#if loading}
+		<SkeletonRows label="Loading match" count={1} height={52} />
+	{:else if match}
+		{#if error}<p role="alert">{error}</p>{/if}
 		<div class="match-pinned">
 			{#if pre}<PredictionBar
 					red={prediction?.redAlliance.totalPoints ?? null}
 					blue={prediction?.blueAlliance.totalPoints ?? null}
 					probability={prediction?.redWinning ?? null}
 				/>
-			{:else}{@const fallback = officialMatchScores(
-					session.event!.id,
-					match.number,
-					match.level,
-				)}
-				{@const red = official?.red.score ?? fallback?.red}
-				{@const blue = official?.blue.score ?? fallback?.blue}
-				<div class="official-score">
-					<span class="evidence red" aria-label="Red bonus ranking points">
-						{#each official?.red.rankingBonuses ?? [] as earned}
-							{#if earned}<img
-									src="/design-assets/3036c.svg"
-									width="16"
-									height="16"
-									alt="Earned"
-								/>
-							{:else}<span class="rp-unmet" role="img" aria-label="Unmet"
-								></span>{/if}
-						{/each}
+			{:else if scoreboard}
+				{@const { red, blue } = scoreboard}
+				{#snippet bonuses(color: 'red' | 'blue')}
+					{@const flags = scoreboard?.[color].bonuses}
+					<span
+						class="evidence {color}"
+						role="group"
+						aria-label={color === 'red'
+							? 'Red bonus ranking points'
+							: 'Blue bonus ranking points'}
+					>
+						{#if flags}
+							{#each flags as earned, i (i)}
+								{@const name = bonusNames[i]}
+								{@const label = `${name}: ${earned ? 'earned' : 'not earned'}`}
+								{#if earned}
+									<img
+										src={color === 'red'
+											? '/design-assets/3036c.svg'
+											: '/design-assets/d1c24.svg'}
+										width="16"
+										height="16"
+										alt={label}
+										title={label}
+									/>
+								{:else}
+									<span
+										class="rp-unmet"
+										role="img"
+										aria-label={label}
+										title={label}
+									></span>
+								{/if}
+							{/each}
+						{:else if scoreboard?.showBonuses}
+							<span class="rp-unknown" title="Ranking bonuses unavailable">
+								<span aria-hidden="true">—</span><span class="visually-hidden"
+									>Ranking bonuses unavailable</span
+								>
+							</span>
+						{/if}
 					</span>
-					<strong
-						><span class:winner={red != null && blue != null && red > blue}
-							>{scoreText(red)}</span
+				{/snippet}
+				<div class="official-score">
+					{@render bonuses('red')}
+					<strong>
+						<span
+							class:winner={red.score != null &&
+								blue.score != null &&
+								red.score > blue.score}>{scoreText(red.score)}</span
 						>
 						-
-						<span class:winner={red != null && blue != null && blue > red}
-							>{scoreText(blue)}</span
-						></strong
-					>
-					<span class="evidence blue" aria-label="Blue bonus ranking points">
-						{#each official?.blue.rankingBonuses ?? [] as earned}
-							{#if earned}<img
-									src="/design-assets/d1c24.svg"
-									width="16"
-									height="16"
-									alt="Earned"
-								/>
-							{:else}<span class="rp-unmet" role="img" aria-label="Unmet"
-								></span>{/if}
-						{/each}
-					</span>
-				</div>{/if}
+						<span
+							class:winner={red.score != null &&
+								blue.score != null &&
+								blue.score > red.score}>{scoreText(blue.score)}</span
+						>
+					</strong>
+					{@render bonuses('blue')}
+				</div>
+			{/if}
 			<div class="tabs" role="tablist" aria-label="Alliance">
 				{#each ['red', 'blue'] as color}<button
 						role="tab"
@@ -373,14 +395,14 @@
 							</article>{/each}
 					</div>{/if}
 			</section>{/key}
-	{:else if !loading}<EmptyState title="Match not found" />{/if}
+	{:else if error}
+		<p role="alert">{error}</p>
+	{:else}
+		<EmptyState title="Match not found" />
+	{/if}
 </Page>
 
 <style>
-	.skeleton {
-		background: var(--surface-high, #292929);
-		animation: none;
-	}
 	.alliance-content h2 {
 		font:
 			500 20px/32px Heebo,
@@ -426,18 +448,28 @@
 	.evidence {
 		display: flex;
 		gap: 3px;
+		min-width: 54px;
 	}
 	.winner {
 		text-decoration: underline;
 		text-underline-offset: 3px;
 	}
-	.evidence {
-		min-width: 51px;
-	}
 	.evidence.blue {
 		justify-content: end;
 	}
+	.rp-unknown {
+		color: #b7b7b7;
+	}
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
 	.rp-unmet {
+		box-sizing: border-box;
 		width: 16px;
 		height: 16px;
 		border: 1px solid #999;
