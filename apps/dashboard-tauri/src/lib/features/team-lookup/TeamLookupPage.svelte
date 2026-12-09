@@ -20,6 +20,7 @@
 		scopedReports,
 		type Answer,
 		type Form,
+		type LookupData,
 		type Question,
 		type Report,
 	} from '#lib/features/team-lookup/model.ts';
@@ -28,9 +29,21 @@
 	import NotePager from '#lib/features/team-lookup/NotePager.svelte';
 	import Segments from '#lib/features/team-lookup/Segments.svelte';
 
-	let { session, route, onaction }: FeaturePageProps = $props();
+	let {
+		session,
+		route,
+		onaction,
+		workspace,
+	}: FeaturePageProps & {
+		workspace?: {
+			data: LookupData;
+			form: string;
+			onSource: (id: string | null) => void;
+			onSection: (section: string) => void;
+		};
+	} = $props();
 	const lookup = $derived(session.teamLookup);
-	const data = $derived(lookup.data);
+	const data = $derived(workspace?.data ?? lookup.data);
 	const tabs = ['Metrics', 'Breakdowns', 'Notes'];
 	const questionIcon = {
 		text: 'd943f',
@@ -82,7 +95,7 @@
 				? 'Matches'
 				: undefined,
 	);
-	const section = $derived(lookup.section);
+	const section = $derived(workspace ? 'Data' : lookup.section);
 	$effect(() => {
 		const requested = initialSection;
 		if (requested) lookup.section = requested;
@@ -181,7 +194,7 @@
 			});
 	});
 	const selectedForm = $derived(
-		season?.forms.find((form) => form.id === lookup.form),
+		season?.forms.find((form) => form.id === (workspace?.form ?? lookup.form)),
 	);
 	const detailMatches = $derived(
 		metric
@@ -228,32 +241,47 @@
 			data.seasons.find((season) => season.forms.length)?.forms[0].label ??
 			'Custom form',
 	);
-	const sourceItems = $derived([
-		{
-			value: 'lovat',
-			label: source.eventUrl
-				? `${source.label} · ${reports.length} matches`
-				: sourceItem(
-						source.displayName ?? 'Demo Match Scouting',
-						reports.length,
-					),
-		},
-		{
-			value: 'custom',
-			label: sourceItem(
-				customLabel,
-				scopedForm
-					? reports.filter((report) => report.forms?.[scopedForm.id] != null)
-							.length
-					: 0,
-			),
-			disabled: !scopedForm,
-		},
-	]);
+	const sourceItems = $derived(
+		workspace
+			? [
+					{ value: 'lovat', label: 'Lovat Match Scouting' },
+					...(season?.forms ?? []).map((form) => ({
+						value: form.id,
+						label: sourceItem(
+							form.label,
+							reports.filter((row) => row.forms?.[form.id]).length,
+						),
+					})),
+				]
+			: [
+					{
+						value: 'lovat',
+						label: source.eventUrl
+							? `${source.label} · ${reports.length} matches`
+							: sourceItem(
+									source.displayName ?? 'Demo Match Scouting',
+									reports.length,
+								),
+					},
+					{
+						value: 'custom',
+						label: sourceItem(
+							customLabel,
+							scopedForm
+								? reports.filter(
+										(report) => report.forms?.[scopedForm.id] != null,
+									).length
+								: 0,
+						),
+						disabled: !scopedForm,
+					},
+				],
+	);
 	function sourceItem(label: string, count: number) {
 		return `${label} (${count} ${count === 1 ? 'report' : 'reports'})`;
 	}
 	function setSource(value: string | null) {
+		if (workspace) return workspace.onSource(value === 'lovat' ? null : value);
 		if (value === 'lovat') lookup.form = undefined;
 		else if (value === 'custom' && scopedForm) lookup.form = scopedForm.id;
 	}
@@ -301,6 +329,7 @@
 			source: source.id,
 			item,
 			...(form ? { form } : {}),
+			...(workspace ? { workspaceForm: workspace.form } : {}),
 		};
 	}
 	function answers(form: Form, question: Question) {
@@ -495,7 +524,8 @@
 								label="Data source"
 								items={sourceItems}
 								bind:value={
-									() => (selectedForm ? 'custom' : 'lovat'), setSource
+									() => workspace?.form ?? (selectedForm ? 'custom' : 'lovat'),
+									setSource
 								}
 							/>
 						</div>
@@ -623,6 +653,42 @@
 														)}
 													/>
 												{/key}
+											{:else if question.kind === 'photo' && rows.length}
+												<div class="question-heading">
+													<img src="/design-assets/9d7f9.svg" alt="" /><strong
+														>{question.label}</strong
+													>
+												</div>
+												{#each Array.isArray(rows[0].answer) ? rows[0].answer.slice(0, 1) : [rows[0].answer] as photo}
+													{#if typeof photo === 'string' && photo.startsWith('/') && !photo.startsWith('//')}
+														<a
+															class="form-photo-preview"
+															href={routePath('lookup.question') +
+																'?' +
+																new URLSearchParams(
+																	detailParams(question.id, form.id),
+																)}
+															onclick={(event) =>
+																follow(
+																	event,
+																	'lookup.question',
+																	question.id,
+																	form.id,
+																)}
+														>
+															<img
+																class="answer-photo"
+																src={photo}
+																alt={question.label}
+															/>
+															{#if rows.length > 1}<img
+																	class="photo-arrow"
+																	src="/design-assets/d17d3.svg"
+																	alt=""
+																/>{/if}
+														</a>
+													{/if}
+												{/each}
 											{:else}
 												{@render link(
 													'lookup.question',
@@ -838,7 +904,7 @@
 			{#each season?.forms ?? [] as item (item.id)}
 				{#if report.forms?.[item.id]}<section>
 						<h3>{item.label}</h3>
-						{#each item.questions as question (question.id)}
+						{#each report.capturedFormQuestions?.[item.id] ?? item.questions as question (question.id)}
 							{@const answer =
 								report.forms?.[item.id]?.[
 									question.id
@@ -852,6 +918,16 @@
 </section>
 
 <style>
+	.form-photo-preview {
+		position: relative;
+		display: block;
+	}
+	.photo-arrow {
+		position: absolute;
+		inset-inline-end: 12px;
+		top: 50%;
+		transform: translateY(-50%);
+	}
 	.lookup {
 		position: absolute;
 		inset: 0 0 var(--keyboard-inset, 0px);

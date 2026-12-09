@@ -27,6 +27,15 @@
 	import Segments from '#lib/features/team-lookup/Segments.svelte';
 	import MetricHistoryChart from '#lib/features/team-lookup/MetricHistoryChart.svelte';
 	import FavoriteTeamButton from './FavoriteTeamButton.svelte';
+	import TeamLookupPage from './TeamLookupPage.svelte';
+	import {
+		readWorkspaceForms,
+		demoPitFormId,
+		samplePitForm,
+		stagingPitPreview,
+		workspaceLookup,
+	} from './workspaceForms.ts';
+	import type { FormDefinition } from '#lib/features/forms/domain.ts';
 	import { qualificationRecord } from './qualificationRecord.ts';
 	import TeamLogo from '#lib/shared/components/TeamLogo.svelte';
 	import { metricCategories, breakdowns, formatMetric } from '#lib/metrics.ts';
@@ -77,6 +86,72 @@
 	);
 	const section = $derived(session.teamLookup.connectedSection);
 	const tab = $derived(session.teamLookup.tab);
+	const requestedForm = $derived(params.get('workspaceForm'));
+	const needsForms = $derived(section === 'Data' || !!requestedForm);
+	let workspaceForms = $state<{ workspace: number; forms: FormDefinition[] }>();
+	let formsLoading = $state(false);
+	let formsError = $state(false);
+	const demo = $derived(stagingPitPreview(session.user?.team));
+	const activeWorkspaceForms = $derived(
+		workspaceForms?.workspace === session.user?.team
+			? (workspaceForms?.forms ?? [])
+			: [],
+	);
+	const formsData = $derived(
+		workspaceLookup(
+			demo && !activeWorkspaceForms.some((f) => f.id === demoPitFormId)
+				? [...activeWorkspaceForms, samplePitForm()]
+				: activeWorkspaceForms,
+			team,
+			standing,
+			record,
+		),
+	);
+	const formOptions = $derived(formsData.seasons[0]?.forms ?? []);
+	const availableForm = $derived(
+		formOptions.some((form) => form.id === requestedForm),
+	);
+	$effect(() => {
+		const workspace = session.user?.team;
+		const needed = needsForms;
+		if (!workspace || !needed) return;
+		let active = true;
+		untrack(() => {
+			formsLoading = true;
+			formsError = false;
+			workspaceForms = undefined;
+			void readWorkspaceForms()
+				.then((forms) => {
+					if (active) workspaceForms = { workspace, forms };
+				})
+				.catch(() => {
+					if (active) formsError = true;
+				})
+				.finally(() => {
+					if (active) formsLoading = false;
+				});
+		});
+		return () => {
+			active = false;
+		};
+	});
+	function openForm(id: string | null) {
+		session.teamLookup.connectedSection = 'Data';
+		onaction({
+			type: 'navigation.open',
+			route: 'lookup.overview',
+			params: { team: String(number), ...(id ? { workspaceForm: id } : {}) },
+		});
+	}
+	function leaveForm(section: string) {
+		if (section === 'Data') return;
+		session.teamLookup.connectedSection = section;
+		onaction({
+			type: 'navigation.open',
+			route: 'lookup.overview',
+			params: { team: String(number) },
+		});
+	}
 	const sections = ['Overview', 'Data', 'Matches'];
 	let sectionDirection = $state(1);
 	function selectSection(next: string) {
@@ -274,255 +349,312 @@
 	}
 </script>
 
-<section class="connected-lookup">
-	<header>
-		<IconButton
-			label="Back"
-			variant="tertiary"
-			onclick={() => onaction({ type: 'navigation.back' })}
-			>{#snippet icon()}<img
-					src="/design-assets/0ccbb.svg"
-					width="20"
-					height="20"
-					alt=""
-				/>{/snippet}</IconButton
-		>
-		<h1>
-			{(metric
-				? `${metricCategories.find((c) => c.metrics.some((m) => m.path === item))?.localizedName ?? metric.localizedName} - ${number}`
-				: undefined) ??
-				(route === 'lookup.breakdown'
-					? `${breakdowns.find((b) => b.path === item)?.localizedName ?? 'Breakdown'} - ${number}`
-					: 'Team Lookup')}
-		</h1>
-		<span></span>
-	</header>
-	<div class="lookup-body" data-layout-role="body">
-		{#if overview && section === 'Overview' && team.branding.photo && brokenPhoto !== team.branding.photo}<div
-				class="robot-photo"
-				transition:slide={{ duration: motionDuration(180) }}
+{#if requestedForm && availableForm}
+	<TeamLookupPage
+		{session}
+		{route}
+		{onaction}
+		workspace={{
+			data: formsData,
+			form: requestedForm,
+			onSource: openForm,
+			onSection: leaveForm,
+		}}
+	/>
+{:else}
+	<section class="connected-lookup">
+		<header>
+			<IconButton
+				label="Back"
+				variant="tertiary"
+				onclick={() => onaction({ type: 'navigation.back' })}
+				>{#snippet icon()}<img
+						src="/design-assets/0ccbb.svg"
+						width="20"
+						height="20"
+						alt=""
+					/>{/snippet}</IconButton
 			>
-				<img
-					src={team.branding.photo}
-					alt={`Team ${number} robot`}
-					onerror={() => (brokenPhoto = team.branding.photo ?? '')}
-				/>
-			</div>{/if}
-		{#if overview}<div class="lookup-sticky">
-				<div class="team-header">
-					<TeamLogo {number} src={team.branding.logo} imageSize={38} />
-					<h2>
-						<strong>{number}<FavoriteTeamButton {account} {number} /></strong>
-						<span>{team.name}</span>
-					</h2>
-					{#if standing}<div class="standing">
-							<strong
-								>{standing.rank === null ? '—' : `#${standing.rank}`}</strong
-							><small>{standing.record ?? record ?? '—'}</small>
-						</div>{/if}
-				</div>
-				<div
-					class="tabs team-section-tabs"
-					role="tablist"
-					aria-label="Team sections"
-					use:tabFocus={{
-						key: 'connected-team-sections',
-						active: section,
-						variant: 'tabs',
-					}}
-				>
-					{#each sections as name}<button
-							data-motion-tab={name}
-							role="tab"
-							aria-selected={section === name}
-							onclick={() => selectSection(name)}>{name}</button
-						>{/each}
-				</div>
-			</div>{/if}
-		{#if visibleError}
-			<p class="notice danger" role="alert">{visibleError}</p>
-			<Button variant="secondary" onclick={load}>Retry</Button>
-		{/if}
-		{#if loading && (route === 'lookup.metric' || route === 'lookup.breakdown')}
-			<SkeletonRows label="Loading analysis detail" count={3} height={96} />
-		{:else if route === 'lookup.metric'}{#if metric && details}<MetricDetail
-					{metric}
-					choices={metricCategories.find((c) =>
-						c.metrics.some((m) => m.path === item),
-					)?.metrics ?? [metric]}
-					{details}
-					rankings={tournamentRanks[item] ?? []}
-					team={number}
-					onmetric={(path) => detail(path, 'metric')}
-					onmatch={match}
-					onteam={(team) => onaction({ type: 'lookup.team', team })}
-				/>{/if}
-		{:else if route === 'lookup.breakdown' && !error}<BreakdownDetail
-				path={item}
-				rows={segments}
-				onreport={(row) =>
-					row.report
-						? onaction({
-								type: 'navigation.open',
-								route: 'raw.overview',
-								params: { report: row.report, team: String(number) },
-							})
-						: match(row.match.toMediumKey())}
-			/>
-		{:else if overview}
-			{#key section}<div
-					class="section-panel"
-					in:fly={{
-						x: sectionDirection * 10,
-						duration: motionDuration(180),
-					}}
-				>
-					{#if section === 'Matches'}<TeamMatchSchedule
-							{session}
-							{onaction}
-							team={number}
+			<h1>
+				{(metric
+					? `${metricCategories.find((c) => c.metrics.some((m) => m.path === item))?.localizedName ?? metric.localizedName} - ${number}`
+					: undefined) ??
+					(route === 'lookup.breakdown'
+						? `${breakdowns.find((b) => b.path === item)?.localizedName ?? 'Breakdown'} - ${number}`
+						: 'Team Lookup')}
+			</h1>
+			<span></span>
+		</header>
+		<div class="lookup-body" data-layout-role="body">
+			{#if requestedForm}
+				{#if formsLoading}
+					<SkeletonRows label="Loading form responses" height={96} />
+				{:else}
+					<EmptyState
+						title={formsError
+							? 'Could not load shared forms'
+							: 'No responses for this team'}
+					>
+						{#snippet action()}<Button
+								variant="secondary"
+								onclick={() => openForm(null)}>Back to Team Lookup</Button
+							>{/snippet}
+					</EmptyState>
+				{/if}
+			{:else}
+				{#if overview && section === 'Overview' && team.branding.photo && brokenPhoto !== team.branding.photo}<div
+						class="robot-photo"
+						transition:slide={{ duration: motionDuration(180) }}
+					>
+						<img
+							src={team.branding.photo}
+							alt={`Team ${number} robot`}
+							onerror={() => (brokenPhoto = team.branding.photo ?? '')}
 						/>
-					{:else if section === 'Overview'}
-						{#if loading && !readyPanels.Overview}
-							<SkeletonRows
-								label="Loading team overview"
-								count={2}
-								height={100}
-							/>
-						{:else}
-							<div
-								class="overview-stats"
-								aria-busy={loading && !readyPanels.Scoring}
-							>
-								{#each scoringCards as { label, key } (key)}
-									{@const value = statistics?.[key]}
-									<div class="stat">
-										<strong
-											>{#if loading && !readyPanels.Scoring}<span
-													class="skeleton score-placeholder"
-												></span>{:else}{value == null
-													? '—'
-													: value.toFixed(1)}{/if}</strong
-										><small>{label}</small>
-									</div>{/each}
-							</div>
-							<MetricHistoryChart series={history} />
-						{/if}
-					{:else}<Select
-							label="Report source"
-							value="lovat"
-							items={[{ value: 'lovat', label: 'Lovat Match Scouting' }]}
-						/>
+					</div>{/if}
+				{#if overview}<div class="lookup-sticky">
+						<div class="team-header">
+							<TeamLogo {number} src={team.branding.logo} imageSize={38} />
+							<h2>
+								<strong
+									>{number}<FavoriteTeamButton {account} {number} /></strong
+								>
+								<span>{team.name}</span>
+							</h2>
+							{#if standing}<div class="standing">
+									<strong
+										>{standing.rank === null
+											? '—'
+											: `#${standing.rank}`}</strong
+									><small>{standing.record ?? record ?? '—'}</small>
+								</div>{/if}
+						</div>
 						<div
-							class="tabs"
+							class="tabs team-section-tabs"
 							role="tablist"
-							aria-label="Analysis tabs"
+							aria-label="Team sections"
 							use:tabFocus={{
-								key: 'connected-team-analysis',
-								active: tab,
+								key: 'connected-team-sections',
+								active: section,
 								variant: 'tabs',
 							}}
 						>
-							{#each ['Metrics', 'Breakdowns', 'Notes'] as name}<button
+							{#each sections as name}<button
 									data-motion-tab={name}
 									role="tab"
-									aria-selected={tab === name}
-									onclick={() => (session.teamLookup.tab = name)}>{name}</button
+									aria-selected={section === name}
+									onclick={() => selectSection(name)}>{name}</button
 								>{/each}
 						</div>
-						{#if loading && !readyPanels[tab]}
-							<SkeletonRows
-								label={`Loading ${tab.toLowerCase()}`}
-								count={3}
-								height={76}
-							/>
-						{:else if tab === 'Metrics'}{#each metricCategories as category}<h2>
-									{category.localizedName === 'Score'
-										? 'Scoring'
-										: category.localizedName === 'Driving & Defense'
-											? 'Driving and Defense'
-											: category.localizedName}
-								</h2>
-								<div class="metrics" class:wide={category.metrics.length > 3}>
-									{#each category.metrics.filter((m) => !m.hideOverview) as metric}<button
-											class="stat"
-											onclick={() => detail(metric.path, 'metric')}
-											><strong
-												>{formatMetric(
-													metric,
-													value(metric.path),
-												)}{#if tournamentRanks[metric.path]?.find((row) => row.team === number)?.rank}<span
-														class="metric-rank"
-														>#{tournamentRanks[metric.path].find(
-															(row) => row.team === number,
-														)!.rank}</span
-													>{/if}</strong
-											><small>{metric.abbreviatedLocalizedName}</small></button
-										>{/each}
-								</div>{/each}
-						{:else if tab === 'Breakdowns'}{#each breakdowns as definition}<section
-									class="breakdown-card"
-								>
-									<button
-										class="breakdown-heading"
-										onclick={() => detail(definition.path, 'breakdown')}
-										>{definition.localizedName}<img
-											src="/design-assets/ee233.svg"
-											width="16"
-											height="16"
-											alt=""
-										/></button
-									>
-									{#if breakdown[definition.path]}<Segments
-											segments={definition.segments.map((segment) => ({
-												id: segment.path,
-												label: segment.localizedNameSingular,
-												percent:
-													100 *
-													(breakdown[definition.path]?.[segment.path] ?? 0),
-											}))}
-										/>{:else}<p class="missing">No data available</p>{/if}
-								</section>{/each}
-						{:else}{#each [...new Set(notes.map((note) => note.matchIdentity.localizedTournament))] as event}<h2
-								>
-									{event}<img
-										src="/design-assets/ee233.svg"
-										width="16"
-										height="16"
-										alt=""
+					</div>{/if}
+				{#if visibleError}
+					<p class="notice danger" role="alert">{visibleError}</p>
+					<Button variant="secondary" onclick={load}>Retry</Button>
+				{/if}
+				{#if loading && (route === 'lookup.metric' || route === 'lookup.breakdown')}
+					<SkeletonRows label="Loading analysis detail" count={3} height={96} />
+				{:else if route === 'lookup.metric'}{#if metric && details}<MetricDetail
+							{metric}
+							choices={metricCategories.find((c) =>
+								c.metrics.some((m) => m.path === item),
+							)?.metrics ?? [metric]}
+							{details}
+							rankings={tournamentRanks[item] ?? []}
+							team={number}
+							onmetric={(path) => detail(path, 'metric')}
+							onmatch={match}
+							onteam={(team) => onaction({ type: 'lookup.team', team })}
+						/>{/if}
+				{:else if route === 'lookup.breakdown' && !error}<BreakdownDetail
+						path={item}
+						rows={segments}
+						onreport={(row) =>
+							row.report
+								? onaction({
+										type: 'navigation.open',
+										route: 'raw.overview',
+										params: { report: row.report, team: String(number) },
+									})
+								: match(row.match.toMediumKey())}
+					/>
+				{:else if overview}
+					{#key section}<div
+							class="section-panel"
+							in:fly={{
+								x: sectionDirection * 10,
+								duration: motionDuration(180),
+							}}
+						>
+							{#if section === 'Matches'}<TeamMatchSchedule
+									{session}
+									{onaction}
+									team={number}
+								/>
+							{:else if section === 'Overview'}
+								{#if loading && !readyPanels.Overview}
+									<SkeletonRows
+										label="Loading team overview"
+										count={2}
+										height={100}
 									/>
-								</h2>
-								{#each notes.filter((note) => note.matchIdentity.localizedTournament === event) as note}<div
-										class="note-card"
+								{:else}
+									<div
+										class="overview-stats"
+										aria-busy={loading && !readyPanels.Scoring}
 									>
-										<p>{note.body}</p>
-										<small
-											>{note.author ?? 'Unknown author'} · {note.matchIdentity.getShortLocalizedDescription()}</small
-										>{#if note.uuid && session.user?.role === 'admin' && note.type === 'note'}<span
-												class="edit-note"
-												><IconButton
-													label="Edit note"
-													variant="tertiary"
-													onclick={() => {
-														editing = note;
-														body = note.body;
-													}}
-													>{#snippet icon()}<img
-															src="/design-assets/9ce61.svg"
-															width="20"
-															height="20"
-															alt=""
-														/>{/snippet}</IconButton
-												></span
-											>{/if}
-									</div>{/each}{:else}{#if !analysisErrors.Notes}<EmptyState
-										title="No notes"
-									/>{/if}{/each}{/if}
-					{/if}
-				</div>{/key}
-		{/if}
-	</div>
-</section>
+										{#each scoringCards as { label, key } (key)}
+											{@const value = statistics?.[key]}
+											<div class="stat">
+												<strong
+													>{#if loading && !readyPanels.Scoring}<span
+															class="skeleton score-placeholder"
+														></span>{:else}{value == null
+															? '—'
+															: value.toFixed(1)}{/if}</strong
+												><small>{label}</small>
+											</div>{/each}
+									</div>
+									<MetricHistoryChart series={history} />
+								{/if}
+							{:else}<Select
+									label="Data source"
+									bind:value={
+										() => 'lovat',
+										(id) => {
+											if (id && id !== 'lovat') openForm(id);
+										}
+									}
+									items={[
+										{ value: 'lovat', label: 'Lovat Match Scouting' },
+										...formOptions.map((form) => {
+											const count = formsData.reports.filter(
+												(row) => row.forms?.[form.id],
+											).length;
+											return {
+												value: form.id,
+												label: `${form.label} (${count} ${count === 1 ? 'report' : 'reports'})`,
+											};
+										}),
+									]}
+								/>
+								<div
+									class="tabs"
+									role="tablist"
+									aria-label="Analysis tabs"
+									use:tabFocus={{
+										key: 'connected-team-analysis',
+										active: tab,
+										variant: 'tabs',
+									}}
+								>
+									{#each ['Metrics', 'Breakdowns', 'Notes'] as name}<button
+											data-motion-tab={name}
+											role="tab"
+											aria-selected={tab === name}
+											onclick={() => (session.teamLookup.tab = name)}
+											>{name}</button
+										>{/each}
+								</div>
+								{#if loading && !readyPanels[tab]}
+									<SkeletonRows
+										label={`Loading ${tab.toLowerCase()}`}
+										count={3}
+										height={76}
+									/>
+								{:else if tab === 'Metrics'}{#each metricCategories as category}<h2
+										>
+											{category.localizedName === 'Score'
+												? 'Scoring'
+												: category.localizedName === 'Driving & Defense'
+													? 'Driving and Defense'
+													: category.localizedName}
+										</h2>
+										<div
+											class="metrics"
+											class:wide={category.metrics.length > 3}
+										>
+											{#each category.metrics.filter((m) => !m.hideOverview) as metric}<button
+													class="stat"
+													onclick={() => detail(metric.path, 'metric')}
+													><strong
+														>{formatMetric(
+															metric,
+															value(metric.path),
+														)}{#if tournamentRanks[metric.path]?.find((row) => row.team === number)?.rank}<span
+																class="metric-rank"
+																>#{tournamentRanks[metric.path].find(
+																	(row) => row.team === number,
+																)!.rank}</span
+															>{/if}</strong
+													><small>{metric.abbreviatedLocalizedName}</small
+													></button
+												>{/each}
+										</div>{/each}
+								{:else if tab === 'Breakdowns'}{#each breakdowns as definition}<section
+											class="breakdown-card"
+										>
+											<button
+												class="breakdown-heading"
+												onclick={() => detail(definition.path, 'breakdown')}
+												>{definition.localizedName}<img
+													src="/design-assets/ee233.svg"
+													width="16"
+													height="16"
+													alt=""
+												/></button
+											>
+											{#if breakdown[definition.path]}<Segments
+													segments={definition.segments.map((segment) => ({
+														id: segment.path,
+														label: segment.localizedNameSingular,
+														percent:
+															100 *
+															(breakdown[definition.path]?.[segment.path] ?? 0),
+													}))}
+												/>{:else}<p class="missing">No data available</p>{/if}
+										</section>{/each}
+								{:else}{#each [...new Set(notes.map((note) => note.matchIdentity.localizedTournament))] as event}<h2
+										>
+											{event}<img
+												src="/design-assets/ee233.svg"
+												width="16"
+												height="16"
+												alt=""
+											/>
+										</h2>
+										{#each notes.filter((note) => note.matchIdentity.localizedTournament === event) as note}<div
+												class="note-card"
+											>
+												<p>{note.body}</p>
+												<small
+													>{note.author ?? 'Unknown author'} · {note.matchIdentity.getShortLocalizedDescription()}</small
+												>{#if note.uuid && session.user?.role === 'admin' && note.type === 'note'}<span
+														class="edit-note"
+														><IconButton
+															label="Edit note"
+															variant="tertiary"
+															onclick={() => {
+																editing = note;
+																body = note.body;
+															}}
+															>{#snippet icon()}<img
+																	src="/design-assets/9ce61.svg"
+																	width="20"
+																	height="20"
+																	alt=""
+																/>{/snippet}</IconButton
+														></span
+													>{/if}
+											</div>{/each}{:else}{#if !analysisErrors.Notes}<EmptyState
+												title="No notes"
+											/>{/if}{/each}{/if}
+							{/if}
+						</div>{/key}
+				{/if}
+			{/if}
+		</div>
+	</section>
+{/if}
 <Dialog
 	open={!!editing}
 	onclose={() => (editing = undefined)}
