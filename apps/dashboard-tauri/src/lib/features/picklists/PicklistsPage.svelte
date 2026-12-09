@@ -12,6 +12,7 @@
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import Page from '#lib/shared/workspace/Page.svelte';
 	import { picklistWeights } from '#lib/metrics.ts';
+	import { tickSelection } from './selectionHaptics.ts';
 	import { downloadText, csvCell } from '#lib/shared/workspace/storage.ts';
 	import { copy } from '#lib/features/forms/domain.ts';
 	let { session, route, onaction }: FeaturePageProps = $props();
@@ -21,6 +22,7 @@
 		library = $derived(['picklists.list', 'picklists.empty'].includes(route)),
 		editing = $derived(route === 'picklists.create'),
 		teamPage = $derived(route === 'picklists.team');
+	const weightSteps = Array.from({ length: 11 }, (_, value) => value);
 	let query = $state(''),
 		name = $state(''),
 		weights = $state<Record<string, number>>({}),
@@ -249,21 +251,32 @@
 			/>{:else}<div class="fields">
 				<TextField label="Name" bind:value={name} />
 				<h2>Metric weights</h2>
-				{#each picklistWeights as metric}<label class="weight"
-						><span>{metric.localizedName}</span><input
+				{#each picklistWeights as metric (metric.path)}
+					{@const weight = weights[metric.localizedName] ?? 3}
+					<label class="weight">
+						<span>{metric.localizedName}</span>
+						<input
 							type="range"
-							min="0"
-							max="10"
+							min={weightSteps[0]}
+							max={weightSteps.at(-1)}
 							step="1"
 							aria-label={metric.localizedName}
-							value={weights[metric.localizedName] ?? 3}
-							oninput={(e) =>
-								(weights = {
-									...weights,
-									[metric.localizedName]: Number(e.currentTarget.value),
-								})}
-						/><output>{weights[metric.localizedName] ?? 3}</output></label
-					>{/each}
+							value={weight}
+							oninput={(event) => {
+								const next = event.currentTarget.valueAsNumber;
+								if (next === weight) return;
+								weights = { ...weights, [metric.localizedName]: next };
+								if (event.isTrusted) tickSelection();
+							}}
+						/>
+						<output>{weight}</output>
+						<span class="weight-ticks" aria-hidden="true">
+							{#each weightSteps as step (step)}
+								<span class:active={step === weight}></span>
+							{/each}
+						</span>
+					</label>
+				{/each}
 			</div>{/if}
 	{:else if teamPage && current}
 		{@const selectedTeam = session.roster?.find(
@@ -805,7 +818,7 @@
 		display: grid;
 		grid-template-columns: 1fr auto;
 		align-items: center;
-		gap: 10px;
+		gap: 3px 10px;
 		min-height: 52px;
 		font:
 			400 13px/18px Roboto,
@@ -814,8 +827,29 @@
 	.weight input {
 		accent-color: var(--mg-primary, #b59aff);
 		width: 100%;
+		height: 24px;
+		margin: 0;
 		grid-row: 2;
 		grid-column: 1 / -1;
+	}
+	.weight-ticks {
+		grid-row: 3;
+		grid-column: 1 / -1;
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		padding-inline: 7px;
+		pointer-events: none;
+	}
+	.weight-ticks > span {
+		width: 2px;
+		height: 4px;
+		border-radius: 1px;
+		background: var(--mg-fg-secondary, #b7b7b7);
+	}
+	.weight-ticks > .active {
+		height: 6px;
+		background: var(--mg-primary, #b59aff);
 	}
 	table {
 		width: 100%;

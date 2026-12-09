@@ -8,7 +8,6 @@ mod web_auth;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    #[allow(unused_mut)] // only desktop builds add the single-instance plugin
     let mut builder = tauri::Builder::default();
 
     // On Windows and Linux, the OS starts a second process for the Auth0
@@ -22,6 +21,11 @@ pub fn run() {
                 let _ = window.set_focus();
             }
         }));
+    }
+
+    #[cfg(mobile)]
+    {
+        builder = builder.plugin(tauri_plugin_haptics::init());
     }
 
     builder

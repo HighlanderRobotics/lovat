@@ -159,3 +159,50 @@ test('8033-007: Favorite team uses the Dashboard’s Lucide star and keeps its s
 	await favorite.click();
 	await expect(favorite).toHaveAttribute('aria-pressed', 'false');
 });
+
+test('8033-008: Picklist weights have a tick for every step and give feedback only on a changed value', async ({
+	page,
+}) => {
+	await page.addInitScript(() => {
+		Object.defineProperty(navigator, 'vibrate', {
+			value: (duration: number) => {
+				document.body.dataset.selectionPulses = String(
+					Number(document.body.dataset.selectionPulses ?? 0) + 1,
+				);
+				document.body.dataset.selectionDuration = String(duration);
+				return true;
+			},
+		});
+	});
+	await page.goto('/dashboard/picklists/create');
+	const slider = page.getByRole('slider').first();
+	const row = slider.locator('..');
+	const ticks = row.locator('.weight-ticks > span');
+	await expect(slider).toHaveValue('3');
+	await expect(ticks).toHaveCount(11);
+	await expect(ticks.nth(3)).toHaveClass(/\bactive\b/);
+	await expect(ticks.nth(0)).toBeVisible();
+	await expect(ticks.nth(10)).toBeVisible();
+	await expect(page.locator('body')).not.toHaveAttribute(
+		'data-selection-pulses',
+	);
+	await slider.press('ArrowRight');
+	await expect(slider).toHaveValue('4');
+	await expect(row.locator('output')).toHaveText('4');
+	await expect(ticks.nth(4)).toHaveClass(/\bactive\b/);
+	await expect(page.locator('body')).toHaveAttribute(
+		'data-selection-pulses',
+		'1',
+	);
+	await expect(page.locator('body')).toHaveAttribute(
+		'data-selection-duration',
+		'8',
+	);
+	await slider.press('End');
+	await slider.press('ArrowRight');
+	await expect(slider).toHaveValue('10');
+	await expect(page.locator('body')).toHaveAttribute(
+		'data-selection-pulses',
+		'2',
+	);
+});
