@@ -77,3 +77,75 @@ test('8033-003: Alliances uses the same refresh icon and busy behavior as Match 
 	await expect(icon).toHaveCSS('opacity', '0.5');
 	await expect(refresh).toBeEnabled();
 });
+
+test('8033-006: Unassigned Forms rows use the same thin stroke and dimensions as other status icons', async ({
+	page,
+	request,
+}) => {
+	await page.goto('/dashboard/forms');
+	await page.getByRole('button', { name: /DCMP Pit Scouting/ }).click();
+	await page.getByRole('button', { name: 'Assignments', exact: true }).click();
+	await page.getByRole('button', { name: 'Unassigned', exact: true }).click();
+	const status = page.locator('img[src="/design-assets/9d1a2.svg"]').first();
+	await expect(status).toBeVisible();
+	const paths = [
+		'/design-assets/9d1a2.svg',
+		'/design-assets/0026c.svg',
+		'/design-assets/a82d2.svg',
+	];
+	const assets = await Promise.all(
+		paths.map(async (path) => {
+			const response = await request.get(path);
+			expect(response.ok()).toBe(true);
+			return response.text();
+		}),
+	);
+	const styles = await page.evaluate(
+		(assets) =>
+			assets.map((svg) => {
+				const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+				const path = doc.querySelector('path')!;
+				const g = path.closest('g');
+				return {
+					viewBox: doc.documentElement.getAttribute('viewBox'),
+					strokeWidth:
+						path.getAttribute('stroke-width') ??
+						g?.getAttribute('stroke-width') ??
+						'1',
+					stroke: path.getAttribute('stroke') ?? g?.getAttribute('stroke'),
+				};
+			}),
+		assets,
+	);
+	expect(styles[0]).toEqual(styles[1]);
+	expect(styles[0]).toEqual(styles[2]);
+});
+
+test('8033-007: Favorite team uses the Dashboard’s Lucide star and keeps its selected state', async ({
+	page,
+	request,
+}) => {
+	await page.goto('/dashboard/team-lookup?source=regional');
+	const favorite = page.getByRole('button', {
+		name: 'Favorite team',
+		exact: true,
+	});
+	const star = favorite.locator('svg path');
+	const response = await request.get('/design-assets/491f1.svg');
+	expect(response.ok()).toBe(true);
+	const expectedPath = await page.evaluate(
+		(svg) =>
+			new DOMParser()
+				.parseFromString(svg, 'image/svg+xml')
+				.querySelector('path')
+				?.getAttribute('d'),
+		await response.text(),
+	);
+	await expect(star).toHaveAttribute('d', expectedPath!);
+	await expect(star).toHaveAttribute('fill', 'none');
+	await favorite.click();
+	await expect(favorite).toHaveAttribute('aria-pressed', 'true');
+	await expect(star).toHaveAttribute('fill', 'currentColor');
+	await favorite.click();
+	await expect(favorite).toHaveAttribute('aria-pressed', 'false');
+});

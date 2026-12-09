@@ -473,12 +473,7 @@
 								</section>{/each}
 						{:else}{#each [...new Set(notes.map((note) => note.matchIdentity.localizedTournament))] as event}<h2
 								>
-									{event}<img
-										src="/design-assets/ee233.svg"
-										width="16"
-										height="16"
-										alt=""
-									/>
+									{event}
 								</h2>
 								{#each notes.filter((note) => note.matchIdentity.localizedTournament === event) as note}<div
 										class="note-card"
