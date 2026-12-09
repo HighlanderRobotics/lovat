@@ -27,6 +27,7 @@
 	import Segments from '#lib/features/team-lookup/Segments.svelte';
 	import MetricHistoryChart from '#lib/features/team-lookup/MetricHistoryChart.svelte';
 	import FavoriteTeamButton from './FavoriteTeamButton.svelte';
+	import { qualificationRecord } from './qualificationRecord.ts';
 	import TeamLogo from '#lib/shared/components/TeamLogo.svelte';
 	import { metricCategories, breakdowns, formatMetric } from '#lib/metrics.ts';
 	import {
@@ -53,6 +54,7 @@
 				branding: {},
 			},
 		);
+	let record = $state<string | null>(null);
 	const standing = $derived(
 		session.standings.find((row) => row.team.number === number),
 	);
@@ -105,6 +107,7 @@
 	);
 	async function load() {
 		const id = ++generation;
+		record = null;
 		tournamentRanks = {};
 		if (
 			session.event &&
@@ -176,6 +179,17 @@
 					{ metric: 'autoPoints', label: 'Auto', color: '#79d2d5' },
 				];
 				const eventId = session.event?.id;
+				const teamNumber = number;
+				// The official standing and qualification record come from different reads.
+				// Keep the supplemental record independent of rank, metrics and notes.
+				if (eventId && !standing?.record)
+					void session.data
+						.listQualificationRankings(eventId, 'record')
+						.then((rows) => {
+							if (id === generation)
+								record = qualificationRecord(rows, teamNumber);
+						})
+						.catch(() => {});
 				await Promise.all([
 					panel(
 						'Metrics',
@@ -304,7 +318,7 @@
 					{#if standing}<div class="standing">
 							<strong
 								>{standing.rank === null ? '—' : `#${standing.rank}`}</strong
-							><small>{standing.record ?? '—'}</small>
+							><small>{standing.record ?? record ?? '—'}</small>
 						</div>{/if}
 				</div>
 				<div
