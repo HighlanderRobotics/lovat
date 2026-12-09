@@ -28,7 +28,10 @@
 	const statusIcon = {
 		submitted: { src: '/design-assets/0026c.svg', label: 'Submitted' },
 		assigned: { src: '/design-assets/a82d2.svg', label: 'Assigned' },
-		unassigned: { src: '/design-assets/9d1a2.svg', label: 'Unassigned' },
+		unassigned: {
+			src: '/design-assets/team-unassigned.svg',
+			label: 'Unassigned',
+		},
 	};
 	const emptyCopy: Record<CoverageFilter, string> = {
 		All: 'This form has no teams to scout yet.',

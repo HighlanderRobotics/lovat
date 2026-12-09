@@ -811,7 +811,7 @@
 										? '/design-assets/0026c.svg'
 										: team.assignee !== 'Unassigned'
 											? '/design-assets/a82d2.svg'
-											: '/design-assets/9d1a2.svg'}
+											: '/design-assets/team-unassigned.svg'}
 									width="16"
 									height="16"
 									alt=""

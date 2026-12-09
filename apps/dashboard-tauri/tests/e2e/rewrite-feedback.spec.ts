@@ -78,7 +78,7 @@ test('8033-003: Alliances uses the same refresh icon and busy behavior as Match 
 	await expect(refresh).toBeEnabled();
 });
 
-test('8033-006: Unassigned Forms rows use the same thin stroke and dimensions as other status icons', async ({
+test('8033-006: Unassigned Forms rows keep an optically lighter stroke at the same size', async ({
 	page,
 	request,
 }) => {
@@ -86,10 +86,12 @@ test('8033-006: Unassigned Forms rows use the same thin stroke and dimensions as
 	await page.getByRole('button', { name: /DCMP Pit Scouting/ }).click();
 	await page.getByRole('button', { name: 'Assignments', exact: true }).click();
 	await page.getByRole('button', { name: 'Unassigned', exact: true }).click();
-	const status = page.locator('img[src="/design-assets/9d1a2.svg"]').first();
+	const status = page
+		.locator('img[src="/design-assets/team-unassigned.svg"]')
+		.first();
 	await expect(status).toBeVisible();
 	const paths = [
-		'/design-assets/9d1a2.svg',
+		'/design-assets/team-unassigned.svg',
 		'/design-assets/0026c.svg',
 		'/design-assets/a82d2.svg',
 	];
@@ -117,8 +119,15 @@ test('8033-006: Unassigned Forms rows use the same thin stroke and dimensions as
 			}),
 		assets,
 	);
-	expect(styles[0]).toEqual(styles[1]);
-	expect(styles[0]).toEqual(styles[2]);
+	const [unassigned, ...peers] = styles;
+	expect(unassigned).toBeDefined();
+	for (const peer of peers) {
+		expect(unassigned!.viewBox).toBe(peer.viewBox);
+		expect(unassigned!.stroke).toBe(peer.stroke);
+		expect(Number(unassigned!.strokeWidth)).toBeLessThan(
+			Number(peer.strokeWidth),
+		);
+	}
 });
 
 test('8033-007: Favorite team uses the Dashboard’s Lucide star and keeps its selected state', async ({
@@ -142,6 +151,7 @@ test('8033-007: Favorite team uses the Dashboard’s Lucide star and keeps its s
 		await response.text(),
 	);
 	await expect(star).toHaveAttribute('d', expectedPath!);
+	await expect(star).toHaveAttribute('stroke-width', '1.35');
 	await expect(star).toHaveAttribute('fill', 'none');
 	await favorite.click();
 	await expect(favorite).toHaveAttribute('aria-pressed', 'true');

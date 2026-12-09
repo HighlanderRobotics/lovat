@@ -298,10 +298,8 @@
 				<div class="team-header">
 					<TeamLogo {number} src={team.branding.logo} imageSize={38} />
 					<h2>
-						<strong
-							>{number}<FavoriteTeamButton {account} {number} />
-							></strong
-						><span>{team.name}</span>
+						<strong>{number}<FavoriteTeamButton {account} {number} /></strong>
+						<span>{team.name}</span>
 					</h2>
 					{#if standing}<div class="standing">
 							<strong
@@ -473,7 +471,12 @@
 								</section>{/each}
 						{:else}{#each [...new Set(notes.map((note) => note.matchIdentity.localizedTournament))] as event}<h2
 								>
-									{event}
+									{event}<img
+										src="/design-assets/ee233.svg"
+										width="16"
+										height="16"
+										alt=""
+									/>
 								</h2>
 								{#each notes.filter((note) => note.matchIdentity.localizedTournament === event) as note}<div
 										class="note-card"
