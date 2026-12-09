@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import SkeletonRows from '#lib/shared/loading/SkeletonRows.svelte';
+	import RefreshButton from '#lib/shared/loading/RefreshButton.svelte';
 	import {
 		IconButton,
 		MultiSelect,
@@ -144,20 +145,11 @@
 				/>{/snippet}
 		</IconButton>
 		<h1>Match Schedule</h1>
-		<IconButton
-			variant="tertiary"
+		<RefreshButton
 			label="Refresh match schedule"
-			disabled={refreshing}
+			{refreshing}
 			onclick={refresh}
-		>
-			{#snippet icon()}<img
-					class:spinning={refreshing}
-					src={`${assets}/refresh.svg`}
-					width="24"
-					height="24"
-					alt=""
-				/>{/snippet}
-		</IconButton>
+		/>
 	</header>
 
 	<!-- Filters stay put while the long schedule scrolls beneath them. -->
@@ -308,20 +300,6 @@
 			500 var(--mg-text-title-sm, 17px) / var(--mg-text-title-sm-lh, 24px)
 				Roboto,
 			sans-serif;
-	}
-	.spinning {
-		animation: spin 0.8s linear infinite;
-	}
-	@keyframes spin {
-		to {
-			transform: rotate(-360deg);
-		}
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.spinning {
-			animation: none;
-			opacity: 0.5;
-		}
 	}
 	.filters {
 		display: flex;

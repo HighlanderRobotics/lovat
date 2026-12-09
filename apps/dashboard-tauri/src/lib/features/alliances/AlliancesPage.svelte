@@ -1,7 +1,7 @@
 <script lang="ts">
 	import EmptyState from '#lib/components/EmptyState.svelte';
-	import Icon from '#lib/components/Icon.svelte';
-	import { Button, IconButton } from '@highlanderrobotics/magnolia-svelte/v2';
+	import RefreshButton from '#lib/shared/loading/RefreshButton.svelte';
+	import { Button } from '@highlanderrobotics/magnolia-svelte/v2';
 	import { untrack } from 'svelte';
 	import {
 		getAllianceSelections,
@@ -26,28 +26,36 @@
 	let refreshing = $state(false);
 	let error = $state('');
 	let generation = 0;
+	let refreshingEvent: string | undefined;
 	async function load(eventId: string) {
+		if (refreshing && refreshingEvent === eventId) return;
 		const request = ++generation;
+		refreshingEvent = eventId;
 		refreshing = true;
 		error = '';
-		void session.loadSchedule().catch(() => {});
-		try {
-			// Mock data has no recorded alliance selections.
-			const rows =
-				session.data.kind === 'mock'
-					? []
-					: await getAllianceSelections(eventId);
-			if (request === generation) alliances = rows;
-		} catch {
-			if (request === generation) error = 'Could not load alliances.';
-		} finally {
-			if (request === generation) refreshing = false;
-		}
+		const [selection, schedule] = await Promise.allSettled([
+			session.data.kind === 'mock'
+				? Promise.resolve<AllianceSelection[]>([])
+				: getAllianceSelections(eventId),
+			session.loadSchedule(),
+		]);
+		if (request !== generation || event?.id !== eventId) return;
+		if (selection.status === 'fulfilled') alliances = selection.value;
+		if (selection.status === 'rejected' && schedule.status === 'rejected')
+			error = 'Couldn’t refresh alliance selections or playoff matches.';
+		else if (selection.status === 'rejected')
+			error = 'Couldn’t refresh alliance selections.';
+		else if (schedule.status === 'rejected')
+			error = 'Couldn’t refresh playoff matches.';
+		refreshing = false;
 	}
+
 	$effect(() => {
 		const eventId = event?.id;
 		untrack(() => {
 			alliances = [];
+			refreshing = false;
+			error = '';
 			if (eventId) void load(eventId);
 		});
 		return () => {
@@ -67,14 +75,11 @@
 
 <Page title="Alliances" back={() => onaction({ type: 'navigation.back' })}>
 	{#snippet actions()}{#if event}
-			<IconButton
-				variant="tertiary"
+			<RefreshButton
 				label="Refresh alliances"
-				disabled={refreshing}
+				{refreshing}
 				onclick={() => load(event!.id)}
-			>
-				{#snippet icon()}<Icon name="refresh" />{/snippet}
-			</IconButton>
+			/>
 		{/if}{/snippet}
 	{#if !event}
 		<EmptyState title="Select an event">
@@ -85,7 +90,7 @@
 					>Choose tournament</Button
 				>{/snippet}
 		</EmptyState>
-	{:else if refreshing && !alliances.length}
+	{:else if refreshing}
 		<SkeletonRows label="Loading alliances" count={4} height={88} />
 	{:else}
 		{#if error}<p role="alert">{error}</p>
