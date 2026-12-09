@@ -152,6 +152,15 @@ test('8033-007: Favorite team uses the Dashboard’s Lucide star and keeps its s
 	);
 	await expect(star).toHaveAttribute('d', expectedPath!);
 	await expect(star).toHaveAttribute('stroke-width', '1.35');
+	const number = favorite.locator('..');
+	await expect(number).toHaveText('8033');
+	await expect(number).toHaveCSS('align-items', 'center');
+	const line = (await number.boundingBox())!;
+	const button = (await favorite.boundingBox())!;
+	expect(
+		Math.abs(line.y + line.height / 2 - (button.y + button.height / 2)),
+	).toBeLessThan(1);
+
 	await expect(star).toHaveAttribute('fill', 'none');
 	await favorite.click();
 	await expect(favorite).toHaveAttribute('aria-pressed', 'true');
@@ -183,6 +192,16 @@ test('8033-008: Picklist weights have a tick for every step and give feedback on
 	await expect(ticks.nth(3)).toHaveClass(/\bactive\b/);
 	await expect(ticks.nth(0)).toBeVisible();
 	await expect(ticks.nth(10)).toBeVisible();
+	const trackBounds = (await slider.boundingBox())!;
+	const tickBounds = (await ticks.nth(5).boundingBox())!;
+	expect(
+		Math.abs(
+			trackBounds.y +
+				trackBounds.height / 2 -
+				(tickBounds.y + tickBounds.height / 2),
+		),
+	).toBeLessThan(1);
+
 	await expect(page.locator('body')).not.toHaveAttribute(
 		'data-selection-pulses',
 	);

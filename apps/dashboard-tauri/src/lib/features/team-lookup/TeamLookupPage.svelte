@@ -423,9 +423,14 @@
 			<div class="team-header" bind:clientHeight={teamHeaderHeight}>
 				<TeamLogo number={teamNumber} src={team?.logo} imageSize={38} />
 				<h2>
-					<strong>{teamNumber}</strong>{#if team}<span>{team.name}</span>{/if}
+					<strong
+						>{teamNumber}<FavoriteTeamButton
+							{account}
+							number={teamNumber}
+						/></strong
+					>
+					{#if team}<span>{team.name}</span>{/if}
 				</h2>
-				<FavoriteTeamButton {account} number={teamNumber} />
 				{#if source.teamStandings?.[teamNumber]}
 					<div class="team-standing">
 						<strong>#{source.teamStandings[teamNumber].rank}</strong><small
@@ -945,6 +950,8 @@
 		font-weight: 400;
 	}
 	.team-header h2 strong {
+		display: flex;
+		align-items: center;
 		font-size: 28px;
 		line-height: 34px;
 		font-weight: 500;

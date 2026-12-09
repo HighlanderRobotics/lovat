@@ -638,7 +638,9 @@
 		gap: 0;
 		margin: 0;
 	}
-	.team-header strong {
+	.team-header h2 strong {
+		display: flex;
+		align-items: center;
 		font:
 			500 28px/36px Heebo,
 			sans-serif;

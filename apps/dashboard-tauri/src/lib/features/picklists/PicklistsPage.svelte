@@ -272,7 +272,10 @@
 						<output>{weight}</output>
 						<span class="weight-ticks" aria-hidden="true">
 							{#each weightSteps as step (step)}
-								<span class:active={step === weight}></span>
+								<span
+									class:active={step === weight}
+									class:filled={step < weight}
+								></span>
 							{/each}
 						</span>
 					</label>
@@ -833,9 +836,12 @@
 		grid-column: 1 / -1;
 	}
 	.weight-ticks {
-		grid-row: 3;
+		grid-row: 2;
 		grid-column: 1 / -1;
 		display: flex;
+		align-self: center;
+		position: relative;
+		z-index: 1;
 		justify-content: space-between;
 		align-items: center;
 		padding-inline: 7px;
@@ -847,9 +853,12 @@
 		border-radius: 1px;
 		background: var(--mg-fg-secondary, #b7b7b7);
 	}
+	.weight-ticks > .filled {
+		background: #493775;
+	}
 	.weight-ticks > .active {
-		height: 6px;
-		background: var(--mg-primary, #b59aff);
+		/* The thumb already marks this step. Keep the gap without drawing over it. */
+		visibility: hidden;
 	}
 	table {
 		width: 100%;
