@@ -1,6 +1,7 @@
 <script lang="ts">
 	import EmptyState from '#lib/components/EmptyState.svelte';
-	import { Button } from '@highlanderrobotics/magnolia-svelte/v2';
+	import Icon from '#lib/components/Icon.svelte';
+	import { Button, IconButton } from '@highlanderrobotics/magnolia-svelte/v2';
 	import { untrack } from 'svelte';
 	import {
 		getAllianceSelections,
@@ -66,11 +67,14 @@
 
 <Page title="Alliances" back={() => onaction({ type: 'navigation.back' })}>
 	{#snippet actions()}{#if event}
-			<Button
+			<IconButton
 				variant="tertiary"
+				label="Refresh alliances"
 				disabled={refreshing}
-				onclick={() => load(event!.id)}>Refresh</Button
+				onclick={() => load(event!.id)}
 			>
+				{#snippet icon()}<Icon name="refresh" />{/snippet}
+			</IconButton>
 		{/if}{/snippet}
 	{#if !event}
 		<EmptyState title="Select an event">

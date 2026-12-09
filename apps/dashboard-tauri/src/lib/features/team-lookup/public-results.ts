@@ -2,6 +2,7 @@ import logoSeasons from '#lib/features/team-lookup/data/logo-seasons.json';
 import seasonMedia from '#lib/features/team-lookup/data/season-media.json';
 import sanFrancisco from '#lib/features/team-lookup/data/2026casnf.json';
 import lasVegas from '#lib/features/team-lookup/data/2026nvlv.json';
+import qualificationBonuses from '#lib/features/team-lookup/data/2026-qualification-bonuses.json';
 import { demoLookup } from '#lib/features/team-lookup/demo.ts';
 import type {
 	LookupData,
@@ -194,4 +195,18 @@ export function officialMatchScores(
 		.find((event) => event.id === eventId)
 		?.qualifications.find((row) => row[0] === number);
 	return row ? { red: Number(row[3]), blue: Number(row[4]) } : null;
+}
+
+// The Blue Alliance's filled/hollow bonus markers, in Energized, Supercharged,
+// Traversal order, for the same published qualifications as the score snapshots.
+// Each number encodes those three booleans; an absent match means unknown.
+const bonusSnapshots: Record<
+	string,
+	Record<string, number[]>
+> = qualificationBonuses;
+export function officialMatchBonuses(eventId: string, number: number) {
+	const masks = bonusSnapshots[eventId]?.[number];
+	if (!masks) return null;
+	const decode = (mask: number) => [1, 2, 4].map((bit) => (mask & bit) !== 0);
+	return { red: decode(masks[0]!), blue: decode(masks[1]!) };
 }
