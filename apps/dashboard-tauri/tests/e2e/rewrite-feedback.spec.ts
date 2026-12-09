@@ -24,6 +24,17 @@ test('8033-002: post-match loading and the score are mutually exclusive, then sh
 	await expect(
 		blue.getByRole('img', { name: 'Supercharged: not earned' }),
 	).toBeVisible();
+	const markers = score.locator('.rp-circle');
+	const bounds = await markers.evaluateAll((circles) =>
+		circles.map((circle) => {
+			const { width, height, y } = circle.getBoundingClientRect();
+			return { width, height, y };
+		}),
+	);
+	expect(bounds).toHaveLength(6);
+	expect(bounds[0]!.width).toBeGreaterThan(0);
+	expect(bounds[0]!.width).toBe(bounds[0]!.height);
+	expect(new Set(bounds.map((box) => JSON.stringify(box))).size).toBe(1);
 	await expect(red.getByRole('img')).toHaveCount(3);
 	await expect(blue.getByRole('img')).toHaveCount(3);
 	await page.getByRole('tab', { name: 'Red', exact: true }).click();

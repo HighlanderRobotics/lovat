@@ -237,24 +237,32 @@
 							{#each flags as earned, i (i)}
 								{@const name = bonusNames[i]}
 								{@const label = `${name}: ${earned ? 'earned' : 'not earned'}`}
-								{#if earned}
-									<img
-										src={color === 'red'
-											? '/design-assets/3036c.svg'
-											: '/design-assets/d1c24.svg'}
-										width="16"
-										height="16"
-										alt={label}
-										title={label}
-									/>
-								{:else}
-									<span
-										class="rp-unmet"
-										role="img"
-										aria-label={label}
-										title={label}
-									></span>
-								{/if}
+								<span
+									class="rp-marker"
+									role="img"
+									aria-label={label}
+									title={label}
+								>
+									<span class="rp-circle" class:earned aria-hidden="true">
+										{#if earned}
+											<svg
+												width="8"
+												height="8"
+												viewBox="0 0 8 8"
+												fill="none"
+												aria-hidden="true"
+											>
+												<path
+													d="m1.5 4 1.7 1.7L6.5 2.5"
+													stroke="currentColor"
+													stroke-width="1.25"
+													stroke-linecap="round"
+													stroke-linejoin="round"
+												/>
+											</svg>
+										{/if}
+									</span>
+								</span>
 							{/each}
 						{:else if scoreboard?.showBonuses}
 							<span class="rp-unknown" title="Ranking bonuses unavailable">
@@ -468,12 +476,31 @@
 		clip-path: inset(50%);
 		white-space: nowrap;
 	}
-	.rp-unmet {
-		box-sizing: border-box;
+	.rp-marker {
+		display: grid;
 		width: 16px;
 		height: 16px;
+		place-items: center;
+	}
+	.rp-circle {
+		box-sizing: border-box;
+		display: grid;
+		width: 13px;
+		height: 13px;
+		place-items: center;
 		border: 1px solid #999;
 		border-radius: 50%;
+	}
+	.evidence.red {
+		--rp-earned: #e59c9b;
+	}
+	.evidence.blue {
+		--rp-earned: #9ba6e5;
+	}
+	.rp-circle.earned {
+		border-color: var(--rp-earned);
+		background: var(--rp-earned);
+		color: #292929;
 	}
 	.tabs {
 		display: flex;
