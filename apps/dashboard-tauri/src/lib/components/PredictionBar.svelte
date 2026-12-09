@@ -28,6 +28,9 @@
 
 <style>
 	.prediction-bar {
+		position: relative;
+		isolation: isolate;
+		overflow: hidden;
 		height: 41px;
 		border: 1px solid #6e6e6e;
 		border-radius: 7px;
@@ -36,16 +39,18 @@
 		align-items: center;
 		text-align: center;
 		color: #fff;
-		background: linear-gradient(
-			90deg,
-			#793f3e 0%,
-			#793f3e var(--red-share),
-			#364077 var(--red-share),
-			#364077 100%
-		);
+		background: #364077;
 		font:
 			500 20px/24px Heebo,
 			sans-serif;
+	}
+	.prediction-bar:not(.unavailable)::before {
+		content: '';
+		position: absolute;
+		inset: 0 auto 0 0;
+		width: var(--red-share);
+		z-index: -1;
+		background: #793f3e;
 	}
 	.unavailable {
 		background: #292929;

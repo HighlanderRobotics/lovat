@@ -8,7 +8,6 @@
 	import MatchTeamCard from '#lib/components/MatchTeamCard.svelte';
 	import PredictionBar from '#lib/components/PredictionBar.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
-	import { allianceWash } from '#lib/shared/workspace/allianceWash.ts';
 	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import { motionDuration } from '#lib/shared/motion/duration.ts';
 	const scoreText = (value: number | null | undefined) =>
@@ -201,11 +200,6 @@
 	const summary = $derived(official?.[alliance]);
 </script>
 
-<div
-	class="match-wash-anchor"
-	use:allianceWash={alliance}
-	aria-hidden="true"
-></div>
 <Page
 	title={`${session.event?.name ?? 'Event'} - ${match?.label ?? 'Match'}`}
 	back={() => onaction({ type: 'navigation.back' })}
@@ -362,7 +356,7 @@
 					<div class="match-notes">
 						{#each slots as slot}<article
 								class="note-card"
-								use:teamColor={slot.team}
+								use:teamColor={{ number: slot.team, flat: true }}
 							>
 								{#if team(slot.team).branding.logo}<img
 										src={team(slot.team).branding.logo}
@@ -383,8 +377,9 @@
 </Page>
 
 <style>
-	:global(.workspace-page:has(.alliance-content)) {
-		background: transparent;
+	.skeleton {
+		background: var(--surface-high, #292929);
+		animation: none;
 	}
 	.alliance-content h2 {
 		font:
@@ -408,11 +403,7 @@
 		position: absolute;
 		inset: 0 -26px;
 		z-index: -1;
-		background: linear-gradient(
-			90deg,
-			var(--alliance-wash-left),
-			var(--alliance-wash-right)
-		);
+		background: var(--mg-base, #1f1f1f);
 	}
 	.official-score {
 		height: 41px;
@@ -499,6 +490,7 @@
 		color: #b8b8b8;
 	}
 	.note-card {
+		background: var(--mg-surface, #292929);
 		display: flex;
 		gap: 10px;
 		align-items: center;

@@ -29,9 +29,16 @@ test('predictor team picker keeps branded result cards', async ({ page }) => {
 	const option = dialog.locator('.team-option').filter({ hasText: '8033' });
 	await expect(option).toBeVisible();
 	await expect(option).toHaveAttribute('data-team-card', '');
+	await expect(option).toHaveCSS('background-image', 'none');
 	await page.screenshot({ path: '/tmp/lovat-polish-predictor-picker.png' });
 	await option.click();
-	await expect(page.getByRole('button', { name: 'R1: 8033' })).toBeVisible();
+	const slot = page.getByRole('button', { name: 'R1: 8033' });
+	await expect(slot).toBeVisible();
+	await expect(slot).toHaveCSS('background-image', 'none');
+	await expect(page.locator('.prediction-bar')).toHaveCSS(
+		'background-image',
+		'none',
+	);
 });
 test('pre-match uses the designed prediction, fuel and rank sections', async ({
 	page,
@@ -51,9 +58,20 @@ test('pre-match uses the designed prediction, fuel and rank sections', async ({
 	await page.addStyleTag({
 		content: '.design-viewport {padding-top:47px!important}',
 	});
-	await expect(page.locator('html')).toHaveAttribute('data-alliance', 'blue');
-	await page.getByRole('tab', { name: 'Red', exact: true }).click();
-	await expect(page.locator('html')).toHaveAttribute('data-alliance', 'red');
+	const red = page.getByRole('tab', { name: 'Red', exact: true });
+	const blue = page.getByRole('tab', { name: 'Blue', exact: true });
+	await expect(blue).toHaveAttribute('aria-selected', 'true');
+	await red.click();
+	await expect(red).toHaveAttribute('aria-selected', 'true');
+	await expect(page.locator('html')).toHaveCSS('background-image', 'none');
+	await expect(page.locator('.prediction-bar')).toHaveCSS(
+		'background-image',
+		'none',
+	);
+	await expect(page.locator('.match-team-card').first()).toHaveCSS(
+		'background-image',
+		'none',
+	);
 	await expect(page.locator('.match-pinned')).toHaveCSS('position', 'sticky');
 	await page.screenshot({ path: '/tmp/lovat-figma-pre-match.png' });
 });

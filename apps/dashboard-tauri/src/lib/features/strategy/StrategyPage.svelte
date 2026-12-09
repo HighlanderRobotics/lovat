@@ -2,7 +2,6 @@
 	import TeamLogo from '#lib/shared/components/TeamLogo.svelte';
 	import AllianceNotes from './AllianceNotes.svelte';
 	import PredictionBar from '#lib/components/PredictionBar.svelte';
-	import { allianceWash } from '#lib/shared/workspace/allianceWash.ts';
 	import { numToStringRounded as fixed } from '#lib/metrics.ts';
 	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -439,12 +438,6 @@
 	});
 </script>
 
-<div
-	aria-hidden="true"
-	use:allianceWash={route === 'strategy.predictor'
-		? store.selectedAlliance
-		: undefined}
-></div>
 <Page
 	{title}
 	large={home}
@@ -711,7 +704,7 @@
 								<button
 									class:lovat-team={group.label === 'Your alliance' &&
 										registeredTeams.has(number)}
-									use:teamColor={number}
+									use:teamColor={{ number, flat: !allianceOnly }}
 									onclick={() =>
 										onaction({ type: 'lookup.team', team: number })}
 								>
@@ -783,7 +776,10 @@
 								)}<button
 									class="slot"
 									class:empty-slot={!team}
-									use:teamColor={team?.number ?? 0}
+									use:teamColor={{
+										number: team?.number ?? 0,
+										flat: !allianceOnly,
+									}}
 									aria-label={`${alliance === 0 ? 'R' : 'B'}${station + 1}: ${team?.number ?? 'Choose team'}`}
 									onclick={() => {
 										picker = index;
@@ -825,7 +821,7 @@
 					)?.[section.field]}
 					<button
 						class="list-row card predicted-team"
-						use:teamColor={number}
+						use:teamColor={{ number, flat: !allianceOnly }}
 						onclick={() => onaction({ type: 'lookup.team', team: number })}
 					>
 						<TeamLogo
@@ -853,7 +849,7 @@
 	<div class="team-options">
 		{#each roster as team}<button
 				class="team-option"
-				use:teamColor={team.number}
+				use:teamColor={{ number: team.number, flat: !allianceOnly }}
 				onclick={() => select(team.number)}
 				><TeamIdentity {team} stacked /></button
 			>{/each}

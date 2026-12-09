@@ -126,32 +126,27 @@ test('whiteboard shows an editable full palette, eraser, exit and alliance halos
 	await expect(field).toHaveCount(0);
 });
 
-test('match pages animate their alliance wash and use team card gradients', async ({
+test('post-match pages stay flat when switching alliances', async ({
 	page,
 }) => {
 	await page.goto('/dashboard/matches/post/blue?match=2026casnf_qm1');
-	await expect(page.locator('html')).toHaveAttribute('data-alliance', 'blue');
-	await expect(page.locator('.match-team-card')).toHaveCount(3);
-	expect(
-		await page
-			.locator('.match-team-card')
-			.first()
-			.evaluate((n) => getComputedStyle(n).backgroundImage),
-	).toContain('linear-gradient');
-	await page.getByRole('tab', { name: 'Red', exact: true }).click();
-	await expect(page.locator('html')).toHaveAttribute('data-alliance', 'red');
-	await expect(page.locator('html')).toHaveCSS(
-		'animation-name',
-		'alliance-sweep',
-	);
-	expect(
-		await page
-			.locator('html')
-			.evaluate((n) => getComputedStyle(n).backgroundImage),
-	).toContain('90deg');
-	await page.getByRole('tab', { name: 'Blue', exact: true }).click();
-	await expect(page.locator('html')).toHaveAttribute('data-alliance', 'blue');
-	await page.screenshot({ path: '/tmp/lovat-match-alliance-gradient.png' });
+	const cards = page.locator('.match-team-card');
+	await expect(cards).toHaveCount(3);
+	for (const alliance of ['Blue', 'Red', 'Blue']) {
+		const tab = page.getByRole('tab', { name: alliance, exact: true });
+		await tab.click();
+		await expect(tab).toHaveAttribute('aria-selected', 'true');
+		await expect(page.locator('html')).toHaveCSS('background-image', 'none');
+		for (const card of await cards.all())
+			await expect(card).toHaveCSS('background-image', 'none');
+		for (const note of await page.locator('.note-card').all())
+			await expect(note).toHaveCSS('background-image', 'none');
+		expect(
+			await page
+				.locator('.match-pinned')
+				.evaluate((node) => getComputedStyle(node, '::before').backgroundImage),
+		).toBe('none');
+	}
 });
 
 test('Team Lookup sections animate and Matches embeds complete designed cards', async ({

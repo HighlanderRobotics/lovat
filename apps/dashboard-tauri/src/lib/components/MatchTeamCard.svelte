@@ -34,7 +34,10 @@
 	);
 </script>
 
-<article class="match-team-card" use:teamColor={team.number}>
+<article
+	class="match-team-card"
+	use:teamColor={{ number: team.number, flat: true }}
+>
 	<button
 		class="team-main"
 		{onclick}
