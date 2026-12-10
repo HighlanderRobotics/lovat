@@ -14,6 +14,9 @@
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import LookupSourceSelect from './LookupSourceSelect.svelte';
 	import FormPhotoCarousel from './FormPhotoCarousel.svelte';
+	import MetricDetail from './MetricDetail.svelte';
+	import BreakdownDetail from './BreakdownDetail.svelte';
+	import { formMetricDetail, formBreakdownDetail } from './formDetails.ts';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import type { RouteName } from '#lib/app/routing/routes.ts';
 	import { routePath } from '#lib/app/routing/routes.ts';
@@ -106,25 +109,43 @@
 		const requested = initialSection;
 		if (requested) lookup.section = requested;
 	});
+	const detailFormId = $derived(params.get('form'));
+	const form = $derived(
+		['lookup.question', 'lookup.metric', 'lookup.breakdown'].includes(route) &&
+			detailFormId &&
+			(!workspace || workspace.form === detailFormId)
+			? season?.forms.find((form) => form.id === detailFormId)
+			: undefined,
+	);
+	const question = $derived(
+		form?.questions.find((question) => question.id === params.get('item')),
+	);
+	const ratingDetail = $derived(
+		form &&
+			question?.kind === 'rating' &&
+			(route === 'lookup.metric' || route === 'lookup.question')
+			? formMetricDetail(form, question, answers(form, question))
+			: undefined,
+	);
+	const choiceDetail = $derived(
+		form &&
+			question &&
+			['single', 'multiple', 'boolean'].includes(question.kind) &&
+			(route === 'lookup.breakdown' || route === 'lookup.question')
+			? formBreakdownDetail(form, question, answers(form, question))
+			: undefined,
+	);
 	const metric = $derived(
-		route === 'lookup.metric'
+		route === 'lookup.metric' && !detailFormId
 			? season?.categories
 					.flatMap((category) => category.metrics)
 					.find((metric) => metric.id === params.get('item'))
 			: undefined,
 	);
 	const breakdown = $derived(
-		route === 'lookup.breakdown'
+		route === 'lookup.breakdown' && !detailFormId
 			? season?.breakdowns.find((item) => item.id === params.get('item'))
 			: undefined,
-	);
-	const form = $derived(
-		route === 'lookup.question'
-			? season?.forms.find((form) => form.id === params.get('form'))
-			: undefined,
-	);
-	const question = $derived(
-		form?.questions.find((question) => question.id === params.get('item')),
 	);
 	const report = $derived(
 		route === 'lookup.report'
@@ -152,7 +173,7 @@
 	const scrollKey = $derived(
 		overview
 			? section === 'Data'
-				? `overview:${lookup.form ?? 'lovat'}`
+				? `overview:${workspace?.form ?? lookup.form ?? 'lovat'}`
 				: `overview:${section}`
 			: `${route}:${teamNumber}:${source.id}:${params.toString()}`,
 	);
@@ -338,6 +359,13 @@
 			...(workspace ? { workspaceForm: workspace.form } : {}),
 		};
 	}
+	function openFormReport(id: string) {
+		onaction({
+			type: 'navigation.open',
+			route: 'lookup.report',
+			params: detailParams(id),
+		});
+	}
 	function answers(form: Form, question: Question) {
 		return reports.flatMap((report) => {
 			const answer = report.forms?.[form.id]?.[question.id];
@@ -416,7 +444,11 @@
 		>
 			{#snippet icon()}<img src="/design-assets/0ccbb.svg" alt="" />{/snippet}
 		</IconButton>
-		<h1>{title}{metric || breakdown ? ` - ${teamNumber}` : ''}</h1>
+		<h1>
+			{title}{metric || breakdown || ratingDetail || choiceDetail
+				? ` - ${teamNumber}`
+				: ''}
+		</h1>
 		<span></span>
 	</header>
 	<div
@@ -696,7 +728,9 @@
 															: ''}
 												{#if aggregate && rows.length}
 													{@render link(
-														'lookup.question',
+														question.kind === 'rating'
+															? 'lookup.metric'
+															: 'lookup.breakdown',
 														question.id,
 														question.label,
 														value,
@@ -765,6 +799,33 @@
 						{/if}
 					{/if}
 				</div>{/key}
+		{:else if ratingDetail && question}
+			<MetricDetail
+				metric={{
+					path: question.id,
+					localizedName: question.label,
+					abbreviatedLocalizedName: question.label,
+				}}
+				form={ratingDetail}
+				team={teamNumber}
+				onmatch={openFormReport}
+			/>
+			{#if ratingDetail.points.length}
+				<section>
+					<h3>Form responses</h3>
+					{#each ratingDetail.points as entry (entry.id)}
+						{@const report = reports.find((row) => row.id === entry.id)}
+						{#if report}{@render reportLink(
+								report,
+								answerText(question, entry.value),
+							)}{/if}
+					{/each}
+				</section>
+			{/if}
+		{:else if choiceDetail}
+			{#key `${form?.id}:${question?.id}`}
+				<BreakdownDetail form={choiceDetail} onformreport={openFormReport} />
+			{/key}
 		{:else if metric}
 			{@const standing = metricStanding(metric, scoped, teamNumber)}
 			{@const difference =

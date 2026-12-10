@@ -105,9 +105,14 @@ test('team lookup keeps scope and form selection while opening scouting reports'
 	).toBeVisible();
 	await expect(live.getByRole('button', { name: 'Next photo' })).toHaveCount(0);
 	await page.getByRole('link', { name: /Which strengths stood out/ }).click();
-	await expect(live.getByRole('link', { name: /Qualification 3/ })).toHaveCount(
-		0,
-	);
+	await expect(page).toHaveURL(/team-lookup\/breakdown\?/);
+	const breakdown = live.getByRole('group', { name: 'Breakdown segments' });
+	await breakdown
+		.getByRole('button', { name: 'Cycle speed', exact: true })
+		.click();
+	await expect(
+		live.getByRole('button', { name: /Qualification 3/ }),
+	).toHaveCount(0);
 	await page.getByRole('button', { name: 'Back', exact: true }).click();
 	await expect(source).toContainText('DCMP Pit Scouting');
 	await source.click();
@@ -171,7 +176,7 @@ test('team lookup restores the overview scroll after a detail visit', async ({
 	await question.click();
 	await expect(
 		page.getByRole('heading', {
-			name: 'Which strengths stood out?',
+			name: 'Which strengths stood out? - 8033',
 			exact: true,
 		}),
 	).toBeVisible();

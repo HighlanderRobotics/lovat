@@ -2,59 +2,83 @@
 	import type { BreakdownDetailsReport } from '#lib/api/endpoints.ts';
 	import { breakdowns } from '#lib/metrics.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import type { FormBreakdownDetail } from './formDetails.ts';
 	let {
 		path,
-		rows,
+		rows = [],
 		onreport,
+		form,
+		onformreport,
 	}: {
-		path: string;
-		rows: BreakdownDetailsReport[];
-		onreport: (row: BreakdownDetailsReport) => void;
+		path?: string;
+		rows?: BreakdownDetailsReport[];
+		onreport?: (row: BreakdownDetailsReport) => void;
+		form?: FormBreakdownDetail;
+		onformreport?: (id: string) => void;
 	} = $props();
 	const definition = $derived(breakdowns.find((b) => b.path === path));
 	let selected = $state<string>('');
-	const active = $derived(selected || definition?.segments[0]?.path || '');
-	const filtered = $derived(rows.filter((row) => row.segmentPath === active));
-	const events = $derived([
-		...new Set(filtered.map((row) => row.match.localizedTournament)),
-	]);
-	const labels = (row: BreakdownDetailsReport) =>
-		rows
-			.filter(
-				(other) =>
-					other.match.toMediumKey() === row.match.toMediumKey() &&
-					other.scouterName === row.scouterName,
-			)
-			.map(
-				(other) =>
-					definition?.segments.find((s) => s.path === other.segmentPath)
-						?.localizedNameSingular ?? other.segmentPath,
-			)
-			.join(', ');
+	const options = $derived(
+		form?.options ??
+			definition?.segments.map((segment) => ({
+				id: segment.path,
+				label: segment.localizedNameSingular,
+			})) ??
+			[],
+	);
+	const active = $derived(
+		options.some((option) => option.id === selected)
+			? selected
+			: (options[0]?.id ?? ''),
+	);
+	const labelOf = (id: string) =>
+		options.find((option) => option.id === id)?.label ?? id;
+	const entries = $derived(
+		form
+			? form.reports
+					.filter((row) => row.segments.includes(active))
+					.map((row) => ({
+						event: form.name,
+						label: row.label,
+						details: row.segments.map(labelOf).join(', '),
+						open: () => onformreport?.(row.id),
+					}))
+			: rows
+					.filter((row) => row.segmentPath === active)
+					.map((row) => ({
+						event: row.match.localizedTournament,
+						label: `${row.match.type === 0 ? 'Qualifier' : 'Elimination'} ${row.match.number} · ${row.scouterName ?? `Scouter from ${row.sourceTeam}`}`,
+						details: rows
+							.filter(
+								(other) =>
+									other.match.toMediumKey() === row.match.toMediumKey() &&
+									other.scouterName === row.scouterName,
+							)
+							.map((other) => labelOf(other.segmentPath))
+							.join(', '),
+						open: () => onreport?.(row),
+					})),
+	);
+	const events = $derived([...new Set(entries.map((row) => row.event))]);
 </script>
 
 <div class="breakdown-chips" role="group" aria-label="Breakdown segments">
-	{#each definition?.segments ?? [] as segment}<button
-			aria-pressed={active === segment.path}
-			onclick={() => (selected = segment.path)}
-			>{#if active === segment.path}<img
+	{#each options as segment (segment.id)}<button
+			aria-pressed={active === segment.id}
+			onclick={() => (selected = segment.id)}
+			>{#if active === segment.id}<img
 					src="/design-assets/e1d2e.svg"
 					width="14"
 					height="14"
 					alt=""
-				/>{/if}{segment.localizedNameSingular}</button
+				/>{/if}{segment.label}</button
 		>{/each}
 </div>
 {#each events as event}<h2>{event}</h2>
 	<div class="event-reports">
-		{#each filtered.filter((row) => row.match.localizedTournament === event) as row}<button
-				onclick={() => onreport(row)}
-				><span
-					><strong
-						>{row.match.type === 0 ? 'Qualifier' : 'Elimination'}
-						{row.match.number} · {row.scouterName ??
-							`Scouter from ${row.sourceTeam}`}</strong
-					><small>{labels(row)}</small></span
+		{#each entries.filter((row) => row.event === event) as row}<button
+				onclick={row.open}
+				><span><strong>{row.label}</strong><small>{row.details}</small></span
 				><img
 					src="/design-assets/ee233.svg"
 					width="16"

@@ -183,6 +183,7 @@
 	);
 	async function load() {
 		const id = ++generation;
+		if (requestedForm && params.has('item')) return;
 		record = null;
 		tournamentRanks = {};
 		if (
@@ -318,6 +319,8 @@
 			route +
 			':' +
 			item +
+			':' +
+			requestedForm +
 			':' +
 			session.dataRevision +
 			':' +

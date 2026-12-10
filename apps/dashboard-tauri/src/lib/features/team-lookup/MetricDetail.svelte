@@ -6,10 +6,12 @@
 	} from '#lib/metrics.ts';
 	import type { MetricDetails, MetricRanking } from '#lib/api/endpoints.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import type { FormMetricDetail } from './formDetails.ts';
 	let {
 		metric,
-		choices,
+		choices = [],
 		details,
+		form,
 		rankings = [],
 		team,
 		onmetric,
@@ -17,76 +19,105 @@
 		onteam,
 	}: {
 		metric: CategoryMetric;
-		choices: CategoryMetric[];
-		details: MetricDetails;
+		choices?: CategoryMetric[];
+		details?: MetricDetails;
+		form?: FormMetricDetail;
 		rankings?: MetricRanking[];
 		team: number;
-		onmetric: (path: string) => void;
+		onmetric?: (path: string) => void;
 		onmatch: (key: string) => void;
-		onteam: (team: number) => void;
+		onteam?: (team: number) => void;
 	} = $props();
 	let showRanks = $state(false);
 	const rank = $derived(rankings.find((row) => row.team === team)?.rank);
 	const average = $derived(
 		rankings.length
 			? rankings.reduce((sum, row) => sum + row.value, 0) / rankings.length
-			: typeof details.all === 'number'
+			: typeof details?.all === 'number'
 				? details.all
 				: null,
 	);
 	const result = $derived(
-		rankings.find((row) => row.team === team)?.value ??
-			(typeof details.result === 'number' ? details.result : null),
+		form
+			? form.points.length
+				? form.points.reduce((sum, point) => sum + point.value, 0) /
+					form.points.length
+				: null
+			: (rankings.find((row) => row.team === team)?.value ??
+					(typeof details?.result === 'number' ? details.result : null)),
 	);
 	const difference = $derived(
 		result !== null && average !== null ? result - average : null,
 	);
 	const points = $derived(
-		details.array.filter((row) => row.dataPoint !== null),
+		form?.points ??
+			details?.array.flatMap((row) =>
+				row.dataPoint === null
+					? []
+					: [
+							{
+								id: row.match.toMediumKey(),
+								label: row.match.getShortLocalizedDescription(),
+								value: row.dataPoint,
+							},
+						],
+			) ??
+			[],
 	);
-	const max = $derived(Math.max(1, ...points.map((row) => row.dataPoint ?? 0)));
+	const max = $derived(
+		Math.max(1, form?.maximum ?? 0, ...points.map((point) => point.value)),
+	);
 	const width = $derived(Math.max(313, points.length * 42 + 42));
+	const chartLabel = $derived(
+		`${metric.abbreviatedLocalizedName} by ${form ? 'response' : 'match'}`,
+	);
+	const caption = $derived(
+		form?.name ??
+			details?.array.find((row) => row.dataPoint !== null)?.tournamentName,
+	);
 </script>
 
 <div class="metric-detail">
-	<div class="metric-tabs" role="tablist" aria-label="Category metrics">
-		{#each choices as choice}<button
-				role="tab"
-				aria-selected={choice.path === metric.path}
-				onclick={() => onmetric(choice.path)}
-				>{choice.abbreviatedLocalizedName}</button
-			>{/each}
-	</div>
-	<div class="comparison">
+	{#if choices.length}<div
+			class="metric-tabs"
+			role="tablist"
+			aria-label="Category metrics"
+		>
+			{#each choices as choice}<button
+					role="tab"
+					aria-selected={choice.path === metric.path}
+					onclick={() => onmetric?.(choice.path)}
+					>{choice.abbreviatedLocalizedName}</button
+				>{/each}
+		</div>{/if}
+	<div class="comparison" class:single={!!form}>
 		<div>
 			<strong
 				>{fixed(result)}{#if rank}<button
 						class="rank"
 						onclick={() => (showRanks = true)}>#{rank}</button
 					>{/if}</strong
-			><small>This team</small>
+			><small>{form ? 'Average rating' : 'This team'}</small>
 		</div>
-		<div><strong>{fixed(average)}</strong><small>All teams</small></div>
-		<div>
-			<strong
-				>{difference !== null && difference > 0 ? '+' : ''}{fixed(
-					difference,
-				)}</strong
-			><small>Difference</small>
-		</div>
+		{#if !form}<div>
+				<strong>{fixed(average)}</strong><small>All teams</small>
+			</div>
+			<div>
+				<strong
+					>{difference !== null && difference > 0 ? '+' : ''}{fixed(
+						difference,
+					)}</strong
+				><small>Difference</small>
+			</div>{/if}
 	</div>
 	{#if points.length}<figure>
-			<div
-				class="chart-scroll"
-				role="region"
-				aria-label={`${metric.abbreviatedLocalizedName} by match`}
-			>
+			<div class="chart-scroll" role="region" aria-label={chartLabel}>
 				<svg
 					viewBox={`0 0 ${width} 260`}
 					style:width={`${width}px`}
 					height="260"
 					role="img"
-					aria-label={`${metric.abbreviatedLocalizedName} by match`}
+					aria-label={chartLabel}
 				>
 					{#each [0, 0.25, 0.5, 0.75, 1] as part}<line
 							x1="35"
@@ -100,35 +131,40 @@
 					{#each points as point, i}<g
 							role="button"
 							tabindex="0"
-							aria-label={`${point.match.getShortLocalizedDescription()}: ${fixed(point.dataPoint)}`}
-							onclick={() => onmatch(point.match.toMediumKey())}
+							aria-label={`${point.label}: ${fixed(point.value)}`}
+							onclick={() => onmatch(point.id)}
 							onkeydown={(e) => {
-								if (e.key === 'Enter') onmatch(point.match.toMediumKey());
+								if (e.key === 'Enter' || e.key === ' ') {
+									e.preventDefault();
+									onmatch(point.id);
+								}
 							}}
 							><rect
 								x={46 + i * 42}
-								y={225 - ((point.dataPoint ?? 0) / max) * 200}
+								y={225 - ((point.value ?? 0) / max) * 200}
 								width="24"
-								height={Math.max(1, ((point.dataPoint ?? 0) / max) * 200)}
+								height={Math.max(1, ((point.value ?? 0) / max) * 200)}
 								rx="3"
 								fill="#b59aff"
 							/><text
 								x={58 + i * 42}
-								y={218 - ((point.dataPoint ?? 0) / max) * 200}
-								text-anchor="middle">{fixed(point.dataPoint)}</text
+								y={218 - ((point.value ?? 0) / max) * 200}
+								text-anchor="middle">{fixed(point.value)}</text
 							><text x={58 + i * 42} y="243" text-anchor="middle"
-								>{point.match.getShortLocalizedDescription()}</text
+								>{point.label}</text
 							></g
 						>{/each}
 				</svg>
 			</div>
-			<figcaption>{points[0].tournamentName}</figcaption>
-		</figure>{:else}<EmptyState title="No match data" />{/if}
+			{#if caption}<figcaption>{caption}</figcaption>{/if}
+		</figure>{:else}<EmptyState
+			title={form ? 'No recorded ratings' : 'No match data'}
+		/>{/if}
 </div>
 <Dialog bind:open={showRanks} title="Tournament rankings"
 	>{#each rankings as row}<button
 			class="ranking-row"
-			onclick={() => onteam(row.team)}
+			onclick={() => onteam?.(row.team)}
 			><strong>#{row.rank}</strong><span>{row.team} · {row.name}</span><strong
 				>{fixed(row.value)}</strong
 			></button
@@ -162,6 +198,9 @@
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 8px;
+	}
+	.comparison.single {
+		grid-template-columns: minmax(0, 1fr);
 	}
 	.comparison > div {
 		display: grid;
