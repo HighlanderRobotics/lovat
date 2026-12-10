@@ -7,6 +7,7 @@ import AdministrationPage from '#lib/features/administration/AdministrationPage.
 import PicklistsPage from '#lib/features/picklists/PicklistsPage.svelte';
 import StrategyPage from '#lib/features/strategy/StrategyPage.svelte';
 import FormsPage from '#lib/features/forms/FormsPage.svelte';
+import ScouterProfile from '#lib/features/scouting/ScouterProfile.svelte';
 import ScoutingPage from '#lib/features/scouting/ScoutingPage.svelte';
 import HomePage from '#lib/features/home/HomePage.svelte';
 import RankingsPage from '#lib/features/rankings/RankingsPage.svelte';
@@ -55,6 +56,7 @@ export const featureScreens: Partial<Record<RouteName, FeatureScreen>> = {
 	'alliances.selecting': { component: AlliancesPage },
 	'scouting.home': { component: ScoutingPage },
 	'scouting.scouters': { component: ScoutingPage },
+	'scouting.scouter': { component: ScouterProfile },
 	'scouting.archived': { component: ScoutingPage },
 	'scouting.responses': { component: ScoutingPage },
 	home: { component: HomePage },

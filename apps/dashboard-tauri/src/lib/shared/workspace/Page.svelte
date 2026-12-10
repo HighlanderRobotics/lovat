@@ -14,6 +14,8 @@
 		contentInset = 0,
 		fullscreen = false,
 		profileHeader = false,
+		centeredActions = false,
+		titleRowActions = false,
 	}: {
 		title: string;
 		large?: boolean;
@@ -27,6 +29,8 @@
 		contentInset?: number;
 		fullscreen?: boolean;
 		profileHeader?: boolean;
+		centeredActions?: boolean;
+		titleRowActions?: boolean;
 	} = $props();
 </script>
 
@@ -37,6 +41,8 @@
 	class:docked
 	class:fullscreen
 	class:profileHeader
+	class:centeredActions
+	class:titleRowActions
 	style:--content-inset={`${contentInset}px`}
 >
 	<header class:large>
@@ -62,6 +68,32 @@
 </section>
 
 <style>
+	.centeredActions .bar {
+		position: relative;
+		min-height: 44px;
+		padding-inline: 92px;
+	}
+	.centeredActions .bar > :global(button),
+	.centeredActions .page-actions {
+		position: absolute;
+		inset-inline-start: 0;
+	}
+	.centeredActions .page-actions {
+		inset-inline-start: auto;
+		inset-inline-end: 0;
+	}
+	.titleRowActions header {
+		position: relative;
+	}
+	.titleRowActions .page-actions {
+		position: absolute;
+		inset-inline-end: 16px;
+		bottom: 4px;
+	}
+	.titleRowActions .large h1 {
+		padding-inline-end: 64px;
+	}
+
 	.profileHeader header {
 		padding: 0 4px;
 		height: 44px;

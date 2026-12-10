@@ -44,6 +44,12 @@ const definitions = {
 		parent: 'scouting.scouters',
 		title: 'Archived Scouters',
 	},
+	'scouting.scouter': {
+		path: '/dashboard/scouting/scouters/profile',
+		feature: 'scouting',
+		parent: 'scouting.scouters',
+		title: 'Scouter profile',
+	},
 	'scouting.shifts': {
 		path: '/dashboard/scouting/shifts',
 		feature: 'scouting',

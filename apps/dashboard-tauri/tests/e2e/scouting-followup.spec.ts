@@ -131,41 +131,99 @@ test('completed Home shows the last match and the no-upcoming card', async ({
 	await page.screenshot({ path: '/tmp/lovat-home-completed.png' });
 });
 
-test('swipe archives a scouter and the archive can restore them', async ({
+test('Scouter history spans events and survives rename, archive and restore', async ({
 	page,
 }) => {
-	await page.goto('/dashboard/scouting');
-	await page.getByRole('button', { name: 'Scouters', exact: true }).click();
-	const row = page.locator('.scouter-swipe').first();
-	const card = row.locator('.list-row');
-	await expect(card).toBeVisible();
-	const name = (await card.locator('strong').textContent())!;
-	const swipe = async (item: typeof card) => {
-		await item.click({ trial: true });
-		const box = (await item.boundingBox())!;
-		const start = box.x + box.width / 2;
-		await page.mouse.move(start, box.y + box.height / 2);
-		await page.mouse.down();
-		await page.mouse.move(start - 95, box.y + box.height / 2, {
-			steps: 6,
-		});
-		await page.mouse.up();
-	};
-	await swipe(card);
-	await expect(row).toHaveClass(/revealed/);
-	await row
-		.getByRole('button', { name: 'Archive ' + name, exact: true })
+	await page.goto('/dashboard/scouting/scouters');
+	const section = page.locator('.workspace-page');
+	const archiveIcon = section.getByRole('button', {
+		name: 'Archived scouters',
+		exact: true,
+	});
+	await expect(
+		page.getByRole('navigation', { name: 'Dashboard navigation' }),
+	).toBeVisible();
+	await expect(archiveIcon.locator('svg')).toBeVisible();
+	await expect(archiveIcon).toHaveText('');
+	await section.getByRole('button', { name: 'Collin C', exact: true }).click();
+	await expect(page).toHaveURL(/scouters\/profile.*scouter=collin-c/);
+	await expect(
+		section.getByRole('heading', { name: 'Collin C', exact: true }),
+	).toBeVisible();
+	await expect(
+		page.getByRole('navigation', { name: 'Dashboard navigation' }),
+	).toHaveCount(0);
+	await expect(
+		section.getByText('California District Championship', { exact: false }),
+	).toBeVisible();
+	await expect(
+		section.getByText('San Francisco Regional', { exact: false }),
+	).toBeVisible();
+	await section
+		.getByRole('searchbox', { name: 'Search reports' })
+		.fill('San Francisco');
+	await expect(
+		section.getByText('California District Championship', { exact: false }),
+	).toHaveCount(0);
+	await section.getByRole('searchbox', { name: 'Search reports' }).fill('');
+	await section.getByRole('button', { name: /114 in QM4/ }).click();
+	await expect(page).toHaveURL(/raw-report.*report=demo-scout-report-b/);
+	await page.getByRole('button', { name: 'Back', exact: true }).click();
+	await section
+		.getByRole('button', { name: 'Rename scouter', exact: true })
 		.click();
-	await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
-	await page.getByRole('button', { name: 'Archived', exact: true }).click();
-	const archived = page.getByRole('button', { name, exact: true });
-	await expect(archived).toBeVisible();
-	await swipe(archived);
-	await page
-		.getByRole('button', { name: 'Restore ' + name, exact: true })
+	const rename = page.getByRole('dialog', { name: 'Rename scouter' });
+	await rename
+		.getByRole('textbox', { name: 'Name', exact: true })
+		.fill('Collin QA');
+	await rename.getByRole('button', { name: 'Rename', exact: true }).click();
+	await expect(
+		section.getByRole('heading', { name: 'Collin QA', exact: true }),
+	).toBeVisible();
+	await section
+		.getByRole('button', { name: 'Archive scouter', exact: true })
+		.click();
+	const archive = page.getByRole('dialog', { name: 'Archive Collin QA?' });
+	await archive.getByRole('button', { name: 'Cancel', exact: true }).click();
+	await expect(
+		section.getByRole('heading', { name: 'Collin QA', exact: true }),
+	).toBeVisible();
+	await section
+		.getByRole('button', { name: 'Archive scouter', exact: true })
+		.click();
+	await archive.getByRole('button', { name: 'Archive', exact: true }).click();
+	await expect(
+		section.getByRole('heading', { name: 'Collin QA · Archived' }),
+	).toBeVisible();
+	await expect(
+		section.getByRole('button', { name: /8033 in QM44/ }),
+	).toBeVisible();
+	await section.getByRole('button', { name: 'Back', exact: true }).click();
+	await expect(
+		section.getByRole('button', { name: 'Collin QA', exact: true }),
+	).toHaveCount(0);
+	await archiveIcon.click();
+	await expect(page).toHaveURL(/scouters\/archived/);
+	await expect(
+		page.getByRole('navigation', { name: 'Dashboard navigation' }),
+	).toHaveCount(0);
+	await section.getByRole('button', { name: 'Collin QA', exact: true }).click();
+	await expect(
+		section.getByRole('button', { name: /114 in QM4/ }),
+	).toBeVisible();
+	await section
+		.getByRole('button', { name: 'Restore scouter', exact: true })
 		.click();
 	await expect(
-		page.getByText('No archived scouters', { exact: true }),
+		section.getByRole('heading', { name: 'Collin QA', exact: true }),
+	).toBeVisible();
+	await section.getByRole('button', { name: 'Back', exact: true }).click();
+	await expect(
+		section.getByText('No archived scouters', { exact: true }),
+	).toBeVisible();
+	await section.getByRole('button', { name: 'Back', exact: true }).click();
+	await expect(
+		section.getByRole('button', { name: 'Collin QA', exact: true }),
 	).toBeVisible();
 });
 

@@ -14,6 +14,7 @@
 	import { scheduleGroups } from './scheduleGroups.ts';
 	import CoverageMarkers from './CoverageMarkers.svelte';
 	import ScouterDirectory from './ScouterDirectory.svelte';
+	import ScouterActionIcon from './ScouterActionIcon.svelte';
 	import MatchPreview from './MatchPreview.svelte';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import type { RouteName } from '#lib/app/routing/routes.ts';
@@ -273,8 +274,9 @@
 	$effect(() => {
 		session.dataRevision;
 		const id = session.event?.id;
+		const hasEventContent = tab !== 'Scouters';
 		untrack(() => {
-			if (id) void load();
+			if (id && hasEventContent) void load();
 		});
 		return () => {
 			request++;
@@ -305,9 +307,10 @@
 </script>
 
 <Page
-	title={route === 'scouting.archived' ? 'Archived Scouters' : 'Scouting'}
+	title={route === 'scouting.archived' ? 'Archived scouters' : 'Scouting'}
 	large={route !== 'scouting.archived'}
-	docked
+	docked={route !== 'scouting.archived'}
+	titleRowActions={route === 'scouting.scouters'}
 	back={route === 'scouting.archived'
 		? () => onaction({ type: 'navigation.back' })
 		: undefined}
@@ -322,13 +325,15 @@
 				{#snippet icon()}<Icon name="qr_code_scanner" />{/snippet}
 			</IconButton>
 		{/if}
-		{#if route === 'scouting.scouters'}
-			<Button
+		{#if route === 'scouting.scouters' && session.user?.team}
+			<IconButton
+				label="Archived scouters"
 				variant="tertiary"
 				onclick={() =>
 					onaction({ type: 'navigation.open', route: 'scouting.archived' })}
-				>Archived</Button
 			>
+				{#snippet icon()}<ScouterActionIcon action="archive" />{/snippet}
+			</IconButton>
 		{/if}
 	{/snippet}
 	{#if route !== 'scouting.archived'}
@@ -419,10 +424,15 @@
 				{session}
 				bind:adding={addingScouter}
 				archived={route === 'scouting.archived'}
-				select={(person) => {
-					session.scouting.responseScouter = person.id;
-					selectTab('Responses');
-				}}
+				select={(person) =>
+					onaction({
+						type: 'navigation.open',
+						route: 'scouting.scouter',
+						params: {
+							scouter: person.id,
+							...(route === 'scouting.archived' ? { archived: 'true' } : {}),
+						},
+					})}
 			/>
 		{:else}
 			<SearchField

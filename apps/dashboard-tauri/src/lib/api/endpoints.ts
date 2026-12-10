@@ -532,15 +532,31 @@ export interface ScouterReportInfo {
 	matchIdentity: GameMatchIdentity;
 	reportId: string;
 	teamNumber: number;
+	startTime?: string | null;
 }
 
-export async function getScoutReportsByScouter(scouterUuid: string): Promise<ScouterReportInfo[]> {
-	const r = await api.get('/v1/manager/scouterreports', { scouterUuid, ...tournamentQuery() });
+export async function getScoutReportsByScouter(
+	scouterUuid: string,
+	scope: 'current-event' | 'all-events' = 'current-event'
+): Promise<ScouterReportInfo[]> {
+	const r = await api.get('/v1/manager/scouterreports', {
+		scouterUuid,
+		...(scope === 'current-event' ? tournamentQuery() : {})
+	});
 	if (r.status !== 200) raise(r, 'Failed to get scout reports by scouter');
-	return r.json<any[]>().map((e) => ({
-		matchIdentity: GameMatchIdentity.fromLongKey(e.teamMatchData.key, e.teamMatchData.tournament.name),
+	return r.json<Array<{
+		uuid: string;
+		startTime?: string | null;
+		teamMatchData: {
+			key: string;
+			teamNumber: number;
+			tournament?: { name?: string } | null;
+		};
+	}>>().map((e) => ({
+		matchIdentity: GameMatchIdentity.fromLongKey(e.teamMatchData.key, e.teamMatchData.tournament?.name),
 		reportId: e.uuid,
-		teamNumber: e.teamMatchData.teamNumber
+		teamNumber: e.teamMatchData.teamNumber,
+		startTime: e.startTime
 	}));
 }
 
