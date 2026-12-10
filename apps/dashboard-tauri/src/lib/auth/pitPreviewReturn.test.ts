@@ -25,11 +25,18 @@ describe('staging pit preview sign-in return', () => {
 		expect(takePitPreview(origin, store, 102)).toBeUndefined();
 	});
 
-	it('ignores other origins, teams, paths, and expired links', () => {
+	it('preserves the viewed team without changing the workspace access check', () => {
+		const store = memory();
+		const otherTeam = target.replace('8033', '114');
+		rememberPitPreview(new URL(origin + otherTeam), store, 100);
+		expect(takePitPreview(origin, store, 101)).toBe(otherTeam);
+	});
+
+	it('ignores other origins, malformed teams, paths, and expired links', () => {
 		const store = memory();
 		for (const url of [
 			'https://dashboard.lovat.app' + target,
-			origin + target.replace('8033', '9997'),
+			origin + target.replace('8033', '8033bad'),
 			origin + target.replace('/dashboard', ''),
 		]) {
 			rememberPitPreview(new URL(url), store, 100);

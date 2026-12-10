@@ -23,7 +23,8 @@
 		Dialog,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
-	import { IconButton, Select } from '@highlanderrobotics/magnolia-svelte/v2';
+	import { IconButton } from '@highlanderrobotics/magnolia-svelte/v2';
+	import LookupSourceSelect from './LookupSourceSelect.svelte';
 	import Segments from '#lib/features/team-lookup/Segments.svelte';
 	import MetricHistoryChart from '#lib/features/team-lookup/MetricHistoryChart.svelte';
 	import FavoriteTeamButton from './FavoriteTeamButton.svelte';
@@ -516,14 +517,11 @@
 									</div>
 									<MetricHistoryChart series={history} />
 								{/if}
-							{:else}<Select
-									label="Data source"
-									bind:value={
-										() => 'lovat',
-										(id) => {
-											if (id && id !== 'lovat') openForm(id);
-										}
-									}
+							{:else}<LookupSourceSelect
+									value="lovat"
+									onchange={(id) => {
+										if (id && id !== 'lovat') openForm(id);
+									}}
 									items={[
 										{ value: 'lovat', label: 'Lovat Match Scouting' },
 										...formOptions.map((form) => {

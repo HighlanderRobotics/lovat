@@ -94,8 +94,16 @@ test('team lookup keeps scope and form selection while opening scouting reports'
 	await page.getByRole('button', { name: 'Back', exact: true }).click();
 	await page.getByRole('button', { name: 'Back', exact: true }).click();
 	await chooseSource(page, /DCMP Pit Scouting/);
-	await expect(live.getByText('100%', { exact: true })).toBeVisible();
-	await expect(live.getByText('50%', { exact: true })).toBeVisible();
+	await expect(
+		live.getByRole('progressbar', { name: 'Driving' }),
+	).toHaveAttribute('aria-valuenow', '100');
+	await expect(
+		live.getByRole('progressbar', { name: 'Cycle speed' }),
+	).toHaveAttribute('aria-valuenow', '50');
+	await expect(
+		live.getByRole('group', { name: 'Photo of their electrical' }),
+	).toBeVisible();
+	await expect(live.getByRole('button', { name: 'Next photo' })).toHaveCount(0);
 	await page.getByRole('link', { name: /Which strengths stood out/ }).click();
 	await expect(live.getByRole('link', { name: /Qualification 3/ })).toHaveCount(
 		0,

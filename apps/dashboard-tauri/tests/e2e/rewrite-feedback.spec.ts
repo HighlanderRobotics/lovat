@@ -185,22 +185,48 @@ test('8033-008: Picklist weights have a tick for every step and give feedback on
 	});
 	await page.goto('/dashboard/picklists/create');
 	const slider = page.getByRole('slider').first();
-	const row = slider.locator('..');
-	const ticks = row.locator('.weight-ticks > span');
+	const row = slider.locator('xpath=ancestor::label[1]');
+	const rail = row.locator('.weight-rail');
+	const ticks = rail.locator('.weight-ticks > span');
+	const thumb = rail.locator('.weight-thumb');
+	const fill = rail.locator('.weight-fill');
 	await expect(slider).toHaveValue('3');
 	await expect(ticks).toHaveCount(11);
 	await expect(ticks.nth(3)).toHaveClass(/\bactive\b/);
 	await expect(ticks.nth(0)).toBeVisible();
 	await expect(ticks.nth(10)).toBeVisible();
-	const trackBounds = (await slider.boundingBox())!;
-	const tickBounds = (await ticks.nth(5).boundingBox())!;
-	expect(
-		Math.abs(
-			trackBounds.y +
-				trackBounds.height / 2 -
-				(tickBounds.y + tickBounds.height / 2),
-		),
-	).toBeLessThan(1);
+	const inputBounds = (await slider.boundingBox())!;
+	const railBounds = (await rail.boundingBox())!;
+	const centerX = (box: { x: number; width: number }) => box.x + box.width / 2;
+	const centerY = (box: { y: number; height: number }) =>
+		box.y + box.height / 2;
+	const center = centerY(railBounds);
+	expect(inputBounds.height).toBeGreaterThanOrEqual(44);
+	expect(Math.abs(centerY(inputBounds) - center)).toBeLessThan(1);
+	await expect(ticks.nth(3)).toHaveCSS('visibility', 'hidden');
+	for (let index = 0; index <= 10; index++) {
+		const bounds = (await ticks.nth(index).boundingBox())!;
+		expect(Math.abs(centerY(bounds) - center)).toBeLessThan(1);
+		expect(
+			Math.abs(
+				centerX(bounds) - (railBounds.x + (index * railBounds.width) / 10),
+			),
+		).toBeLessThan(1);
+	}
+	async function expectThumbAt(index: number) {
+		const thumbBounds = (await thumb.boundingBox())!;
+		const tickBounds = (await ticks.nth(index).boundingBox())!;
+		const fillBounds = (await fill.boundingBox())!;
+		expect(thumbBounds.width).toBeGreaterThan(thumbBounds.height);
+		expect(Math.abs(centerY(thumbBounds) - center)).toBeLessThan(1);
+		expect(Math.abs(centerX(thumbBounds) - centerX(tickBounds))).toBeLessThan(
+			1,
+		);
+		expect(
+			Math.abs(fillBounds.x + fillBounds.width - centerX(thumbBounds)),
+		).toBeLessThan(1);
+	}
+	await expectThumbAt(3);
 
 	await expect(page.locator('body')).not.toHaveAttribute(
 		'data-selection-pulses',
@@ -209,6 +235,8 @@ test('8033-008: Picklist weights have a tick for every step and give feedback on
 	await expect(slider).toHaveValue('4');
 	await expect(row.locator('output')).toHaveText('4');
 	await expect(ticks.nth(4)).toHaveClass(/\bactive\b/);
+	await expectThumbAt(4);
+	await expect(thumb).toHaveCSS('outline-style', 'solid');
 	await expect(page.locator('body')).toHaveAttribute(
 		'data-selection-pulses',
 		'1',
@@ -220,8 +248,17 @@ test('8033-008: Picklist weights have a tick for every step and give feedback on
 	await slider.press('End');
 	await slider.press('ArrowRight');
 	await expect(slider).toHaveValue('10');
+	await expectThumbAt(10);
 	await expect(page.locator('body')).toHaveAttribute(
 		'data-selection-pulses',
 		'2',
+	);
+	// Click the visual position rather than relying only on keyboard input.
+	await page.mouse.click(railBounds.x, center);
+	await expect(slider).toHaveValue('0');
+	await expectThumbAt(0);
+	await expect(page.locator('body')).toHaveAttribute(
+		'data-selection-pulses',
+		'3',
 	);
 });

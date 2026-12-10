@@ -23,6 +23,8 @@
 		editing = $derived(route === 'picklists.create'),
 		teamPage = $derived(route === 'picklists.team');
 	const weightSteps = Array.from({ length: 11 }, (_, value) => value);
+	const weightPosition = (step: number) =>
+		`${(step * 100) / (weightSteps.length - 1)}%`;
 	let query = $state(''),
 		name = $state(''),
 		weights = $state<Record<string, number>>({}),
@@ -255,28 +257,38 @@
 					{@const weight = weights[metric.localizedName] ?? 3}
 					<label class="weight">
 						<span>{metric.localizedName}</span>
-						<input
-							type="range"
-							min={weightSteps[0]}
-							max={weightSteps.at(-1)}
-							step="1"
-							aria-label={metric.localizedName}
-							value={weight}
-							oninput={(event) => {
-								const next = event.currentTarget.valueAsNumber;
-								if (next === weight) return;
-								weights = { ...weights, [metric.localizedName]: next };
-								if (event.isTrusted) tickSelection();
-							}}
-						/>
 						<output>{weight}</output>
-						<span class="weight-ticks" aria-hidden="true">
-							{#each weightSteps as step (step)}
-								<span
-									class:active={step === weight}
-									class:filled={step < weight}
-								></span>
-							{/each}
+						<span
+							class="weight-control"
+							style:--weight-progress={weightPosition(weight)}
+						>
+							<input
+								type="range"
+								min={weightSteps[0]}
+								max={weightSteps.at(-1)}
+								step="1"
+								aria-label={metric.localizedName}
+								value={weight}
+								oninput={(event) => {
+									const next = event.currentTarget.valueAsNumber;
+									if (next === weight) return;
+									weights = { ...weights, [metric.localizedName]: next };
+									if (event.isTrusted) tickSelection();
+								}}
+							/>
+							<span class="weight-rail" aria-hidden="true">
+								<span class="weight-fill"></span>
+								<span class="weight-ticks">
+									{#each weightSteps as step (step)}
+										<span
+											class:active={step === weight}
+											class:filled={step < weight}
+											style:--tick-position={weightPosition(step)}
+										></span>
+									{/each}
+								</span>
+								<span class="weight-thumb"></span>
+							</span>
 						</span>
 					</label>
 				{/each}
@@ -827,38 +839,120 @@
 			400 13px/18px Roboto,
 			sans-serif;
 	}
-	.weight input {
-		accent-color: var(--mg-primary, #b59aff);
-		width: 100%;
-		height: 24px;
-		margin: 0;
-		grid-row: 2;
-		grid-column: 1 / -1;
-	}
-	.weight-ticks {
-		grid-row: 2;
-		grid-column: 1 / -1;
-		display: flex;
-		align-self: center;
+	/* Paint the same capsule slider on every engine; keep a real range input
+	   for keyboard, touch and assistive technology. */
+	.weight-control {
+		--weight-thumb-width: 32px;
+		--weight-thumb-height: 21px;
+		--weight-track: #545056;
+		--weight-fill: var(--mg-primary, #b59aff);
+		--weight-knob: #faf7ff;
+		--weight-tick: #b7b2bb;
+		--weight-filled-tick: #493775;
 		position: relative;
-		z-index: 1;
-		justify-content: space-between;
-		align-items: center;
-		padding-inline: 7px;
+		grid-column: 1 / -1;
+		height: 44px;
+	}
+	.weight input {
+		appearance: none;
+		-webkit-appearance: none;
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		padding: 0;
+		border: 0;
+		margin: 0;
+		opacity: 0;
+		cursor: pointer;
+	}
+	/* Align the native hit/drag geometry with the painted thumb. Do not
+	   combine vendor pseudo-elements; one unknown selector drops the rule. */
+	.weight input::-webkit-slider-thumb {
+		appearance: none;
+		-webkit-appearance: none;
+		width: var(--weight-thumb-width);
+		height: var(--weight-thumb-height);
+		border: 0;
+	}
+	.weight input::-moz-range-thumb {
+		width: var(--weight-thumb-width);
+		height: var(--weight-thumb-height);
+		border: 0;
+	}
+	.weight-rail {
+		position: absolute;
+		inset-inline: calc(var(--weight-thumb-width) / 2);
+		top: 50%;
+		height: 6px;
+		transform: translateY(-50%);
+		border-radius: 999px;
 		pointer-events: none;
 	}
+	/* The rail spans the full width; its value line is inset by half the thumb. */
+	.weight-rail::before {
+		content: '';
+		position: absolute;
+		inset-block: 0;
+		inset-inline: calc(var(--weight-thumb-width) / -2);
+		border-radius: inherit;
+		background: var(--weight-track);
+	}
+	.weight-fill,
+	.weight-ticks {
+		position: absolute;
+		inset: 0;
+	}
+	.weight-fill {
+		inset-inline-start: calc(var(--weight-thumb-width) / -2);
+		inline-size: calc(var(--weight-progress) + var(--weight-thumb-width) / 2);
+		border-radius: inherit;
+		background: var(--weight-fill);
+	}
+	.weight-ticks > span,
+	.weight-thumb {
+		position: absolute;
+		top: 50%;
+		transform: translateY(-50%);
+		border-radius: 999px;
+	}
 	.weight-ticks > span {
+		inset-inline-start: var(--tick-position);
 		width: 2px;
-		height: 4px;
-		border-radius: 1px;
-		background: var(--mg-fg-secondary, #b7b7b7);
+		height: 2px;
+		margin-inline-start: -1px;
+		background: var(--weight-tick);
 	}
 	.weight-ticks > .filled {
-		background: #493775;
+		background: var(--weight-filled-tick);
 	}
 	.weight-ticks > .active {
-		/* The thumb already marks this step. Keep the gap without drawing over it. */
+		/* The thumb already marks this step. */
 		visibility: hidden;
+	}
+	.weight-thumb {
+		inset-inline-start: var(--weight-progress);
+		width: var(--weight-thumb-width);
+		height: var(--weight-thumb-height);
+		margin-inline-start: calc(var(--weight-thumb-width) / -2);
+		background: var(--weight-knob);
+		box-shadow:
+			0 2px 5px rgb(0 0 0 / 38%),
+			inset 0 0 0 1px rgb(255 255 255 / 55%);
+	}
+	.weight input:focus-visible + .weight-rail .weight-thumb {
+		outline: 2px solid var(--weight-fill);
+		outline-offset: 3px;
+	}
+	@media (forced-colors: active) {
+		.weight-rail {
+			--weight-track: GrayText;
+			--weight-fill: Highlight;
+			--weight-knob: CanvasText;
+			--weight-tick: Canvas;
+			--weight-filled-tick: HighlightText;
+			forced-color-adjust: none;
+		}
 	}
 	table {
 		width: 100%;

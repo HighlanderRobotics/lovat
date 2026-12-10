@@ -8,7 +8,12 @@
 	import { page } from '$app/state';
 	import { replaceState } from '$app/navigation';
 	import { untrack, tick } from 'svelte';
-	import { IconButton, Select } from '@highlanderrobotics/magnolia-svelte/v2';
+	import {
+		IconButton,
+		ProgressBar,
+	} from '@highlanderrobotics/magnolia-svelte/v2';
+	import LookupSourceSelect from './LookupSourceSelect.svelte';
+	import FormPhotoCarousel from './FormPhotoCarousel.svelte';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import type { RouteName } from '#lib/app/routing/routes.ts';
 	import { routePath } from '#lib/app/routing/routes.ts';
@@ -525,13 +530,10 @@
 						/>
 					{:else}
 						<div class="source-field" bind:this={sourceField}>
-							<Select
-								label="Data source"
+							<LookupSourceSelect
 								items={sourceItems}
-								bind:value={
-									() => workspace?.form ?? (selectedForm ? 'custom' : 'lovat'),
-									setSource
-								}
+								value={workspace?.form ?? (selectedForm ? 'custom' : 'lovat')}
+								onchange={setSource}
 							/>
 						</div>
 						{#if !selectedForm}
@@ -643,88 +645,95 @@
 								<section class="form-answers">
 									{#each form.questions as question (question.id)}
 										{@const rows = answers(form, question)}
-										<div class="answer-summary">
-											{#if question.kind === 'text'}
+										{@const aggregate = responses.length > 1}
+										{@const chart =
+											aggregate &&
+											rows.length > 0 &&
+											['boolean', 'single', 'multiple'].includes(question.kind)}
+										<div
+											class="answer-summary"
+											class:aggregate={chart}
+											class:spacious={question.kind === 'photo' ||
+												question.kind === 'text' ||
+												(question.kind === 'multiple' && !chart)}
+										>
+											{#if question.kind === 'text' || question.kind === 'photo'}
 												<div class="question-heading">
-													<img src="/design-assets/d943f.svg" alt="" /><strong
-														>{question.label}</strong
-													>
+													<img
+														src={`/design-assets/${questionIcon[question.kind]}.svg`}
+														alt=""
+													/>
+													<strong>{question.label}</strong>
 												</div>
 												{#key `${source.id}:${teamNumber}:${question.id}`}
-													<NotePager
-														label={question.label}
-														notes={rows.map((row) =>
-															noteRow(form, question, row.report, row.answer),
-														)}
-													/>
-												{/key}
-											{:else if question.kind === 'photo' && rows.length}
-												{@const [photo] = answerPhotos(rows[0].answer)}
-												<div class="question-heading">
-													<img src="/design-assets/9d7f9.svg" alt="" /><strong
-														>{question.label}</strong
-													>
-												</div>
-												{#if photo}
-													<a
-														class="form-photo-preview"
-														href={routePath('lookup.question') +
-															'?' +
-															new URLSearchParams(
-																detailParams(question.id, form.id),
+													{#if question.kind === 'photo'}
+														<FormPhotoCarousel
+															label={question.label}
+															photos={rows.flatMap(({ answer }) =>
+																answerPhotos(answer),
 															)}
-														onclick={(event) =>
-															follow(
-																event,
-																'lookup.question',
-																question.id,
-																form.id,
-															)}
-													>
-														<img
-															class="answer-photo"
-															src={photo}
-															alt={question.label}
 														/>
-														{#if rows.length > 1}<img
-																class="photo-arrow"
-																src="/design-assets/d17d3.svg"
-																alt=""
-															/>{/if}
-													</a>
-												{/if}
+													{:else}
+														<NotePager
+															label={question.label}
+															notes={rows.map((row) =>
+																noteRow(form, question, row.report, row.answer),
+															)}
+														/>
+													{/if}
+												{/key}
 											{:else}
-												{@render link(
-													'lookup.question',
-													question.id,
-													question.label,
-													question.kind === 'rating' && rows.length
+												{@const icon = questionIcon[question.kind]}
+												{@const value =
+													question.kind === 'rating' && aggregate && rows.length
 														? `${format(rows.reduce((total, row) => total + Number(row.answer), 0) / rows.length)}${question.max ? '/' + question.max : ''}`
-														: rows.length === 1 &&
-															  ['single', 'boolean'].includes(question.kind)
+														: !aggregate &&
+															  rows.length === 1 &&
+															  ['rating', 'single', 'boolean'].includes(
+																	question.kind,
+															  )
 															? answerText(question, rows[0].answer)
-															: '',
-													undefined,
-													form.id,
-													questionIcon[question.kind],
-												)}
-												{#if !rows.length}<p>No answer</p>
-												{:else if responses.length === 1}{#if !['rating', 'single', 'boolean'].includes(question.kind)}{@render original(
-															question,
-															rows[0].answer,
-														)}{/if}
-												{:else if question.options}
-													{#each distribution( question.options, rows.map((row) => row.answer) ) as item (item.id)}
-														<div class="option">
-															<label
-																>{item.label}
-																<strong>{Math.round(item.percent)}%</strong
-																><progress max="100" value={item.percent}
-																></progress></label
-															>
+															: ''}
+												{#if aggregate && rows.length}
+													{@render link(
+														'lookup.question',
+														question.id,
+														question.label,
+														value,
+														undefined,
+														form.id,
+														icon,
+													)}
+												{:else}
+													<div class="question-heading">
+														<img src={`/design-assets/${icon}.svg`} alt="" />
+														<div class="result-label">
+															<strong>{question.label}</strong>
+															{#if question.kind === 'multiple'}<small
+																	>Multiple Select</small
+																>{/if}
 														</div>
-													{/each}
-												{:else if question.kind === 'boolean'}
+														{#if value}<strong class="question-value"
+																>{value}</strong
+															>{/if}
+													</div>
+												{/if}
+												{#if !rows.length}
+													<p class="no-answer">No answer</p>
+												{:else if chart && question.kind === 'multiple' && question.options}
+													<div class="multi-breakdown">
+														{#each distribution( question.options, rows.map((row) => row.answer) ) as item (item.id)}
+															<div class="option">
+																<span>{item.label}</span>
+																<ProgressBar
+																	label={item.label}
+																	value={item.percent}
+																	tone="accent"
+																/>
+															</div>
+														{/each}
+													</div>
+												{:else if chart && question.kind === 'boolean'}
 													{@const yes =
 														(100 *
 															rows.filter((row) => row.answer === true)
@@ -735,8 +744,17 @@
 															{ id: 'yes', label: 'Yes', percent: yes },
 															{ id: 'no', label: 'No', percent: 100 - yes },
 														]}
+														form
 													/>
-												{:else if question.kind === 'photo'}
+												{:else if chart && question.kind === 'single' && question.options}
+													<Segments
+														segments={distribution(
+															question.options,
+															rows.map((row) => row.answer),
+														)}
+														form
+													/>
+												{:else if !aggregate && question.kind === 'multiple'}
 													{@render original(question, rows[0].answer)}
 												{/if}
 											{/if}
@@ -922,16 +940,6 @@
 </section>
 
 <style>
-	.form-photo-preview {
-		position: relative;
-		display: block;
-	}
-	.photo-arrow {
-		position: absolute;
-		inset-inline-end: 12px;
-		top: 50%;
-		transform: translateY(-50%);
-	}
 	.lookup {
 		position: absolute;
 		inset: 0 0 var(--keyboard-inset, 0px);
@@ -1049,20 +1057,6 @@
 	.team-standing small {
 		font-size: 13px;
 	}
-	.source-field :global(.mg2-select > label) {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
-	}
-	.source-field :global(.mg2-select-button) {
-		min-height: 44px;
-	}
-	.source-field :global(.mg2-listbox) {
-		top: calc(100% + 4px);
-	}
 	.overview-panel {
 		display: grid;
 		align-content: start;
@@ -1081,8 +1075,30 @@
 	.question-heading {
 		display: flex;
 		align-items: center;
-		gap: 8px;
-		padding: 10px;
+		gap: 12px;
+		font:
+			500 15px/22px Roboto,
+			sans-serif;
+	}
+	.question-heading img,
+	.answer-summary .result > img {
+		flex-shrink: 0;
+	}
+	.question-heading strong {
+		font-weight: 500;
+	}
+	.question-heading small {
+		display: block;
+		margin-top: 2px;
+		color: var(--mg-v2-color-fg-secondary, #b7b7b7);
+		font:
+			400 13px/18px Roboto,
+			sans-serif;
+	}
+	.question-value {
+		margin-inline-start: auto;
+		font-size: 16px;
+		white-space: nowrap;
 	}
 
 	.lookup-tabs {
@@ -1227,12 +1243,58 @@
 		display: grid;
 		gap: 10px;
 	}
-	.answer-summary {
-		padding: 4px 6px;
+	.form-answers {
+		margin-block-start: 15px;
 	}
-	.answer-summary .original-answer,
-	.answer-summary .option {
-		margin: 0 10px 8px;
+	.answer-summary {
+		border-radius: 12px;
+	}
+	.answer-summary > .question-heading,
+	.answer-summary .result {
+		box-sizing: border-box;
+		min-height: 54px;
+		padding: 5px 15px;
+		gap: 12px;
+	}
+	.answer-summary .result {
+		font:
+			500 15px/22px Roboto,
+			sans-serif;
+	}
+	.answer-summary .result .detail-value {
+		font-size: 16px;
+		gap: 12px;
+		white-space: nowrap;
+	}
+	.answer-summary.aggregate {
+		background: #292929;
+		border-radius: 7px;
+	}
+	.answer-summary.aggregate .result {
+		min-height: 42px;
+		padding: 9px 8px 9px 15px;
+		gap: 8px;
+	}
+	.answer-summary.aggregate:has(.multi-breakdown) .result {
+		padding-inline-start: 10px;
+		gap: 7px;
+	}
+	.answer-summary.spacious {
+		display: grid;
+		gap: 12px;
+		padding: 15px;
+	}
+	.answer-summary.spacious > .question-heading,
+	.answer-summary.spacious .result {
+		min-height: 24px;
+		padding: 0;
+	}
+	.answer-summary.spacious .answer-chips {
+		margin: 0;
+	}
+	.no-answer {
+		margin: 0 15px 10px;
+		color: var(--mg-v2-color-fg-secondary, #b7b7b7);
 	}
 	.answer-photo {
 		display: block;
@@ -1240,33 +1302,22 @@
 		border-radius: 7px;
 		object-fit: cover;
 	}
-	.option label {
+	.multi-breakdown {
 		display: grid;
-		grid-template-columns: 75px 1fr auto;
+		gap: 5px;
+		padding: 0 14px 10px;
+	}
+	.option {
+		display: grid;
+		grid-template-columns: minmax(60px, 20%) minmax(0, 1fr);
 		align-items: center;
-		gap: 8px;
-		font-size: 12px;
+		gap: 11px;
+		font:
+			400 12px/14px Roboto,
+			sans-serif;
 	}
-	.option strong {
-		grid-column: 3;
-		grid-row: 1;
-		font-weight: 400;
-		color: #b7b7b7;
-	}
-	progress {
-		grid-column: 2;
-		grid-row: 1;
+	.option :global(.mg2-progress) {
 		width: 100%;
-		height: 5px;
-		appearance: none;
-	}
-	progress::-webkit-progress-bar {
-		background: #424242;
-		border-radius: 4px;
-	}
-	progress::-webkit-progress-value {
-		background: #b59aff;
-		border-radius: 4px;
 	}
 	.summary {
 		display: grid;
@@ -1386,11 +1437,17 @@
 		margin: 0 10px 8px;
 	}
 	.answer-chips li {
-		border: 1px solid #424242;
-		border-radius: 7px;
-		padding: 5px 10px;
-		background: #373737;
-		font-size: 13px;
+		display: flex;
+		align-items: center;
+		min-height: 36px;
+		border: 1px solid var(--mg-v2-color-border-edge, #ffffff14);
+		border-radius: var(--mg-v2-radius-chip, 8px);
+		padding: 4px 12px;
+		background: var(--mg-v2-color-bg-chip-off, #ffffff14);
+		color: var(--mg-v2-color-fg-primary, #e6e6e6);
+		font:
+			500 13px/16px Roboto,
+			sans-serif;
 	}
 
 	a:focus-visible,

@@ -3,7 +3,9 @@
 const origin = 'https://lovat-dashboard-staging.up.railway.app';
 const path = '/dashboard/team-lookup';
 export const demoPitFormId = 'staging-demo-pit-scouting';
-const target = `${path}?team=8033&workspaceForm=${demoPitFormId}`;
+const validTeam = /^[1-9]\d{0,5}$/;
+const target = (team: string) =>
+	`${path}?team=${team}&workspaceForm=${demoPitFormId}`;
 const storageKey = 'lovat.staging.pit-preview-return';
 const ttl = 15 * 60_000;
 
@@ -12,13 +14,14 @@ export function rememberPitPreview(
 	storage: Pick<Storage, 'setItem'>,
 	now = Date.now(),
 ) {
+	const team = url.searchParams.get('team') ?? '';
 	if (
 		url.origin === origin &&
 		url.pathname === path &&
-		url.searchParams.get('team') === '8033' &&
+		validTeam.test(team) &&
 		url.searchParams.get('workspaceForm') === demoPitFormId
 	)
-		storage.setItem(storageKey, String(now + ttl));
+		storage.setItem(storageKey, `${team}:${now + ttl}`);
 }
 
 export function takePitPreview(
@@ -27,10 +30,15 @@ export function takePitPreview(
 	now = Date.now(),
 ) {
 	if (currentOrigin !== origin) return undefined;
-	const expires = Number(storage.getItem(storageKey));
+	const [team, timestamp] = (storage.getItem(storageKey) ?? '').split(':');
+	const expires = Number(timestamp);
 	storage.removeItem(storageKey);
-	return Number.isFinite(expires) && expires > now && expires <= now + ttl
-		? target
+	return team &&
+		validTeam.test(team) &&
+		Number.isFinite(expires) &&
+		expires > now &&
+		expires <= now + ttl
+		? target(team)
 		: undefined;
 }
 
