@@ -1,4 +1,5 @@
 import { lovatAPI, raise } from '#lib/api/client.ts';
+import { demoPitFormId } from '#lib/auth/pitPreviewReturn.ts';
 import {
 	copy,
 	sampleQuestions,
@@ -7,8 +8,9 @@ import {
 } from '#lib/features/forms/domain.ts';
 import type { TeamStanding, TeamSummary } from '#lib/data/model.ts';
 import type { Answer, LookupData, Question, Report } from './model.ts';
+import { answerPhotos } from './answerPhotos.ts';
 
-export const demoPitFormId = 'staging-demo-pit-scouting';
+export { demoPitFormId };
 const stagingWeb = 'https://lovat-dashboard-staging.up.railway.app';
 const stagingApi = 'https://lovat-server-staging.up.railway.app';
 
@@ -125,18 +127,7 @@ function lookupQuestion(q: FormQuestion): Question {
 }
 function answerFor(q: FormQuestion, answer: Answer | null): Answer | null {
 	if (q.kind === 'Photo') {
-		// Workspace payloads may contain arbitrary strings. Only use known first-party assets.
-		const photos = (
-			typeof answer === 'string'
-				? [answer]
-				: Array.isArray(answer)
-					? answer
-					: []
-		).filter((src) =>
-			/^\/(?:design-assets|robot-photos)\/[a-z\d_-]+\.(?:avif|gif|jpe?g|png|webp)$/i.test(
-				src,
-			),
-		);
+		const photos = answerPhotos(answer);
 		return photos.length ? photos : null;
 	}
 	if (lookupQuestion(q).kind === 'boolean' && typeof answer === 'string') {

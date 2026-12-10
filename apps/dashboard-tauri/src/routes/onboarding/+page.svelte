@@ -16,6 +16,7 @@
 		setUsername,
 	} from '#lib/api/endpoints.ts';
 	import { auth } from '#lib/auth/index.ts';
+	import { pendingPitPreview } from '#lib/auth/pitPreviewReturn.ts';
 	import Dialog from '#lib/components/Dialog.svelte';
 	import ErrorView from '#lib/components/ErrorView.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -158,7 +159,7 @@
 
 	function complete() {
 		prefs.setInt('onboardingVersion', 1);
-		void goto('/dashboard/home', {
+		void goto(pendingPitPreview() ?? '/dashboard/home', {
 			replace: true,
 		});
 	}

@@ -1,4 +1,5 @@
 import { SignInRequiredError } from '#lib/auth/errors.ts';
+import { rememberPitPreview } from '#lib/auth/pitPreviewReturn.ts';
 import { auth } from '#lib/auth/index.ts';
 import { appVersion, buildNumber, defaultApiBase, isTauri, operatingSystem, webAuth } from '#lib/config.ts';
 import { prefs } from '#lib/storage.ts';
@@ -264,8 +265,14 @@ export const lovatAPI = new LovatAPI(
 );
 
 function returnToSignIn() {
-	if (typeof location !== 'undefined' && !['/', '/onboarding'].includes(location.pathname))
-		location.replace('/onboarding');
+	if (typeof location === 'undefined' || ['/', '/onboarding'].includes(location.pathname))
+		return;
+	try {
+		rememberPitPreview(new URL(location.href), sessionStorage);
+	} catch {
+		// Sign-in still works if the browser disables storage.
+	}
+	location.replace('/onboarding');
 }
 
 export function initializeApi() {

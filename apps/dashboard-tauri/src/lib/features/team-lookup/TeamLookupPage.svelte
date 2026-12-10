@@ -1,5 +1,6 @@
 <script lang="ts">
 	import FavoriteTeamButton from './FavoriteTeamButton.svelte';
+	import { answerPhotos } from './answerPhotos.ts';
 	import TeamLogo from '#lib/shared/components/TeamLogo.svelte';
 	import { motionDuration } from '#lib/shared/motion/duration.ts';
 	import { fly } from 'svelte/transition';
@@ -386,8 +387,12 @@
 {/snippet}
 
 {#snippet original(question: Question, answer: Answer)}
-	{#if question.kind === 'photo' && typeof answer === 'string' && /^\/(?!\/)/.test(answer)}
-		<img class="answer-photo" src={answer} alt={question.label} />
+	{#if question.kind === 'photo'}
+		{#each answerPhotos(answer) as photo}
+			<img class="answer-photo" src={photo} alt={question.label} />
+		{:else}
+			<p class="original-answer">No photo</p>
+		{/each}
 	{:else if Array.isArray(answer) && answer.length}
 		<ul class="answer-chips">
 			{#each answer as selection}<li>
@@ -654,41 +659,40 @@
 													/>
 												{/key}
 											{:else if question.kind === 'photo' && rows.length}
+												{@const [photo] = answerPhotos(rows[0].answer)}
 												<div class="question-heading">
 													<img src="/design-assets/9d7f9.svg" alt="" /><strong
 														>{question.label}</strong
 													>
 												</div>
-												{#each Array.isArray(rows[0].answer) ? rows[0].answer.slice(0, 1) : [rows[0].answer] as photo}
-													{#if typeof photo === 'string' && photo.startsWith('/') && !photo.startsWith('//')}
-														<a
-															class="form-photo-preview"
-															href={routePath('lookup.question') +
-																'?' +
-																new URLSearchParams(
-																	detailParams(question.id, form.id),
-																)}
-															onclick={(event) =>
-																follow(
-																	event,
-																	'lookup.question',
-																	question.id,
-																	form.id,
-																)}
-														>
-															<img
-																class="answer-photo"
-																src={photo}
-																alt={question.label}
-															/>
-															{#if rows.length > 1}<img
-																	class="photo-arrow"
-																	src="/design-assets/d17d3.svg"
-																	alt=""
-																/>{/if}
-														</a>
-													{/if}
-												{/each}
+												{#if photo}
+													<a
+														class="form-photo-preview"
+														href={routePath('lookup.question') +
+															'?' +
+															new URLSearchParams(
+																detailParams(question.id, form.id),
+															)}
+														onclick={(event) =>
+															follow(
+																event,
+																'lookup.question',
+																question.id,
+																form.id,
+															)}
+													>
+														<img
+															class="answer-photo"
+															src={photo}
+															alt={question.label}
+														/>
+														{#if rows.length > 1}<img
+																class="photo-arrow"
+																src="/design-assets/d17d3.svg"
+																alt=""
+															/>{/if}
+													</a>
+												{/if}
 											{:else}
 												{@render link(
 													'lookup.question',
