@@ -231,12 +231,15 @@ test('8033-008: Picklist weights have a tick for every step and give feedback on
 	await expect(page.locator('body')).not.toHaveAttribute(
 		'data-selection-pulses',
 	);
-	await slider.press('ArrowRight');
+	await page.getByRole('textbox', { name: 'Name', exact: true }).focus();
+	await page.keyboard.press('Tab');
+	await expect(slider).toBeFocused();
+	await expect(thumb).toHaveCSS('outline-style', 'solid');
+	await page.keyboard.press('ArrowRight');
 	await expect(slider).toHaveValue('4');
 	await expect(row.locator('output')).toHaveText('4');
 	await expect(ticks.nth(4)).toHaveClass(/\bactive\b/);
 	await expectThumbAt(4);
-	await expect(thumb).toHaveCSS('outline-style', 'solid');
 	await expect(page.locator('body')).toHaveAttribute(
 		'data-selection-pulses',
 		'1',

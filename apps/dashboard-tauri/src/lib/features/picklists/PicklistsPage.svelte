@@ -12,6 +12,7 @@
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import Page from '#lib/shared/workspace/Page.svelte';
 	import { picklistWeights } from '#lib/metrics.ts';
+	import { isTauri, operatingSystem } from '#lib/config.ts';
 	import { tickSelection } from './selectionHaptics.ts';
 	import { downloadText, csvCell } from '#lib/shared/workspace/storage.ts';
 	import { copy } from '#lib/features/forms/domain.ts';
@@ -22,6 +23,8 @@
 		library = $derived(['picklists.list', 'picklists.empty'].includes(route)),
 		editing = $derived(route === 'picklists.create'),
 		teamPage = $derived(route === 'picklists.team');
+	const appleNativeAppearance =
+		isTauri && ['ios', 'macos'].includes(operatingSystem());
 	const weightSteps = Array.from({ length: 11 }, (_, value) => value);
 	const weightPosition = (step: number) =>
 		`${(step * 100) / (weightSteps.length - 1)}%`;
@@ -260,6 +263,7 @@
 						<output>{weight}</output>
 						<span
 							class="weight-control"
+							class:platform-appearance={appleNativeAppearance}
 							style:--weight-progress={weightPosition(weight)}
 						>
 							<input
@@ -276,19 +280,26 @@
 									if (event.isTrusted) tickSelection();
 								}}
 							/>
-							<span class="weight-rail" aria-hidden="true">
-								<span class="weight-fill"></span>
-								<span class="weight-ticks">
-									{#each weightSteps as step (step)}
-										<span
-											class:active={step === weight}
-											class:filled={step < weight}
-											style:--tick-position={weightPosition(step)}
-										></span>
-									{/each}
+							{#snippet ticks()}
+								{#each weightSteps as step (step)}
+									<span
+										class:active={step === weight}
+										class:filled={step < weight}
+										style:--tick-position={weightPosition(step)}
+									></span>
+								{/each}
+							{/snippet}
+							{#if appleNativeAppearance}
+								<span class="weight-native-ticks" aria-hidden="true"
+									>{@render ticks()}</span
+								>
+							{:else}
+								<span class="weight-rail" aria-hidden="true">
+									<span class="weight-fill"></span>
+									<span class="weight-ticks">{@render ticks()}</span>
+									<span class="weight-thumb"></span>
 								</span>
-								<span class="weight-thumb"></span>
-							</span>
+							{/if}
 						</span>
 					</label>
 				{/each}
@@ -839,8 +850,8 @@
 			400 13px/18px Roboto,
 			sans-serif;
 	}
-	/* Paint the same capsule slider on every engine; keep a real range input
-	   for keyboard, touch and assistive technology. */
+	/* Mirror Apple's capsule on the web and other native platforms while
+	   keeping the system-styled range on iOS/macOS Tauri. */
 	.weight-control {
 		--weight-thumb-width: 32px;
 		--weight-thumb-height: 21px;
@@ -853,29 +864,53 @@
 		grid-column: 1 / -1;
 		height: 44px;
 	}
-	.weight input {
-		appearance: none;
-		-webkit-appearance: none;
+	.weight-control input {
 		position: absolute;
 		inset: 0;
 		width: 100%;
 		height: 100%;
+		margin: 0;
+	}
+	.weight-control:not(.platform-appearance) input {
+		appearance: none;
+		-webkit-appearance: none;
 		padding: 0;
 		border: 0;
-		margin: 0;
 		opacity: 0;
 		cursor: pointer;
 	}
+	.weight-control.platform-appearance {
+		height: 24px;
+	}
+	.platform-appearance input {
+		accent-color: var(--mg-primary, #b59aff);
+	}
+	.weight-native-ticks {
+		position: absolute;
+		z-index: 1;
+		inset: 0;
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		padding-inline: 7px;
+		pointer-events: none;
+	}
+	.weight-native-ticks > span {
+		width: 2px;
+		height: 4px;
+		border-radius: 1px;
+		background: var(--mg-fg-secondary, #b7b7b7);
+	}
 	/* Align the native hit/drag geometry with the painted thumb. Do not
 	   combine vendor pseudo-elements; one unknown selector drops the rule. */
-	.weight input::-webkit-slider-thumb {
+	.weight-control:not(.platform-appearance) input::-webkit-slider-thumb {
 		appearance: none;
 		-webkit-appearance: none;
 		width: var(--weight-thumb-width);
 		height: var(--weight-thumb-height);
 		border: 0;
 	}
-	.weight input::-moz-range-thumb {
+	.weight-control:not(.platform-appearance) input::-moz-range-thumb {
 		width: var(--weight-thumb-width);
 		height: var(--weight-thumb-height);
 		border: 0;
@@ -923,10 +958,12 @@
 		margin-inline-start: -1px;
 		background: var(--weight-tick);
 	}
-	.weight-ticks > .filled {
+	.weight-ticks > .filled,
+	.weight-native-ticks > .filled {
 		background: var(--weight-filled-tick);
 	}
-	.weight-ticks > .active {
+	.weight-ticks > .active,
+	.weight-native-ticks > .active {
 		/* The thumb already marks this step. */
 		visibility: hidden;
 	}
