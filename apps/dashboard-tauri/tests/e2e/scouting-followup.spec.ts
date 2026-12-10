@@ -159,6 +159,16 @@ test('Scouter history spans events and survives rename, archive and restore', as
 	await expect(
 		section.getByText('San Francisco Regional', { exact: false }),
 	).toBeVisible();
+	await expect(
+		section
+			.getByRole('button', { name: /8033 in QM44/ })
+			.getByRole('img', { name: 'Flagged report' }),
+	).toBeVisible();
+	await expect(
+		section
+			.getByRole('button', { name: /114 in QM4/ })
+			.getByRole('img', { name: 'Flagged report' }),
+	).toHaveCount(0);
 	await section
 		.getByRole('searchbox', { name: 'Search reports' })
 		.fill('San Francisco');

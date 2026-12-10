@@ -533,6 +533,7 @@ export interface ScouterReportInfo {
 	reportId: string;
 	teamNumber: number;
 	startTime?: string | null;
+	flagged: boolean;
 }
 
 export async function getScoutReportsByScouter(
@@ -547,6 +548,8 @@ export async function getScoutReportsByScouter(
 	return r.json<Array<{
 		uuid: string;
 		startTime?: string | null;
+		flagged?: boolean;
+		reliability?: string | null;
 		teamMatchData: {
 			key: string;
 			teamNumber: number;
@@ -556,7 +559,8 @@ export async function getScoutReportsByScouter(
 		matchIdentity: GameMatchIdentity.fromLongKey(e.teamMatchData.key, e.teamMatchData.tournament?.name),
 		reportId: e.uuid,
 		teamNumber: e.teamMatchData.teamNumber,
-		startTime: e.startTime
+		startTime: e.startTime,
+		flagged: e.flagged === true || (e.reliability?.startsWith('FLAGGED') ?? false)
 	}));
 }
 

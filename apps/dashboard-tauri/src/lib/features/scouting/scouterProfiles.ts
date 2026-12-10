@@ -59,6 +59,7 @@ const demoHistory = [
 		event: 'California District Championship',
 		teamNumber: 8033,
 		startTime: '2026-04-10T19:00:00Z',
+		flagged: true,
 	},
 	{
 		scouter: 'collin-c',
@@ -81,6 +82,7 @@ const demoHistory = [
 export async function listScouterHistory(
 	data: DashboardDataSource,
 	id: string,
+	partition: string,
 ): Promise<ScouterReportInfo[]> {
 	if (data.kind === 'api') return getScoutReportsByScouter(id, 'all-events');
 	return demoHistory
@@ -89,6 +91,11 @@ export async function listScouterHistory(
 			reportId: row.reportId,
 			teamNumber: row.teamNumber,
 			startTime: row.startTime,
+			flagged: loadDraft(
+				partition,
+				`report-flag:${row.reportId}`,
+				row.flagged ?? false,
+			),
 			matchIdentity: GameMatchIdentity.fromLongKey(row.key, row.event),
 		}));
 }

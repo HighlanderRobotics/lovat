@@ -16,6 +16,7 @@
 	} from '#lib/api/endpoints.ts';
 	import { queryCache } from '#lib/api/query.svelte.ts';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
+	import Icon from '#lib/components/Icon.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import type { Scout } from '#lib/models/types.ts';
 	import SkeletonRows from '#lib/shared/loading/SkeletonRows.svelte';
@@ -84,7 +85,11 @@
 			profile = person;
 			archived = known ? first : !first;
 			try {
-				const history = await listScouterHistory(data, key);
+				const history = await listScouterHistory(
+					data,
+					key,
+					`${session.user?.team}:${session.user?.email}`,
+				);
 				if (request === generation) reports = history;
 			} catch (e) {
 				if (request === generation)
@@ -248,6 +253,16 @@
 								: ''}</small
 						>
 					</span>
+					{#if report.flagged}
+						<span
+							class="report-flag"
+							role="img"
+							aria-label="Flagged report"
+							title="Flagged report"
+						>
+							<Icon name="flag" size={18} fill />
+						</span>
+					{/if}
 					<img src="/design-assets/111c6.svg" width="16" height="16" alt="" />
 				</button>
 			{:else}<EmptyState
@@ -295,6 +310,12 @@
 </Dialog>
 
 <style>
+	.report-flag {
+		display: flex;
+		color: var(--mg-danger, #ff9d9d);
+		flex: none;
+	}
+
 	h2 {
 		margin: 0 0 8px;
 	}
