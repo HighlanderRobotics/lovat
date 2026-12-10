@@ -421,3 +421,50 @@ test("cold-analysis budget bounds parallel work, releases failures and expires q
   );
   assert.equal(await budget(async () => 4), 4);
 });
+
+test("scouter report history includes a flag marker without exposing reporters or weakening team scope", async () => {
+  const endpoint = createServices({
+    baseUrl: "https://api.example",
+    commit: "test",
+    analyze: async () => response,
+  }).endpoints.find((route) => route.path === "/v1/manager/scouterreports");
+  assert.equal(endpoint.policy, "lead");
+  const result = await endpoint.handle({
+    session: { user: { teamNumber: 8033 } },
+    query: { scouterUuid: "synthetic-scout" },
+    db: {
+      scoutReport: {
+        findMany: async (args) => {
+          assert.deepEqual(args.where, {
+            training: false,
+            scouter: { sourceTeamNumber: 8033 },
+            scouterUuid: "synthetic-scout",
+          });
+          assert.deepEqual(args.select._count, { select: { flaggedBy: true } });
+          return [
+            {
+              uuid: "one-user-flag",
+              reliability: "UNVERIFIED",
+              _count: { flaggedBy: 1 },
+            },
+            {
+              uuid: "system-flag",
+              reliability: "FLAGGED_SYSTEM",
+              _count: { flaggedBy: 0 },
+            },
+            {
+              uuid: "unflagged",
+              reliability: "VERIFIED",
+              _count: { flaggedBy: 0 },
+            },
+          ];
+        },
+      },
+    },
+  });
+  assert.deepEqual(
+    result.map((row) => row.flagged),
+    [true, true, false],
+  );
+  assert.ok(result.every((row) => !("_count" in row) && !("flaggedBy" in row)));
+});

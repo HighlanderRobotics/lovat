@@ -408,7 +408,7 @@ export function registerEvents(
       }),
       ctx.query,
     );
-    return ctx.db.scoutReport.findMany({
+    const rows = await ctx.db.scoutReport.findMany({
       where: {
         training: false,
         scouter: { sourceTeamNumber: team(ctx) },
@@ -422,6 +422,7 @@ export function registerEvents(
         teamMatchKey: true,
         startTime: true,
         reliability: true,
+        _count: { select: { flaggedBy: true } },
         scouter: { select: { uuid: true, name: true } },
         teamMatchData: {
           select: {
@@ -437,6 +438,10 @@ export function registerEvents(
       orderBy: { startTime: "desc" },
       take: 500,
     });
+    return rows.map(({ _count, ...row }) => ({
+      ...row,
+      flagged: _count.flaggedBy > 0 || row.reliability.startsWith("FLAGGED"),
+    }));
   });
   router.add("GET", "/v1/manager/match-results-page", "verified", async (ctx) =>
     analysisBudget(async () => {
