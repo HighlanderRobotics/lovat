@@ -25,9 +25,10 @@
 		teamPage = $derived(route === 'picklists.team');
 	const appleNativeAppearance =
 		isTauri && ['ios', 'macos'].includes(operatingSystem());
-	const weightSteps = Array.from({ length: 11 }, (_, value) => value);
+	const minWeight = 0,
+		maxWeight = 10;
 	const weightPosition = (step: number) =>
-		`${(step * 100) / (weightSteps.length - 1)}%`;
+		`${((step - minWeight) * 100) / (maxWeight - minWeight)}%`;
 	let query = $state(''),
 		name = $state(''),
 		weights = $state<Record<string, number>>({}),
@@ -268,8 +269,8 @@
 						>
 							<input
 								type="range"
-								min={weightSteps[0]}
-								max={weightSteps.at(-1)}
+								min={minWeight}
+								max={maxWeight}
 								step="1"
 								aria-label={metric.localizedName}
 								value={weight}
@@ -280,23 +281,9 @@
 									if (event.isTrusted) tickSelection();
 								}}
 							/>
-							{#snippet ticks()}
-								{#each weightSteps as step (step)}
-									<span
-										class:active={step === weight}
-										class:filled={step < weight}
-										style:--tick-position={weightPosition(step)}
-									></span>
-								{/each}
-							{/snippet}
-							{#if appleNativeAppearance}
-								<span class="weight-native-ticks" aria-hidden="true"
-									>{@render ticks()}</span
-								>
-							{:else}
+							{#if !appleNativeAppearance}
 								<span class="weight-rail" aria-hidden="true">
 									<span class="weight-fill"></span>
-									<span class="weight-ticks">{@render ticks()}</span>
 									<span class="weight-thumb"></span>
 								</span>
 							{/if}
@@ -858,8 +845,6 @@
 		--weight-track: #545056;
 		--weight-fill: var(--mg-primary, #b59aff);
 		--weight-knob: #faf7ff;
-		--weight-tick: #b7b2bb;
-		--weight-filled-tick: #493775;
 		position: relative;
 		grid-column: 1 / -1;
 		height: 44px;
@@ -884,22 +869,6 @@
 	}
 	.platform-appearance input {
 		accent-color: var(--mg-primary, #b59aff);
-	}
-	.weight-native-ticks {
-		position: absolute;
-		z-index: 1;
-		inset: 0;
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		padding-inline: 7px;
-		pointer-events: none;
-	}
-	.weight-native-ticks > span {
-		width: 2px;
-		height: 4px;
-		border-radius: 1px;
-		background: var(--mg-fg-secondary, #b7b7b7);
 	}
 	/* Align the native hit/drag geometry with the painted thumb. Do not
 	   combine vendor pseudo-elements; one unknown selector drops the rule. */
@@ -933,41 +902,19 @@
 		border-radius: inherit;
 		background: var(--weight-track);
 	}
-	.weight-fill,
-	.weight-ticks {
+	.weight-fill {
 		position: absolute;
 		inset: 0;
-	}
-	.weight-fill {
 		inset-inline-start: calc(var(--weight-thumb-width) / -2);
 		inline-size: calc(var(--weight-progress) + var(--weight-thumb-width) / 2);
 		border-radius: inherit;
 		background: var(--weight-fill);
 	}
-	.weight-ticks > span,
 	.weight-thumb {
 		position: absolute;
 		top: 50%;
 		transform: translateY(-50%);
 		border-radius: 999px;
-	}
-	.weight-ticks > span {
-		inset-inline-start: var(--tick-position);
-		width: 2px;
-		height: 2px;
-		margin-inline-start: -1px;
-		background: var(--weight-tick);
-	}
-	.weight-ticks > .filled,
-	.weight-native-ticks > .filled {
-		background: var(--weight-filled-tick);
-	}
-	.weight-ticks > .active,
-	.weight-native-ticks > .active {
-		/* The thumb already marks this step. */
-		visibility: hidden;
-	}
-	.weight-thumb {
 		inset-inline-start: var(--weight-progress);
 		width: var(--weight-thumb-width);
 		height: var(--weight-thumb-height);
@@ -986,8 +933,6 @@
 			--weight-track: GrayText;
 			--weight-fill: Highlight;
 			--weight-knob: CanvasText;
-			--weight-tick: Canvas;
-			--weight-filled-tick: HighlightText;
 			forced-color-adjust: none;
 		}
 	}
