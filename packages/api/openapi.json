@@ -31,6 +31,30 @@
                     "exclusiveMinimum": 0,
                     "maximum": 9007199254740991
                   },
+                  "sources": {
+                    "type": "object",
+                    "properties": {
+                      "teamNumbers": {
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 2147483647
+                        }
+                      },
+                      "tournamentKeys": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  },
                   "red": {
                     "minItems": 1,
                     "maxItems": 6,
@@ -604,6 +628,13 @@
                             "missing": {
                               "type": "string",
                               "const": "exclude"
+                            },
+                            "rankingDirection": {
+                              "type": "string",
+                              "enum": [
+                                "ascending",
+                                "descending"
+                              ]
                             },
                             "dependencies": {
                               "type": "array",
@@ -1643,6 +1674,13 @@
                         "type": "string",
                         "const": "exclude"
                       },
+                      "rankingDirection": {
+                        "type": "string",
+                        "enum": [
+                          "ascending",
+                          "descending"
+                        ]
+                      },
                       "dependencies": {
                         "type": "array",
                         "items": {
@@ -2070,6 +2108,50 @@
                     "type": "integer",
                     "exclusiveMinimum": 0,
                     "maximum": 9007199254740991
+                  },
+                  "sources": {
+                    "type": "object",
+                    "properties": {
+                      "teamNumbers": {
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 2147483647
+                        }
+                      },
+                      "tournamentKeys": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "matchKeys": {
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 150
+                    }
+                  },
+                  "reliability": {
+                    "maxItems": 2,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "VERIFIED",
+                        "UNVERIFIED"
+                      ]
+                    }
                   }
                 },
                 "required": [

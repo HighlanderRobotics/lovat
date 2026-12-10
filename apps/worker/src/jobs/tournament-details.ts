@@ -7,7 +7,11 @@ type Dependencies = {
   db: PrismaClient;
   tba: Pick<
     ReturnType<typeof createTbaClient>,
-    "getSelections" | "getAwards" | "getTeamMedia" | "getMatchEvent"
+    | "getSelections"
+    | "getAwards"
+    | "getTeamMedia"
+    | "getMatchEvent"
+    | "getRankings"
   >;
 };
 
@@ -56,17 +60,21 @@ export async function importTournamentDetails(
   }
 
   const selectionsKey = `event/${eventKey}/alliances`;
+  const rankingsKey = `event/${eventKey}/rankings`;
   const awardsKey = `event/${eventKey}/awards`;
   const metadataKey = `event/${eventKey}/details?dependency=event`;
-  const [savedSelections, savedAwards, savedMetadata] = await Promise.all([
-    savedHeaders(db, selectionsKey),
-    savedHeaders(db, awardsKey),
-    savedHeaders(db, metadataKey),
-  ]);
+  const [savedSelections, savedAwards, savedMetadata, savedRankings] =
+    await Promise.all([
+      savedHeaders(db, selectionsKey),
+      savedHeaders(db, awardsKey),
+      savedHeaders(db, metadataKey),
+      savedHeaders(db, rankingsKey),
+    ]);
   const sameMapping = event.etag && event.etag === savedMetadata?.etag;
-  const [selections, awards] = await Promise.all([
+  const [selections, awards, ranks] = await Promise.all([
     tba.getSelections(eventKey, sameMapping ? (savedSelections ?? {}) : {}),
     tba.getAwards(eventKey, sameMapping ? (savedAwards ?? {}) : {}),
+    tba.getRankings(eventKey, sameMapping ? (savedRankings ?? {}) : {}),
   ]);
 
   await db.$transaction(async (tx) => {
@@ -83,6 +91,37 @@ export async function importTournamentDetails(
         data: { allianceSelections },
       });
       await saveHeaders(tx, selectionsKey, selections);
+    }
+
+    if (ranks?.modified) {
+      const rankings = (ranks.data?.rankings ?? []).map((row) => ({
+        teamNumber: number(row.team_key),
+        rank: row.rank,
+        matchesPlayed: row.matches_played,
+        record: row.record,
+        sortOrders: row.sort_orders,
+        extras: row.extra_stats,
+      }));
+      if (
+        new Set(rankings.map((row) => row.teamNumber)).size !== rankings.length
+      )
+        throw new Error("Duplicate ranked team");
+      await tx.tournament.update({
+        where: { key: eventKey },
+        data: {
+          rankingsUpdatedAt: new Date(),
+          officialRankings: {
+            rankings,
+            labels: (ranks.data?.sort_order_info ?? []).map(
+              (field) => field.name,
+            ),
+            extraLabels: (ranks.data?.extra_stats_info ?? []).map(
+              (field) => field.name,
+            ),
+          },
+        },
+      });
+      await saveHeaders(tx, rankingsKey, ranks);
     }
 
     if (awards.modified) {

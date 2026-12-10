@@ -11,7 +11,7 @@ import { HttpError } from "../errors.js";
 
 export function registerApiKeys(router: ServiceRouter) {
   const path = "/v1/manager/apikey";
-  router.add("GET", path, "verified", async (ctx) =>
+  router.add("GET", path, "lead", async (ctx) =>
     ctx.db.apiKey.findMany({
       where: { userId: user(ctx).id },
       select: {
@@ -25,7 +25,7 @@ export function registerApiKeys(router: ServiceRouter) {
       take: 1000,
     }),
   );
-  router.add("POST", path, "verified", async (ctx) => {
+  router.add("POST", path, "lead", async (ctx) => {
     writable(ctx);
     const { name } = input(
       z.object({ name: z.string().trim().min(1).max(200) }),
@@ -41,7 +41,7 @@ export function registerApiKeys(router: ServiceRouter) {
     });
     return { apiKey };
   });
-  router.add("PATCH", path, "verified", async (ctx) => {
+  router.add("PATCH", path, "lead", async (ctx) => {
     writable(ctx);
     const data = input(
       z.object({
@@ -56,7 +56,7 @@ export function registerApiKeys(router: ServiceRouter) {
     });
     return "Key successfully renamed";
   });
-  router.add("DELETE", path, "verified", async (ctx) => {
+  router.add("DELETE", path, "lead", async (ctx) => {
     writable(ctx);
     const { uuid } = input(z.object({ uuid: z.string().min(1) }), ctx.query);
     const key = await ctx.db.apiKey.findUnique({

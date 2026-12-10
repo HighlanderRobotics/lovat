@@ -6,16 +6,16 @@
   "scripts": {
     "build": "bun x tsc",
     "typecheck": "tsc --noEmit",
-    "test": "bun run build && bun test ./test/*.test.mjs",
+    "test": "bun run build && bun test ./test/*.test.mjs ./test/v2/*.test.ts",
     "start": "bun --smol dist/server.js",
     "benchmark": "bun run build && bun tools/benchmark.mjs",
-    "prebuild": "bun run --cwd ../../packages/games build",
-    "postinstall": "npm --prefix ../../packages/api ci --ignore-scripts && npm --prefix ../../packages/games ci --ignore-scripts && bun run --cwd ../../packages/games build",
+    "prebuild": "bun run --cwd ../../packages/games build && npm --prefix ../../packages/contracts run compile",
+    "postinstall": "npm --prefix ../../packages/api ci --ignore-scripts && npm --prefix ../../packages/games ci --ignore-scripts && npm --prefix ../../packages/contracts ci --ignore-scripts && bun run --cwd ../../packages/games build",
     "lint": "tsc --noEmit --noUnusedLocals --noUnusedParameters",
     "format:check": "prettier --check .",
     "inventory": "bun tools/inventory.mjs",
     "inventory:check": "bun tools/inventory.mjs --check",
-    "test:integration": "bun run build && bun test --smol ./test/*.integration.mjs",
+    "test:integration": "bun run build && bun test --smol ./test/*.integration.mjs ./test/v2/*.integration.ts",
     "test:rollout": "bun run build && bun test --smol ./test/*.qualification.mjs"
   },
   "engines": {
@@ -23,12 +23,15 @@
   },
   "dependencies": {
     "@lovat/api": "link:../../packages/api",
+    "@lovat/contracts": "link:../../packages/contracts",
     "@lovat/db": "link:../../packages/db",
+    "@lovat/games": "link:../../packages/games",
+    "@sinclair/typebox": "0.34.52",
+    "elysia": "1.4.32",
+    "ioredis": "6.1.1",
     "jose": "6.2.12",
     "redis": "6.2.1",
-    "zod": "4.6.7",
-    "@lovat/games": "link:../../packages/games",
-    "hono": "4.13.19"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "22.20.4",

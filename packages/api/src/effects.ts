@@ -23,6 +23,14 @@ export const effectSchema = z.discriminatedUnion("kind", [
     .strict(),
   z
     .object({
+      kind: z.literal("email.team-code-request"),
+      teamNumber: z.number().int().positive(),
+      expectedContact: z.email(),
+      requestedAt: z.iso.datetime(),
+    })
+    .strict(),
+  z
+    .object({
       kind: z.literal("slack.warning"),
       reportUuid: z.string().min(1),
       sourceTeamNumber: z.number().int(),

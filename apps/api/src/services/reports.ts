@@ -499,6 +499,25 @@ export function registerReports(router: ServiceRouter) {
     return "Note updated";
   });
   router.add(
+    "GET",
+    "/v1/manager/scoutreports/:uuid/flag",
+    "session",
+    async (ctx) => {
+      const report = await ctx.db.scoutReport.findFirst({
+        where: { AND: [sourceFilter(ctx), { uuid: ctx.params.uuid }] },
+        select: {
+          flaggedBy: {
+            where: { id: user(ctx).id },
+            select: { id: true },
+            take: 1,
+          },
+        },
+      });
+      if (!report) notFound();
+      return { flagged: report.flaggedBy.length > 0 };
+    },
+  );
+  router.add(
     "POST",
     "/v1/manager/scoutreports/setflag/:report",
     "session",

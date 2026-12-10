@@ -1,3 +1,4 @@
+import { selectionSchema } from "../domain/allianceSelections.js";
 import { loadDetailedReports } from "../repository.js";
 import { analysisBudget } from "../budget.js";
 import { prediction } from "../domain/prediction.js";
@@ -11,11 +12,16 @@ import {
   team,
   user,
   notFound,
+  type Context,
 } from "../http/router.js";
 import { stationFields, stationSelect, matchTypes } from "./collection.js";
 import { sourceFilter } from "./reports.js";
 import { parseJson, type Analyze } from "./analysis.js";
-import { rankingSchema, type OfficialReader } from "../official.js";
+import {
+  officialSnapshot,
+  rankingSchema,
+  type OfficialReader,
+} from "../official.js";
 import { legacyAnalysisScope as accessScope } from "../auth.js";
 import { analyzeReports } from "../metrics/engine.js";
 import { season2026 } from "../metrics/season2026.js";
@@ -37,11 +43,56 @@ const statusSchema = z.record(
       .nullish(),
   }),
 );
+async function readTeamStatuses(
+  ctx: Context,
+  event: string,
+  official: OfficialReader,
+) {
+  const tournament = await ctx.db.tournament.findUnique({
+    where: { key: event },
+    select: { officialRankings: true },
+  });
+  const snapshot = officialSnapshot.safeParse(tournament?.officialRankings);
+  if (!snapshot.success || !snapshot.data.rankings.length)
+    return official(event, "teams/statuses", statusSchema);
+  return Object.fromEntries(
+    snapshot.data.rankings.map((rank) => [
+      `frc${rank.teamNumber}`,
+      {
+        qual: {
+          ranking: {
+            rank: rank.rank,
+            matches_played: rank.matchesPlayed,
+            sort_orders: rank.sortOrders,
+            ranking_points: null,
+          },
+        },
+      },
+    ]),
+  );
+}
 export function registerEvents(
   router: ServiceRouter,
   analyze: Analyze,
   official: OfficialReader,
 ) {
+  router.add(
+    "GET",
+    "/v1/manager/tournament/:tournament/alliances",
+    "session",
+    async (ctx) => {
+      const tournament = await ctx.db.tournament.findUnique({
+        where: { key: input(identifier, ctx.params.tournament) },
+        select: { allianceSelections: true },
+      });
+      if (!tournament) notFound("Tournament not found");
+      const selections = selectionSchema.safeParse(
+        tournament.allianceSelections,
+      );
+      return { alliances: selections.success ? selections.data : [] };
+    },
+  );
+
   router.add(
     "GET",
     "/v1/manager/upcoming-entered-tournaments",
@@ -99,7 +150,7 @@ export function registerEvents(
         take: 1000,
       });
       if (!rows.length) notFound("Tournament or teams not found");
-      const statuses = await official(event, "teams/statuses", statusSchema);
+      const statuses = await readTeamStatuses(ctx, event, official);
       return rows.map(({ seasons, ...row }) => {
         const rank = statuses["frc" + row.number]?.qual?.ranking;
         return {
@@ -139,7 +190,7 @@ export function registerEvents(
             matchType: "QUALIFICATION",
           },
         }),
-        official(data.tournamentKey, "teams/statuses", statusSchema),
+        readTeamStatuses(ctx, data.tournamentKey, official),
       ]);
       if (!row || !count) notFound("Team not in tournament");
       const r = statuses["frc" + row.number]?.qual?.ranking;
@@ -174,7 +225,14 @@ export function registerEvents(
               : { matchType: { not: "PRACTICE" } }),
           },
           include: {
-            match: { select: { status: true } },
+            match: {
+              select: {
+                status: true,
+                alliances: {
+                  select: { color: true, score: true, scoreBreakdown: true },
+                },
+              },
+            },
             scoutReports: {
               where: {
                 training: false,
@@ -274,6 +332,65 @@ export function registerEvents(
             matchType: matchTypes[first.matchType],
             scouted: rows.some((s) => s.scoutReports.length > 0),
             finished: first.match?.status === "COMPLETED",
+            scores: Object.fromEntries(
+              ["RED", "BLUE"].map((color) => {
+                const alliance = first.match?.alliances.find(
+                  (a) => a.color === color,
+                );
+                const breakdown = alliance?.scoreBreakdown;
+                const stats =
+                  breakdown &&
+                  typeof breakdown === "object" &&
+                  !Array.isArray(breakdown)
+                    ? (breakdown as Record<string, unknown>)
+                    : undefined;
+                const bonuses = [
+                  "energizedAchieved",
+                  "superchargedAchieved",
+                  "traversalAchieved",
+                ].map((key) => stats?.[key]);
+                const auto =
+                  breakdown &&
+                  typeof breakdown === "object" &&
+                  !Array.isArray(breakdown)
+                    ? ((breakdown as Record<string, unknown>).totalAutoPoints ??
+                      (breakdown as Record<string, unknown>).autoPoints)
+                    : null;
+                return [
+                  color.toLowerCase(),
+                  {
+                    score: alliance?.score ?? null,
+                    ...(bonuses.every(
+                      (value) => typeof value === "boolean",
+                    ) && { rankingBonuses: bonuses }),
+                    ...Object.fromEntries(
+                      Object.entries({
+                        fouls: "foulPoints",
+                        autoClimb: "autoTowerPoints",
+                        climb: "endGameTowerPoints",
+                      }).flatMap(([key, field]) => {
+                        const value =
+                          breakdown &&
+                          typeof breakdown === "object" &&
+                          !Array.isArray(breakdown)
+                            ? (breakdown as Record<string, unknown>)[field]
+                            : undefined;
+                        return typeof value === "number" &&
+                          Number.isFinite(value)
+                          ? [[key, value]]
+                          : [];
+                      }),
+                    ),
+                    auto:
+                      typeof auto === "number" &&
+                      Number.isFinite(auto) &&
+                      auto >= 0
+                        ? auto
+                        : null,
+                  },
+                ];
+              }),
+            ),
             ...(first.matchType === "PRACTICE"
               ? { teams }
               : Object.fromEntries(
@@ -291,7 +408,7 @@ export function registerEvents(
       }),
       ctx.query,
     );
-    return ctx.db.scoutReport.findMany({
+    const rows = await ctx.db.scoutReport.findMany({
       where: {
         training: false,
         scouter: { sourceTeamNumber: team(ctx) },
@@ -305,6 +422,7 @@ export function registerEvents(
         teamMatchKey: true,
         startTime: true,
         reliability: true,
+        _count: { select: { flaggedBy: true } },
         scouter: { select: { uuid: true, name: true } },
         teamMatchData: {
           select: {
@@ -320,6 +438,10 @@ export function registerEvents(
       orderBy: { startTime: "desc" },
       take: 500,
     });
+    return rows.map(({ _count, ...row }) => ({
+      ...row,
+      flagged: _count.flaggedBy > 0 || row.reliability.startsWith("FLAGGED"),
+    }));
   });
   router.add("GET", "/v1/manager/match-results-page", "verified", async (ctx) =>
     analysisBudget(async () => {

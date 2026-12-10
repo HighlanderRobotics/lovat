@@ -34,6 +34,7 @@ export function registerGamePredictions(
       metrics: [...game.prediction.metrics],
       season: request.season,
       gameVersion: game.descriptor.version,
+      sources: request.sources,
       timeline: true,
     });
     return game.prediction.calculate({

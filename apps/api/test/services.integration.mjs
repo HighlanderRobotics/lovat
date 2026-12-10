@@ -9,6 +9,7 @@ import { createApi } from "../dist/app.js";
 import { createServices } from "../dist/services/index.js";
 import { createRepository } from "../dist/repository.js";
 import { accessScope } from "../dist/auth.js";
+import { analysisRevisionTransactions } from "@lovat/db/analysisRevisions";
 
 const url = new URL(
   process.env.DATABASE_URL ?? "postgresql://localhost/missing",
@@ -24,6 +25,37 @@ if (
 }
 const { createDb } = await import("@lovat/db");
 const db = createDb(url.href, { maxConnections: 4, statementTimeoutMs: 8000 });
+test("mutation and reconciliation serialize on PostgreSQL revision scope locks", async (t) => {
+  const session = createDb(url.href);
+  t.after(() => session.$disconnect());
+  const transactions = analysisRevisionTransactions(session);
+  const scope = ["reports:" + randomUUID()];
+  const entered = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const ordering = [];
+  const writer = transactions.withLocks(scope, async () => {
+    ordering.push("writer");
+    entered.resolve();
+    await release.promise;
+    ordering.push("writer-finished");
+  });
+  await entered.promise;
+  const repair = transactions.withLocks(scope, async () =>
+    ordering.push("repair"),
+  );
+  await transactions.withLocks(["unrelated:" + randomUUID()], async () => {
+    ordering.push("unrelated");
+  });
+  release.resolve();
+  await Promise.all([writer, repair]);
+  assert.deepEqual(ordering, [
+    "writer",
+    "unrelated",
+    "writer-finished",
+    "repair",
+  ]);
+});
+
 test("rewritten services preserve atomic report lifecycle, idempotency and tenant boundaries", async (t) => {
   const suffix = randomUUID();
   const own = 1000000000 + Math.floor(Math.random() * 100000000);
@@ -86,6 +118,12 @@ test("rewritten services preserve atomic report lifecycle, idempotency and tenan
       competitionLevel: "QUALIFICATION",
       setNumber: 1,
       matchNumber: 1,
+      alliances: {
+        create: [
+          { color: "RED", score: 100, scoreBreakdown: { totalAutoPoints: 35 } },
+          { color: "BLUE", score: 90, scoreBreakdown: { totalAutoPoints: 25 } },
+        ],
+      },
     },
   });
   await db.teamMatchData.create({
@@ -109,6 +147,7 @@ test("rewritten services preserve atomic report lifecycle, idempotency and tenan
       router: createServices({
         baseUrl: "https://api.example",
         commit: "test",
+        statistics: async () => 62,
         analyze: createAnalysisService(repository),
       }),
       db,
@@ -268,6 +307,42 @@ test("rewritten services preserve atomic report lifecycle, idempotency and tenan
   );
   assert.equal(await db.scoutReport.count({ where: { uuid } }), 1);
   assert.equal(await db.event.count({ where: { scoutReportUuid: uuid } }), 3);
+  await db.scoutReport.update({
+    where: { uuid },
+    data: { reliability: "FLAGGED_SYSTEM" },
+  });
+  const flaggedDetails = await call(
+    "GET",
+    "/v1/analysis/metrics/scoutreport/" + uuid,
+  );
+  assert.equal(flaggedDetails.status, 200);
+  assert.equal((await flaggedDetails.json()).reliability, "FLAGGED_SYSTEM");
+  assert.equal(
+    (await call("GET", "/v1/analysis/timeline/scoutreport/" + uuid)).status,
+    200,
+  );
+  assert.equal(
+    (
+      await call("GET", "/v1/analysis/metrics/scoutreport/" + uuid, undefined, {
+        Authorization: "Bearer other",
+      })
+    ).status,
+    404,
+  );
+  await db.scoutReport.update({ where: { uuid }, data: { training: true } });
+  assert.equal(
+    (await call("GET", "/v1/analysis/metrics/scoutreport/" + uuid)).status,
+    404,
+  );
+  assert.equal(
+    (await call("GET", "/v1/analysis/timeline/scoutreport/" + uuid)).status,
+    404,
+  );
+  await db.scoutReport.update({
+    where: { uuid },
+    data: { training: false, reliability: "UNVERIFIED" },
+  });
+
   assert.equal(
     (
       await call("GET", "/v1/manager/scoutreports/" + uuid, undefined, {
@@ -293,6 +368,38 @@ test("rewritten services preserve atomic report lifecycle, idempotency and tenan
     (await analysis.json()).teams[String(robot)].metrics.totalPoints.value,
     5,
   );
+  const specific = await call("POST", "/v3/analysis", {
+    teams: [robot],
+    metrics: ["totalPoints"],
+    sources: { teamNumbers: [own, other], tournamentKeys: [eventKey] },
+    matchKeys: [matchKey + "_0"],
+    reliability: ["UNVERIFIED"],
+  });
+  assert.equal(specific.status, 200);
+  assert.equal(
+    (await specific.json()).teams[String(robot)].metrics.totalPoints.value,
+    5,
+  );
+  const detail = "/v1/analysis/metric/autoPoints/team/" + robot;
+  const breakdown = "/v1/analysis/breakdown/team/" + robot + "/robotRole";
+  const notes = "/v1/analysis/notes/team/" + robot;
+  for (const path of [detail, breakdown, notes]) {
+    const included = await call("GET", path + "?tournamentKey=" + eventKey);
+    const excluded = await call("GET", path + "?tournamentKey=2026other-event");
+    assert.equal(included.status, 200);
+    assert.equal(excluded.status, 200);
+    const selected = await included.json();
+    const filtered = await excluded.json();
+    if (path === detail) {
+      assert.equal(selected.array.length, 1);
+      assert.equal(selected.paths.length, 1);
+      assert.deepEqual(filtered.array, []);
+      assert.deepEqual(filtered.paths, []);
+    } else {
+      assert.equal(selected.length, 1);
+      assert.deepEqual(filtered, []);
+    }
+  }
   const picklist = await call("POST", "/v1/manager/mutablepicklists", {
     name: "Synthetic",
     teams: [robot],
@@ -330,7 +437,7 @@ test("rewritten services preserve atomic report lifecycle, idempotency and tenan
   const revision = await db.analysisRevision.findUniqueOrThrow({
     where: { teamNumber: robot },
   });
-  assert.equal(revision.revision, 1n);
+  assert.equal(revision.revision, 4n);
   assert.equal(
     await db.apiOutbox.count({
       where: { dedupeKey: "analysis:" + robot + ":1" },
@@ -342,6 +449,7 @@ test("rewritten services preserve atomic report lifecycle, idempotency and tenan
   ).json();
   assert.equal(minimal[0].scouter.name, "Synthetic scout");
   assert.equal(minimal[0].canModify, true);
+  assert.equal(minimal[0].fuelScored, 5);
   assert.equal(typeof minimal[0].startTime, "string");
   assert.equal(
     (
@@ -420,6 +528,10 @@ test("rewritten services preserve atomic report lifecycle, idempotency and tenan
   const attemptHeaders = {
     Authorization: "Bearer " + participant.attemptToken,
   };
+  const beforeTraining = await db.analysisRevision.findUniqueOrThrow({
+    where: { teamNumber: robot },
+    select: { revision: true },
+  });
   const trainingUuid = randomUUID();
   assert.equal(
     (
@@ -571,7 +683,7 @@ test("rewritten services preserve atomic report lifecycle, idempotency and tenan
         where: { teamNumber: robot },
       })
     ).revision,
-    1n,
+    beforeTraining.revision,
   );
   const privateSnapshot = await call(
     "GET",
@@ -626,7 +738,28 @@ test("rewritten services preserve atomic report lifecycle, idempotency and tenan
     "/v1/analysis/metric/autoPoints/team/" + robot,
   );
   assert.equal(pathsResponse.status, 200);
-  assert.equal((await pathsResponse.json()).paths.length, 1);
+  const autonomous = await pathsResponse.json();
+  assert.equal(autonomous.paths.length, 1);
+  assert.ok(Array.isArray(autonomous.array));
+  assert.equal(typeof autonomous.result, "number");
+  const stored = await (
+    await call("GET", "/v1/manager/matches/" + eventKey)
+  ).json();
+  assert.deepEqual(stored[0].scores, {
+    red: { score: 100, auto: 35 },
+    blue: { score: 90, auto: 25 },
+  });
+  const overview = await call(
+    "GET",
+    "/v1/analysis/overview/team/" + robot + "?tournamentKey=" + eventKey,
+  );
+  assert.equal(overview.status, 200);
+  const stats = await overview.json();
+  assert.equal(stats.opr, null);
+  assert.equal(typeof stats.averageTotal, "number");
+  assert.equal(stats.epa, 62);
+  assert.equal(typeof stats.rawLovatScore, "number");
+  assert.equal(typeof stats.xp, "number");
   const reportExport = await call(
     "GET",
     "/v1/analysis/reportcsv?tournamentKey=" + eventKey,

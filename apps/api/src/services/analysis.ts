@@ -13,6 +13,7 @@ import {
   input,
   user,
   positive,
+  notFound,
   type Context,
 } from "../http/router.js";
 import { sourceFilter } from "./reports.js";
@@ -20,6 +21,7 @@ import { season2026 } from "../metrics/season2026.js";
 import { analyzeReports } from "../metrics/engine.js";
 import type { ReportInput } from "../metrics/facts.js";
 import { HttpError } from "../errors.js";
+import { restrictToTournament } from "./analysis/scope.js";
 
 export type Analyze = (
   scope: AccessScope,
@@ -103,11 +105,40 @@ export function autoPath(report: {
     climb: autoClimbs.indexOf(report.autoClimb),
   };
 }
-export function autoPaths(ctx: Context, team: number) {
-  return analysisBudget(() => calculateAutoPaths(ctx, team));
+function readScope(ctx: Context): AccessScope {
+  const scope = accessScope(user(ctx));
+  const event = input(
+    z
+      .string()
+      .regex(/^2026[a-zA-Z0-9_-]+$/)
+      .max(100)
+      .optional(),
+    ctx.query.tournamentKey,
+  );
+  return event ? restrictToTournament(scope, event) : scope;
 }
-async function calculateAutoPaths(ctx: Context, team: number) {
-  const reports = await loadDetailedReports(ctx.db, accessScope(user(ctx)), {
+function competitionMatches(scope: AccessScope) {
+  const rule = scope.sources.tournaments;
+  return {
+    matchType: { not: "PRACTICE" as const },
+    tournament: { seasonYear: 2026 },
+    tournamentKey:
+      rule.mode === "INCLUDE" ? { in: rule.items } : { notIn: rule.items },
+  };
+}
+export function autoPaths(
+  ctx: Context,
+  team: number,
+  scope = accessScope(user(ctx)),
+) {
+  return analysisBudget(() => calculateAutoPaths(ctx, team, scope));
+}
+async function calculateAutoPaths(
+  ctx: Context,
+  team: number,
+  scope: AccessScope,
+) {
+  const reports = await loadDetailedReports(ctx.db, scope, {
     teamMatchData: { teamNumber: team },
   });
   const groups: {
@@ -160,12 +191,11 @@ export function registerAnalysis(
   official: OfficialReader,
 ) {
   const request = (
-    ctx: Context,
+    scope: AccessScope,
     teams: number[],
     metrics: string[],
     timeline = false,
-  ) =>
-    analyze(accessScope(user(ctx)), { teams, metrics, timeline, season: 2026 });
+  ) => analyze(scope, { teams, metrics, timeline, season: 2026 });
   for (const [suffix, metrics] of [
     ["category", numeric],
     ["breakdown", categorical],
@@ -176,7 +206,7 @@ export function registerAnalysis(
       "session",
       async (ctx) => {
         const team = input(positive, ctx.params.team);
-        const response = await request(ctx, [team], [...metrics]);
+        const response = await request(readScope(ctx), [team], [...metrics]);
         const result = response.teams[String(team)].metrics;
         if (!Object.values(result).some((v) => v.samples)) {
           return (await ctx.db.team.findUnique({
@@ -198,21 +228,23 @@ export function registerAnalysis(
     "session",
     async (ctx) => {
       const team = input(positive, ctx.params.team);
+      const scope = readScope(ctx);
       let metric: string;
       try {
         metric = season2026.get(ctx.params.metric).metadata.id;
       } catch {
         throw new HttpError(400, "UNKNOWN_METRIC", "Unknown metric");
       }
-      if (metric === "autoPoints") return { paths: await autoPaths(ctx, team) };
-      const response = await request(ctx, [team], [metric], true);
+      const paths =
+        metric === "autoPoints" ? await autoPaths(ctx, team, scope) : undefined;
+      const response = await request(scope, [team], [metric], true);
       const timeline = response.teams[String(team)].timeline ?? [];
       const result = scalar(response, team, metric);
       const allTeams = await ctx.db.teamMatchData.groupBy({
         by: ["teamNumber"],
         where: {
           scoutReports: { some: { AND: [sourceFilter(ctx), valid] } },
-          matchType: { not: "PRACTICE" },
+          ...competitionMatches(scope),
         },
       });
       const teams = allTeams.map((row) => row.teamNumber);
@@ -224,7 +256,7 @@ export function registerAnalysis(
           season: 2026,
           timeline: false,
         };
-        const data = await analyze(accessScope(user(ctx)), populationRequest);
+        const data = await analyze(scope, populationRequest);
         for (const number of teams)
           if (data.teams[String(number)].metrics[metric].samples)
             population.push(scalar(data, number, metric));
@@ -239,6 +271,7 @@ export function registerAnalysis(
       });
       const byKey = new Map(names.map((row) => [row.key, row.name]));
       return {
+        ...(paths ? { paths } : {}),
         array: timeline.map((point) => ({
           match: point.matchKey,
           dataPoint: point.metrics[metric].value ?? 0,
@@ -273,12 +306,13 @@ export function registerAnalysis(
             {
               teamMatchData: {
                 teamNumber: team,
-                matchType: { not: "PRACTICE" },
+                ...competitionMatches(readScope(ctx)),
               },
             },
           ],
         },
         select: {
+          uuid: true,
           teamMatchKey: true,
           robotRoles: true,
           fieldTraversal: true,
@@ -308,6 +342,7 @@ export function registerAnalysis(
                 : String(value),
             ];
         return values.map((value) => ({
+          uuid: row.uuid,
           key: row.teamMatchKey,
           tournamentName: row.teamMatchData.tournament.name,
           breakdown: value,
@@ -325,7 +360,7 @@ export function registerAnalysis(
       const team = input(positive, ctx.params.team);
       const rows = await loadDetailedReports(
         ctx.db,
-        accessScope(user(ctx)),
+        readScope(ctx),
         { teamMatchData: { teamNumber: team }, notes: { not: "" } },
         { text: true, events: false },
       );
@@ -350,7 +385,9 @@ export function registerAnalysis(
         f !== "rank" &&
         season2026.metadata().some((m) => m.id === f || m.aliases.includes(f)),
     );
-    const response = known.length ? await request(ctx, [team], known) : null;
+    const response = known.length
+      ? await request(readScope(ctx), [team], known)
+      : null;
     const ranks =
       flags.includes("rank") && (ctx.query.tournamentKey || ctx.query.eventKey)
         ? ((
@@ -374,10 +411,16 @@ export function registerAnalysis(
     "/v1/analysis/timeline/scoutreport/:uuid",
     "session",
     async (ctx) => {
+      const visible = await ctx.db.scoutReport.findFirst({
+        where: { AND: [sourceFilter(ctx), { uuid: ctx.params.uuid }] },
+        select: { uuid: true },
+      });
+      if (!visible)
+        notFound("Report not found or outside your selected sources");
       const rows = await ctx.db.event.findMany({
         where: {
           scoutReportUuid: ctx.params.uuid,
-          scoutReport: { AND: [sourceFilter(ctx), valid] },
+          scoutReport: sourceFilter(ctx),
         },
         orderBy: { time: "asc" },
         take: 10000,
@@ -412,8 +455,21 @@ export function registerAnalysis(
         },
         take: 1000,
       });
+      if (!rows.length) return [];
+      const totals = await ctx.db.event.groupBy({
+        by: ["scoutReportUuid"],
+        where: {
+          scoutReportUuid: { in: rows.map((row) => row.uuid) },
+          action: "STOP_SCORING",
+        },
+        _sum: { quantity: true },
+      });
+      const fuelByReport = new Map(
+        totals.map((total) => [total.scoutReportUuid, total._sum.quantity]),
+      );
       return rows.map((r) => ({
         ...r,
+        fuelScored: fuelByReport.get(r.uuid) ?? 0,
         scouter: {
           ...r.scouter,
           name:
@@ -433,13 +489,14 @@ export function registerAnalysis(
     "session",
     async (ctx) => {
       const report = await ctx.db.scoutReport.findFirst({
-        where: { AND: [sourceFilter(ctx), valid, { uuid: ctx.params.uuid }] },
+        where: { AND: [sourceFilter(ctx), { uuid: ctx.params.uuid }] },
         include: {
           events: { orderBy: { time: "asc" } },
           teamMatchData: { include: { tournament: true } },
         },
       });
-      if (!report) return {};
+      if (!report)
+        notFound("Report not found or outside your selected sources");
       const reportInput: ReportInput = {
         ...report,
         teamNumber: report.teamMatchData.teamNumber,
@@ -460,6 +517,7 @@ export function registerAnalysis(
       const number = (id: string) =>
         scalar(response, reportInput.teamNumber, id);
       return {
+        reliability: report.reliability,
         totalPoints: Math.round(number("totalPoints")),
         autoPoints: number("autoPoints"),
         driverAbility: report.driverAbility,

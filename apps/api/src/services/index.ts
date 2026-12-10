@@ -1,9 +1,15 @@
+import { registerEventRankings } from "./eventRankings.js";
+import { registerAllianceNotes } from "./allianceNotes.js";
+import { registerMetricRanks } from "./metricRanks.js";
+import { registerOverview } from "./overview.js";
+import { createPublicStatisticsReader } from "../official.js";
 import { registerGamePredictions } from "./gamePredictions.js";
 import { registerGameReports } from "./gameReports.js";
 import type { GameCatalog } from "@lovat/games";
 import { createLegacyOpenApiDocument } from "@lovat/api/legacy";
 import { createOfficialReader, type OfficialReader } from "../official.js";
 import { ServiceRouter } from "../http/router.js";
+import { registerDashboard } from "./dashboard.js";
 import { registerAccounts } from "./accounts.js";
 import { registerAnalysis, type Analyze } from "./analysis.js";
 import { registerApiKeys } from "./apiKeys.js";
@@ -24,6 +30,7 @@ export interface ServiceOptions {
   analyze: Analyze;
   gameCatalog?: GameCatalog;
   official?: OfficialReader;
+  statistics?: (team: number, event: string) => Promise<number | null>;
   website?: string;
   slack?: SlackOptions;
 }
@@ -35,6 +42,19 @@ export function createServices(options: ServiceOptions) {
     options.analyze(scope, { ...request, gameVersion: 1 });
   const modules: [string, () => void][] = [
     ["accounts", () => registerAccounts(router)],
+    [
+      "overview",
+      () =>
+        registerOverview(
+          router,
+          legacyAnalyze,
+          options.statistics ?? createPublicStatisticsReader(),
+        ),
+    ],
+    ["dashboard", () => registerDashboard(router)],
+    ["eventRankings", () => registerEventRankings(router)],
+    ["allianceNotes", () => registerAllianceNotes(router)],
+    ["metricRanks", () => registerMetricRanks(router, legacyAnalyze)],
     ["apiKeys", () => registerApiKeys(router)],
     ["catalog", () => registerCatalog(router)],
     ["collection", () => registerCollection(router)],

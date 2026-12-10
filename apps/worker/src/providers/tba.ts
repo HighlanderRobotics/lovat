@@ -102,6 +102,33 @@ const tbaMatchEventSchema = z.object({
 
 export type TbaMatch = z.infer<typeof tbaMatchSchema>;
 
+const rankingCriterion = z.object({ name: z.string().min(1).max(120) });
+const tbaRankingsSchema = z
+  .object({
+    rankings: z
+      .array(
+        z.object({
+          team_key: z.string(),
+          rank: z.number().int().positive(),
+          matches_played: z.number().int().nonnegative(),
+          record: z
+            .object({
+              wins: z.number().int().nonnegative(),
+              losses: z.number().int().nonnegative(),
+              ties: z.number().int().nonnegative(),
+            })
+            .nullable(),
+          sort_orders: z.array(z.number()).max(32),
+          extra_stats: z.array(z.number()).max(32),
+        }),
+      )
+      .max(1000)
+      .nullable(),
+    sort_order_info: z.array(rankingCriterion).max(32).nullable(),
+    extra_stats_info: z.array(rankingCriterion).max(32).nullable(),
+  })
+  .nullable();
+
 export const tbaSelectionsSchema = z.array(
   z.object({
     picks: z.array(z.string().min(1)),
@@ -271,6 +298,14 @@ export function createTbaClient({
       return get(
         `event/${encodeURIComponent(eventKey)}/matches`,
         z.array(tbaMatchSchema),
+        options,
+      );
+    },
+
+    getRankings(eventKey: string, options?: RequestOptions) {
+      return get(
+        `event/${encodeURIComponent(eventKey)}/rankings`,
+        tbaRankingsSchema,
         options,
       );
     },

@@ -11,10 +11,9 @@ const mode = process.env.WORKER_MODE ?? "continuous";
 if (!["batch", "continuous", "scheduled"].includes(mode))
   throw new Error("WORKER_MODE must be batch, scheduled or continuous");
 const effectsEnabled = process.env.API_EFFECTS_ENABLED === "true";
-if (effectsEnabled && mode !== "continuous")
-  throw new Error(
-    "API_EFFECTS_ENABLED requires WORKER_MODE=continuous; finite import windows cannot provide continuous effect delivery",
-  );
+const cacheEffectsEnabled = process.env.API_CACHE_EFFECTS_ENABLED === "true";
+if ((effectsEnabled || cacheEffectsEnabled) && mode !== "continuous")
+  throw new Error("API effect delivery requires WORKER_MODE=continuous");
 
 const shutdown = new AbortController();
 const stop = () => shutdown.abort();
@@ -43,7 +42,7 @@ try {
   } else {
     await db.$queryRaw`SELECT 1 FROM "ImportJob", "FetchState", "TournamentGap" LIMIT 0`;
     server = Bun.serve({ hostname: "0.0.0.0", port, fetch: app.fetch });
-    if (effectsEnabled) {
+    if (effectsEnabled || cacheEffectsEnabled) {
       effects = createOutboxDelivery(db, {
         redisUrl: process.env.REDIS_URL ?? "redis://127.0.0.1:6379",
         prefix: process.env.REDIS_KEY_PREFIX ?? "lovat:rewrite:",
@@ -51,7 +50,7 @@ try {
         emailFrom: process.env.EMAIL_FROM,
         slackWebhook: process.env.SLACK_WEBHOOK,
       });
-      effectsLoop = runOutbox(db, effects, shutdown.signal);
+      effectsLoop = runOutbox(db, effects, shutdown.signal, !effectsEnabled);
     }
     await runWorker(db, shutdown.signal, concurrency, () => {
       lastReconciledAt = Date.now();

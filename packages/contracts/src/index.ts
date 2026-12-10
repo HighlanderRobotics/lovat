@@ -1,0 +1,34 @@
+export { Id, Timestamp, Role, Problem, Envelope } from "./schemas/common.js";
+export {
+  SourceMode,
+  TeamSourceRule,
+  TournamentSourceRule,
+  Preferences,
+  PreferencePatch,
+} from "./schemas/preferences.js";
+export {
+  Installation,
+  SessionSummary,
+  AccountState,
+  TeamChoice,
+  Onboarding,
+  ChallengeInput,
+  Challenge,
+  RegistrationInput,
+  Registration,
+  Revocation,
+  Bootstrap,
+} from "./schemas/auth.js";
+export { OnboardingTeam } from "./schemas/onboarding.js";
+export { TeamRef, EventRef, MatchSummary } from "./schemas/events.js";
+export { Member } from "./schemas/members.js";
+export { ReportFlag, ReportNotes, TimelineItem } from "./schemas/reports.js";
+export { ScoutingShift } from "./schemas/scouting.js";
+export { FavoriteState, FavoriteInput } from "./schemas/teams.js";
+export {
+  operations,
+  type OperationId,
+  type OperationInput,
+  type OperationOutput,
+} from "./operations/index.js";
+export type { OperationDefinition } from "./operations/http.js";

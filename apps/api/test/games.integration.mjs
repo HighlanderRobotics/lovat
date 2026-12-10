@@ -279,6 +279,27 @@ test("a second game validates, persists and analyzes through unchanged HTTP and 
     canBalance: true,
     capacity: 5,
   });
+  const selection = {
+    season: 2099,
+    teams: [robot],
+    metrics: ["points"],
+    sources: { teamNumbers: [own, other], tournamentKeys: [event] },
+    matchKeys: [slot],
+    reliability: ["UNVERIFIED"],
+  };
+  const narrowed = await client.request("analyze", selection);
+  assert.equal(narrowed.teams[String(robot)].metrics.glyphScore.value, 33);
+  for (const selectors of [
+    { matchKeys: [event + "_qm2_0"] },
+    { reliability: ["VERIFIED"] },
+    { sources: { teamNumbers: [other] } },
+  ]) {
+    const excluded = await client.request("analyze", {
+      ...selection,
+      ...selectors,
+    });
+    assert.equal(excluded.teams[String(robot)].metrics.glyphScore.samples, 0);
+  }
   const predicted = await client.request("predictGame", {
     season: 2099,
     red: [robot, own],

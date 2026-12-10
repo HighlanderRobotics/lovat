@@ -62,6 +62,29 @@ export function createOutboxDelivery(
       .replaceAll("&", "&amp;")
       .replaceAll("<", "&lt;")
       .replaceAll(">", "&gt;");
+  async function sendEmail(
+    email: { to: string; subject: string; text: string },
+    id: string,
+  ) {
+    if (!options.resendKey || !options.emailFrom)
+      throw new Error("Email delivery is not configured");
+    const response = await fetcher("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + options.resendKey,
+        "Content-Type": "application/json",
+        "Idempotency-Key": id,
+      },
+      body: JSON.stringify({
+        from: options.emailFrom,
+        to: [email.to],
+        subject: email.subject,
+        text: email.text,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) throw new Error("Email delivery failed");
+  }
   return {
     close: () => redis.close(),
     async deliver(effect, id) {
@@ -74,24 +97,28 @@ export function createOutboxDelivery(
           effect.revision,
         ]);
       } else if (effect.kind === "email.send") {
-        if (!options.resendKey || !options.emailFrom)
-          throw new Error("Email delivery is not configured");
-        const response = await fetcher("https://api.resend.com/emails", {
-          method: "POST",
-          headers: {
-            Authorization: "Bearer " + options.resendKey,
-            "Content-Type": "application/json",
-            "Idempotency-Key": id,
-          },
-          body: JSON.stringify({
-            from: options.emailFrom,
-            to: [effect.to],
-            subject: effect.subject,
-            text: effect.text,
-          }),
-          signal: AbortSignal.timeout(10000),
+        await sendEmail(effect, id);
+      } else if (effect.kind === "email.team-code-request") {
+        if (Date.now() - Date.parse(effect.requestedAt) > 3600000) return;
+        const team = await db.registeredTeam.findUnique({
+          where: { number: effect.teamNumber },
+          select: { email: true, teamApproved: true, emailVerified: true },
         });
-        if (!response.ok) throw new Error("Email delivery failed");
+        if (
+          !team?.teamApproved ||
+          !team.emailVerified ||
+          team.email.trim().toLowerCase() !==
+            effect.expectedContact.toLowerCase()
+        )
+          return;
+        await sendEmail(
+          {
+            to: team.email.trim(),
+            subject: "Lovat team code request",
+            text: "Someone requested to join your team in Lovat Dashboard. Share your team code directly with people you recognize and want to add to your team. You can manage your team code in Lovat Dashboard.",
+          },
+          id,
+        );
       } else if (effect.kind === "slack.registration") {
         if (!options.slackWebhook)
           throw new Error("Registration notification is not configured");
@@ -292,6 +319,7 @@ export async function runNextEffect(
   db: PrismaClient,
   delivery: OutboxDelivery,
   now = new Date(),
+  cacheOnly = false,
 ): Promise<boolean> {
   const lease = randomUUID();
   const until = new Date(now.getTime() + 60000);
@@ -299,6 +327,7 @@ export async function runNextEffect(
     UPDATE "ApiOutbox" SET "leaseToken" = ${lease}, "leaseUntil" = ${until}, "attempts" = "attempts" + 1
     WHERE "id" = (
       SELECT "id" FROM "ApiOutbox" WHERE "completedAt" IS NULL AND "attempts" < 10 AND "availableAt" <= ${now}
+        AND (NOT ${cacheOnly} OR "kind" = 'cache.revision')
         AND ("leaseUntil" IS NULL OR "leaseUntil" <= ${now})
       ORDER BY CASE WHEN "kind" = 'cache.revision' THEN 0 ELSE 1 END, "availableAt", "createdAt"
       FOR UPDATE SKIP LOCKED LIMIT 1
@@ -374,15 +403,16 @@ export async function runOutbox(
   db: PrismaClient,
   delivery: OutboxDelivery,
   signal: AbortSignal,
+  cacheOnly = false,
 ) {
   let maintained = 0;
   while (!signal.aborted) {
     try {
-      if (Date.now() - maintained > 60000) {
+      if (!cacheOnly && Date.now() - maintained > 60000) {
         await maintainApiData(db);
         maintained = Date.now();
       }
-      if (await runNextEffect(db, delivery)) continue;
+      if (await runNextEffect(db, delivery, new Date(), cacheOnly)) continue;
     } catch {
       console.error("API outbox unavailable; retrying");
     }
@@ -399,24 +429,4 @@ export async function runOutbox(
   }
 }
 
-export async function recordRevision(
-  tx: import("@lovat/db").Prisma.TransactionClient,
-  teamNumber: number,
-) {
-  const revision = await tx.analysisRevision.upsert({
-    where: { teamNumber },
-    create: { teamNumber, revision: 1n },
-    update: { revision: { increment: 1n } },
-  });
-  const payload = effectSchema.parse({
-    kind: "cache.revision",
-    teamNumber,
-    revision: revision.revision.toString(),
-  });
-  const dedupeKey = "analysis:" + teamNumber + ":" + revision.revision;
-  await tx.apiOutbox.upsert({
-    where: { dedupeKey },
-    update: {},
-    create: { dedupeKey, kind: payload.kind, payload },
-  });
-}
+export { recordAnalysisRevision as recordRevision } from "@lovat/db/analysisRevisions";

@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { createApi } from "../dist/app.js";
+import { HttpError } from "../dist/errors.js";
 import { createServices } from "../dist/services/index.js";
 import { createAnalysisCache } from "../dist/cache.js";
 import { createIdentityService } from "../dist/identity.js";
@@ -47,7 +49,95 @@ test("every inventoried legacy HTTP route has exactly one replacement", () => {
       1,
       route.method + " " + route.path,
     );
-  assert.equal(router.endpoints.length, routes.length + 2);
+  assert.equal(router.endpoints.length, routes.length + 20);
+  for (const path of [
+    "/v1/manager/scoutreports/:uuid/flag",
+    "/v1/manager/tournament/:tournament/alliances",
+  ])
+    assert.equal(
+      router.endpoints.filter(
+        (e) => e.method === "GET" && e.path === path && e.policy === "session",
+      ).length,
+      1,
+      "GET " + path,
+    );
+  assert.equal(
+    router.endpoints.filter((e) => e.module.endsWith("/dashboard.ts")).length,
+    4,
+  );
+});
+test("Dashboard read routes coexist with legacy routes in the HTTP app", async () => {
+  const authenticate = async () => {
+    throw new HttpError(401, "UNAUTHORIZED", "Denied");
+  };
+  const analyze = async () => response;
+  const router = createServices({
+    baseUrl: "https://api.example",
+    commit: "test",
+    analyze,
+  });
+  const { app } = createApi({
+    authenticate,
+    analyze,
+    repository: {},
+    ready: async () => true,
+    services: { router, authenticate, db: {} },
+  });
+  for (const path of [
+    "/v1/manager/scoutreports/00000000-0000-0000-0000-000000000000/flag",
+    "/v1/manager/tournament/2026casnf/alliances",
+  ]) {
+    const result = await app.fetch(new Request("https://api.example" + path));
+    assert.equal(result.status, 401, path);
+  }
+});
+test("legacy event rankings can use the stored event snapshot without the provider", async () => {
+  const analyze = async () => response;
+  const authenticate = async () => ({ tokenType: "jwt", user: {} });
+  const router = createServices({
+    baseUrl: "https://api.example",
+    commit: "test",
+    analyze,
+    official: async () =>
+      assert.fail("Stored rankings should avoid a provider read"),
+  });
+  const db = {
+    team: { findMany: async () => [{ number: 8033, seasons: [] }] },
+    tournament: {
+      findUnique: async () => ({
+        officialRankings: {
+          labels: ["Ranking Score"],
+          extraLabels: [],
+          rankings: [
+            {
+              teamNumber: 8033,
+              rank: 1,
+              matchesPlayed: 2,
+              record: null,
+              sortOrders: [2.5],
+              extras: [],
+            },
+          ],
+        },
+      }),
+    },
+  };
+  const { app } = createApi({
+    authenticate,
+    analyze,
+    repository: {},
+    ready: async () => true,
+    services: { router, authenticate, db },
+  });
+  const result = await app.fetch(
+    new Request(
+      "https://api.example/v1/manager/tournament/2026example/rankedTeams",
+    ),
+  );
+  assert.equal(result.status, 200);
+  assert.deepEqual(await result.json(), [
+    { number: 8033, avatar: null, rank: 1, rankingPoints: 5, matchesPlayed: 2 },
+  ]);
 });
 test("cache shares concurrent calculations and isolates scopes and revisions", async () => {
   let computes = 0,
@@ -330,4 +420,51 @@ test("cold-analysis budget bounds parallel work, releases failures and expires q
     }),
   );
   assert.equal(await budget(async () => 4), 4);
+});
+
+test("scouter report history includes a flag marker without exposing reporters or weakening team scope", async () => {
+  const endpoint = createServices({
+    baseUrl: "https://api.example",
+    commit: "test",
+    analyze: async () => response,
+  }).endpoints.find((route) => route.path === "/v1/manager/scouterreports");
+  assert.equal(endpoint.policy, "lead");
+  const result = await endpoint.handle({
+    session: { user: { teamNumber: 8033 } },
+    query: { scouterUuid: "synthetic-scout" },
+    db: {
+      scoutReport: {
+        findMany: async (args) => {
+          assert.deepEqual(args.where, {
+            training: false,
+            scouter: { sourceTeamNumber: 8033 },
+            scouterUuid: "synthetic-scout",
+          });
+          assert.deepEqual(args.select._count, { select: { flaggedBy: true } });
+          return [
+            {
+              uuid: "one-user-flag",
+              reliability: "UNVERIFIED",
+              _count: { flaggedBy: 1 },
+            },
+            {
+              uuid: "system-flag",
+              reliability: "FLAGGED_SYSTEM",
+              _count: { flaggedBy: 0 },
+            },
+            {
+              uuid: "unflagged",
+              reliability: "VERIFIED",
+              _count: { flaggedBy: 0 },
+            },
+          ];
+        },
+      },
+    },
+  });
+  assert.deepEqual(
+    result.map((row) => row.flagged),
+    [true, true, false],
+  );
+  assert.ok(result.every((row) => !("_count" in row) && !("flaggedBy" in row)));
 });

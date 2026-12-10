@@ -137,6 +137,7 @@ export const importMatches = async (
       await lockTournament(tx, eventKey);
 
       let eliminationOrder = 0;
+      const changedObservationTeams = new Set<number>();
 
       for (const [index, match] of matches.entries()) {
         if (
@@ -221,11 +222,13 @@ export const importMatches = async (
               alliance: allianceColor,
               station: { gt: alliance.team_keys.length },
             },
-            include: { _count: { select: { scoutReports: true } } },
+            include: {
+              _count: { select: { scoutReports: true, gameReports: true } },
+            },
           });
 
           for (const removed of removedSlots) {
-            if (removed._count.scoutReports > 0) {
+            if (removed._count.scoutReports + removed._count.gameReports > 0) {
               throw new Error(
                 `Removed participant requires scouting reconciliation: ${removed.key}`,
               );
@@ -267,21 +270,27 @@ export const importMatches = async (
                   station,
                 },
               },
-              include: { _count: { select: { scoutReports: true } } },
+              include: {
+                _count: { select: { scoutReports: true, gameReports: true } },
+              },
             });
 
             const existing =
               linked ??
               (await tx.teamMatchData.findUnique({
                 where: { key: legacyKey ?? `${match.key}_${slotIndex}` },
-                include: { _count: { select: { scoutReports: true } } },
+                include: {
+                  _count: { select: { scoutReports: true, gameReports: true } },
+                },
               }));
 
+            const reportCount = existing
+              ? existing._count.scoutReports + existing._count.gameReports
+              : 0;
             if (
               existing &&
               ((existing.matchKey && existing.matchKey !== match.key) ||
-                (existing.teamNumber !== teamNumber &&
-                  existing._count.scoutReports > 0))
+                (existing.teamNumber !== teamNumber && reportCount > 0))
             ) {
               throw new Error(
                 `Participant change requires scouting reconciliation: ${existing.key}`,
@@ -309,6 +318,13 @@ export const importMatches = async (
               surrogate: alliance.surrogate_team_keys.includes(participantKey),
             };
 
+            if (
+              existing &&
+              reportCount &&
+              existing.matchType !== slotData.matchType
+            ) {
+              changedObservationTeams.add(teamNumber);
+            }
             const key =
               existing?.key ?? legacyKey ?? `${match.key}_${slotIndex}`;
 
@@ -321,7 +337,11 @@ export const importMatches = async (
         }
       }
 
-      await flagReportsAboveAllianceScore(tx, eventKey);
+      await flagReportsAboveAllianceScore(
+        tx,
+        eventKey,
+        changedObservationTeams,
+      );
       await saveTournamentGaps(tx, eventKey);
 
       for (const [identity, response] of [

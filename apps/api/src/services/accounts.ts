@@ -13,6 +13,46 @@ import {
 import { HttpError } from "../errors.js";
 
 export function registerAccounts(router: ServiceRouter) {
+  router.add("PUT", "/v1/manager/users/:id", "lead", async (ctx) => {
+    const data = input(
+      z.object({ username: z.string().trim().min(1).max(120) }).strict(),
+      ctx.body,
+    );
+    const result = await ctx.db.user.updateMany({
+      where: { id: ctx.params.id, teamNumber: team(ctx) },
+      data,
+    });
+    if (!result.count) notFound("Member not found");
+    return { message: "Member name updated" };
+  });
+  router.add("DELETE", "/v1/manager/users/:id", "lead", async (ctx) => {
+    const number = team(ctx);
+    await ctx.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "number" FROM "RegisteredTeam" WHERE "number" = ${number} FOR UPDATE`;
+      const member = await tx.user.findFirst({
+        where: { id: ctx.params.id, teamNumber: number },
+      });
+      if (!member) notFound("Member not found");
+      if (
+        member.role === "SCOUTING_LEAD" &&
+        (await tx.user.count({
+          where: { teamNumber: number, role: "SCOUTING_LEAD" },
+        })) <= 1
+      )
+        throw new HttpError(
+          409,
+          "LAST_SCOUTING_LEAD",
+          "Keep at least one Admin on the team",
+        );
+      // Revoke keys before detaching the membership; the Auth0 account remains intact.
+      await tx.apiKey.deleteMany({ where: { userId: member.id } });
+      await tx.user.update({
+        where: { id: member.id },
+        data: { teamNumber: null, role: "ANALYST" },
+      });
+    });
+    return { message: "Membership removed" };
+  });
   router.add("GET", "/v1/manager/profile", "session", async (ctx) =>
     ctx.db.user.findUnique({
       where: { id: user(ctx).id },
@@ -28,7 +68,13 @@ export function registerAccounts(router: ServiceRouter) {
   router.add("GET", "/v1/manager/users", "verified", async (ctx) =>
     ctx.db.user.findMany({
       where: { teamNumber: team(ctx) },
-      select: { teamNumber: true, username: true, email: true, id: true },
+      select: {
+        teamNumber: true,
+        username: true,
+        email: true,
+        id: true,
+        role: true,
+      },
       take: 1000,
     }),
   );

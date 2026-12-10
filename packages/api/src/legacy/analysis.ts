@@ -20,6 +20,8 @@ export function registerAnalysisPaths(registry: OpenAPIRegistry) {
     team: z.number(),
     role: z.number(),
     averagePoints: z.number(),
+    fuelScored: z.number().nullable().optional(),
+    defenseSeconds: z.number().nullable().optional(),
     paths: z.array(AlliancePath),
   });
   const AllianceResponseSchema = z.object({

@@ -39,3 +39,5 @@ npm run format:check
 ```
 
 The package depends on built `@lovat/api`. It introduces no root workspace or cross-application imports.
+
+The additive 2026 `rawLovatScore` metric (version 1) preserves reported scoring and climb points before accuracy adjustment. `totalPoints` remains the existing accuracy-adjusted score; neither its version nor its calculation changed. Overview xP is an API-level provisional estimate from recent adjusted match results, not a new official game metric.

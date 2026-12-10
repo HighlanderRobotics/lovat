@@ -82,7 +82,9 @@ export function registerPredictions(
         "l2StartTime",
         "l3StartTime",
         "totalFuelOutputted",
+        "totalBallsFed",
         "totalBallThroughput",
+        "totalDefenseTime",
       ]));
     const paths = await Promise.all(teams.map((team) => autoPaths(ctx, team)));
     const sum = (metric: string) =>
@@ -100,6 +102,10 @@ export function registerPredictions(
                 (a, b) => Number(b[1]) - Number(a[1]),
               )[0]?.[0]
             : "IMMOBILE";
+        const metrics = result.teams[String(team)].metrics;
+        const output = metrics.totalFuelOutputted?.value;
+        const fed = metrics.totalBallsFed?.value;
+        const defense = metrics.totalDefenseTime?.value;
         return {
           team,
           role: [
@@ -110,6 +116,11 @@ export function registerPredictions(
             "IMMOBILE",
           ].indexOf(role ?? "IMMOBILE"),
           averagePoints: value(result, team, "totalPoints"),
+          fuelScored:
+            typeof output === "number" && typeof fed === "number"
+              ? output - fed
+              : null,
+          defenseSeconds: typeof defense === "number" ? defense : null,
           paths: paths[i],
         };
       }),
@@ -242,6 +253,20 @@ export function registerPredictions(
     "session",
     async (ctx) => {
       const event = input(identifier, ctx.query.tournamentKey);
+      const selectedMatch =
+        ctx.query.match === undefined
+          ? undefined
+          : input(identifier, ctx.query.match);
+      const selectedOutcome =
+        ctx.query.outcome === undefined
+          ? undefined
+          : input(z.enum(["red", "blue", "tie"]), ctx.query.outcome);
+      if (Boolean(selectedMatch) !== Boolean(selectedOutcome))
+        throw new HttpError(
+          400,
+          "INVALID_SCENARIO",
+          "Select both a match and its outcome",
+        );
       const matches = await ctx.db.match.findMany({
         where: { tournamentKey: event, competitionLevel: "QUALIFICATION" },
         include: { teamSlots: true, alliances: true },
@@ -253,6 +278,12 @@ export function registerPredictions(
           matches.flatMap((m) => m.teamSlots.map((s) => s.teamNumber)),
         ),
       ];
+      if (selectedMatch && !matches.some((m) => m.key === selectedMatch))
+        throw new HttpError(
+          400,
+          "INVALID_SCENARIO",
+          "Select a qualification match at this event",
+        );
       if (!teams.length) return [];
       if (teams.length > 100)
         throw new HttpError(413, "TOO_MANY_TEAMS", "Select a smaller event");
@@ -283,7 +314,14 @@ export function registerPredictions(
         if (red.length !== 3 || blue.length !== 3) continue;
         const completed = match.status === "COMPLETED";
         let winner = match.winningAlliance;
-        if (!completed) {
+        if (!completed && match.key === selectedMatch) {
+          winner =
+            selectedOutcome === "tie"
+              ? null
+              : selectedOutcome === "red"
+                ? "RED"
+                : "BLUE";
+        } else if (!completed) {
           const odds = prediction(
             [...red, ...blue].map((team) =>
               (data.teams[String(team)].timeline ?? []).flatMap((p) =>
@@ -439,6 +477,57 @@ export function registerPredictions(
       },
     );
   });
+  router.add("GET", "/v1/analysis/matchcsv", "verified", async (ctx) =>
+    analysisBudget(async () => {
+      const event = input(identifier, ctx.query.tournamentKey);
+      const reports = await loadDetailedReports(
+        ctx.db,
+        accessScope(user(ctx)),
+        { teamMatchData: { tournamentKey: event } },
+      );
+      const groups = new Map<string, typeof reports>();
+      for (const report of reports) {
+        const list = groups.get(report.teamMatchKey) ?? [];
+        list.push(report);
+        groups.set(report.teamMatchKey, list);
+      }
+      if (groups.size > 1000)
+        throw new HttpError(413, "TOO_MANY_MATCHES", "Select a smaller event");
+      const rows = [...groups.entries()]
+        .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
+        .map(([match, group]) => {
+          const team = group[0]!.teamMatchData.teamNumber;
+          const data = analyzeReports(
+            group.map((report) => ({
+              ...report,
+              teamNumber: team,
+              matchKey: report.teamMatchKey,
+              tournamentKey: event,
+              tournamentDate: report.teamMatchData.tournament.date ?? "",
+            })),
+            { teams: [team], metrics: numeric, season: 2026, timeline: false },
+            season2026,
+          );
+          return {
+            teamNumber: team,
+            match,
+            reportCount: group.length,
+            ...Object.fromEntries(
+              numeric.map((id) => [id, value(data, team, id)]),
+            ),
+          };
+        });
+      return new Reply(
+        csv(rows, ["teamNumber", "match", "reportCount", ...numeric]),
+        200,
+        {
+          "Content-Type": "text/csv",
+          "Content-Disposition":
+            'attachment; filename="teamMatchDataDownload.csv"',
+        },
+      );
+    }),
+  );
   router.add("GET", "/v1/analysis/reportcsv", "verified", async (ctx) =>
     analysisBudget(async () => {
       const event = input(identifier, ctx.query.tournamentKey);

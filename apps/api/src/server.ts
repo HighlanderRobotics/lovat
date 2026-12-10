@@ -9,6 +9,8 @@ import { createState } from "./state.js";
 import { createSignatureVerifier } from "./signatures.js";
 import { createServices } from "./services/index.js";
 import { createRepository } from "./repository.js";
+import { startV2 } from "./v2/runtime.js";
+import { guardMetricStore } from "./metric-cache-redis.js";
 
 const issuer = process.env.AUTH0_ISSUER;
 const audience = process.env.AUTH0_AUDIENCE;
@@ -28,17 +30,59 @@ const db = createDb(process.env.DATABASE_URL, {
   statementTimeoutMs: 8_000,
 });
 const repository = createRepository(db);
-const state = createState(
-  process.env.REDIS_URL ?? "redis://127.0.0.1:6379",
-  process.env.REDIS_KEY_PREFIX ?? "lovat:rewrite:",
-);
+const redisUrl = process.env.REDIS_URL ?? "redis://127.0.0.1:6379";
+const prefix = process.env.REDIS_KEY_PREFIX ?? "lovat:rewrite:";
+const origins = (process.env.CORS_ALLOWED_ORIGINS ?? "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+const useMetricCache = process.env.LOVAT_METRIC_CACHE === "1";
+const state = createState(redisUrl, prefix, {
+  guardMetricRevisionsInPostgres: useMetricCache,
+});
 const identity = createIdentityService(db, {
   issuer,
   audience,
   limiter: state.limiter,
   provision: createProvisioner(db, issuer),
 });
-const analyze = createAnalysisService(repository, state.cache);
+if (useMetricCache) {
+  const [installed] = await db.$queryRaw<{ ready: boolean }[]>`
+    SELECT to_regprocedure('lovat_metric_subjects_changed()') IS NOT NULL AS ready
+  `;
+  if (!installed?.ready)
+    throw new Error("Metric writer revision migration is required");
+}
+const analyze = createAnalysisService(
+  repository,
+  useMetricCache
+    ? guardMetricStore(state.metrics, async (teams) => {
+        const rows = await db.analysisRevision.findMany({
+          where: { teamNumber: { in: [...teams] } },
+          select: { teamNumber: true, revision: true },
+        });
+        const byTeam = new Map(
+          rows.map((row) => [row.teamNumber, String(row.revision)]),
+        );
+        return teams.map((team) => byTeam.get(team) ?? "0");
+      })
+    : undefined,
+  undefined,
+  process.env.RAILWAY_ENVIRONMENT_NAME === "staging"
+    ? (counts) =>
+        console.log(JSON.stringify({ event: "metric_cache", ...counts }))
+    : undefined,
+);
+const v2 = await startV2({
+  db,
+  analyze,
+  issuer,
+  audience,
+  origins,
+  redisUrl,
+  prefix,
+  env: process.env,
+});
 const services = createServices({
   slack: {
     baseUrl: process.env.BASE_URL ?? "https://api.lovat.app",
@@ -70,25 +114,20 @@ const api = createApi({
   ready: async () => {
     try {
       await db.$queryRaw`SELECT 1`;
-      return await state.ready();
+      return (!v2 || v2.ready()) && (await state.ready());
     } catch {
       return false;
     }
   },
-  origins: (process.env.CORS_ALLOWED_ORIGINS ?? "")
-    .split(",")
-    .map((x) => x.trim())
-    .filter(Boolean),
+  origins,
   log: (event) => console.log(JSON.stringify(event)),
 });
 export const runtime = startApi(api, {
   port,
   hostname: process.env.HOST ?? "0.0.0.0",
   db,
-  origins: (process.env.CORS_ALLOWED_ORIGINS ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean),
+  origins,
+  v2,
 });
 console.log(
   JSON.stringify({
@@ -109,7 +148,7 @@ async function shutdown() {
   deadline.unref();
   try {
     await runtime.stop();
-    await Promise.all([db.$disconnect(), state.close()]);
+    await Promise.all([db.$disconnect(), state.close(), v2?.close()]);
     clearTimeout(deadline);
   } catch {
     process.exit(1);

@@ -37,7 +37,14 @@ export async function shiftsFor(
 ) {
   return ctx.db.scouterScheduleShift.findMany({
     where: { sourceTeamNumber, tournamentKey },
-    include: stationSelect,
+    select: {
+      uuid: true,
+      sourceTeamNumber: true,
+      tournamentKey: true,
+      startMatchOrdinalNumber: true,
+      endMatchOrdinalNumber: true,
+      ...stationSelect,
+    },
     orderBy: { startMatchOrdinalNumber: "asc" },
     take: 1000,
   });

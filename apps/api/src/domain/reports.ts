@@ -40,6 +40,7 @@ export function persistenceData(
     scouterUuid,
     teamMatchKey,
     startTime: new Date(report.startTime),
+    submittedAt: new Date(),
     training,
     trainingSessionUuid: session,
     notes,
@@ -62,17 +63,20 @@ export function persistenceData(
       ? ("FLAGGED_SYSTEM" as const)
       : ("UNVERIFIED" as const),
     events: {
-      create: report.events.map(([time, action, position, quantity]) => ({
-        time,
-        action: eventActions[action],
-        position: eventPositions[position],
-        points: eventActions[action] === "STOP_SCORING" ? (quantity ?? 0) : 0,
-        quantity: ["STOP_SCORING", "STOP_FEEDING"].includes(
-          eventActions[action],
-        )
-          ? (quantity ?? 0)
-          : 0,
-      })),
+      create: report.events.map(
+        ([time, action, position, quantity], captureSequence) => ({
+          captureSequence,
+          time,
+          action: eventActions[action],
+          position: eventPositions[position],
+          points: eventActions[action] === "STOP_SCORING" ? (quantity ?? 0) : 0,
+          quantity: ["STOP_SCORING", "STOP_FEEDING"].includes(
+            eventActions[action],
+          )
+            ? (quantity ?? 0)
+            : 0,
+        }),
+      ),
     },
   };
 }

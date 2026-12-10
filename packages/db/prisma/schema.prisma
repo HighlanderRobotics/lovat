@@ -9,9 +9,231 @@ datasource db {
   provider = "postgresql"
 }
 
+// App API identities are issuer/subject pairs; email is never an identity key.
+model AppIdentity {
+  id            String           @id @default(uuid())
+  issuer        String
+  subject       String
+  legacyUserId  String?          @unique
+  displayName   String
+  displayNameConfirmed Boolean @default(false)
+  teamChoice    String           @default("undecided")
+  providerName  String?
+  email         String?
+  emailVerified Boolean          @default(false)
+  revision      Int              @default(1)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  favorites     AppTeamFavorite[]
+  reportFlags   AppReportFlag[]
+  sessions      AppSession[]
+  memberships   AppMembership[]
+  preferences   AppPreferences[]
+
+  @@unique([issuer, subject])
+}
+
+model AppTeamFavorite {
+  identityId String
+  teamNumber Int
+  isFavorite Boolean
+  revision Int @default(1)
+  updatedAt DateTime @updatedAt
+  identity AppIdentity @relation(fields: [identityId], references: [id], onDelete: Cascade)
+  team Team @relation(fields: [teamNumber], references: [number], onDelete: Cascade)
+
+  @@id([identityId, teamNumber])
+  @@index([teamNumber])
+}
+
+model AppResourceMapping {
+  id        String @id @default(uuid())
+  kind      String
+  legacyKey String
+
+  reportFlags AppReportFlag[]
+  reportCorrections AppReportNoteCorrection[]
+
+  @@unique([kind, legacyKey])
+}
+
+model AppReportFlag {
+  reportId   String
+  identityId String
+  isFlagged  Boolean
+  revision   Int @default(1)
+  updatedAt  DateTime @updatedAt
+  report     AppResourceMapping @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  identity   AppIdentity @relation(fields: [identityId], references: [id], onDelete: Cascade)
+
+  @@id([reportId, identityId])
+  @@index([identityId])
+}
+
+model AppReportNoteCorrection {
+  reportId         String
+  revision         Int
+  baseRevision     String
+  actorId          String
+  actorDisplayName String
+  originalText     String
+  originalSubmittedAt DateTime
+  text             String
+  createdAt        DateTime @default(now())
+  report           AppResourceMapping @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@id([reportId, revision])
+}
+
+model AppWorkspace {
+  id                    String           @id @default(uuid())
+  legacyTeamNumber      Int              @unique
+  name                  String
+  authorizationRevision Int              @default(1)
+  createdAt             DateTime         @default(now())
+  memberships           AppMembership[]
+  preferences           AppPreferences[]
+  sourceGrants          AppSourceGrant[] @relation("ViewerSourceGrants")
+  grantedTo             AppSourceGrant[] @relation("SourceViewerGrants")
+}
+
+model AppSourceGrant {
+  viewerWorkspaceId String
+  sourceWorkspaceId String
+  grantedAt         DateTime @default(now())
+  revokedAt         DateTime?
+  viewer            AppWorkspace @relation("ViewerSourceGrants", fields: [viewerWorkspaceId], references: [id], onDelete: Cascade)
+  source            AppWorkspace @relation("SourceViewerGrants", fields: [sourceWorkspaceId], references: [id], onDelete: Cascade)
+
+  @@id([viewerWorkspaceId, sourceWorkspaceId])
+  @@index([sourceWorkspaceId])
+}
+
+model AppMembership {
+  id                           String       @id @default(uuid())
+  identityId                   String
+  workspaceId                  String
+  role                         String       @default("member")
+  state                        String       @default("active")
+  workspaceDisplayNameOverride String?
+  labelRevision                Int          @default(0)
+  sourceIntroCompleted         Boolean      @default(false)
+  revision                     Int          @default(1)
+  joinedAt                     DateTime     @default(now())
+  updatedAt                    DateTime     @updatedAt
+  identity                     AppIdentity  @relation(fields: [identityId], references: [id])
+  workspace                    AppWorkspace @relation(fields: [workspaceId], references: [id])
+
+  @@unique([identityId, workspaceId])
+  @@index([workspaceId, state, role])
+}
+
+model AppPreferences {
+  identityId           String
+  workspaceId          String
+  season               Int
+  currentEventId       String?
+  teamSourceRule       Json         @default("{\"mode\":\"EXCLUDE\",\"items\":[]}")
+  tournamentSourceRule Json         @default("{\"mode\":\"EXCLUDE\",\"items\":[]}")
+  revision             Int          @default(1)
+  updatedAt            DateTime     @updatedAt
+  identity             AppIdentity  @relation(fields: [identityId], references: [id])
+  workspace            AppWorkspace @relation(fields: [workspaceId], references: [id])
+
+  @@id([identityId, workspaceId])
+}
+
+model AppAuthChallenge {
+  id             String    @id @default(uuid())
+  clientId       String
+  installationId String
+  nonceDigest    String
+  createdAt      DateTime  @default(now())
+  expiresAt      DateTime
+  consumedAt     DateTime?
+
+  @@index([expiresAt])
+}
+
+model AppSession {
+  id                String      @id @default(uuid())
+  identityId        String
+  clientId          String
+  bindingDigest     String      @unique
+  digestKeyVersion  String
+  installation      Json
+  activeWorkspaceId String?
+  revision          Int         @default(1)
+  createdAt         DateTime    @default(now())
+  authenticatedAt   DateTime
+  lastSeenAt        DateTime    @default(now())
+  idleExpiresAt     DateTime
+  absoluteExpiresAt DateTime
+  revokedAt         DateTime?
+  identity          AppIdentity @relation(fields: [identityId], references: [id])
+
+  @@index([identityId, lastSeenAt, id])
+}
+
+model AppAuthorizationIntent {
+  id          String    @id @default(uuid())
+  principalId String
+  sessionIds  String[]
+  state       String    @default("pending")
+  createdAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  @@index([state, createdAt])
+}
+
+model AppReceipt {
+  principalId String
+  workspaceId String
+  operationId String
+  key         String
+  inputHash   String
+  result      Json
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime
+
+  @@id([principalId, workspaceId, operationId, key])
+  @@index([expiresAt])
+}
+
+model AppOutbox {
+  id             String    @id @default(uuid())
+  aggregateId    String
+  revision       Int
+  eventType      String
+  payloadVersion Int       @default(1)
+  payload        Json
+  createdAt      DateTime  @default(now())
+  availableAt    DateTime  @default(now())
+  attempts       Int       @default(0)
+  leaseToken     String?
+  leaseExpiresAt DateTime?
+  deliveredAt    DateTime?
+
+  @@index([deliveredAt, availableAt])
+}
+
+model AppAudit {
+  id          String   @id @default(uuid())
+  actorId     String
+  workspaceId String?
+  operationId String
+  resourceId  String
+  revision    Int
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([actorId, createdAt])
+}
+
 model Event {
   eventUuid       String      @id @default(uuid())
   time            Float
+  captureSequence Int?
   action          EventAction
   position        Position
   points          Int
@@ -78,6 +300,7 @@ model Team {
   number Int    @id
   name   String
 
+  appFavorites    AppTeamFavorite[]
   seasons         TeamSeason[]
   tournamentTeams TeamTournament[]
   matchData       TeamMatchData[]
@@ -125,6 +348,8 @@ model Tournament {
 
   // Validated official snapshots; selection order and backup participants are preserved.
   allianceSelections Json?
+  officialRankings   Json?
+  rankingsUpdatedAt  DateTime?
   awards             Json?
 
   officialDataUpdatedAt DateTime?
@@ -433,6 +658,7 @@ model ScoutReport {
   uuid                  String                 @id @default(uuid())
   teamMatchKey          String
   startTime             DateTime
+  submittedAt           DateTime?
   notes                 String
   robotRoles            RobotRole[]
   driverAbility         Int
@@ -463,6 +689,7 @@ model ScoutReport {
 
 model ScouterScheduleShift {
   uuid                    String         @id @default(uuid())
+  label                   String?
   sourceTeamNumber        Int
   tournamentKey           String
   startMatchOrdinalNumber Int
@@ -523,6 +750,7 @@ model SharedPicklist {
 }
 
 model RegisteredTeam {
+  dashboardResources DashboardResource[]
   reportsInProgress     ScoutReportInProgress[]
   trainingSessions      TrainingSession[]
   number                Int                     @id
@@ -764,4 +992,36 @@ model GameReport {
   @@index([scouterUuid])
   @@index([teamMatchKey])
   @@index([seasonYear, gameId, gameVersion])
+}
+
+// Rewrite Dashboard documents. Scope is always derived from the authenticated team.
+model DashboardResource {
+  teamNumber Int
+  kind String
+  id String
+  ownerId String
+  private Boolean @default(false)
+  revision String @default(uuid())
+  payload Json
+  deleted Boolean @default(false)
+  updatedAt DateTime @updatedAt
+  team RegisteredTeam @relation(fields: [teamNumber], references: [number], onDelete: Cascade)
+  @@id([teamNumber, kind, id])
+  @@index([teamNumber, kind, updatedAt])
+}
+
+// Immutable snapshots double as idempotency receipts and the edit audit trail.
+model DashboardResourceRevision {
+  teamNumber Int
+  commandId String
+  kind String
+  resourceId String
+  actorId String
+  requestHash String
+  revision String
+  payload Json
+  deleted Boolean @default(false)
+  createdAt DateTime @default(now())
+  @@id([teamNumber, commandId])
+  @@index([teamNumber, kind, resourceId, createdAt])
 }
