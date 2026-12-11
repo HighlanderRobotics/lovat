@@ -2,9 +2,11 @@
 	import SkeletonRows from '#lib/shared/loading/SkeletonRows.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import {
+		Avatar,
 		Button,
+		Combobox,
 		IconButton,
 		Dialog,
 		TextField,
@@ -32,7 +34,36 @@
 		notice = $state(''),
 		loading = $state(false),
 		dirty = $state(false);
+	type Scouter = { id: string; name: string };
+	// The API encodes stations as team1–team6 in red-first order.
 	const stations = ['R1', 'R2', 'R3', 'B1', 'B2', 'B3'];
+	const stationPairs = [
+		['B1', 'R1'],
+		['B2', 'R2'],
+		['B3', 'R3'],
+	];
+	const visibleStations = stationPairs.flat();
+	const peopleById = $derived(
+		new Map(people.map((person) => [person.id, person])),
+	);
+	let pickerStation = $state<string>();
+	let picker = $state<HTMLDivElement>();
+
+	async function openPicker(station: string) {
+		pickerStation = station;
+		await tick();
+		picker?.querySelector('input')?.focus();
+	}
+
+	async function pickScouter(id: string | null, station: string) {
+		if (!id) return;
+		assign(id, station);
+		pickerStation = undefined;
+		await tick();
+		document
+			.querySelector<HTMLButtonElement>(`[data-add-shift-station="${station}"]`)
+			?.focus();
+	}
 	let adding = $state(false);
 	let savingScouter = $state(false);
 	let scouterName = $state('');
@@ -93,6 +124,7 @@
 		void editing?.id;
 		untrack(() => {
 			pool = [];
+			pickerStation = undefined;
 			adding = false;
 			scouterName = '';
 		});
@@ -326,36 +358,61 @@
 		>
 			{error}
 		</p>{/if}{#if notice}<p role="status" class="notice">{notice}</p>{/if}
-	{#each shifts as shift}<div class="card">
+	{#each shifts as shift (shift.id)}
+		<div class="card shift-summary">
 			<h2>{shift.name || 'Shift'} · Q{shift.start}–Q{shift.end}</h2>
-			{#each stations as station}<p aria-label={station}>
-					{(shift.slots[station] ?? [])
-						.map(
-							(id) =>
-								people.find((p) => p.id === id)?.name ?? 'Archived scouter',
-						)
-						.join(', ') || 'Unassigned'}
-				</p>{/each}{#if editable}<Button
-					variant="tertiary"
-					onclick={() => (editing = copy(shift))}>Edit shift</Button
-				><Button
-					variant="tertiary"
-					onclick={() => {
-						const start = Math.max(0, ...shifts.map((s) => s.end)) + 1;
-						editing = {
-							...copy(shift),
-							id: crypto.randomUUID(),
-							name: shift.name + ' copy',
-							start,
-							end: start + (shift.end - shift.start),
-						};
-					}}>Duplicate</Button
-				><Button
-					variant="danger"
-					onclick={() => stage(shifts.filter((s) => s.id !== shift.id))}
-					>Delete shift</Button
-				>{/if}
-		</div>{:else}{#if !loading}<EmptyState title="No shifts" />{/if}{/each}
+			<div class="shift-pairs">
+				{#each stationPairs as pair (pair[0])}
+					<div class="shift-pair">
+						{#each pair as station (station)}
+							<div class="shift-station" data-overview-station={station}>
+								<span class="station-label">{station}</span>
+								<div class="station-cards">
+									{#each shift.slots[station] ?? [] as id (id)}
+										{@const name =
+											peopleById.get(id)?.name ?? 'Archived scouter'}
+										<div class="shift-scout">
+											<span class="shift-avatar" aria-hidden="true"
+												><Avatar {name} size={32} /></span
+											>
+											<span class="shift-scout-name" title={name}>{name}</span>
+										</div>
+									{/each}
+								</div>
+							</div>
+						{/each}
+					</div>
+				{/each}
+			</div>
+			{#if editable}
+				<div class="shift-actions">
+					<Button variant="tertiary" onclick={() => (editing = copy(shift))}
+						>Edit shift</Button
+					>
+					<Button
+						variant="tertiary"
+						onclick={() => {
+							const start = Math.max(0, ...shifts.map((s) => s.end)) + 1;
+							editing = {
+								...copy(shift),
+								id: crypto.randomUUID(),
+								name: shift.name + ' copy',
+								start,
+								end: start + (shift.end - shift.start),
+							};
+						}}>Duplicate</Button
+					>
+					<Button
+						variant="danger"
+						onclick={() => stage(shifts.filter((s) => s.id !== shift.id))}
+						>Delete shift</Button
+					>
+				</div>
+			{/if}
+		</div>
+	{:else}
+		{#if !loading}<EmptyState title="No shifts" />{/if}
+	{/each}
 	{#if editable}<Button variant="secondary" onclick={create}>Add shift</Button
 		>{/if}
 	{#snippet footer()}<Button
@@ -363,6 +420,39 @@
 			onclick={save}>{saving ? 'Saving…' : 'Save assignments'}</Button
 		>{/snippet}
 </Page>
+{#snippet editableScout(person: Scouter, station: string)}
+	<div class="shift-scout">
+		<button
+			class="shift-grip"
+			type="button"
+			aria-label={'Drag ' + person.name}
+			onpointerdown={(event) => dragScout(event, person)}
+			onpointermove={moveScout}
+			onpointerup={dropScout}
+			onpointercancel={clearDrag}
+		>
+			<span class="shift-avatar" aria-hidden="true"
+				><Avatar name={person.name} size={32} /></span
+			>
+		</button>
+		<label class="shift-assign" title={person.name}>
+			<span class="shift-scout-name">{person.name}</span>
+			<Icon name="unfold_more" size={13} />
+			<select
+				aria-label={'Assign ' + person.name}
+				value={station}
+				onchange={(event) => assign(person.id, event.currentTarget.value)}
+			>
+				{#each ['unassigned', ...visibleStations] as option (option)}
+					<option value={option}
+						>{option === 'unassigned' ? 'Unassigned' : option}</option
+					>
+				{/each}
+			</select>
+		</label>
+	</div>
+{/snippet}
+
 <Dialog
 	open={!!editing}
 	onclose={() => {
@@ -391,63 +481,91 @@
 				/>
 			</div>
 			<div class="shift-board">
-				{#each ['unassigned', ...stations] as station (station)}
-					<section
-						class="shift-station"
-						data-shift-station={station}
-						class:target={dragged && station === target}
-					>
-						<h2>{station === 'unassigned' ? 'Unassigned' : station}</h2>
-						{#if station === 'unassigned'}
-							{#if adding}
-								<div class="scouter-entry">
-									<TextField label="Scouter name" bind:value={scouterName} />
-									<Button
-										disabled={savingScouter || !scouterName.trim()}
-										onclick={addToPool}>Add</Button
-									>
-								</div>
-							{:else}
-								<Button variant="tertiary" onclick={() => (adding = true)}
-									>Add scouters</Button
-								>
-							{/if}
-						{/if}
-						{#each people.filter( (person) => (station === 'unassigned' ? pool : editing?.slots[station])?.includes(person.id) ) as person (person.id)}
-							<div class="shift-scout">
-								<button
-									class="shift-grip"
-									type="button"
-									aria-label={'Drag ' + person.name}
-									onpointerdown={(event) => dragScout(event, person)}
-									onpointermove={moveScout}
-									onpointerup={dropScout}
-									onpointercancel={clearDrag}
-								>
-									<Icon name="drag_indicator" />
-								</button>
-								<span class="shift-scout-name">{person.name}</span>
-								<label class="shift-assign">
-									<Icon name="unfold_more" size={18} />
-									<select
-										aria-label={'Assign ' + person.name}
-										value={station}
-										onchange={(event) =>
-											assign(person.id, event.currentTarget.value)}
-									>
-										{#each ['unassigned', ...stations] as option (option)}
-											<option value={option}
-												>{option === 'unassigned'
-													? 'Unassigned'
-													: option}</option
-											>
-										{/each}
-									</select>
-								</label>
-							</div>
+				<section
+					class="shift-pool"
+					data-shift-station="unassigned"
+					class:target={dragged && target === 'unassigned'}
+				>
+					<h2>Unassigned</h2>
+					{#if adding}
+						<div class="scouter-entry">
+							<TextField label="Scouter name" bind:value={scouterName} />
+							<Button
+								disabled={savingScouter || !scouterName.trim()}
+								onclick={addToPool}>Add</Button
+							>
+						</div>
+					{:else}
+						<Button variant="tertiary" onclick={() => (adding = true)}
+							>Add scouters</Button
+						>
+					{/if}
+					<div class="station-cards">
+						{#each people.filter( (person) => pool.includes(person.id) ) as person (person.id)}
+							{@render editableScout(person, 'unassigned')}
 						{/each}
-					</section>
-				{/each}
+					</div>
+				</section>
+				<div class="shift-pairs">
+					{#each stationPairs as pair (pair[0])}
+						<div class="shift-pair">
+							{#each pair as station (station)}
+								<section
+									class="shift-station"
+									data-shift-station={station}
+									aria-label={station}
+									class:target={dragged && station === target}
+								>
+									<span class="station-label">{station}</span>
+									<div class="station-cards">
+										{#each people.filter( (person) => editing?.slots[station]?.includes(person.id) ) as person (person.id)}
+											{@render editableScout(person, station)}
+										{/each}
+										{#if pickerStation === station}
+											<div class="station-picker" bind:this={picker}>
+												<Combobox
+													label={'Add scout to ' + station}
+													placeholder="Add scout"
+													itemNoun="scouters"
+													items={people
+														.filter(
+															(person) =>
+																!editing?.slots[station]?.includes(person.id),
+														)
+														.map((person) => ({
+															label: person.name,
+															value: person.id,
+														}))}
+													bind:value={
+														() => null, (id) => void pickScouter(id, station)
+													}
+												/>
+											</div>
+										{:else}
+											<button
+												class="shift-add shift-scout"
+												type="button"
+												data-add-shift-station={station}
+												aria-label={'Add scout to ' + station}
+												onclick={() => void openPicker(station)}
+											>
+												<span class="add-scout-icon"
+													><img
+														src="/design-assets/6a11d.svg"
+														width="20"
+														height="20"
+														alt=""
+													/></span
+												>
+												<span class="shift-scout-name">Add</span>
+											</button>
+										{/if}
+									</div>
+								</section>
+							{/each}
+						</div>
+					{/each}
+				</div>
 			</div>
 			{#if dragged}<div
 					class="shift-float shift-scout"
@@ -455,7 +573,9 @@
 					style:top={dragged.y + 'px'}
 					aria-hidden="true"
 				>
-					<Icon name="drag_indicator" />
+					<span class="shift-avatar"
+						><Avatar name={dragged.name} size={32} /></span
+					>
 					<span class="shift-scout-name">{dragged.name}</span>
 				</div>{/if}
 		{/if}{#if error}<p role="alert">{error}</p>{/if}
@@ -505,63 +625,131 @@
 		grid-template-columns: 1fr 1fr;
 		gap: 8px;
 	}
-	.shift-board {
+	.shift-board,
+	.station-cards {
+		display: grid;
+		gap: 8px;
+		min-width: 0;
+		align-content: start;
+	}
+	.shift-summary h2 {
+		margin: 0 0 12px;
+	}
+	.shift-summary {
+		box-sizing: border-box;
+	}
+	.shift-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin-top: 12px;
+	}
+	.shift-pair {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 8px;
+		gap: 10px;
+		padding-block: 10px;
+	}
+	.shift-pair:first-child {
+		padding-top: 0;
+	}
+	.shift-pair:last-child {
+		padding-bottom: 0;
+	}
+	.shift-pair + .shift-pair {
+		border-top: 4px solid var(--mg-line-subtle, #424242);
 	}
 	.shift-station {
-		border: 1px solid var(--mg-line-subtle, #424242);
+		--station-line: var(--mg-line-subtle, #424242);
+		display: grid;
+		grid-template-columns: max-content minmax(0, 1fr);
+		align-content: start;
+		gap: 10px;
+		min-width: 0;
+		min-height: 46px;
 		border-radius: 7px;
-		background: var(--mg-overlay, #292929);
-		padding: 7px;
-		min-height: 60px;
 	}
-	.shift-station[data-shift-station^='R'] {
-		border-color: #793f3e;
+	.shift-station:is([data-shift-station^='R'], [data-overview-station^='R']) {
+		--station-line: #793f3e;
 	}
-	.shift-station[data-shift-station^='B'] {
-		border-color: #364077;
+	.shift-station:is([data-shift-station^='B'], [data-overview-station^='B']) {
+		--station-line: #364077;
 	}
-	.shift-station[data-shift-station='unassigned'] {
-		/* Let names use the full pool width instead of forcing three narrow chips. */
-		grid-column: 1 / -1;
-	}
-	.shift-station.target {
-		border-color: var(--mg-line-accent, #b59aff);
-		background: var(--mg-control-selected, #373737);
-	}
-	.shift-station h2 {
-		margin: 0 0 5px;
+	.station-label {
+		display: grid;
+		place-items: center;
+		height: 46px;
 		font:
 			500 15px/20px Roboto,
 			sans-serif;
 	}
+	.shift-pool {
+		padding: 8px;
+		border: 1px solid var(--mg-line-subtle, #424242);
+		border-radius: 7px;
+		background: var(--mg-overlay, #292929);
+	}
+	.shift-pool > h2 {
+		margin: 0 0 4px;
+		font:
+			500 15px/20px Roboto,
+			sans-serif;
+	}
+	.shift-pool .station-cards:not(:empty) {
+		margin-top: 6px;
+	}
+	.target {
+		outline: 2px solid var(--mg-line-accent, #b59aff);
+		outline-offset: 2px;
+	}
 	.shift-scout {
 		display: flex;
 		align-items: center;
-		gap: 5px;
-		min-height: 35px;
-		padding: 4px;
-		background: #292929;
-		border-radius: 6px;
-		margin: 3px 0;
+		gap: 7px;
+		min-width: 0;
+		min-height: 46px;
+		padding: 6px;
+		background: var(--mg-overlay, #292929);
+		border: 1px solid var(--station-line, var(--mg-line-subtle, #424242));
+		border-radius: 7px;
+		color: var(--mg-fg-primary, #e0e0e0);
+		font:
+			500 16px/18px Heebo,
+			sans-serif;
+		text-align: start;
 	}
 	.shift-scout-name {
 		flex: 1;
 		min-width: 0;
-		overflow-wrap: anywhere;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.shift-avatar,
+	.add-scout-icon {
+		display: grid;
+		place-items: center;
+		flex: 0 0 32px;
+		width: 32px;
+		height: 32px;
 	}
 	.shift-assign {
 		position: relative;
-		display: grid;
-		flex: 0 0 28px;
-		place-items: center;
-		min-height: 32px;
+		display: flex;
+		align-items: center;
+		gap: 2px;
+		flex: 1;
+		min-width: 0;
+		align-self: stretch;
 		border-radius: 4px;
+	}
+	.shift-assign > :global(.material-symbols-outlined) {
+		flex: none;
 		color: var(--mg-fg-secondary, #b7b7b7);
 	}
-	.shift-assign:focus-within {
+	.shift-assign:focus-within,
+	.shift-grip:focus-visible,
+	.shift-add:focus-visible {
 		outline: 2px solid var(--mg-line-accent, #b59aff);
 	}
 	.shift-assign select {
@@ -571,6 +759,37 @@
 		height: 100%;
 		opacity: 0;
 		cursor: pointer;
+	}
+	.shift-add {
+		width: 100%;
+		cursor: pointer;
+	}
+	.shift-add:hover {
+		background: var(--mg-control-selected, #373737);
+	}
+	.station-picker :global(.mg-combobox > label) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	.station-picker :global(input[role='combobox']) {
+		min-width: 0;
+		padding-inline-start: 7px;
+	}
+	@media (max-width: 375px) {
+		.shift-station,
+		.shift-pair {
+			gap: 6px;
+		}
+		.shift-scout {
+			gap: 4px;
+			padding-inline: 4px;
+		}
+		.shift-assign > :global(.material-symbols-outlined) {
+			display: none;
+		}
 	}
 	.scouter-entry {
 		display: grid;
@@ -585,12 +804,15 @@
 		inset: 0;
 		transform: none;
 		margin: auto;
-		width: min(341px, calc(100vw - 32px));
+		width: min(393px, calc(100vw - 20px));
+		padding-inline: 14px;
 		height: fit-content;
 		max-height: min(680px, calc(100dvh - 48px));
 	}
 	.shift-grip {
 		flex: none;
+		padding: 0;
+		border-radius: 50%;
 		background: transparent;
 		color: inherit;
 		touch-action: none;

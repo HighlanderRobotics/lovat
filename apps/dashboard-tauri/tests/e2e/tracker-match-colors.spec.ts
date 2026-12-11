@@ -28,6 +28,9 @@ test('match gradient covers the viewport without tinting score or tab surfaces',
 		/linear-gradient.*rgb\(44, 61, 161\)/,
 	);
 	await expect(root).toHaveCSS('animation-name', 'none');
+	await expect(
+		page.locator('.mg-v2').filter({ has: page.locator('.design-viewport') }),
+	).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 
 	await red.click();
 	await expect(root).toHaveAttribute('data-alliance', 'red');

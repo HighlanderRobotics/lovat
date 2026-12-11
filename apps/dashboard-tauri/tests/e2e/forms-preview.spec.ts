@@ -6,7 +6,12 @@ test('full form preview fits a small phone and scrolls to the last question with
 	await page.setViewportSize({ width: 320, height: 520 });
 	await page.goto('/dashboard/forms');
 	await page.getByRole('button', { name: /DCMP Pit Scouting/ }).click();
-	const open = page.getByRole('button', { name: 'Preview form', exact: true });
+	const open = page.locator('.workspace-page > header').getByRole('button', {
+		name: 'Preview form',
+		exact: true,
+	});
+	await expect(open).toHaveClass(/mg2-icon-button/);
+	await expect(open).toHaveText('');
 	await open.click();
 
 	const preview = page.getByRole('dialog', {

@@ -380,7 +380,23 @@
 						height="24"
 						alt=""
 					/>{/snippet}</IconButton
-			>{:else if form && !route.startsWith('forms.create') && !isTemplates && !isPreview}<IconButton
+			>{:else if form && !route.startsWith('forms.create') && !isTemplates && !isPreview}
+			{#if !isLibrary && activeTab === 'Questions'}
+				<IconButton
+					variant="tertiary"
+					label="Preview form"
+					title="Preview form"
+					onclick={() => (previewForm = true)}
+				>
+					{#snippet icon()}<img
+							src="/design-assets/87068.svg"
+							width="20"
+							height="20"
+							alt=""
+						/>{/snippet}
+				</IconButton>
+			{/if}
+			<IconButton
 				variant="tertiary"
 				label="Form settings"
 				onclick={() =>
@@ -615,11 +631,6 @@
 				>{/each}
 		</div>
 		{#if activeTab === 'Questions'}
-			<div class="form-preview-action">
-				<Button variant="secondary" onclick={() => (previewForm = true)}
-					>Preview form</Button
-				>
-			</div>
 			{#each form.questions as question}<div class="question-card">
 					{#if admin && selected.length}<Checkbox
 							label={`Select ${question.title}`}
@@ -1102,11 +1113,6 @@
 	/>{/if}
 
 <style>
-	.form-preview-action {
-		display: flex;
-		justify-content: flex-end;
-		margin: 0 0 10px;
-	}
 	.question-link img,
 	.response-heading img {
 		filter: brightness(0) invert(0.92);

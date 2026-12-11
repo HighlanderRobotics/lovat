@@ -292,6 +292,7 @@ html[data-alliance-transition='reverse'] { animation-direction: reverse; }
 	100% { --alliance-wash-left: #1f1f1f; --alliance-wash-right: #2c3da1; }
 }
 html[data-alliance] body,
+html[data-alliance] .mg-v2:has(.design-viewport),
 html[data-alliance] .design-viewport { background: transparent; }
 html[data-alliance] .workspace-page,
 html[data-alliance] [data-layout-role="body"] {
