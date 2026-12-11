@@ -25,6 +25,8 @@
 		type FormShift,
 		type FormQuestion,
 	} from '#lib/features/forms/domain.ts';
+	import PreviewDialog from '#lib/features/questions/PreviewDialog.svelte';
+	import FormPreviewContent from './FormPreviewContent.svelte';
 	import SavedQuestionPreview from '#lib/features/questions/SavedQuestionPreview.svelte';
 	import { questionIcons } from '#lib/features/questions/model.ts';
 	import { tabFocus } from '#lib/shared/motion/tabFocus.ts';
@@ -51,6 +53,7 @@
 		confirmDelete = $state(false),
 		photo = $state<string>(),
 		previewQuestion = $state<FormQuestion>(),
+		previewForm = $state(false),
 		confirmQuestions = $state(false),
 		assignmentDraft = $state<Record<string, string[]>>({}),
 		shiftDraft = $state<FormShift[]>([]),
@@ -515,22 +518,9 @@
 				body="Try another target or create your own form."
 			/>{/if}
 	{:else if isPreview}
-		{#each store.template?.questions ?? [] as question}<div
-				class="question-card"
-			>
-				<img
-					src={questionIcons[question.kind || 'Single select']}
-					alt=""
-					width="24"
-					height="24"
-				/><span
-					><strong>{question.title}</strong><small
-						>{question.kind}{question.kind === 'Rating'
-							? ` ${question.minimum}–${question.maximum}`
-							: ''}</small
-					></span
-				>
-			</div>{/each}
+		{#if store.template}
+			<FormPreviewContent questions={store.template.questions} />
+		{/if}
 	{:else if !form}<EmptyState
 			title="Form unavailable"
 			body="This form was removed or is not shared with your team."
@@ -625,6 +615,11 @@
 				>{/each}
 		</div>
 		{#if activeTab === 'Questions'}
+			<div class="form-preview-action">
+				<Button variant="secondary" onclick={() => (previewForm = true)}
+					>Preview form</Button
+				>
+			</div>
 			{#each form.questions as question}<div class="question-card">
 					{#if admin && selected.length}<Checkbox
 							label={`Select ${question.title}`}
@@ -1091,12 +1086,27 @@
 		>{/snippet}</Dialog
 >
 
+{#if previewForm && form}
+	<PreviewDialog title="Form preview" onclose={() => (previewForm = false)}>
+		<FormPreviewContent
+			name={form.name}
+			description={form.description}
+			questions={form.questions}
+		/>
+	</PreviewDialog>
+{/if}
+
 {#if previewQuestion}<SavedQuestionPreview
 		question={previewQuestion}
 		onclose={() => (previewQuestion = undefined)}
 	/>{/if}
 
 <style>
+	.form-preview-action {
+		display: flex;
+		justify-content: flex-end;
+		margin: 0 0 10px;
+	}
 	.question-link img,
 	.response-heading img {
 		filter: brightness(0) invert(0.92);

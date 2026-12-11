@@ -24,11 +24,17 @@
 		type Phase,
 	} from '#lib/features/strategy/model.ts';
 	import {
+		categoryMetricsQuery,
 		matchPredictionQuery,
 		type MatchPrediction,
 	} from '#lib/api/endpoints.ts';
 	import { lovatAPI as api, raise } from '#lib/api/client.ts';
 	import type { MatchSummary } from '#lib/data/model.ts';
+	import {
+		bonusNames,
+		matchScoreboard,
+	} from '#lib/features/reports/matchScoreboard.ts';
+	import { formatAnalysisValue, allianceAnalysisParams } from './analysis.ts';
 	import { toast } from '#lib/toast.svelte.ts';
 	let { session, route, onaction }: FeaturePageProps = $props();
 	const store = $derived(session.strategy),
@@ -40,6 +46,26 @@
 		),
 		allianceOnly = $derived(route === 'strategy.alliance');
 	const event = $derived(session.event);
+	const canViewPlan = $derived(!!plan && (!plan.private || admin));
+	const strategyOverview = $derived(
+		route === 'strategy.match' && canViewPlan && store.tab === 'Overview',
+	);
+	const plannedMatch = $derived(
+		session.schedule?.eventId === event?.id
+			? session.schedule?.matches.find(
+					(candidate) => candidate.key === plan?.matchKey,
+				)
+			: undefined,
+	);
+	const showMatchBonuses = $derived(
+		!!event?.id.startsWith('2026') && plannedMatch?.level === 'qualification',
+	);
+	const officialBonuses = $derived(
+		showMatchBonuses && plannedMatch?.phase === 'completed' && event
+			? matchScoreboard(event.id, plannedMatch)
+			: undefined,
+	);
+	let scoringRates = $state<Record<number, unknown>>({});
 	const rankingTabs = ['Rankings', 'RPs', 'Record'] as const;
 	let rankingTab = $state<(typeof rankingTabs)[number]>('Rankings');
 	let rankingSearch = $state(false);
@@ -132,15 +158,40 @@
 			? prediction?.redAlliance
 			: prediction?.blueAlliance,
 	);
+	$effect(() => {
+		const teams = strategyOverview ? analysisTeams : [];
+		const revision = session.dataRevision;
+		let current = true;
+		untrack(() => {
+			scoringRates = {};
+			if (!teams.length || session.data.kind !== 'api') return;
+			for (const team of teams)
+				void categoryMetricsQuery(team)
+					.fn()
+					.then(
+						(result) => {
+							if (current && revision === session.dataRevision)
+								scoringRates = {
+									...scoringRates,
+									[team]: result.fuelPerSecond,
+								};
+						},
+						() => {},
+					);
+		});
+		return () => {
+			current = false;
+		};
+	});
 	const fuel = {
 		title: 'Predicted Fuel',
 		field: 'fuelScored',
 		unit: '',
 	} as const;
-	const defense = {
-		title: 'Defense Time',
-		field: 'defenseSeconds',
-		unit: ' s',
+	const averagePoints = {
+		title: 'Average Points',
+		field: 'averagePoints',
+		unit: '',
 	} as const;
 	const roster = $derived(
 		(session.roster ?? []).filter((team) =>
@@ -218,7 +269,7 @@
 	);
 	$effect(() => {
 		if (
-			(route !== 'strategy.plans' && !home) ||
+			(route !== 'strategy.plans' && route !== 'strategy.match' && !home) ||
 			!event ||
 			session.schedule?.eventId === event.id
 		)
@@ -231,7 +282,7 @@
 	});
 	$effect(() => {
 		const teams = ownAlliance;
-		if (route !== 'strategy.match' || !teams.length) return;
+		if (route !== 'strategy.match' || !canViewPlan || !teams.length) return;
 		let active = true;
 		untrack(() => {
 			registeredTeams = new Set();
@@ -340,6 +391,7 @@
 				const alliance = (teams: number[], total: number) => ({
 					teams: teams.map((team) => ({
 						team,
+						fuelScored: Math.round(score(team) * 0.75),
 						role: null,
 						averagePoints: score(team),
 						paths: [],
@@ -348,7 +400,10 @@
 					l1StartTime: [],
 					l2StartTime: [],
 					l3StartTime: [],
-					totalFuelOutputted: 0,
+					totalFuelOutputted: teams.reduce(
+						(sum, team) => sum + Math.round(score(team) * 0.75),
+						0,
+					),
 					totalBallThroughput: 0,
 				});
 				prediction = {
@@ -358,11 +413,10 @@
 					blueAlliance: alliance(blue, bs),
 				};
 			} else if (allianceOnly) {
-				const response = await api.get('/v1/analysis/alliance', {
-					team1: slots[0],
-					team2: slots[1],
-					team3: slots[2],
-				});
+				const response = await api.get(
+					'/v1/analysis/alliance',
+					allianceAnalysisParams(slots as number[]),
+				);
 				if (!response.ok) raise(response, 'Alliance data is unavailable.');
 				const result = response.json<MatchPrediction['redAlliance']>();
 				if (id === request)
@@ -388,9 +442,15 @@
 	}
 	$effect(() => {
 		const key =
-			store.slots.join(',') + '|' + allianceOnly + '|' + session.dataRevision;
+			store.slots.join(',') +
+			'|' +
+			route +
+			'|' +
+			canViewPlan +
+			'|' +
+			session.dataRevision;
 		untrack(() => {
-			if (tool || route === 'strategy.match') void predict();
+			if (tool || (route === 'strategy.match' && canViewPlan)) void predict();
 		});
 		return () => {
 			request++;
@@ -758,16 +818,10 @@
 								><span>{phase.label}</span>
 							</button>{/each}
 					</div>
-				{:else if tab === 'Notes'}<AllianceNotes
-						{session}
-						match={plan.matchKey}
-						teams={ownAlliance}
-						local={plan.notes}
-						onsave={(team, value) => store.saveNote(team, value)}
-					/>{/if}
+				{/if}
 			{/if}
 		{/if}
-		{#if tool || (route === 'strategy.match' && tab === 'Overview' && plan)}
+		{#if tool || strategyOverview}
 			{#if tool}<div class="alliances" class:single={allianceOnly}>
 					{#each [0, ...(allianceOnly ? [] : [1])] as alliance}<div>
 							{#each [0, 1, 2] as station}{@const index =
@@ -812,7 +866,108 @@
 							>{alliance === 'red' ? 'Red' : 'Blue'}</button
 						>{/each}
 				</div>{/if}
-			{#each allianceOnly ? [fuel, defense] : [fuel] as section (section.field)}
+			{#if strategyOverview}
+				<section class="alliance-analysis" aria-label="Alliance breakdown">
+					<div class="analysis-heading">
+						<h2>
+							{store.selectedAlliance === 'red' ? 'Red' : 'Blue'} alliance
+						</h2>
+						<span class="analysis-value"
+							><small>Fuel output</small><strong
+								>{formatAnalysisValue(
+									allianceStats?.totalFuelOutputted,
+								)}</strong
+							></span
+						>
+					</div>
+					{#if loading}<p role="status">Loading predictions…</p>{/if}
+					{#each analysisTeams as number (number)}
+						{@const team = session.roster?.find(
+							(entry) => entry.number === number,
+						)}
+						{@const stats = allianceStats?.teams.find(
+							(entry) => entry.team === number,
+						)}
+						<button
+							class="analysis-team list-row card"
+							onclick={() => onaction({ type: 'lookup.team', team: number })}
+						>
+							<span class="analysis-team-identity">
+								<TeamLogo
+									{number}
+									src={team?.branding.logo}
+									color={team?.branding.color}
+									size={32}
+									imageSize={27}
+								/>
+								<span class="text"
+									><strong>{number}</strong><small>{team?.name ?? 'Team'}</small
+									></span
+								>
+							</span>
+							<span class="analysis-team-stats">
+								<span class="analysis-value"
+									><small>Avg. points</small><strong
+										>{formatAnalysisValue(stats?.averagePoints)}</strong
+									></span
+								>
+								<span class="analysis-value"
+									><small>Scoring rate</small><strong
+										>{formatAnalysisValue(scoringRates[number], ' bps')}</strong
+									></span
+								>
+							</span>
+						</button>
+					{/each}
+				</section>
+				{#if showMatchBonuses}
+					<section class="alliance-analysis" aria-label="Qualification bonuses">
+						<h2>Qualification bonuses</h2>
+						{#if !officialBonuses}
+							<p>Official bonuses are available after the match.</p>
+						{:else}
+							<div class="analysis-bonuses">
+								{#each bonusNames as name, i (name)}
+									<span>{name}</span>
+									{#each ['red', 'blue'] as side}
+										{@const earned =
+											side === 'red'
+												? officialBonuses.red.bonuses?.[i]
+												: officialBonuses.blue.bonuses?.[i]}
+										<span class:earned class="bonus-{side}"
+											>{side === 'red' ? 'Red' : 'Blue'}: {earned == null
+												? '—'
+												: earned
+													? 'Earned'
+													: 'Not earned'}</span
+										>
+									{/each}
+								{/each}
+							</div>
+						{/if}
+					</section>
+				{/if}
+			{:else if allianceOnly}
+				<section class="alliance-analysis" aria-label="Alliance totals">
+					<div class="analysis-heading">
+						<h2>Alliance totals</h2>
+						<span class="analysis-value"
+							><small>Fuel output</small><strong
+								>{formatAnalysisValue(
+									allianceStats?.totalFuelOutputted,
+								)}</strong
+							></span
+						>
+						<span class="analysis-value"
+							><small>Avg. points</small><strong
+								>{formatAnalysisValue(allianceStats?.totalPoints)}</strong
+							></span
+						>
+					</div>
+					{#if loading}<p role="status">Loading alliance metrics…</p>{/if}
+				</section>
+			{/if}
+			{#each strategyOverview ? [] : allianceOnly ? [averagePoints] : [fuel] as section (section.field)}
 				<h2>{section.title}</h2>
 				{#each analysisTeams as number (number)}
 					{@const team = session.roster?.find((row) => row.number === number)}
@@ -838,6 +993,34 @@
 					</button>
 				{/each}
 			{/each}
+		{/if}
+		{#if route === 'strategy.match' && canViewPlan && plan}
+			<!-- Keep the shared-note draft and its save queue mounted across tabs. -->
+			<section
+				class="alliance-analysis"
+				aria-label={strategyOverview
+					? 'Alliance notes summary'
+					: 'Alliance notes'}
+				hidden={tab === 'Whiteboards' ||
+					(strategyOverview && !ownAlliance.length)}
+			>
+				{#if strategyOverview}
+					<div class="analysis-heading">
+						<h2>Alliance notes</h2>
+						<Button variant="tertiary" onclick={() => (store.tab = 'Notes')}
+							>View notes</Button
+						>
+					</div>
+				{/if}
+				<AllianceNotes
+					{session}
+					match={plan.matchKey}
+					teams={ownAlliance}
+					local={plan.notes}
+					summary={strategyOverview}
+					onsave={(team, value) => store.saveNote(team, value)}
+				/>
+			</section>
 		{/if}
 	{/if}
 </Page>
@@ -1040,6 +1223,68 @@
 	}
 	.single {
 		gap: 5px;
+	}
+	.alliance-analysis {
+		margin: 14px 0 20px;
+	}
+	.alliance-analysis h2 {
+		margin: 0;
+	}
+	.alliance-analysis p {
+		color: var(--mg-fg-secondary, #b7b7b7);
+		font-size: 13px;
+	}
+	.analysis-heading {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+	}
+	.analysis-heading > h2 {
+		flex: 1;
+		min-width: 0;
+	}
+	.analysis-value {
+		display: grid;
+		text-align: end;
+		white-space: nowrap;
+		font-variant-numeric: tabular-nums;
+	}
+	.analysis-value strong {
+		font-size: 16px;
+	}
+	.analysis-heading .analysis-value strong {
+		font-size: 20px;
+	}
+	.analysis-value small {
+		font-size: 11px;
+	}
+	.analysis-team {
+		justify-content: space-between;
+	}
+	.analysis-team-identity {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+	}
+	.analysis-team-stats {
+		display: flex;
+		justify-content: flex-end;
+		flex: none;
+		gap: 12px;
+	}
+	.analysis-bonuses {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto auto;
+		gap: 6px 10px;
+		margin-top: 8px;
+		font-size: 12px;
+	}
+	.bonus-red.earned {
+		color: #ffa099;
+	}
+	.bonus-blue.earned {
+		color: #b1c6ff;
 	}
 	.alliances.single > div {
 		grid-template-columns: repeat(3, minmax(0, 1fr));

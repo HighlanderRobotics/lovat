@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import {
@@ -38,6 +38,53 @@
 		settings = $state(false),
 		confirmation = $state<'unlock' | 'reset' | 'delete' | null>(null),
 		dragged = $state<number>();
+	const hasWeight = $derived(
+		picklistWeights.some((metric) => (weights[metric.localizedName] ?? 3) > 0),
+	);
+	type Preview = Awaited<ReturnType<typeof store.getWeightedRankings>>;
+	let preview = $state<{ weights: typeof weights; rankings: Preview }>();
+	let previewStatus = $state<'loading' | 'error' | 'idle'>('idle');
+	$effect(() => {
+		if (!editing || !admin) return;
+		const snapshot = weights;
+		const selectedEvent = session.event?.id;
+		const canRank = hasWeight;
+		const data = session.data;
+		const picklists = store;
+		// Don't request intermediate slider positions. Ignore an old response when
+		// weights, tournament or route change before it arrives.
+		const canRequest = canRank && (data.kind !== 'api' || !!selectedEvent);
+		untrack(() => {
+			preview = undefined;
+			previewStatus = canRequest ? 'loading' : 'idle';
+		});
+		if (!canRequest) return;
+		let cancelled = false;
+		const timer = setTimeout(
+			() => {
+				void picklists.getWeightedRankings(data, snapshot).then(
+					(rankings) => {
+						if (cancelled) return;
+						preview = { weights: snapshot, rankings };
+						previewStatus = 'idle';
+					},
+					() => {
+						if (!cancelled) previewStatus = 'error';
+					},
+				);
+			},
+			data.kind === 'api' ? 300 : 0,
+		);
+		return () => {
+			cancelled = true;
+			clearTimeout(timer);
+		};
+	});
+	const connectedList = $derived(
+		session.data.kind === 'api' &&
+			(current?.source === 'shared' || current?.source === 'mutable'),
+	);
+
 	let pointerId: number | null = null;
 	let originalOrder: number[] = [];
 	let dragX = 0,
@@ -255,7 +302,9 @@
 				title="Read-only access"
 				body="An Admin creates or changes picklists."
 			/>{:else}<div class="fields">
-				<TextField label="Name" bind:value={name} />
+				<div class="picklist-name">
+					<TextField label="Name" bind:value={name} />
+				</div>
 				<h2>Metric weights</h2>
 				{#each picklistWeights as metric (metric.path)}
 					{@const weight = weights[metric.localizedName] ?? 3}
@@ -290,6 +339,33 @@
 						</span>
 					</label>
 				{/each}
+				<section class="ranking-preview" aria-label="Weighted ranking preview">
+					<h2>Weighted ranking preview</h2>
+					{#if store.editingPicklist && current?.unlocked}
+						<small>Saving weights won’t change your manual order.</small>
+					{/if}
+					{#if preview?.rankings.teams.length}
+						<!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users can scroll the ranking list.) -->
+						<ol aria-label="Ranked teams" tabindex="0">
+							{#each preview.rankings.teams as number (number)}
+								<li data-team={number}>
+									<span>{number}</span>
+									<strong>{shown(preview.rankings.scores[number])}</strong>
+								</li>
+							{/each}
+						</ol>
+					{:else}
+						<p role="status">
+							{!hasWeight
+								? 'Set at least one weight above zero.'
+								: previewStatus === 'loading'
+									? 'Recalculating…'
+									: previewStatus === 'error'
+										? 'Ranking preview unavailable.'
+										: 'No team data to rank.'}
+						</p>
+					{/if}
+				</section>
 			</div>{/if}
 	{:else if teamPage && current}
 		{@const selectedTeam = session.roster?.find(
@@ -492,18 +568,30 @@
 				disabled={busy}
 				onclick={() =>
 					run(async () => {
-						if (!name.trim()) throw new Error('Enter a picklist name.');
-						store.weights = weights;
-						if (store.editingPicklist && current) {
-							current.name = name.trim();
-							current.weights = copy(weights);
-						} else store.addPicklist(name.trim());
-						store.persist();
-						await store.analyze(session.data);
+						const title = name.trim();
+						if (!title) throw new Error('Enter a picklist name.');
+						if (!hasWeight)
+							throw new Error('Set at least one weight above zero.');
+						const snapshot = weights;
+						const eventId = session.event?.id;
+						const target = store.editingPicklist ? current : undefined;
+						const rankings =
+							preview?.weights === snapshot
+								? preview.rankings
+								: await store.getWeightedRankings(session.data, snapshot);
+						if (!editing || eventId !== session.event?.id) return;
+						store.weights = snapshot;
+						if (target) {
+							target.name = title;
+							target.weights = copy(snapshot);
+							store.applyRankings(target, rankings);
+						} else store.addPicklist(title, false, rankings);
 						store.persist();
 						onaction({
 							type: 'navigation.open',
-							route: 'picklists.detail',
+							route: store.picklist?.unlocked
+								? 'picklists.unlocked'
+								: 'picklists.detail',
 							params: { list: store.picklistId },
 						});
 					})}
@@ -515,15 +603,14 @@
 			{#if admin}<Button
 					variant="secondary"
 					onclick={() => {
-						if (session.data.kind === 'api' && current.source !== 'local')
-							store.addPicklist(current.name + ' copy', true);
+						if (connectedList) store.addPicklist(current.name + ' copy', true);
 						name = store.picklist!.name;
 						weights = copy(store.picklist!.weights);
 						store.editingPicklist = true;
 						settings = false;
 						onaction({ type: 'navigation.open', route: 'picklists.create' });
 					}}
-					>{session.data.kind === 'api' && current.source !== 'local'
+					>{connectedList
 						? 'Edit a local copy'
 						: 'Edit weights and name'}</Button
 				><Button
@@ -827,6 +914,41 @@
 		max-width: 145px;
 	}
 
+	.picklist-name {
+		order: -2;
+	}
+	.ranking-preview {
+		order: -1;
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		padding: 12px;
+		border: 1px solid var(--mg-line-subtle, #424242);
+		border-radius: 8px;
+		background: var(--mg-surface, #292929);
+	}
+	.ranking-preview h2 {
+		margin: 0 0 6px;
+	}
+	.ranking-preview ol {
+		display: grid;
+		max-height: 95px;
+		overflow-y: auto;
+		margin: 4px 0 0;
+		padding-inline: 22px 8px;
+		list-style: decimal;
+		font-variant-numeric: tabular-nums;
+	}
+	.ranking-preview li {
+		display: list-item;
+		padding: 4px 0;
+	}
+	.ranking-preview li strong {
+		float: inline-end;
+	}
+	.ranking-preview p {
+		margin: 0;
+	}
 	.weight {
 		display: grid;
 		grid-template-columns: 1fr auto;

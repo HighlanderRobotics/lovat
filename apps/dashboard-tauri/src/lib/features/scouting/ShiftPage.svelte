@@ -426,17 +426,24 @@
 								>
 									<Icon name="drag_indicator" />
 								</button>
-								<span>{person.name}</span>
-								<select
-									aria-label={'Assign ' + person.name}
-									value={station}
-									onchange={(event) =>
-										assign(person.id, event.currentTarget.value)}
-								>
-									{#each ['unassigned', ...stations] as option (option)}<option
-											value={option}>{option}</option
-										>{/each}
-								</select>
+								<span class="shift-scout-name">{person.name}</span>
+								<label class="shift-assign">
+									<Icon name="unfold_more" size={18} />
+									<select
+										aria-label={'Assign ' + person.name}
+										value={station}
+										onchange={(event) =>
+											assign(person.id, event.currentTarget.value)}
+									>
+										{#each ['unassigned', ...stations] as option (option)}
+											<option value={option}
+												>{option === 'unassigned'
+													? 'Unassigned'
+													: option}</option
+											>
+										{/each}
+									</select>
+								</label>
 							</div>
 						{/each}
 					</section>
@@ -448,7 +455,8 @@
 					style:top={dragged.y + 'px'}
 					aria-hidden="true"
 				>
-					<Icon name="drag_indicator" />{dragged.name}
+					<Icon name="drag_indicator" />
+					<span class="shift-scout-name">{dragged.name}</span>
 				</div>{/if}
 		{/if}{#if error}<p role="alert">{error}</p>{/if}
 	</div>
@@ -515,15 +523,8 @@
 	.shift-station[data-shift-station^='B'] {
 		border-color: #364077;
 	}
-	.shift-station:first-child {
-		grid-column: 1 / -1;
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 4px;
-	}
-	.shift-station:first-child h2,
-	.shift-station:first-child .scouter-entry,
-	.shift-station:first-child > :global(button) {
+	.shift-station[data-shift-station='unassigned'] {
+		/* Let names use the full pool width instead of forcing three narrow chips. */
 		grid-column: 1 / -1;
 	}
 	.shift-station.target {
@@ -546,15 +547,30 @@
 		border-radius: 6px;
 		margin: 3px 0;
 	}
-	.shift-scout span {
+	.shift-scout-name {
+		flex: 1;
 		min-width: 0;
 		overflow-wrap: anywhere;
 	}
-	.shift-scout select:not(:focus-visible) {
+	.shift-assign {
+		position: relative;
+		display: grid;
+		flex: 0 0 28px;
+		place-items: center;
+		min-height: 32px;
+		border-radius: 4px;
+		color: var(--mg-fg-secondary, #b7b7b7);
+	}
+	.shift-assign:focus-within {
+		outline: 2px solid var(--mg-line-accent, #b59aff);
+	}
+	.shift-assign select {
 		position: absolute;
-		width: 1px;
-		height: 1px;
-		clip-path: inset(50%);
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		opacity: 0;
+		cursor: pointer;
 	}
 	.scouter-entry {
 		display: grid;
@@ -574,6 +590,7 @@
 		max-height: min(680px, calc(100dvh - 48px));
 	}
 	.shift-grip {
+		flex: none;
 		background: transparent;
 		color: inherit;
 		touch-action: none;
@@ -581,6 +598,7 @@
 	}
 	.shift-float {
 		position: fixed;
+		max-width: min(220px, 80vw);
 		pointer-events: none;
 		z-index: 5;
 		transform: translate(-18px, -50%);

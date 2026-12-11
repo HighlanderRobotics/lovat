@@ -1,23 +1,62 @@
 <script lang="ts">
 	import type { MetricDetails } from '#lib/api/endpoints.ts';
+	import ChartScrubber from './ChartScrubber.svelte';
+
 	let {
 		series,
 	}: { series: { label: string; color: string; data: MetricDetails }[] } =
 		$props();
-	const matches = $derived([
-		...new Set(
-			series.flatMap((item) =>
-				item.data.array.map((point) => point.match.toMediumKey()),
-			),
+	const samples = $derived(
+		series
+			.map((item) => ({
+				...item,
+				values: new Map(
+					item.data.array.flatMap((point) =>
+						typeof point.dataPoint === 'number' &&
+						Number.isFinite(point.dataPoint)
+							? [
+									[
+										point.match.toMediumKey(),
+										{ match: point.match, value: point.dataPoint },
+									] as const,
+								]
+							: [],
+					),
+				),
+			}))
+			.filter((item) => item.values.size),
+	);
+	const matches = $derived(
+		[
+			...new Map(
+				series.flatMap(({ data }) =>
+					data.array.map(({ match }) => [match.toMediumKey(), match] as const),
+				),
+			).values(),
+		].filter((match) =>
+			samples.some(({ values }) => values.has(match.toMediumKey())),
 		),
-	]);
+	);
+	const eventCount = $derived(
+		new Set(matches.map((match) => match.tournamentKey)).size,
+	);
+	const readings = $derived(
+		matches.map((match) => ({
+			label: match.getLocalizedDescription({
+				includeTournament: eventCount > 1,
+			}),
+			readings: samples.map(({ label, color, values }) => ({
+				label,
+				color,
+				value: values.get(match.toMediumKey())?.value ?? null,
+			})),
+		})),
+	);
 	const maximum = $derived(
 		Math.max(
 			1,
-			...series.flatMap((item) =>
-				item.data.array.flatMap((point) =>
-					typeof point.dataPoint === 'number' ? [point.dataPoint] : [],
-				),
+			...samples.flatMap((item) =>
+				[...item.values.values()].map(({ value }) => value),
 			),
 		),
 	);
@@ -25,18 +64,12 @@
 	const xFor = (index: number) =>
 		38 + (index * 227) / Math.max(1, matches.length - 1);
 	const traces = $derived(
-		series.map((item) => ({
+		samples.map((item) => ({
 			...item,
-			points: item.data.array.flatMap((point) =>
-				typeof point.dataPoint === 'number'
-					? [
-							{
-								x: xFor(matches.indexOf(point.match.toMediumKey())),
-								y: yFor(point.dataPoint),
-							},
-						]
-					: [],
-			),
+			points: matches.flatMap((match, index) => {
+				const value = item.values.get(match.toMediumKey())?.value;
+				return value === undefined ? [] : [{ x: xFor(index), y: yFor(value) }];
+			}),
 		})),
 	);
 </script>
@@ -44,44 +77,63 @@
 {#if matches.length}
 	<figure>
 		<figcaption>Match Scores</figcaption>
-		<svg
-			viewBox="0 0 310 255"
-			role="img"
-			aria-label="Scouted total, autonomous and teleop scores by match"
+		<ChartScrubber
+			label="Scouted scores by match"
+			points={readings}
+			start={38 / 310}
+			end={265 / 310}
 		>
-			{#each [1, 0.75, 0.5, 0.25, 0] as part}
-				{@const y = yFor(maximum * part)}
-				<path d={`M38 ${y}H265`} stroke="#424242" />
-				<text x="33" {y} text-anchor="end" dominant-baseline="middle"
-					>{(maximum * part).toFixed(1)}</text
-				>
-			{/each}
-			{#each traces as item, index (item.label)}
-				<polyline
-					points={item.points.map(({ x, y }) => `${x},${y}`).join(' ')}
-					fill="none"
-					stroke={item.color}
-					stroke-width="2"
-					stroke-dasharray={index ? '5 3' : undefined}
-				/>
-				{#if item.points.length === 1}<circle
-						cx={item.points[0].x}
-						cy={item.points[0].y}
-						r="3"
-						fill={item.color}
-					/>{/if}
-			{/each}
-			{#each matches as match, index}{#if index === 0 || index === matches.length - 1 || index % 2 === 0}<text
-						x={xFor(index)}
-						y="245"
-						text-anchor="middle">{match.split('_').at(-1)?.toUpperCase()}</text
-					>{/if}{/each}
-		</svg>
-		<div class="legend">
-			{#each traces.filter((item) => item.points.length) as item (item.label)}
-				<span style:--series-color={item.color}>{item.label}</span>
-			{/each}
-		</div>
+			{#snippet children(active)}
+				<svg viewBox="0 0 310 255" aria-hidden="true">
+					{#each [1, 0.75, 0.5, 0.25, 0] as part}
+						{@const y = yFor(maximum * part)}
+						<path d={`M38 ${y}H265`} stroke="#424242" />
+						<text x="33" {y} text-anchor="end" dominant-baseline="middle"
+							>{(maximum * part).toFixed(1)}</text
+						>
+					{/each}
+					<line
+						x1={xFor(active)}
+						x2={xFor(active)}
+						y1="38"
+						y2="220"
+						stroke="#8b8398"
+						stroke-dasharray="3 3"
+					/>
+					{#each traces as item, index (item.label)}
+						{@const value = readings[active]?.readings[index].value}
+						<polyline
+							points={item.points.map(({ x, y }) => `${x},${y}`).join(' ')}
+							fill="none"
+							stroke={item.color}
+							stroke-width="2"
+							stroke-dasharray={index ? '5 3' : undefined}
+						/>
+						{#if item.points.length === 1}<circle
+								cx={item.points[0].x}
+								cy={item.points[0].y}
+								r="3"
+								fill={item.color}
+							/>{/if}
+						{#if value != null}<circle
+								cx={xFor(active)}
+								cy={yFor(value)}
+								r="4"
+								fill={item.color}
+								stroke="#262626"
+								stroke-width="1.25"
+							/>{/if}
+					{/each}
+					{#each matches as match, index (match.toMediumKey())}
+						{#if index === 0 || index === matches.length - 1 || index % 2 === 0}
+							<text x={xFor(index)} y="245" text-anchor="middle"
+								>{match.getShortLocalizedDescription()}</text
+							>
+						{/if}
+					{/each}
+				</svg>
+			{/snippet}
+		</ChartScrubber>
 	</figure>
 {/if}
 
@@ -101,19 +153,6 @@
 	svg {
 		display: block;
 		width: 100%;
-	}
-	.legend {
-		display: flex;
-		gap: 14px;
-		font-size: 12px;
-	}
-	.legend span::before {
-		content: '';
-		display: inline-block;
-		margin-inline-end: 5px;
-		width: 12px;
-		border-top: 2px solid var(--series-color);
-		vertical-align: middle;
 	}
 	text {
 		fill: #b8b8b8;

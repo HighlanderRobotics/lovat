@@ -13,18 +13,21 @@
 		match,
 		teams,
 		local,
+		summary = false,
 		onsave,
 	}: {
 		session: FeaturePageProps['session'];
 		match: string | null;
 		teams: number[];
 		local: Record<string, string>;
-		onsave: (team: string, value: string) => void;
+		summary?: boolean;
+		onsave?: (team: string, value: string) => void;
 	} = $props();
 	let shared = $state<AllianceNotes>(),
 		draft = $state<Record<string, string>>({}),
 		error = $state(''),
-		saving = $state(false);
+		saving = $state(false),
+		loading = $state(false);
 	type Channel = {
 		key: string;
 		value?: AllianceNotes;
@@ -34,7 +37,10 @@
 	};
 	let channel: Channel | undefined;
 	const shown = $derived(shared?.teams ?? teams);
-	const editable = $derived(session.user?.role === 'admin');
+	const editable = $derived(!summary && session.user?.role === 'admin');
+	const noted = $derived(
+		shown.filter((number) => !!draft[String(number)]?.trim()),
+	);
 	function flush(c: Channel, team: number) {
 		clearTimeout(c.timers.get(team));
 		c.timers.delete(team);
@@ -65,6 +71,7 @@
 			draft = { ...local };
 			shared = undefined;
 			error = '';
+			loading = false;
 			if (session.data.kind !== 'api' || !key) {
 				channel = undefined;
 				return;
@@ -76,6 +83,7 @@
 				timers: new Map(),
 			};
 			channel = c;
+			loading = true;
 			void getAllianceNotes(key)
 				.then((value) => {
 					c.value = value;
@@ -86,6 +94,9 @@
 				})
 				.catch((e) => {
 					if (channel === c) error = e.message;
+				})
+				.finally(() => {
+					if (channel === c) loading = false;
 				});
 		});
 		return () => {
@@ -97,7 +108,7 @@
 		draft[String(team)] = value;
 		const c = channel;
 		if (!c) {
-			onsave(String(team), value);
+			onsave?.(String(team), value);
 			return;
 		}
 		c.pending.set(team, value);
@@ -112,7 +123,10 @@
 		if (!c) return;
 		try {
 			c.value = await getAllianceNotes(c.key);
-            if(channel===c){shared=c.value;error="";}
+			if (channel === c) {
+				shared = c.value;
+				error = '';
+			}
 			for (const team of c.pending.keys()) flush(c, team);
 		} catch (e) {
 			error = e instanceof Error ? e.message : 'Could not reload notes.';
@@ -120,36 +134,68 @@
 	}
 </script>
 
-{#if error}<p role="alert">{error}</p>
-	<Button onclick={retry}>Retry saving draft</Button>{/if}
-{#if !shown.length}<p>
-		Alliance notes are available for your match alliance.
-	</p>{/if}
-{#each shown as number}<section class="partner-note" use:teamColor={number}>
-		<header>
-			{#if session.roster?.find((t) => t.number === number)?.branding.logo}<img
-					src={session.roster?.find((t) => t.number === number)?.branding.logo}
-					width="38"
-					height="38"
-					alt=""
-				/>{/if}
-			<div>
-				<strong>{number}</strong><small
-					>{session.roster?.find((t) => t.number === number)?.name ??
-						'Team'}</small
-				>
-			</div>
-		</header>
-		<TextArea
-			label={`Partner notes for ${number}`}
-			value={draft[String(number)] ?? ''}
-			disabled={!editable || (session.data.kind === 'api' && !shared)}
-			oninput={(e) => save(number, e.currentTarget.value)}
-		/>
-	</section>{/each}
-{#if saving}<p role="status">Saving…</p>{/if}
+{#if summary}
+	{#if loading}<p role="status">Loading alliance notes…</p>
+	{:else if error}<p role="status">Alliance notes are unavailable.</p>
+	{:else if !noted.length}<p>No alliance notes yet.</p>
+	{:else}
+		<ul class="note-summary">
+			{#each noted as number (number)}
+				<li><strong>{number}</strong><span>{draft[String(number)]}</span></li>
+			{/each}
+		</ul>
+	{/if}
+{:else}
+	{#if error}<p role="alert">{error}</p>
+		<Button onclick={retry}>Retry saving draft</Button>{/if}
+	{#if !shown.length}<p>
+			Alliance notes are available for your match alliance.
+		</p>{/if}
+	{#each shown as number}<section class="partner-note" use:teamColor={number}>
+			<header>
+				{#if session.roster?.find((t) => t.number === number)?.branding.logo}<img
+						src={session.roster?.find((t) => t.number === number)?.branding
+							.logo}
+						width="38"
+						height="38"
+						alt=""
+					/>{/if}
+				<div>
+					<strong>{number}</strong><small
+						>{session.roster?.find((t) => t.number === number)?.name ??
+							'Team'}</small
+					>
+				</div>
+			</header>
+			<TextArea
+				label={`Partner notes for ${number}`}
+				value={draft[String(number)] ?? ''}
+				disabled={!editable || (session.data.kind === 'api' && !shared)}
+				oninput={(e) => save(number, e.currentTarget.value)}
+			/>
+		</section>{/each}
+	{#if saving}<p role="status">Saving…</p>{/if}
+{/if}
 
 <style>
+	.note-summary {
+		display: grid;
+		gap: 8px;
+		padding: 0;
+		list-style: none;
+	}
+	.note-summary li {
+		display: flex;
+		gap: 12px;
+		padding: 8px 10px;
+		border-radius: 7px;
+		background: var(--mg-surface, #292929);
+	}
+	.note-summary li span {
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		min-width: 0;
+	}
 	.partner-note {
 		border: 1px solid #424242;
 		border-radius: 7px;
