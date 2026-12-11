@@ -822,6 +822,33 @@
 			{/if}
 		{/if}
 		{#if tool || strategyOverview}
+			{#if allianceOnly}
+				<div class="alliance-summary">
+					<h2>Lineup</h2>
+					<section
+						class="alliance-totals"
+						aria-label="Alliance totals"
+						aria-live="polite"
+						aria-busy={loading}
+					>
+						<span class="analysis-value">
+							<small>Avg. fuel output</small>
+							<strong
+								>{formatAnalysisValue(
+									allianceStats?.totalFuelOutputted,
+								)}</strong
+							>
+						</span>
+						<span class="analysis-value">
+							<small>Avg. points</small>
+							<strong>{formatAnalysisValue(allianceStats?.totalPoints)}</strong>
+						</span>
+						{#if loading}<span class="alliance-loading" role="status"
+								>Loading alliance metrics…</span
+							>{/if}
+					</section>
+				</div>
+			{/if}
 			{#if tool}<div class="alliances" class:single={allianceOnly}>
 					{#each [0, ...(allianceOnly ? [] : [1])] as alliance}<div>
 							{#each [0, 1, 2] as station}{@const index =
@@ -947,25 +974,6 @@
 						{/if}
 					</section>
 				{/if}
-			{:else if allianceOnly}
-				<section class="alliance-analysis" aria-label="Alliance totals">
-					<div class="analysis-heading">
-						<h2>Alliance totals</h2>
-						<span class="analysis-value"
-							><small>Fuel output</small><strong
-								>{formatAnalysisValue(
-									allianceStats?.totalFuelOutputted,
-								)}</strong
-							></span
-						>
-						<span class="analysis-value"
-							><small>Avg. points</small><strong
-								>{formatAnalysisValue(allianceStats?.totalPoints)}</strong
-							></span
-						>
-					</div>
-					{#if loading}<p role="status">Loading alliance metrics…</p>{/if}
-				</section>
 			{/if}
 			{#each strategyOverview ? [] : allianceOnly ? [averagePoints] : [fuel] as section (section.field)}
 				<h2>{section.title}</h2>
@@ -1285,6 +1293,37 @@
 	}
 	.bonus-blue.earned {
 		color: #b1c6ff;
+	}
+	.alliance-summary {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+	}
+	.alliance-summary h2 {
+		margin: 0;
+	}
+	.alliance-totals {
+		position: relative;
+		display: flex;
+		justify-content: flex-end;
+		align-items: center;
+		gap: 16px;
+		margin-inline-start: auto;
+		padding: 8px 12px;
+		border-radius: 8px;
+		background: var(--mg-surface, #292929);
+	}
+	.alliance-totals strong {
+		font-size: 20px;
+	}
+	.alliance-loading {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		clip-path: inset(50%);
+		overflow: hidden;
+		white-space: nowrap;
 	}
 	.alliances.single > div {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
