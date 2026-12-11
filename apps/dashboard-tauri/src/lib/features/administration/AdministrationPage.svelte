@@ -770,7 +770,7 @@
 </Dialog>
 <Dialog open={!!secret} onclose={() => (secret = '')} title="API Key Created!">
 	<div class="secret-field">
-		<code class="secret">{secret}</code><IconButton
+		<code class="secret" data-copyable>{secret}</code><IconButton
 			variant="tertiary"
 			label="Copy key"
 			onclick={() =>

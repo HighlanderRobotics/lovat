@@ -212,7 +212,7 @@
 			</div>
 		</div>
 		{#if analysis.notes}<h2>Notes</h2>
-			<p class="card">{analysis.notes}</p>{/if}
+			<p class="card" data-copyable>{analysis.notes}</p>{/if}
 		{#if analysis.robotBrokeDescription}<h2>Robot reliability</h2>
 			<p class="card">{analysis.robotBrokeDescription}</p>{/if}
 	{:else if !loading}<EmptyState

@@ -626,7 +626,7 @@
 										{#each notes.filter((note) => note.matchIdentity.localizedTournament === event) as note}<div
 												class="note-card"
 											>
-												<p>{note.body}</p>
+												<p data-copyable>{note.body}</p>
 												<small
 													>{note.author ?? 'Unknown author'} · {note.matchIdentity.getShortLocalizedDescription()}</small
 												>{#if note.uuid && session.user?.role === 'admin' && note.type === 'note'}<span

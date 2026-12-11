@@ -14,7 +14,7 @@
 		aria-roledescription="carousel"
 		aria-label={label}
 	>
-		<img class="photo" src={photos[active]} alt={label} />
+		<img class="photo" src={photos[active]} alt={label} data-photo />
 		{#if photos.length > 1}
 			<span class="sr-only" aria-live="polite"
 				>Photo {active + 1} of {photos.length}</span

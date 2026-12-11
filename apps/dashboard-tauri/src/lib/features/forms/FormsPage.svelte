@@ -601,7 +601,7 @@
 								: ''}</span
 						>{/if}
 				</div>
-				{#if question.kind === 'Short Answer Text'}<p>
+				{#if question.kind === 'Short Answer Text'}<p data-copyable>
 						{formatAnswer(answer, question)}
 					</p>{:else if question.kind === 'Multiple Select'}<div
 						class="response-chips"
@@ -1090,6 +1090,7 @@
 	title="Response photo"
 	>{#if photo}<img
 			src={photo}
+			data-photo
 			alt="Public demo robot"
 			style="display:block;width:100%;height:auto"
 		/>{/if}{#snippet actions()}<Button onclick={() => (photo = undefined)}

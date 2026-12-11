@@ -141,7 +141,11 @@
 	{:else}
 		<ul class="note-summary">
 			{#each noted as number (number)}
-				<li><strong>{number}</strong><span>{draft[String(number)]}</span></li>
+				<li>
+					<strong>{number}</strong><span data-copyable
+						>{draft[String(number)]}</span
+					>
+				</li>
 			{/each}
 		</ul>
 	{/if}
