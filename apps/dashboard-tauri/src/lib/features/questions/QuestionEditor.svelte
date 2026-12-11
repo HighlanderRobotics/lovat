@@ -2,17 +2,12 @@
 	import { tabFocus } from '#lib/shared/motion/tabFocus.ts';
 	import {
 		Button,
-		Dialog,
 		TextField,
 		Switch,
-		Checkbox,
-		Radio,
-		TextArea,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import {
 		questionTypes,
 		questionIcons,
-		questionSubtitle,
 		validateQuestion,
 		nextOptionId,
 		type QuestionType,
@@ -22,6 +17,7 @@
 		submitMock,
 	} from '#lib/shared/forms/submission.svelte.ts';
 	import SubmissionNotice from '#lib/shared/forms/SubmissionNotice.svelte';
+	import SavedQuestionPreview from './SavedQuestionPreview.svelte';
 	import type { QuestionsStore } from '#lib/features/questions/store.svelte.ts';
 	let {
 		runtime,
@@ -37,8 +33,7 @@
 		onsave: () => void;
 	} = $props();
 	const submission = new Submission();
-	let preview = $state(false),
-		answer = $state<string | null>(null);
+	let preview = $state(false);
 	const draft = $derived(runtime.draft);
 	function select(kind: QuestionType) {
 		runtime.selectType(kind);
@@ -232,50 +227,7 @@
 	</footer>
 </div>
 {#if preview && draft.kind}
-	<Dialog bind:open={preview} title="Question preview">
-		<div class="question-preview-content">
-			<header>
-				<img src={questionIcons[draft.kind]} alt="" />
-				<div>
-					<h2>{draft.title || 'Question title'}</h2>
-					<p>{questionSubtitle(draft.kind, draft.required)}</p>
-					{#if draft.hint}<p>{draft.hint}</p>{/if}
-				</div>
-			</header>
-			{#if draft.kind === 'Rating'}<input
-					aria-label="Rating"
-					type="range"
-					min={draft.minimum}
-					max={draft.maximum}
-				/>
-			{:else if draft.kind === 'Photo'}<label class="question-upload"
-					>Add photos<input
-						type="file"
-						accept="image/png,image/jpeg"
-						multiple
-					/></label
-				>
-			{:else if draft.kind === 'Short Answer Text'}<TextArea
-					label="Answer"
-					placeholder={draft.hint || 'Type your answer'}
-					value=""
-				/>
-			{:else}{#each draft.options as option}<div>
-						{#if draft.kind === 'Single select'}<Radio
-								label={option.label || 'Option label'}
-								value={option.id}
-								bind:group={answer}
-							/>{:else}<Checkbox
-								label={option.label || 'Option label'}
-							/>{/if}{#if option.hint}<p class="question-option-hint">
-								{option.hint}
-							</p>{/if}
-					</div>{/each}{/if}
-		</div>
-		{#snippet actions(close)}
-			<Button variant="tertiary" onclick={close}>Close preview</Button>
-		{/snippet}
-	</Dialog>
+	<SavedQuestionPreview question={draft} onclose={() => (preview = false)} />
 {/if}
 
 <style>
@@ -393,38 +345,5 @@
 		font:
 			400 13px/18px Roboto,
 			sans-serif;
-	}
-	.question-preview-content {
-		display: grid;
-		gap: 12px;
-	}
-
-	.question-preview-content header {
-		display: flex;
-		gap: 12px;
-	}
-	.question-preview-content header img {
-		flex: none;
-	}
-	.question-preview-content h2 {
-		margin: 0;
-		font:
-			500 15px/22px Roboto,
-			sans-serif;
-	}
-	.question-preview-content p {
-		margin: 2px 0;
-		color: #b7b7b7;
-		font:
-			400 13px/18px Roboto,
-			sans-serif;
-	}
-	.question-upload {
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-		padding: 16px;
-		border: 1px dashed #666;
-		border-radius: 8px;
 	}
 </style>

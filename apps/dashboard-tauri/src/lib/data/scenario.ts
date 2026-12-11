@@ -16,6 +16,7 @@ export function mockOptionsFromSearch(search: string): MockOptions {
 	const scenario = params.get('scenario');
 	const latency = Number(params.get('latency'));
 	return {
+		...(params.get('role') === 'member' ? { role: 'member' as const } : {}),
 		scenario: mockScenarios.includes(scenario as MockScenario)
 			? (scenario as MockScenario)
 			: 'success',
@@ -28,7 +29,10 @@ export function mockOptionsFromSearch(search: string): MockOptions {
  * the signed-in team's data from Lovat.
  */
 export function defaultDataSource(): DashboardDataSource {
-	if (import.meta.env.VITE_DASHBOARD_MOCK !== 'true' && typeof location !== 'undefined')
+	if (
+		import.meta.env.VITE_DASHBOARD_MOCK !== 'true' &&
+		typeof location !== 'undefined'
+	)
 		return createApiDataSource();
 	return createMockDataSource(
 		typeof location === 'undefined'

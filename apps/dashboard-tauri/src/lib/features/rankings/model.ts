@@ -13,7 +13,7 @@ export function rankingMode(route: string): RankingMode {
 			? 'record'
 			: 'official';
 }
-/** Record mode orders by wins / played games. Unknown or unplayed records stay missing. */
+/** A tie earns half a win in the qualification record. */
 export function rankingValue(
 	row: TeamStanding,
 	mode: RankingMode,
@@ -23,9 +23,9 @@ export function rankingValue(
 	if (!row.record || !/^\d+-\d+-\d+$/.test(row.record)) return null;
 	const [wins, losses, ties] = row.record.split('-').map(Number);
 	const played = wins + losses + ties;
-	return played ? wins / played : null;
+	return played ? (wins + 0.5 * ties) / played : null;
 }
-/** Compatibility projection until events.rankings provides ordered, revisioned modes. */
+/** Order mock results and the provider's official standings. */
 export function rankingRows(
 	standings: readonly TeamStanding[],
 	eventId: string,

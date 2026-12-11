@@ -10,7 +10,7 @@ export interface EventSummary {
 	id: string;
 	name: string;
 	/** The signed-in team, whose matches Home and the Live Activity follow. */
-	team: TeamNumber;
+	team: TeamNumber | null;
 }
 
 /** Visual identity for a team. Every field is optional; screens fall back to neutral styling. */
@@ -41,6 +41,16 @@ export interface TeamStanding {
 	averageScore: number | null;
 }
 
+export type QualificationRankingMode = 'average-score' | 'record';
+
+export interface QualificationRanking {
+	teamNumber: TeamNumber;
+	rank: number | null;
+	value: number | null;
+	record: { wins: number; losses: number; ties: number };
+	includedMatches: number;
+}
+
 export interface FormSummary {
 	id: string;
 	name: string;
@@ -69,6 +79,24 @@ export interface AssignmentChange {
 }
 
 export interface MatchSummary {
+	scores?: {
+		red: {
+			score: number | null;
+			auto: number | null;
+			fouls?: number;
+			autoClimb?: number;
+			climb?: number;
+			rankingBonuses?: boolean[];
+		};
+		blue: {
+			score: number | null;
+			auto: number | null;
+			fouls?: number;
+			autoClimb?: number;
+			climb?: number;
+			rankingBonuses?: boolean[];
+		};
+	};
 	/** e.g. `2026casnf_qm57`. */
 	key: string;
 	/** Short label, e.g. `Q57`. */
@@ -83,7 +111,10 @@ export interface MatchSummary {
 /** What is on the field now, and the followed team's next match. */
 export interface MatchStatus {
 	eventId: string;
-	team: TeamNumber;
+	team: TeamNumber | null;
+	/** True only when the source confirms live play; legacy unfinished status is not live evidence. */
+	nowConfirmed?: boolean;
+	last?: MatchSummary | null;
 	now: MatchSummary | null;
 	next: MatchSummary | null;
 }

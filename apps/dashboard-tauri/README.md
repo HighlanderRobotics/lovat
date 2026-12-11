@@ -114,3 +114,5 @@ The interactive rewrite is organized into `src/lib/features`, with typed routes
 and actions in `src/lib/app` and reusable loading/submission UI in `src/lib/shared`.
 See [Adding Dashboard features](FEATURE_STRUCTURE.md) for ownership, registration,
 checks, and the boundary around the existing Figma reference renderer.
+
+Staging can set `LOVAT_SANDBOX_APP_V2=1` with the existing staging API origin. Browser login registers a challenge-bound App API session and checks bootstrap before entering the Dashboard. The stage-only browser credentials stay in memory and a full reload requires signing in again. Dashboard features that still use the compatibility API retain its access-token authentication.

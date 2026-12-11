@@ -1,8 +1,22 @@
 <script lang="ts">
+	import FavoriteTeamButton from './FavoriteTeamButton.svelte';
+	import { answerPhotos } from './answerPhotos.ts';
+	import TeamLogo from '#lib/shared/components/TeamLogo.svelte';
+	import { motionDuration } from '#lib/shared/motion/duration.ts';
+	import { fly } from 'svelte/transition';
+	import TeamMatchSchedule from '#lib/features/scouting/TeamMatchSchedule.svelte';
 	import { page } from '$app/state';
 	import { replaceState } from '$app/navigation';
 	import { untrack, tick } from 'svelte';
-	import { IconButton, Select } from '@highlanderrobotics/magnolia-svelte/v2';
+	import {
+		IconButton,
+		ProgressBar,
+	} from '@highlanderrobotics/magnolia-svelte/v2';
+	import LookupSourceSelect from './LookupSourceSelect.svelte';
+	import FormPhotoCarousel from './FormPhotoCarousel.svelte';
+	import MetricDetail from './MetricDetail.svelte';
+	import BreakdownDetail from './BreakdownDetail.svelte';
+	import { formMetricDetail, formBreakdownDetail } from './formDetails.ts';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import type { RouteName } from '#lib/app/routing/routes.ts';
 	import { routePath } from '#lib/app/routing/routes.ts';
@@ -15,6 +29,7 @@
 		scopedReports,
 		type Answer,
 		type Form,
+		type LookupData,
 		type Question,
 		type Report,
 	} from '#lib/features/team-lookup/model.ts';
@@ -23,9 +38,21 @@
 	import NotePager from '#lib/features/team-lookup/NotePager.svelte';
 	import Segments from '#lib/features/team-lookup/Segments.svelte';
 
-	let { session, route, onaction }: FeaturePageProps = $props();
+	let {
+		session,
+		route,
+		onaction,
+		workspace,
+	}: FeaturePageProps & {
+		workspace?: {
+			data: LookupData;
+			form: string;
+			onSource: (id: string | null) => void;
+			onSection: (section: string) => void;
+		};
+	} = $props();
 	const lookup = $derived(session.teamLookup);
-	const data = $derived(lookup.data);
+	const data = $derived(workspace?.data ?? lookup.data);
 	const tabs = ['Metrics', 'Breakdowns', 'Notes'];
 	const questionIcon = {
 		text: 'd943f',
@@ -44,6 +71,7 @@
 			? requestedTeam
 			: lookup.team,
 	);
+	const account = $derived(session.user?.email ?? 'demo');
 	const team = $derived(data.teams.find((team) => team.number === teamNumber));
 	const source = $derived(
 		data.sources.find(
@@ -76,30 +104,48 @@
 				? 'Matches'
 				: undefined,
 	);
-	const section = $derived(lookup.section);
+	const section = $derived(workspace ? 'Data' : lookup.section);
 	$effect(() => {
 		const requested = initialSection;
 		if (requested) lookup.section = requested;
 	});
+	const detailFormId = $derived(params.get('form'));
+	const form = $derived(
+		['lookup.question', 'lookup.metric', 'lookup.breakdown'].includes(route) &&
+			detailFormId &&
+			(!workspace || workspace.form === detailFormId)
+			? season?.forms.find((form) => form.id === detailFormId)
+			: undefined,
+	);
+	const question = $derived(
+		form?.questions.find((question) => question.id === params.get('item')),
+	);
+	const ratingDetail = $derived(
+		form &&
+			question?.kind === 'rating' &&
+			(route === 'lookup.metric' || route === 'lookup.question')
+			? formMetricDetail(form, question, answers(form, question))
+			: undefined,
+	);
+	const choiceDetail = $derived(
+		form &&
+			question &&
+			['single', 'multiple', 'boolean'].includes(question.kind) &&
+			(route === 'lookup.breakdown' || route === 'lookup.question')
+			? formBreakdownDetail(form, question, answers(form, question))
+			: undefined,
+	);
 	const metric = $derived(
-		route === 'lookup.metric'
+		route === 'lookup.metric' && !detailFormId
 			? season?.categories
 					.flatMap((category) => category.metrics)
 					.find((metric) => metric.id === params.get('item'))
 			: undefined,
 	);
 	const breakdown = $derived(
-		route === 'lookup.breakdown'
+		route === 'lookup.breakdown' && !detailFormId
 			? season?.breakdowns.find((item) => item.id === params.get('item'))
 			: undefined,
-	);
-	const form = $derived(
-		route === 'lookup.question'
-			? season?.forms.find((form) => form.id === params.get('form'))
-			: undefined,
-	);
-	const question = $derived(
-		form?.questions.find((question) => question.id === params.get('item')),
 	);
 	const report = $derived(
 		route === 'lookup.report'
@@ -127,7 +173,7 @@
 	const scrollKey = $derived(
 		overview
 			? section === 'Data'
-				? `overview:${lookup.form ?? 'lovat'}`
+				? `overview:${workspace?.form ?? lookup.form ?? 'lovat'}`
 				: `overview:${section}`
 			: `${route}:${teamNumber}:${source.id}:${params.toString()}`,
 	);
@@ -175,7 +221,7 @@
 			});
 	});
 	const selectedForm = $derived(
-		season?.forms.find((form) => form.id === lookup.form),
+		season?.forms.find((form) => form.id === (workspace?.form ?? lookup.form)),
 	);
 	const detailMatches = $derived(
 		metric
@@ -222,32 +268,47 @@
 			data.seasons.find((season) => season.forms.length)?.forms[0].label ??
 			'Custom form',
 	);
-	const sourceItems = $derived([
-		{
-			value: 'lovat',
-			label: source.eventUrl
-				? `${source.label} · ${reports.length} matches`
-				: sourceItem(
-						source.displayName ?? 'Demo Match Scouting',
-						reports.length,
-					),
-		},
-		{
-			value: 'custom',
-			label: sourceItem(
-				customLabel,
-				scopedForm
-					? reports.filter((report) => report.forms?.[scopedForm.id] != null)
-							.length
-					: 0,
-			),
-			disabled: !scopedForm,
-		},
-	]);
+	const sourceItems = $derived(
+		workspace
+			? [
+					{ value: 'lovat', label: 'Lovat Match Scouting' },
+					...(season?.forms ?? []).map((form) => ({
+						value: form.id,
+						label: sourceItem(
+							form.label,
+							reports.filter((row) => row.forms?.[form.id]).length,
+						),
+					})),
+				]
+			: [
+					{
+						value: 'lovat',
+						label: source.eventUrl
+							? `${source.label} · ${reports.length} matches`
+							: sourceItem(
+									source.displayName ?? 'Demo Match Scouting',
+									reports.length,
+								),
+					},
+					{
+						value: 'custom',
+						label: sourceItem(
+							customLabel,
+							scopedForm
+								? reports.filter(
+										(report) => report.forms?.[scopedForm.id] != null,
+									).length
+								: 0,
+						),
+						disabled: !scopedForm,
+					},
+				],
+	);
 	function sourceItem(label: string, count: number) {
 		return `${label} (${count} ${count === 1 ? 'report' : 'reports'})`;
 	}
 	function setSource(value: string | null) {
+		if (workspace) return workspace.onSource(value === 'lovat' ? null : value);
 		if (value === 'lovat') lookup.form = undefined;
 		else if (value === 'custom' && scopedForm) lookup.form = scopedForm.id;
 	}
@@ -288,14 +349,22 @@
 	const format = (value: number | undefined, unit?: string) =>
 		value === undefined
 			? '—'
-			: `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value)}${unit ? (/^[s%/]/.test(unit) ? unit : ' ' + unit) : ''}`;
+			: `${new Intl.NumberFormat(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value)}${unit ? (/^[s%/]/.test(unit) ? unit : ' ' + unit) : ''}`;
 	function detailParams(item: string, form?: string) {
 		return {
 			team: String(teamNumber),
 			source: source.id,
 			item,
 			...(form ? { form } : {}),
+			...(workspace ? { workspaceForm: workspace.form } : {}),
 		};
+	}
+	function openFormReport(id: string) {
+		onaction({
+			type: 'navigation.open',
+			route: 'lookup.report',
+			params: detailParams(id),
+		});
 	}
 	function answers(form: Form, question: Question) {
 		return reports.flatMap((report) => {
@@ -351,8 +420,12 @@
 {/snippet}
 
 {#snippet original(question: Question, answer: Answer)}
-	{#if question.kind === 'photo' && typeof answer === 'string' && /^\/(?!\/)/.test(answer)}
-		<img class="answer-photo" src={answer} alt={question.label} />
+	{#if question.kind === 'photo'}
+		{#each answerPhotos(answer) as photo}
+			<img class="answer-photo" src={photo} alt={question.label} />
+		{:else}
+			<p class="original-answer">No photo</p>
+		{/each}
 	{:else if Array.isArray(answer) && answer.length}
 		<ul class="answer-chips">
 			{#each answer as selection}<li>
@@ -371,7 +444,11 @@
 		>
 			{#snippet icon()}<img src="/design-assets/0ccbb.svg" alt="" />{/snippet}
 		</IconButton>
-		<h1>{title}{metric || breakdown ? ` - ${teamNumber}` : ''}</h1>
+		<h1>
+			{title}{metric || breakdown || ratingDetail || choiceDetail
+				? ` - ${teamNumber}`
+				: ''}
+		</h1>
 		<span></span>
 	</header>
 	<div
@@ -415,9 +492,15 @@
 				</div>
 			{/if}
 			<div class="team-header" bind:clientHeight={teamHeaderHeight}>
-				{#if team?.logo}<img src={team.logo} alt="" />{/if}
+				<TeamLogo number={teamNumber} src={team?.logo} imageSize={38} />
 				<h2>
-					<strong>{teamNumber}</strong>{#if team}<span>{team.name}</span>{/if}
+					<strong
+						>{teamNumber}<FavoriteTeamButton
+							{account}
+							number={teamNumber}
+						/></strong
+					>
+					{#if team}<span>{team.name}</span>{/if}
 				</h2>
 				{#if source.teamStandings?.[teamNumber]}
 					<div class="team-standing">
@@ -439,221 +522,310 @@
 					>
 				{/each}
 			</div>
-			{#if section === 'Overview'}
-				<div class="overview-panel">
-					{#if reports.length}
-						{#each (season?.categories[0]?.metrics ?? []).slice(0, 3) as item (item.id)}
-							{@const standing = metricStanding(item, scoped, teamNumber)}
-							{@render link(
-								'lookup.metric',
-								item.id,
-								item.label,
-								format(standing.value, item.units),
-							)}
-						{/each}
-						{#if source.eventUrl}
-							<section class="event-overview">
-								<h3>Event</h3>
-								<a
-									class="source-link"
-									href={source.eventUrl}
-									target="_blank"
-									rel="noreferrer">{source.label}</a
-								>
-							</section>
-							<MatchScoreChart {reports} />
-						{/if}
-					{:else}<p>No info for this team in {source.label}.</p>{/if}
-				</div>
-			{:else if section === 'Matches'}
-				<div class="overview-panel">
-					{#each reports.filter((report) => report.match) as entry (entry.id)}
-						{@render reportLink(
-							entry,
-							entry.officialMatch
-								? `${entry.metrics?.scoreFor} – ${entry.metrics?.scoreAgainst}`
-								: '',
-						)}
-					{:else}<p>No matches for this team.</p>{/each}
-				</div>
-			{:else}
-				<div class="source-field" bind:this={sourceField}>
-					<Select
-						label="Data source"
-						items={sourceItems}
-						bind:value={() => (selectedForm ? 'custom' : 'lovat'), setSource}
-					/>
-				</div>
-				{#if !selectedForm}
-					<div
-						class="lookup-tabs overview-tabs"
-						class:pinned={tabsPinned}
-						aria-label="Team lookup views"
-						bind:clientHeight={tabsHeight}
-					>
-						{#each tabs as tab}<button
-								aria-pressed={lookup.tab === tab}
-								onclick={() => selectTab(tab)}>{tab}</button
-							>{/each}
-					</div>
-				{/if}
-				{#if !reports.length}<p>
-						No {source.eventUrl ? 'published matches' : 'scouting reports'} for this
-						team in {source.label}.
-					</p>
-				{:else}
-					<div
-						class="overview-panel"
-						hidden={!!selectedForm || lookup.tab !== 'Metrics'}
-					>
-						{#each season?.categories ?? [] as category (category.id)}
-							<section class="metric-group">
-								<a
-									class="category"
-									href={routePath('lookup.metric') +
-										'?' +
-										new URLSearchParams(detailParams(category.metrics[0].id))}
-									onclick={(event) =>
-										follow(event, 'lookup.metric', category.metrics[0].id)}
-									>{category.label}<img
-										src="/design-assets/ee233.svg"
-										alt=""
-									/></a
-								>
-								<div class="metric-tiles">
-									{#each category.metrics as item (item.id)}
-										{@const standing = metricStanding(item, scoped, teamNumber)}
+			{#key section}<div
+					class="section-panel"
+					in:fly={{
+						x: section === 'Overview' ? -12 : 12,
+						duration: motionDuration(180),
+					}}
+				>
+					{#if section === 'Overview'}
+						<div class="overview-panel">
+							{#if reports.length}
+								{#each (season?.categories[0]?.metrics ?? []).slice(0, 3) as item (item.id)}
+									{@const standing = metricStanding(item, scoped, teamNumber)}
+									{@render link(
+										'lookup.metric',
+										item.id,
+										item.label,
+										format(standing.value, item.units),
+									)}
+								{/each}
+								{#if source.eventUrl}
+									<section class="event-overview">
+										<h3>Event</h3>
 										<a
-											class="metric-tile"
-											aria-label={`${item.label}, ${format(standing.value, item.units)}, ${standing.rank ? `Rank ${standing.rank} of ${standing.total}` : 'Unranked'}`}
+											class="source-link"
+											href={source.eventUrl}
+											target="_blank"
+											rel="noreferrer">{source.label}</a
+										>
+									</section>
+									<MatchScoreChart {reports} />
+								{/if}
+							{:else}<p>No info for this team in {source.label}.</p>{/if}
+						</div>
+					{:else if section === 'Matches'}<TeamMatchSchedule
+							{session}
+							{onaction}
+							team={teamNumber}
+						/>
+					{:else}
+						<div class="source-field" bind:this={sourceField}>
+							<LookupSourceSelect
+								items={sourceItems}
+								value={workspace?.form ?? (selectedForm ? 'custom' : 'lovat')}
+								onchange={setSource}
+							/>
+						</div>
+						{#if !selectedForm}
+							<div
+								class="lookup-tabs overview-tabs"
+								class:pinned={tabsPinned}
+								aria-label="Team lookup views"
+								bind:clientHeight={tabsHeight}
+							>
+								{#each tabs as tab}<button
+										aria-pressed={lookup.tab === tab}
+										onclick={() => selectTab(tab)}>{tab}</button
+									>{/each}
+							</div>
+						{/if}
+						{#if !reports.length}<p>
+								No {source.eventUrl ? 'published matches' : 'scouting reports'} for
+								this team in {source.label}.
+							</p>
+						{:else}
+							<div
+								class="overview-panel"
+								hidden={!!selectedForm || lookup.tab !== 'Metrics'}
+							>
+								{#each season?.categories ?? [] as category (category.id)}
+									<section class="metric-group">
+										<a
+											class="category"
 											href={routePath('lookup.metric') +
 												'?' +
-												new URLSearchParams(detailParams(item.id))}
-											onclick={(event) =>
-												follow(event, 'lookup.metric', item.id)}
-										>
-											<span
-												>{format(standing.value, item.units)}
-												{#if standing.rank && item.showRank !== false}<small
-														>#{standing.rank}</small
-													>{/if}</span
-											>
-											<span>{item.label}</span>
-										</a>
-									{/each}
-								</div>
-							</section>
-						{/each}
-					</div>
-					<div
-						class="overview-panel"
-						hidden={!!selectedForm || lookup.tab !== 'Breakdowns'}
-					>
-						{#each season?.breakdowns ?? [] as item (item.id)}
-							{@const values = reports
-								.map((report) => report.breakdowns?.[item.id])
-								.filter(isAnswered)}
-							<section class="breakdown-card">
-								{@render link('lookup.breakdown', item.id, item.label, '')}
-								{#if values.length}<Segments
-										segments={distribution(item.options, values)}
-									/>{/if}
-							</section>
-						{:else}<p>No breakdowns configured for this season.</p>{/each}
-					</div>
-					<div
-						class="overview-panel"
-						hidden={!!selectedForm || lookup.tab !== 'Notes'}
-					>
-						{#key `${source.id}:${teamNumber}`}
-							<LovatNotes
-								{reports}
-								sourceLabel={source.label}
-								edits={lookup.noteEdits}
-								onedit={(id, text) => (lookup.noteEdits[id] = text)}
-								reportHref={(id) =>
-									routePath('lookup.report') +
-									'?' +
-									new URLSearchParams(detailParams(id))}
-								onreport={(event, id) => follow(event, 'lookup.report', id)}
-							/>
-						{/key}
-					</div>
-					{#if selectedForm}
-						{@const form = selectedForm}
-						{@const responses = reports.filter(
-							(report) => report.forms?.[form.id] != null,
-						)}
-						<section class="form-answers">
-							{#each form.questions as question (question.id)}
-								{@const rows = answers(form, question)}
-								<div class="answer-summary">
-									{#if question.kind === 'text'}
-										<div class="question-heading">
-											<img src="/design-assets/d943f.svg" alt="" /><strong
-												>{question.label}</strong
-											>
-										</div>
-										{#key `${source.id}:${teamNumber}:${question.id}`}
-											<NotePager
-												label={question.label}
-												notes={rows.map((row) =>
-													noteRow(form, question, row.report, row.answer),
+												new URLSearchParams(
+													detailParams(category.metrics[0].id),
 												)}
-											/>
-										{/key}
-									{:else}
-										{@render link(
-											'lookup.question',
-											question.id,
-											question.label,
-											question.kind === 'rating' && rows.length
-												? `${format(rows.reduce((total, row) => total + Number(row.answer), 0) / rows.length)}${question.max ? '/' + question.max : ''}`
-												: rows.length === 1 &&
-													  ['single', 'boolean'].includes(question.kind)
-													? answerText(question, rows[0].answer)
-													: '',
-											undefined,
-											form.id,
-											questionIcon[question.kind],
-										)}
-										{#if !rows.length}<p>No answer</p>
-										{:else if responses.length === 1}{#if !['rating', 'single', 'boolean'].includes(question.kind)}{@render original(
-													question,
-													rows[0].answer,
-												)}{/if}
-										{:else if question.options}
-											{#each distribution( question.options, rows.map((row) => row.answer) ) as item (item.id)}
-												<div class="option">
-													<label
-														>{item.label}
-														<strong>{Math.round(item.percent)}%</strong
-														><progress max="100" value={item.percent}
-														></progress></label
+											onclick={(event) =>
+												follow(event, 'lookup.metric', category.metrics[0].id)}
+											>{category.label}<img
+												src="/design-assets/ee233.svg"
+												alt=""
+											/></a
+										>
+										<div class="metric-tiles">
+											{#each category.metrics as item (item.id)}
+												{@const standing = metricStanding(
+													item,
+													scoped,
+													teamNumber,
+												)}
+												<a
+													class="metric-tile"
+													aria-label={`${item.label}, ${format(standing.value, item.units)}, ${standing.rank ? `Rank ${standing.rank} of ${standing.total}` : 'Unranked'}`}
+													href={routePath('lookup.metric') +
+														'?' +
+														new URLSearchParams(detailParams(item.id))}
+													onclick={(event) =>
+														follow(event, 'lookup.metric', item.id)}
+												>
+													<span
+														>{format(standing.value, item.units)}
+														{#if standing.rank && item.showRank !== false}<small
+																>#{standing.rank}</small
+															>{/if}</span
 													>
-												</div>
+													<span>{item.label}</span>
+												</a>
 											{/each}
-										{:else if question.kind === 'boolean'}
-											{@const yes =
-												(100 *
-													rows.filter((row) => row.answer === true).length) /
-												rows.length}
-											<Segments
-												segments={[
-													{ id: 'yes', label: 'Yes', percent: yes },
-													{ id: 'no', label: 'No', percent: 100 - yes },
-												]}
-											/>
-										{:else if question.kind === 'photo'}
-											{@render original(question, rows[0].answer)}
-										{/if}
-									{/if}
-								</div>
-							{/each}
-						</section>
+										</div>
+									</section>
+								{/each}
+							</div>
+							<div
+								class="overview-panel"
+								hidden={!!selectedForm || lookup.tab !== 'Breakdowns'}
+							>
+								{#each season?.breakdowns ?? [] as item (item.id)}
+									{@const values = reports
+										.map((report) => report.breakdowns?.[item.id])
+										.filter(isAnswered)}
+									<section class="breakdown-card">
+										{@render link('lookup.breakdown', item.id, item.label, '')}
+										{#if values.length}<Segments
+												segments={distribution(item.options, values)}
+											/>{/if}
+									</section>
+								{:else}<p>No breakdowns configured for this season.</p>{/each}
+							</div>
+							<div
+								class="overview-panel"
+								hidden={!!selectedForm || lookup.tab !== 'Notes'}
+							>
+								{#key `${source.id}:${teamNumber}`}
+									<LovatNotes
+										{reports}
+										sourceLabel={source.label}
+										edits={lookup.noteEdits}
+										onedit={(id, text) => (lookup.noteEdits[id] = text)}
+										reportHref={(id) =>
+											routePath('lookup.report') +
+											'?' +
+											new URLSearchParams(detailParams(id))}
+										onreport={(event, id) => follow(event, 'lookup.report', id)}
+									/>
+								{/key}
+							</div>
+							{#if selectedForm}
+								{@const form = selectedForm}
+								{@const responses = reports.filter(
+									(report) => report.forms?.[form.id] != null,
+								)}
+								<section class="form-answers">
+									{#each form.questions as question (question.id)}
+										{@const rows = answers(form, question)}
+										{@const aggregate = responses.length > 1}
+										{@const chart =
+											aggregate &&
+											rows.length > 0 &&
+											['boolean', 'single', 'multiple'].includes(question.kind)}
+										<div
+											class="answer-summary"
+											class:aggregate={chart}
+											class:spacious={question.kind === 'photo' ||
+												question.kind === 'text' ||
+												(question.kind === 'multiple' && !chart)}
+										>
+											{#if question.kind === 'text' || question.kind === 'photo'}
+												<div class="question-heading">
+													<img
+														src={`/design-assets/${questionIcon[question.kind]}.svg`}
+														alt=""
+													/>
+													<strong>{question.label}</strong>
+												</div>
+												{#key `${source.id}:${teamNumber}:${question.id}`}
+													{#if question.kind === 'photo'}
+														<FormPhotoCarousel
+															label={question.label}
+															photos={rows.flatMap(({ answer }) =>
+																answerPhotos(answer),
+															)}
+														/>
+													{:else}
+														<NotePager
+															label={question.label}
+															notes={rows.map((row) =>
+																noteRow(form, question, row.report, row.answer),
+															)}
+														/>
+													{/if}
+												{/key}
+											{:else}
+												{@const icon = questionIcon[question.kind]}
+												{@const value =
+													question.kind === 'rating' && aggregate && rows.length
+														? `${format(rows.reduce((total, row) => total + Number(row.answer), 0) / rows.length)}${question.max ? '/' + question.max : ''}`
+														: !aggregate &&
+															  rows.length === 1 &&
+															  ['rating', 'single', 'boolean'].includes(
+																	question.kind,
+															  )
+															? answerText(question, rows[0].answer)
+															: ''}
+												{#if aggregate && rows.length}
+													{@render link(
+														question.kind === 'rating'
+															? 'lookup.metric'
+															: 'lookup.breakdown',
+														question.id,
+														question.label,
+														value,
+														undefined,
+														form.id,
+														icon,
+													)}
+												{:else}
+													<div class="question-heading">
+														<img src={`/design-assets/${icon}.svg`} alt="" />
+														<div class="result-label">
+															<strong>{question.label}</strong>
+															{#if question.kind === 'multiple'}<small
+																	>Multiple Select</small
+																>{/if}
+														</div>
+														{#if value}<strong class="question-value"
+																>{value}</strong
+															>{/if}
+													</div>
+												{/if}
+												{#if !rows.length}
+													<p class="no-answer">No answer</p>
+												{:else if chart && question.kind === 'multiple' && question.options}
+													<div class="multi-breakdown">
+														{#each distribution( question.options, rows.map((row) => row.answer) ) as item (item.id)}
+															<div class="option">
+																<span>{item.label}</span>
+																<ProgressBar
+																	label={item.label}
+																	value={item.percent}
+																	tone="accent"
+																/>
+															</div>
+														{/each}
+													</div>
+												{:else if chart && question.kind === 'boolean'}
+													{@const yes =
+														(100 *
+															rows.filter((row) => row.answer === true)
+																.length) /
+														rows.length}
+													<Segments
+														segments={[
+															{ id: 'yes', label: 'Yes', percent: yes },
+															{ id: 'no', label: 'No', percent: 100 - yes },
+														]}
+														form
+													/>
+												{:else if chart && question.kind === 'single' && question.options}
+													<Segments
+														segments={distribution(
+															question.options,
+															rows.map((row) => row.answer),
+														)}
+														form
+													/>
+												{:else if !aggregate && question.kind === 'multiple'}
+													{@render original(question, rows[0].answer)}
+												{/if}
+											{/if}
+										</div>
+									{/each}
+								</section>
+							{/if}
+						{/if}
 					{/if}
-				{/if}
+				</div>{/key}
+		{:else if ratingDetail && question}
+			<MetricDetail
+				metric={{
+					path: question.id,
+					localizedName: question.label,
+					abbreviatedLocalizedName: question.label,
+				}}
+				form={ratingDetail}
+				team={teamNumber}
+				onmatch={openFormReport}
+			/>
+			{#if ratingDetail.points.length}
+				<section>
+					<h3>Form responses</h3>
+					{#each ratingDetail.points as entry (entry.id)}
+						{@const report = reports.find((row) => row.id === entry.id)}
+						{#if report}{@render reportLink(
+								report,
+								answerText(question, entry.value),
+							)}{/if}
+					{/each}
+				</section>
 			{/if}
+		{:else if choiceDetail}
+			{#key `${form?.id}:${question?.id}`}
+				<BreakdownDetail form={choiceDetail} onformreport={openFormReport} />
+			{/key}
 		{:else if metric}
 			{@const standing = metricStanding(metric, scoped, teamNumber)}
 			{@const difference =
@@ -815,7 +987,7 @@
 			{#each season?.forms ?? [] as item (item.id)}
 				{#if report.forms?.[item.id]}<section>
 						<h3>{item.label}</h3>
-						{#each item.questions as question (question.id)}
+						{#each report.capturedFormQuestions?.[item.id] ?? item.questions as question (question.id)}
 							{@const answer =
 								report.forms?.[item.id]?.[
 									question.id
@@ -920,11 +1092,6 @@
 		gap: 10px;
 		min-height: 57px;
 	}
-	.team-header img {
-		width: 38px;
-		height: 38px;
-		border-radius: 4px;
-	}
 	.team-header h2 {
 		display: grid;
 		font-size: 18px;
@@ -932,6 +1099,8 @@
 		font-weight: 400;
 	}
 	.team-header h2 strong {
+		display: flex;
+		align-items: center;
 		font-size: 28px;
 		line-height: 34px;
 		font-weight: 500;
@@ -948,20 +1117,6 @@
 	}
 	.team-standing small {
 		font-size: 13px;
-	}
-	.source-field :global(.mg2-select > label) {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
-	}
-	.source-field :global(.mg2-select-button) {
-		min-height: 44px;
-	}
-	.source-field :global(.mg2-listbox) {
-		top: calc(100% + 4px);
 	}
 	.overview-panel {
 		display: grid;
@@ -981,8 +1136,30 @@
 	.question-heading {
 		display: flex;
 		align-items: center;
-		gap: 8px;
-		padding: 10px;
+		gap: 12px;
+		font:
+			500 15px/22px Roboto,
+			sans-serif;
+	}
+	.question-heading img,
+	.answer-summary .result > img {
+		flex-shrink: 0;
+	}
+	.question-heading strong {
+		font-weight: 500;
+	}
+	.question-heading small {
+		display: block;
+		margin-top: 2px;
+		color: var(--mg-v2-color-fg-secondary, #b7b7b7);
+		font:
+			400 13px/18px Roboto,
+			sans-serif;
+	}
+	.question-value {
+		margin-inline-start: auto;
+		font-size: 16px;
+		white-space: nowrap;
 	}
 
 	.lookup-tabs {
@@ -1039,8 +1216,8 @@
 		text-decoration: none;
 	}
 	.metric-tiles {
-		display: flex;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 8px;
 	}
 	.metric-tile,
@@ -1048,7 +1225,7 @@
 		background: #262626;
 		border: 1px solid #424242;
 		border-radius: 8px;
-		min-width: 84px;
+		min-width: 0;
 		padding: 10px 9px;
 		text-align: center;
 		display: grid;
@@ -1061,6 +1238,11 @@
 		font:
 			500 18px/24px Roboto,
 			sans-serif;
+	}
+	.metric-tile span:last-child {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.metric-tile span:last-child,
 	.summary span {
@@ -1122,12 +1304,58 @@
 		display: grid;
 		gap: 10px;
 	}
-	.answer-summary {
-		padding: 4px 6px;
+	.form-answers {
+		margin-block-start: 15px;
 	}
-	.answer-summary .original-answer,
-	.answer-summary .option {
-		margin: 0 10px 8px;
+	.answer-summary {
+		border-radius: 12px;
+	}
+	.answer-summary > .question-heading,
+	.answer-summary .result {
+		box-sizing: border-box;
+		min-height: 54px;
+		padding: 5px 15px;
+		gap: 12px;
+	}
+	.answer-summary .result {
+		font:
+			500 15px/22px Roboto,
+			sans-serif;
+	}
+	.answer-summary .result .detail-value {
+		font-size: 16px;
+		gap: 12px;
+		white-space: nowrap;
+	}
+	.answer-summary.aggregate {
+		background: #292929;
+		border-radius: 7px;
+	}
+	.answer-summary.aggregate .result {
+		min-height: 42px;
+		padding: 9px 8px 9px 15px;
+		gap: 8px;
+	}
+	.answer-summary.aggregate:has(.multi-breakdown) .result {
+		padding-inline-start: 10px;
+		gap: 7px;
+	}
+	.answer-summary.spacious {
+		display: grid;
+		gap: 12px;
+		padding: 15px;
+	}
+	.answer-summary.spacious > .question-heading,
+	.answer-summary.spacious .result {
+		min-height: 24px;
+		padding: 0;
+	}
+	.answer-summary.spacious .answer-chips {
+		margin: 0;
+	}
+	.no-answer {
+		margin: 0 15px 10px;
+		color: var(--mg-v2-color-fg-secondary, #b7b7b7);
 	}
 	.answer-photo {
 		display: block;
@@ -1135,33 +1363,22 @@
 		border-radius: 7px;
 		object-fit: cover;
 	}
-	.option label {
+	.multi-breakdown {
 		display: grid;
-		grid-template-columns: 75px 1fr auto;
+		gap: 5px;
+		padding: 0 14px 10px;
+	}
+	.option {
+		display: grid;
+		grid-template-columns: minmax(60px, 20%) minmax(0, 1fr);
 		align-items: center;
-		gap: 8px;
-		font-size: 12px;
+		gap: 11px;
+		font:
+			400 12px/14px Roboto,
+			sans-serif;
 	}
-	.option strong {
-		grid-column: 3;
-		grid-row: 1;
-		font-weight: 400;
-		color: #b7b7b7;
-	}
-	progress {
-		grid-column: 2;
-		grid-row: 1;
+	.option :global(.mg2-progress) {
 		width: 100%;
-		height: 5px;
-		appearance: none;
-	}
-	progress::-webkit-progress-bar {
-		background: #424242;
-		border-radius: 4px;
-	}
-	progress::-webkit-progress-value {
-		background: #b59aff;
-		border-radius: 4px;
 	}
 	.summary {
 		display: grid;
@@ -1281,11 +1498,17 @@
 		margin: 0 10px 8px;
 	}
 	.answer-chips li {
-		border: 1px solid #424242;
-		border-radius: 7px;
-		padding: 5px 10px;
-		background: #373737;
-		font-size: 13px;
+		display: flex;
+		align-items: center;
+		min-height: 36px;
+		border: 1px solid var(--mg-v2-color-border-edge, #ffffff14);
+		border-radius: var(--mg-v2-radius-chip, 8px);
+		padding: 4px 12px;
+		background: var(--mg-v2-color-bg-chip-off, #ffffff14);
+		color: var(--mg-v2-color-fg-primary, #e6e6e6);
+		font:
+			500 13px/16px Roboto,
+			sans-serif;
 	}
 
 	a:focus-visible,

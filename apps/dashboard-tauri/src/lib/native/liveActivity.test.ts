@@ -49,7 +49,12 @@ describe('activityState', () => {
 	});
 
 	it('returns null, ending the activity, when there is no next match for the team', () => {
-		const done: MatchStatus = { eventId: 'e', team: 8033, now: null, next: null };
+		const done: MatchStatus = {
+			eventId: 'e',
+			team: 8033,
+			now: null,
+			next: null,
+		};
 		expect(activityState(event, done)).toBeNull();
 		const notPlaying: MatchStatus = {
 			...done,
@@ -59,7 +64,12 @@ describe('activityState', () => {
 	});
 
 	it('does nothing outside the Tauri app', async () => {
-		const status: MatchStatus = { eventId: 'e', team: 8033, now: null, next: null };
+		const status: MatchStatus = {
+			eventId: 'e',
+			team: 8033,
+			now: null,
+			next: null,
+		};
 		await expect(syncLiveActivity(event, status)).resolves.toBeUndefined();
 	});
 });
@@ -89,4 +99,20 @@ describe('mock match status', () => {
 		const data = createMockDataSource();
 		expect((await data.matchStatus('other')).next).toBeNull();
 	});
+});
+
+it('does not follow a demo team or announce inferred live play', () => {
+	const next = match(5, [8033, 1, 2], [3, 4, 5]);
+	expect(
+		activityState(event, { eventId: 'e', team: null, now: null, next }),
+	).toBeNull();
+	expect(
+		activityState(event, {
+			eventId: 'e',
+			team: 8033,
+			now: match(4, [1, 2, 3], [4, 5, 6]),
+			next,
+			nowConfirmed: false,
+		})?.nowMatch,
+	).toBeNull();
 });

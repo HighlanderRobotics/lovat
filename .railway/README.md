@@ -140,3 +140,16 @@ readiness (LVT-339) and release migrations (LVT-338) remain separate proposed
 changes. No live settings were applied by
 this audit. Secret-value isolation and a restore/rollback exercise still need
 independent evidence.
+
+## Rewrite staging (December 4, 2026)
+
+Only `staging` switches the two application services to the rewrite:
+
+- `api`: `jackshim/lvt-243-dashboard-api` (based on Rohan’s rewrite), repository root, `apps/api/Dockerfile`, `bun --smol dist/server.js`, readiness `/health/ready`.
+- `dashboard`: `jackshim/dashboard-home-integration`, `/apps/dashboard-tauri`, existing Caddy image and `/healthz`.
+
+Existing staging public domains are retained. API `DATABASE_URL` references staging `Postgres.DATABASE_PRIVATE_URL`; `REDIS_URL` references staging `Redis.REDIS_URL`, with `REDIS_KEY_PREFIX=lovat:rewrite:staging:`. The API needs `AUTH0_ISSUER` and `AUTH0_AUDIENCE`; its existing Auth0 tenant is retained. Dashboard retains its explicit staging API and website URLs. Production and the other staging services retain their current code sources and settings. Preserve the staging worker's unset mode rather than introducing an unrelated variable change.
+
+The replacement API does not run schema migrations during startup. Any required additive rewrite migrations must be reviewed and applied to the verified staging database before using the feature endpoints. The existing worker is not upgraded or enabled for replacement outbox delivery by this two-service rollout.
+
+Before applying, inspect the redacted plan: only API and Dashboard may change, with no storage/domain/variable deletions. Do not apply unrelated staged work. The pre-rewrite staging deployments were API `84623a63-5e94-42cb-8b87-5f9f599a8a43` and Dashboard `63a7a053-1488-4ae8-9d0f-2e2e54ed211d`; use retained Railway deployments and restore the old staging source/build configuration if rollback is required. Production traffic is not part of this rollout.

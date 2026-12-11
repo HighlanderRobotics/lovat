@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { formatMetric, metricCategories, numToStringRounded } from './metrics.ts';
+import {
+	formatMetric,
+	metricCategories,
+	numToStringRounded,
+} from './metrics.ts';
 
 describe('metric formatting', () => {
-	it('rounds to one decimal and trims zeros', () => {
-		expect(numToStringRounded(3)).toBe('3');
-		expect(numToStringRounded(3.04)).toBe('3');
+	it('always displays one decimal for measured values', () => {
+		expect(numToStringRounded(3)).toBe('3.0');
+		expect(numToStringRounded(3.04)).toBe('3.0');
 		expect(numToStringRounded(3.25)).toBe('3.3');
 		expect(numToStringRounded(null)).toBe('--');
 	});
@@ -14,7 +18,7 @@ describe('metric formatting', () => {
 		const accuracy = metrics.find((m) => m.path === 'accuracy')!;
 		const driver = metrics.find((m) => m.path === 'driverAbility')!;
 		expect(formatMetric(accuracy, 72.44)).toBe('72.4%');
-		expect(formatMetric(driver, 4)).toBe('4/5');
+		expect(formatMetric(driver, 4)).toBe('4.0/5');
 		expect(formatMetric(accuracy, null)).toBe('--');
 	});
 });

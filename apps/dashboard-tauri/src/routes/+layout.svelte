@@ -27,10 +27,10 @@
 	}
 
 	const bare = $derived(
-		['/', '/onboarding', '/set-url'].includes(page.url.pathname),
+		['/', '/onboarding', '/set-url', '/scan_qr_codes'].includes(page.url.pathname),
 	);
 	const designMode = $derived(
-		import.meta.env.VITE_DASHBOARD_MOCK === 'true' ||
+		(import.meta.env.VITE_DASHBOARD_MOCK === 'true' && !bare) ||
 			page.url.pathname.startsWith('/dashboard') ||
 			page.url.pathname.startsWith('/design') ||
 			page.url.pathname.startsWith('/forms'),
@@ -40,15 +40,13 @@
 <MagnoliaUIRoot theme="dark">
 	{#if designMode}
 		<DashboardApp />
+	{:else if bare}
+		{@render children()}
 	{:else}
-		{#if bare}
-			{@render children()}
-		{:else}
-			<NavDrawer />
-			<main class="shell">{@render children()}</main>
-		{/if}
-		<ToastHost />
+		<NavDrawer />
+		<main class="shell">{@render children()}</main>
 	{/if}
+	<ToastHost />
 </MagnoliaUIRoot>
 
 <style>

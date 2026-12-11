@@ -47,6 +47,7 @@
 	import { screenFor } from '#lib/app/screens.ts';
 	import { preloadSceneAssets } from '#lib/shared/loading/sceneAssets.ts';
 	import { submitMock } from '#lib/shared/forms/submission.svelte.ts';
+	import NavigationDock from '#lib/app/NavigationDock.svelte';
 	import { PageMotion } from '#lib/app/routing/pageMotion.ts';
 	import '#lib/design/design.css';
 	import '#lib/shared/motion/motion.css';
@@ -75,7 +76,7 @@
 	let hasEntered = $state(false),
 		loadRevision = $state(0),
 		pendingTarget = $state<RouteName>();
-	let loadFailure = $state<{ target: RouteName; message: string }>();
+	let loadFailure = $state<{ message: string; retry: () => void }>();
 
 	const questionEditorIds = ['questions.type', ...Object.values(optionScreens)];
 	const newQuestionPage = $derived(
@@ -89,11 +90,18 @@
 	/** Data every page needs before its first render, read through the session's data source. */
 	async function prepareData(target: RouteName) {
 		await runtime.ensureLoaded();
-		if (assignmentRoutes.includes(target) && !runtime.assignments.loaded)
+		if (
+			assignmentRoutes.includes(target) &&
+			!runtime.assignments.loaded &&
+			!screenFor(target, runtime)
+		)
 			await runtime.loadAssignments();
 	}
+	function sceneCacheKey(target: RouteName) {
+		return `${reference ? 'reference:' : screenFor(target, runtime) ? `native:${runtime.dataRevision}:` : ''}${target}`;
+	}
 	function load(target: RouteName): DesignNode | Promise<DesignNode> {
-		const key = `${reference ? 'reference:' : ''}${target}`;
+		const key = sceneCacheKey(target);
 		const isReference = reference;
 		const cached = cache.get(key);
 		if (cached) return cached;
@@ -101,7 +109,7 @@
 		if (inFlight) return inFlight;
 		const source =
 			sources[sceneKey(target).replace('./scenes/', '../design/scenes/')];
-		if (!source) {
+		if (!source || (!isReference && screenFor(target, runtime))) {
 			const screen = screenFor(target, runtime);
 			if (!screen)
 				return Promise.reject(new Error('This page is unavailable.'));
@@ -132,7 +140,11 @@
 				const node = isReference
 					? source
 					: prepareScene(source, target, runtime);
-				if (!isReference && (target === 'home' || target === 'home.search')) {
+				if (
+					!isReference &&
+					!screenFor(target, runtime) &&
+					(target === 'home' || target === 'home.search')
+				) {
 					const searchBar = nodes(node).find((item) => item.searchBar);
 					if (searchBar) {
 						const rankings = await load('scouting.rankings');
@@ -184,7 +196,7 @@
 				runtime.picklists.picklists.some((item) => item.id === list)
 			)
 				runtime.picklists.picklistId = list;
-			if (route === 'strategy.match')
+			if (route === 'strategy.match' && reference)
 				runtime.strategy.tab =
 					page.url.searchParams.get('tab') === 'whiteboards'
 						? 'Whiteboards'
@@ -197,9 +209,7 @@
 	const presentations = new WeakMap<DesignNode, Presentation>();
 	function parts(node: DesignNode, frameId: RouteName): Presentation {
 		const origin = page.state.modalOrigin;
-		const base = origin
-			? cache.get(`${reference ? 'reference:' : ''}${origin}`)
-			: undefined;
+		const base = origin ? cache.get(sceneCacheKey(origin)) : undefined;
 		if (
 			base &&
 			base !== node &&
@@ -353,8 +363,12 @@
 				if (body) {
 					const field = input.getBoundingClientRect(),
 						box = body.getBoundingClientRect();
-					if (field.bottom > box.bottom - 12)
-						body.scrollTop += field.bottom - box.bottom + 12;
+					const visibleBottom = Math.min(
+						box.bottom,
+						(visual?.height ?? height) + (visual?.offsetTop ?? 0),
+					);
+					if (field.bottom > visibleBottom - 12)
+						body.scrollTop += (field.bottom - visibleBottom + 12) / scale;
 				}
 			});
 	}
@@ -389,6 +403,7 @@
 	let nextDirection: 'forward' | 'back' = 'forward';
 	let traversalDirection: 'forward' | 'back' | undefined;
 	const motion = new PageMotion();
+	let paintSequence = 0;
 	runtime.onSelectionChange = undefined;
 	async function open(
 		target: RouteName,
@@ -397,19 +412,20 @@
 		navbar = false,
 		params?: Record<string, string>,
 	) {
-		if (target === id && !catalog && !params) return;
-		runtime.submission.reset();
-		runtime.retrySubmission = undefined;
+		if (target === id && !catalog && !params) {
+			navigationRequest++;
+			pendingTarget = undefined;
+			loadFailure = undefined;
+			return;
+		}
+		const retry = () => void open(target, remember, direction, navbar, params);
 		if (isViewChange(id, target)) remember = false;
-		if (routes[id].viewOf && !routes[target].viewOf)
-			runtime.values[`search:${runtime.scope(id)}`] = '';
 		const request = ++navigationRequest;
 		loadFailure = undefined;
-		if (
-			target !== 'catalog' &&
-			!cache.has(`${reference ? 'reference:' : ''}${target}`)
-		)
-			pendingTarget = target;
+		pendingTarget = undefined;
+		const showProgress = setTimeout(() => {
+			if (request === navigationRequest) pendingTarget = target;
+		}, 140);
 		let targetNode: DesignNode | undefined;
 		try {
 			targetNode = target !== 'catalog' ? await load(target) : undefined;
@@ -417,7 +433,7 @@
 			if (request === navigationRequest) {
 				pendingTarget = undefined;
 				loadFailure = {
-					target,
+					retry,
 					message:
 						error instanceof Error
 							? error.message
@@ -425,8 +441,15 @@
 				};
 			}
 			return;
+		} finally {
+			clearTimeout(showProgress);
 		}
 
+		if (request !== navigationRequest) return;
+		runtime.submission.reset();
+		runtime.retrySubmission = undefined;
+		if (routes[id].viewOf && !routes[target].viewOf)
+			runtime.values[`search:${runtime.scope(id)}`] = '';
 		if (target === 'apiKeys.rename') {
 			const record = runtime.apikeys.apiRecords?.find(
 				(record) => runtime.apikeys.apiSelected[record.id],
@@ -457,7 +480,6 @@
 					typeof child !== 'string' &&
 					(child.dialogSurface || child.reviewSheet),
 			);
-		if (request !== navigationRequest) return;
 		const optionType = Object.entries(optionScreens).find(
 			([, screen]) => screen === target,
 		)?.[0];
@@ -483,18 +505,40 @@
 			query.set(key, value);
 		if (reference) query.set('reference', '1');
 		const url = routePath(target) + (query.size ? '?' + query : '');
-		await goto(url, {
-			replace: !remember,
-			state: {
-				activeTab: navbar ? target : undefined,
-				dashboardHistory: remember
-					? [...(page.state.dashboardHistory ?? []), id]
-					: (page.state.dashboardHistory ?? []),
-				modalOrigin: modal ? (origin ?? id) : undefined,
-			},
-		});
-		await tick();
-		if (request === navigationRequest) pendingTarget = undefined;
+		try {
+			await goto(url, {
+				replace: !remember,
+				state: {
+					activeTab: navbar ? target : undefined,
+					dashboardHistory: remember
+						? [...(page.state.dashboardHistory ?? []), id]
+						: (page.state.dashboardHistory ?? []),
+					modalOrigin: modal ? (origin ?? id) : undefined,
+				},
+			});
+			await tick();
+		} catch (error) {
+			if (request === navigationRequest) {
+				motion.finish();
+				loadFailure = {
+					retry,
+					message:
+						error instanceof Error
+							? error.message
+							: 'Try loading this page again.',
+				};
+			}
+		} finally {
+			if (request === navigationRequest) pendingTarget = undefined;
+		}
+	}
+	function pageScrollKey(url: Pick<URL, 'pathname' | 'search'>) {
+		const query = new URLSearchParams(url.search);
+		query.sort();
+		return url.pathname + (query.size ? '?' + query : '');
+	}
+	function liveBody() {
+		return canvas?.querySelector<HTMLElement>('[data-layout-role="body"]');
 	}
 	beforeNavigate((navigation) => {
 		if (navigation.type === 'popstate') {
@@ -511,10 +555,12 @@
 		}
 		if (navigation.type === 'popstate' && routes[id].viewOf)
 			runtime.values[`search:${runtime.scope(id)}`] = '';
-		if (viewport) {
-			const body = viewport.querySelector('[data-layout-role="body"]');
-			if (body) runtime.scrolls[id] = body.scrollTop;
+		const body = liveBody();
+		if (body && navigation.from) {
+			runtime.scrolls[id] = body.scrollTop;
+			runtime.scrolls[pageScrollKey(navigation.from.url)] = body.scrollTop;
 		}
+		paintSequence++;
 		const allowed =
 			!reference &&
 			!catalog &&
@@ -525,16 +571,30 @@
 				? (traversalDirection ?? (navigation.delta < 0 ? 'back' : 'forward'))
 				: nextDirection;
 		traversalDirection = undefined;
-		if (allowed) motion.prepare(canvas, motionHost, direction);
+		const target = navigation.to && resolveRoute(navigation.to.url.pathname);
+		const homeAndSettings =
+			(target?.startsWith('home') &&
+				(id === 'settings.home' || id === 'settings.analyst')) ||
+			(id.startsWith('home') &&
+				(target === 'settings.home' || target === 'settings.analyst'));
+		if (allowed)
+			motion.prepare(
+				canvas,
+				motionHost,
+				direction,
+				homeAndSettings ? 'Y' : 'X',
+			);
 		else motion.finish();
 	});
-	afterNavigate(() => {
+	afterNavigate(({ to }) => {
+		const destination = to && pageScrollKey(to.url);
+		const sequence = paintSequence;
 		void tick().then(() => {
+			if (sequence !== paintSequence) return;
+			const body = liveBody();
+			const saved = destination ? runtime.scrolls[destination] : undefined;
+			if (body && saved !== undefined) body.scrollTop = saved;
 			motion.play(canvas);
-			requestAnimationFrame(() => {
-				const body = viewport?.querySelector('[data-layout-role="body"]');
-				if (body) body.scrollTop = runtime.scrolls[id] ?? 0;
-			});
 		});
 	});
 	async function submitAction(
@@ -565,7 +625,11 @@
 	}
 	function back() {
 		if (page.state.modalOrigin) void open(page.state.modalOrigin, false);
-		else if (page.state.dashboardHistory?.length) history.back();
+		else if (runtime.scope(id) === 'rankings') {
+			const delta = revisitDelta(page.state.dashboardHistory ?? [], 'home');
+			if (delta) history.go(delta);
+			else void open('home', false, 'back');
+		} else if (page.state.dashboardHistory?.length) history.back();
 		else void open(parentRoute(id), false, 'back');
 	}
 	function act(action: AppAction) {
@@ -615,9 +679,14 @@
 		};
 		screen.orientation?.addEventListener('change', orientation);
 		const keyboard = (event: KeyboardEvent) => {
-			if (event.key === 'Escape' && !viewport?.querySelector('dialog[open]')) {
+			if (
+				event.key === 'Escape' &&
+				!event.defaultPrevented &&
+				!event.isComposing &&
+				!viewport?.querySelector('dialog[open]')
+			) {
 				if (page.state.modalOrigin) void open(page.state.modalOrigin, false);
-				else void open('catalog');
+				else if (reference) void open('catalog');
 			}
 		};
 		window.addEventListener('keydown', keyboard);
@@ -676,7 +745,9 @@
 	<main
 		class="design-viewport"
 		class:reference-mode={reference}
-		class:profile-page={routes[id].profile}
+		class:profile-page={routes[id].profile ||
+			routes[id].feature === 'members' ||
+			routes[id].feature === 'strategy'}
 		class:keyboard-open={keyboardInset > 80}
 		class:creating-question={newQuestionPage}
 		class:home-page={['home', 'home.search'].includes(id)}
@@ -722,9 +793,26 @@
 						onretry={() => loadRevision++}
 						oncancel={() => void open('catalog')}
 					/>{/await}
+				{#if pendingTarget}
+					<div
+						class="route-progress"
+						role="status"
+						aria-label={`Loading ${routes[pendingTarget].title}`}
+					>
+						<span></span>
+					</div>
+				{/if}
 				{#if runtime.members.promotionNotice}{#key runtime.members.promotionNotice}<SuccessToast
 							message={runtime.members.promotionNotice}
 						/>{/key}{/if}
+				{#if !reference && nativeScreen && !['scouting.shifts', 'scouting.archived', 'scouting.scouter', 'strategy.board', 'assignments.teams', 'assignments.shifts', 'assignments.alliance-shifts'].includes(id) && (Object.values(referenceLayout(id)).some((anchor) => anchor.kind === 'nav') || ['home', 'home.search', 'forms.list', 'picklists.list', 'scouting.home', 'scouting.scouters', 'scouting.responses', 'strategy.home'].includes(id))}
+					<NavigationDock
+						active={navbarLabel(id) ?? runtime.currentTab}
+						hidden={keyboardInset > 80}
+						onselect={(route) =>
+							act({ type: 'navigation.open', route, navbar: true })}
+					/>
+				{/if}
 				<div
 					class="design-motion-host"
 					bind:this={motionHost}
@@ -736,7 +824,7 @@
 					class:responses-dock={runtime.forms.formTab === 'Responses' &&
 						['forms.questions', 'forms.assignments.team'].includes(id)}
 				>
-					{#each docks as dock (dock.key)}<NodeView
+					{#each nativeScreen && !reference ? [] : docks as dock (dock.key)}<NodeView
 							node={dock.node}
 							{reference}
 							root={false}
@@ -757,11 +845,8 @@
 	</main>
 {/if}
 
-{#if pendingTarget}<LoadingView
-		label={`Loading ${manifest.find((item) => item.route === pendingTarget)?.name ?? 'page'}`}
-	/>{/if}
 {#if loadFailure}<LoadingView
 		error={loadFailure.message}
-		onretry={() => void open(loadFailure!.target)}
+		onretry={loadFailure.retry}
 		oncancel={() => (loadFailure = undefined)}
 	/>{/if}

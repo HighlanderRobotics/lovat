@@ -1,22 +1,23 @@
 <script lang="ts">
+	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import '#lib/features/assignments/styles.css';
 	import { slide } from 'svelte/transition';
 	import type { AssignmentTeam } from '#lib/features/assignments/model.ts';
 	let {
 		teams,
 		people,
+		available = [],
 		onmove,
 		onadd,
 	}: {
 		people: string[];
+		available?: string[];
 		teams: AssignmentTeam[];
 		onmove: (id: string, assignee: string) => void;
 		onadd: (name: string) => void;
 	} = $props();
 	const scouters = $derived([
 		...new Set([
-			'Jack S',
-			'Collin C',
 			...people,
 			...teams
 				.map((team) => team.assignee)
@@ -140,7 +141,7 @@
 				aria-label="Search scouters"
 				placeholder="Search scouters"
 				bind:value={query}
-			/>{#each ['Jack S', 'Collin C', 'Leo K', 'Ted E', 'Cassie C'].filter((name) => !scouters.includes(name) && name
+			/>{#each available.filter((name) => !scouters.includes(name) && name
 						.toLowerCase()
 						.includes(query.trim().toLowerCase())) as name}<button
 					onclick={() => {
@@ -179,6 +180,7 @@
 				{#each teams.filter((team) => team.assignee === assignee) as team (team.id)}
 					<div
 						class="assignment-team"
+						use:teamColor={Number(team.number)}
 						class:dragging={dragging?.id === team.id}
 						role="listitem"
 						draggable="true"

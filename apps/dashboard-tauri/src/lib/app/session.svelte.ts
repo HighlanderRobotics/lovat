@@ -1,3 +1,4 @@
+import { AdministrationStore } from '#lib/features/administration/store.svelte.ts';
 import { PicklistsStore } from '#lib/features/picklists/store.svelte.ts';
 import { StrategyStore } from '#lib/features/strategy/store.svelte.ts';
 import { TeamLookupStore } from '#lib/features/team-lookup/store.svelte.ts';
@@ -10,7 +11,7 @@ import { MembersStore } from '#lib/features/members/store.svelte.ts';
 import { ApiKeysStore } from '#lib/features/api-keys/store.svelte.ts';
 import { AssignmentsStore } from '#lib/features/assignments/store.svelte.ts';
 import { ScoutingStore } from '#lib/features/scouting/store.svelte.ts';
-import type { DashboardDataSource } from '#lib/data/source.ts';
+import { DataSourceError, type DashboardDataSource } from '#lib/data/source.ts';
 import type {
 	DataSources,
 	TournamentSummary,
@@ -19,8 +20,12 @@ import type {
 	EventSummary,
 	MatchStatus,
 	TeamStanding,
+	TeamSummary,
 } from '#lib/data/model.ts';
-import { syncLiveActivity } from '#lib/native/liveActivity.ts';
+import {
+	syncLiveActivity,
+	stopLiveActivity,
+} from '#lib/native/liveActivity.ts';
 import { defaultDataSource } from '#lib/data/scenario.ts';
 export const DASHBOARD_SESSION = Symbol('dashboard-session');
 export type Choice = {
@@ -36,45 +41,99 @@ export class DashboardSession {
 	readonly strategy = new StrategyStore();
 	/** Every feature reads and writes through this boundary. */
 	readonly data: DashboardDataSource;
+	readonly administration: AdministrationStore;
 	constructor(data: DashboardDataSource = defaultDataSource()) {
 		this.data = data;
+		this.forms.canManage = () => this.user?.role === 'admin';
+		this.strategy.canEdit = () => this.user?.role === 'admin';
+		this.administration = new AdministrationStore(data, () => this.user);
 	}
 	event = $state<EventSummary>();
 	/** Current-event standings, shared by Home, Rankings and Team Lookup. */
 	standings = $state<TeamStanding[]>([]);
 	/** The match on the field and the event team's next match, shared by Home and the Live Activity. */
 	matchStatus = $state<MatchStatus>();
+	/** Full roster is independent of whether official rankings are published. */
+	roster = $state<TeamSummary[]>();
+	rosterFailed = $state(false);
+	#epoch = 0;
+	#selection: Promise<void> = Promise.resolve();
 	#loading?: Promise<void>;
-	/** Loads the shared event context once; a failed load is retried on the next call. */
-	ensureLoaded(): Promise<void> {
-		this.#loading ??= (async () => {
-			const event = await this.data.currentEvent();
-			const [standings, matchStatus, user] = await Promise.all([
-				this.data.listStandings(event.id),
-				this.data.matchStatus(event.id),
-				this.data.currentUser().catch(() => this.user),
+	#refresh?: Promise<void>;
+	async #readContext(epoch: number) {
+		try {
+			await this.#selection;
+			if (epoch !== this.#epoch) return;
+			const [event, user] = await Promise.all([
+				this.data.currentEvent().catch((error) => {
+					if (error instanceof DataSourceError && error.code === 'not-found')
+						return undefined;
+					throw error;
+				}),
+				this.data.currentUser(),
 			]);
+			const [standings, matchStatus, roster] = event
+				? await Promise.all([
+						this.data.listStandings(event.id),
+						this.data.matchStatus(event.id),
+						this.data.listTeams(event.id).catch(() => undefined),
+					])
+				: ([[], undefined, undefined] as const);
+			if (epoch !== this.#epoch) return;
+			const previousRoster =
+				this.event?.id === event?.id ? this.roster : undefined;
 			this.user = user;
 			this.event = event;
-			this.standings = standings;
+			this.standings = [...standings];
 			this.matchStatus = matchStatus;
+			this.roster = roster ?? previousRoster;
+			this.rosterFailed = !!event && roster === undefined;
 			void this.syncLiveActivity();
-		})().catch((error: unknown) => {
-			this.#loading = undefined;
+		} catch (error) {
+			if (epoch !== this.#epoch) return;
 			throw error;
-		});
+		}
+	}
+	/** Coalesce bootstrap reads and discard snapshots from superseded event selections. */
+	ensureLoaded(): Promise<void> {
+		if (!this.#loading) {
+			const loading = this.#readContext(this.#epoch).catch((error) => {
+				if (this.#loading === loading) this.#loading = undefined;
+				throw error;
+			});
+			this.#loading = loading;
+		}
 		return this.#loading;
 	}
-	/** Re-reads match status, e.g. when the app returns to the foreground, and updates the Live Activity. */
+	/** Refresh the complete event projection atomically, retaining loaded data on failure. */
+	refreshEvent(): Promise<void> {
+		if (!this.#refresh) {
+			const refresh = this.#readContext(this.#epoch).finally(() => {
+				if (this.#refresh === refresh) this.#refresh = undefined;
+			});
+			this.#refresh = refresh;
+		}
+		return this.#refresh;
+	}
 	async refreshMatchStatus() {
-		if (!this.event) return;
-		this.matchStatus = await this.data.matchStatus(this.event.id);
+		const event = this.event;
+		const epoch = this.#epoch;
+		if (!event) return;
+		const status = await this.data.matchStatus(event.id);
+		if (
+			epoch !== this.#epoch ||
+			event.id !== this.event?.id ||
+			status.eventId !== event.id
+		)
+			return;
+		this.matchStatus = status;
 		await this.syncLiveActivity();
 	}
 	/** Starts, updates or ends the iOS match tracker; a no-op outside the Tauri app. */
 	async syncLiveActivity() {
 		if (this.event && this.matchStatus)
 			await syncLiveActivity(this.event, this.matchStatus);
+		else await stopLiveActivity();
 	}
 	/** Bumped whenever the selected event changes, so cached screens rebuild. */
 	dataRevision = $state(0);
@@ -88,28 +147,72 @@ export class DashboardSession {
 			this.data.dataSources().catch(() => undefined),
 			this.data.listApiKeys().catch(() => undefined),
 		]);
-		this.user = user;
+		const own =
+			this.administration.demo && this.administration.loaded
+				? this.administration.members.find((member) => member.self)
+				: undefined;
+		this.user = own ? { ...user, name: own.name } : user;
 		this.sources = sources;
-		this.apiKeyCount = keys?.length;
+		this.apiKeyCount = this.administration.loaded
+			? this.administration.keys.length
+			: keys?.length;
 		await this.ensureLoaded().catch(() => {});
 	}
 	/** Switches the event every screen reads, then reloads its data. */
 	async selectTournament(tournament: TournamentSummary | null) {
-		await this.data.selectTournament(tournament);
+		const epoch = ++this.#epoch;
+		this.#loading = undefined;
+		this.#refresh = undefined;
+		const selection = this.#selection.then(() =>
+			this.data.selectTournament(tournament),
+		);
+		this.#selection = selection.catch(() => {});
+		await selection;
+		if (epoch !== this.#epoch) return;
+		// Also invalidate any bootstrap started while the selection was pending.
+		this.#epoch++;
 		this.#loading = undefined;
 		this.event = undefined;
 		this.standings = [];
 		this.matchStatus = undefined;
+		this.roster = undefined;
+		this.rosterFailed = false;
 		this.schedule = undefined;
 		this.dataRevision++;
 		if (tournament) await this.ensureLoaded();
+		else {
+			this.#loading = Promise.resolve();
+			await this.syncLiveActivity();
+		}
 	}
 	/** The event's match schedule with scouting state, for the Match Schedule page. */
 	schedule = $state<EventSchedule>();
+	#scheduleRequest?: { epoch: number; promise: Promise<void> };
 	async loadSchedule() {
 		await this.ensureLoaded();
-		this.schedule = await this.data.listSchedule(this.event!.id);
+		const event = this.event;
+		const epoch = this.#epoch;
+		if (!event) return;
+		if (this.#scheduleRequest?.epoch === epoch)
+			return this.#scheduleRequest.promise;
+		const promise = this.data
+			.listSchedule(event.id)
+			.then((schedule) => {
+				if (
+					epoch === this.#epoch &&
+					event.id === this.event?.id &&
+					schedule.eventId === event.id
+				)
+					this.schedule = schedule;
+			})
+			.finally(() => {
+				if (this.#scheduleRequest?.promise === promise)
+					this.#scheduleRequest = undefined;
+			});
+		this.#scheduleRequest = { epoch, promise };
+		return promise;
 	}
+
 	loadAssignments() {
 		return this.assignments.load(this.data, this.forms.formId);
 	}

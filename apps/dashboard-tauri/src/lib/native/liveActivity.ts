@@ -57,14 +57,26 @@ export function activityState(
 	status: MatchStatus,
 	clock = Math.floor(Date.now() / 1000),
 ): ActivityState | null {
-	const next = status.next && forTeam(status.next, status.team);
+	const next =
+		status.team !== null && status.next && forTeam(status.next, status.team);
 	if (!next) return null;
 	return {
 		eventName: event.name,
-		nowMatch: status.now?.label ?? null,
+		nowMatch:
+			status.nowConfirmed === false ? null : (status.now?.label ?? null),
 		next,
 		updatedAt: clock,
 	};
+}
+
+/** Clear the previous event's tracker when there is no selected event/team. */
+export async function stopLiveActivity(): Promise<
+	LiveActivityStatus | undefined
+> {
+	if (!isTauri()) return undefined;
+	return invoke<LiveActivityStatus>('plugin:live-activity|stop').catch(
+		() => undefined,
+	);
 }
 
 /**
@@ -76,6 +88,7 @@ export async function syncLiveActivity(
 	status: MatchStatus,
 ): Promise<LiveActivityStatus | undefined> {
 	if (!isTauri()) return undefined;
+	if (status.team === null) return stopLiveActivity();
 	const state = activityState(event, status);
 	try {
 		return await invoke<LiveActivityStatus>('plugin:live-activity|sync', {

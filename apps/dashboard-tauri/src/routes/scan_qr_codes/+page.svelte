@@ -14,7 +14,7 @@
 	const matchTypes: Record<string, MatchType> = {
 		QUALIFICATION: MatchType.qualifier,
 		ELIMINATION: MatchType.elimination,
-		PRACTICE: MatchType.practice
+		PRACTICE: MatchType.practice,
 	};
 
 	function vibrate(pattern: number | number[]) {
@@ -51,10 +51,15 @@
 	const status = $derived.by(() => {
 		void version;
 		if (!report) return 'Scan QR codes from Lovat Collection';
-		if (!report.isComplete) return `Scanned ${report.chunks.length} of ${report.total} codes`;
+		if (!report.isComplete)
+			return `Scanned ${report.chunks.length} of ${report.total} codes`;
 		try {
 			const json = JSON.parse(report.data);
-			const match = new GameMatchIdentity(matchTypes[json.matchType] ?? MatchType.qualifier, json.matchNumber, '');
+			const match = new GameMatchIdentity(
+				matchTypes[json.matchType] ?? MatchType.qualifier,
+				json.matchNumber,
+				'',
+			);
 			return `Data on ${json.teamNumber} in ${match.getLocalizedDescription({ includeTournament: false })}`;
 		} catch {
 			return 'Scanned report is unreadable. Clear and scan again.';
@@ -77,14 +82,22 @@
 	}
 </script>
 
-<AppBar title="Scan QR Codes" />
+<AppBar title="Scan QR Codes" back backFallback="/dashboard/scouting" />
 
 <div class="page-body stack scan">
 	<QrScanner ondetect={detect} />
 	<p class="status">{status}</p>
 	<div class="row actions">
-		<button class="btn btn-tonal" disabled={!report || uploading} onclick={() => ((report = null), (previous = null))}>Clear</button>
-		<button class="btn btn-filled" disabled={!report?.isComplete || uploading} onclick={upload}>
+		<button
+			class="btn btn-tonal"
+			disabled={!report || uploading}
+			onclick={() => ((report = null), (previous = null))}>Clear</button
+		>
+		<button
+			class="btn btn-filled"
+			disabled={!report?.isComplete || uploading}
+			onclick={upload}
+		>
 			{uploading ? 'Uploading…' : 'Upload Report'}
 		</button>
 	</div>

@@ -5,6 +5,7 @@
 	"type": "module",
 	"scripts": {
 		"dev": "vite dev",
+		"dev:mock": "node scripts/dev-mock.mjs",
 		"build": "vite build",
 		"preview": "vite preview",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
@@ -28,6 +29,7 @@
 		"@tauri-apps/plugin-deep-link": "^2.6.3",
 		"@tauri-apps/plugin-dialog": "^2.8.4",
 		"@tauri-apps/plugin-fs": "^2.7.1",
+		"@tauri-apps/plugin-haptics": "2.4.2",
 		"@tauri-apps/plugin-http": "^2.9.0",
 		"@tauri-apps/plugin-opener": "^2.7.3",
 		"@tauri-apps/plugin-store": "^2.5.1",

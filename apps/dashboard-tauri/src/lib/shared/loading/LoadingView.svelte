@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Button } from '@highlanderrobotics/magnolia-svelte/v2';
-	import MagnifierLoader from './MagnifierLoader.svelte';
+	import SkeletonRows from './SkeletonRows.svelte';
 	let {
 		splash = false,
 		label = 'Loading page',
@@ -14,7 +14,6 @@
 		onretry?: () => void;
 		oncancel?: () => void;
 	} = $props();
-	let width = $state(393);
 </script>
 
 <div
@@ -27,7 +26,6 @@
 			? 'Starting Lovat Dashboard'
 			: label}
 	aria-busy={!error}
-	bind:clientWidth={width}
 >
 	{#if error}
 		<div class="design-load-error">
@@ -39,15 +37,18 @@
 				>{/if}
 		</div>
 	{:else if splash}
-		<div
+		<img
 			class="design-splash-art"
-			style={`transform:scale(${Math.min(width / 408, 1)})`}
-		>
-			<MagnifierLoader size={88} />
-			<span class="lovat-wordmark">Lovat</span>
-		</div>
+			src="/collection-splash.png"
+			width="408"
+			height="222"
+			alt=""
+		/>
 	{:else}
-		<MagnifierLoader />
+		<div class="page-placeholder" aria-hidden="true">
+			<div class="skeleton heading"></div>
+			<SkeletonRows count={4} height={66} />
+		</div>
 	{/if}
 </div>
 
@@ -67,24 +68,21 @@
 			sans-serif;
 	}
 	.design-splash-art {
-		width: 408px;
-		height: 222px;
-		flex: none;
-		transform-origin: center;
+		display: block;
+		width: min(408px, 100%);
+		height: auto;
+		object-fit: contain;
 	}
-	.design-splash-art {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: 16px;
+	.page-placeholder {
+		align-self: flex-start;
+		width: 100%;
+		max-width: 393px;
+		padding: 24px 26px;
 	}
-	.design-splash-art span {
-		color: #b59aff;
-		font-size: 100px;
-		font-weight: 500;
-		line-height: 1;
-		letter-spacing: -0.01em;
+	.page-placeholder .heading {
+		width: 40%;
+		height: 28px;
+		margin: 0 auto 24px;
 	}
 	.design-load-error {
 		max-width: 360px;

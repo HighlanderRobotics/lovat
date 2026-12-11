@@ -5,6 +5,7 @@ import {
 	getTournaments,
 	getMatches,
 	getTeamRankings,
+	getQualificationRankings,
 	getTeamsAtTournament,
 	getUserProfile,
 	type ApiKeyRecord,
@@ -22,10 +23,7 @@ import { roleFromLegacy } from '#lib/contracts/roles.ts';
 import type { LovatUserProfile } from '#lib/models/types.ts';
 import { teamSummary } from '#lib/data/mock/fixtures.ts';
 import { createMockDataSource } from '#lib/data/mock/source.ts';
-import {
-	DataSourceError,
-	type DashboardDataSource,
-} from '#lib/data/source.ts';
+import { DataSourceError, type DashboardDataSource } from '#lib/data/source.ts';
 import type {
 	ApiKeySummary,
 	DataSources,
@@ -52,6 +50,7 @@ export interface LovatReads {
 	tournamentSource(): Promise<string[]>;
 	apiKeys(): Promise<ApiKeyRecord[]>;
 	rankings(eventId: string): Promise<TeamRanking[]>;
+	qualificationRankings: typeof getQualificationRankings;
 	teams(eventId: string): Promise<{ number: number; name: string }[]>;
 	matches(eventId: string): Promise<MatchScheduleMatch[]>;
 }
@@ -77,6 +76,7 @@ export const lovatReads: LovatReads = {
 	tournamentSource: getSourceTournamentKeys,
 	apiKeys: getApiKeys,
 	rankings: getTeamRankings,
+	qualificationRankings: getQualificationRankings,
 	teams: getTeamsAtTournament,
 	matches: getMatches,
 };
@@ -197,6 +197,7 @@ export function scheduleFromApi(
 			const number = match.identity.number;
 			return {
 				key: match.identity.toMediumKey(),
+				scores: match.scores,
 				label: `${qualification ? 'Q' : 'E'}${number}`,
 				number,
 				level: qualification ? 'qualification' : 'elimination',
@@ -218,7 +219,7 @@ export function scheduleFromApi(
 
 export function statusFromSchedule(
 	schedule: EventSchedule,
-	team: number,
+	team: number | null,
 ): MatchStatus {
 	const strip = ({
 		redStations: _red,
@@ -228,15 +229,21 @@ export function statusFromSchedule(
 		...match
 	}: ScheduledMatch) => match;
 	const now = schedule.matches.find((match) => match.phase === 'in-progress');
+	const last = schedule.matches
+		.filter((match) => match.phase === 'completed')
+		.at(-1);
 	const next = schedule.matches.find(
 		(match) =>
 			match.phase !== 'completed' &&
+			team !== null &&
 			[...match.red, ...match.blue].includes(team),
 	);
 	return {
 		eventId: schedule.eventId,
 		team,
+		nowConfirmed: false,
 		now: now ? strip(now) : null,
+		last: last ? strip(last) : null,
 		next: next ? strip(next) : null,
 	};
 }
@@ -258,12 +265,23 @@ export function createApiDataSource(
 				'not-found',
 			);
 		const team = await reads.teamNumber();
-		if (team === null)
-			throw new DataSourceError(
-				'Join a team to see its matches.',
-				'not-found',
-			);
 		return { id: tournament.key, name: tournament.name, team };
+	}
+	// Bootstrap asks for names and the full directory together; share that read,
+	// but do not retain successful responses as an unbounded/stale event cache.
+	const pendingTeams = new Map<
+		string,
+		Promise<{ number: number; name: string }[]>
+	>();
+	function teams(eventId: string) {
+		let pending = pendingTeams.get(eventId);
+		if (!pending) {
+			pending = reads
+				.teams(eventId)
+				.finally(() => pendingTeams.delete(eventId));
+			pendingTeams.set(eventId, pending);
+		}
+		return pending;
 	}
 	const schedule = async (eventId: string) =>
 		scheduleFromApi(eventId, await reads.matches(eventId));
@@ -306,15 +324,33 @@ export function createApiDataSource(
 			return sourcesFromApi(teams, tournaments);
 		},
 		listApiKeys: async () => (await reads.apiKeys()).map(apiKeyFromApi),
-		listStandings: async (eventId) => {
-			const [rankings, teams] = await Promise.all([
-				reads.rankings(eventId),
-				reads.teams(eventId).catch(() => []),
-			]);
-			return standingsFromApi(eventId, rankings, teams);
+		listTeams: async (eventId) => {
+			const roster = await teams(eventId);
+			// Rohan's catalog caps this legacy response at 1000 and supplies no cursor.
+			if (roster.length >= 1000)
+				throw new DataSourceError(
+					'The event directory may be incomplete.',
+					'unavailable',
+				);
+			return roster.map((team) => realTeam(team.number, team.name));
 		},
-		matchStatus: async (eventId) =>
-			statusFromSchedule(await schedule(eventId), (await event()).team),
+		listStandings: async (eventId) => {
+			const [rankings, roster] = await Promise.all([
+				reads.rankings(eventId),
+				teams(eventId).catch(() => []),
+			]);
+			return standingsFromApi(eventId, rankings, roster);
+		},
+		listQualificationRankings: (eventId, mode) =>
+			reads.qualificationRankings(eventId, mode),
+		matchStatus: async (eventId) => {
+			const team = await reads.teamNumber();
+			// The replacement match endpoint requires a verified team. Browsing the
+			// session-authorized roster/rankings must still work without one.
+			return team === null
+				? { eventId, team, now: null, next: null, nowConfirmed: false }
+				: statusFromSchedule(await schedule(eventId), team);
+		},
 		listSchedule: schedule,
 		listForms: () => local.listForms(),
 		listScouters: () => local.listScouters(),

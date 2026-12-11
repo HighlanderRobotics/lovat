@@ -1,57 +1,33 @@
 <script lang="ts">
+	import { Toast } from '@highlanderrobotics/magnolia-svelte/v2';
 	import { toast } from '#lib/toast.svelte.ts';
 </script>
 
 {#if toast.current}
-	{@const t = toast.current}
-	<div class="toast" class:error={t.tone === 'error'} role="status" aria-live="polite">
-		<div class="text">
-			<div>{t.message}</div>
-			{#if t.detail}<div class="detail">{t.detail}</div>{/if}
+	{@const current = toast.current}
+	{#key current.id}
+		<div class="toast-host">
+			<Toast
+				open
+				message={[current.message, current.detail].filter(Boolean).join(' ')}
+				tone={current.tone === 'error' ? 'danger' : 'neutral'}
+				actionLabel={current.action?.label}
+				duration={0}
+				onaction={() => current.action?.run()}
+				ondismiss={() => {
+					if (toast.current?.id === current.id) toast.dismiss();
+				}}
+			/>
 		</div>
-		{#if t.action}
-			<button
-				class="btn btn-text"
-				onclick={() => {
-					t.action?.run();
-					toast.dismiss();
-				}}>{t.action.label}</button
-			>
-		{/if}
-	</div>
+	{/key}
 {/if}
 
 <style>
-	.toast {
+	.toast-host {
 		position: fixed;
-		left: 50%;
-		bottom: calc(16px + var(--safe-bottom));
-		transform: translateX(-50%);
+		inset: auto 16px calc(72px + var(--safe-bottom)) 16px;
+		max-width: 361px;
+		margin-inline: auto;
 		z-index: 100;
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		min-width: min(344px, calc(100vw - 32px));
-		max-width: calc(100vw - 32px);
-		padding: 8px 8px 8px 16px;
-		min-height: 48px;
-		border-radius: 4px;
-		background: #e8e0e5;
-		color: #322f35;
-		box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
-	}
-	.toast.error {
-		background: var(--error-container);
-		color: var(--on-error-container);
-	}
-	.text {
-		flex: 1;
-	}
-	.detail {
-		font-size: 12px;
-		opacity: 0.8;
-	}
-	.btn-text {
-		color: #6750a4;
 	}
 </style>

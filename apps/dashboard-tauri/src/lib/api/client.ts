@@ -1,3 +1,5 @@
+import { SignInRequiredError } from '#lib/auth/errors.ts';
+import { rememberPitPreview } from '#lib/auth/pitPreviewReturn.ts';
 import { auth } from '#lib/auth/index.ts';
 import { appVersion, buildNumber, defaultApiBase, isTauri, operatingSystem, webAuth } from '#lib/config.ts';
 import { prefs } from '#lib/storage.ts';
@@ -25,7 +27,7 @@ export function apiErrorFromBody(body: string | null | undefined): ApiError {
 			const message = value.displayError ?? value.message ?? value.error;
 			return {
 				code: typeof value.code === 'string' ? value.code : undefined,
-				message: typeof message === 'string' ? message : undefined
+				message: typeof message === 'string' ? message : undefined,
 			};
 		}
 	} catch {
@@ -53,7 +55,7 @@ function toResponse(status: number, body: string, headers: Headers): ApiResponse
 		ok: status >= 200 && status < 300,
 		json<T>() {
 			return JSON.parse(body) as T;
-		}
+		},
 	};
 }
 
@@ -70,6 +72,28 @@ export class LovatAPI {
 	private hasCacheIdentity = false;
 	private cacheGeneration = 0;
 	private fetchImpl: Promise<Fetch> | null = null;
+	private activeReads = 0;
+	private readWaiters: (() => void)[] = [];
+	private async limitedRead(fetch: Fetch, url: string, init: RequestInit): Promise<Response> {
+		await new Promise<void>((resolve) => {
+			if (this.activeReads < 3) {
+				this.activeReads++;
+				resolve();
+			} else this.readWaiters.push(resolve);
+		});
+		try {
+			for (let attempt = 0; ; attempt++) {
+				const response = await fetch(url, init);
+				if (![502, 503, 504].includes(response.status) || attempt >= 2) return response;
+				await response.body?.cancel();
+				await new Promise((resolve) => setTimeout(resolve, 200 * 2 ** attempt));
+			}
+		} finally {
+			const next = this.readWaiters.shift();
+			if (next) next();
+			else this.activeReads--;
+		}
+	}
 
 	constructor(
 		baseUrl: string,
@@ -96,7 +120,7 @@ export class LovatAPI {
 		queryCache.clearAll();
 	}
 
-	/** Tauri requests go through Rust so the API's CORS policy does not apply. */
+	/** Native requests use Rust, but the server still validates Tauri's Origin. */
 	private fetcher(): Promise<Fetch> {
 		this.fetchImpl ??= isTauri
 			? import('@tauri-apps/plugin-http').then((m) => m.fetch as Fetch)
@@ -115,7 +139,10 @@ export class LovatAPI {
 	}
 
 	private async headers(jsonBody = false): Promise<Record<string, string>> {
-		const token = await this.tokenProvider();
+		const token = await this.tokenProvider().catch((error) => {
+			if (error instanceof SignInRequiredError && this === lovatAPI) returnToSignIn();
+			throw error;
+		});
 		// Tokens stay in memory. Persisted responses are never reused before this
 		// client knows which identity it is serving.
 		if (!this.hasCacheIdentity || token !== this.lastToken) {
@@ -126,11 +153,17 @@ export class LovatAPI {
 		}
 		return {
 			...(token ? { Authorization: `Bearer ${token}` } : {}),
-			'X-Operating-System': operatingSystem(),
-			'X-App-Version': appVersion,
-			'X-Lovat-Error-Format': 'json-v1',
-			'X-Build-Number': buildNumber,
-			...(jsonBody ? { 'Content-Type': 'application/json' } : {})
+			// The rewrite browser preflight permits Authorization and Content-Type.
+			// Native requests retain legacy client metadata without a browser preflight.
+			...(isTauri
+				? {
+						'X-Operating-System': operatingSystem(),
+						'X-App-Version': appVersion,
+						'X-Lovat-Error-Format': 'json-v1',
+						'X-Build-Number': buildNumber,
+					}
+				: {}),
+			...(jsonBody ? { 'Content-Type': 'application/json' } : {}),
 		};
 	}
 
@@ -142,7 +175,8 @@ export class LovatAPI {
 		if (cached?.etag) headers['If-None-Match'] = cached.etag;
 
 		const fetch = await this.fetcher();
-		const response = await fetch(key, { headers });
+		const response = await this.limitedRead(fetch, key, { headers });
+		if (response.status === 401 && this === lovatAPI) returnToSignIn();
 		const body = response.status === 304 ? '' : await response.text();
 
 		if (response.status === 304 && cached && generation === this.cacheGeneration) {
@@ -154,18 +188,41 @@ export class LovatAPI {
 		return toResponse(response.status, body, response.headers);
 	}
 
-	private async send(method: string, path: string, body?: unknown, query?: Query) {
+	private async send(
+		method: string,
+		path: string,
+		body?: unknown,
+		query?: Query,
+		preconditions: Record<string, string> = {}
+	) {
 		const fetch = await this.fetcher();
-		const response = await fetch(this.url(path, query), {
+		const requestInit: RequestInit = {
 			method,
-			headers: await this.headers(body !== undefined),
-			body: body === undefined ? undefined : JSON.stringify(body)
-		});
+			headers: {
+				...(await this.headers(body !== undefined)),
+				...preconditions,
+			},
+			body: body === undefined ? undefined : JSON.stringify(body),
+		};
+		const response =
+			method === 'GET'
+				? await this.limitedRead(fetch, this.url(path, query), requestInit)
+				: await fetch(this.url(path, query), requestInit);
+		if (response.status === 401 && this === lovatAPI) returnToSignIn();
 		return toResponse(response.status, await response.text(), response.headers);
+	}
+
+	/** Uncached workspace requests with authenticated conditional writes. */
+	resource(method: 'GET' | 'PUT' | 'DELETE', path: string, body?: unknown, preconditions: Record<string, string> = {}) {
+		return this.send(method, path, body, undefined, preconditions);
 	}
 
 	post(path: string, body?: unknown, query?: Query) {
 		return this.send('POST', path, body, query);
+	}
+
+	patch(path: string, body?: unknown, query?: Query) {
+		return this.send('PATCH', path, body, query);
 	}
 
 	put(path: string, body?: unknown, query?: Query) {
@@ -206,6 +263,17 @@ export const lovatAPI = new LovatAPI(
 	sandboxOrigin !== undefined,
 	devToken ? async () => devToken : undefined
 );
+
+function returnToSignIn() {
+	if (typeof location === 'undefined' || ['/', '/onboarding'].includes(location.pathname))
+		return;
+	try {
+		rememberPitPreview(new URL(location.href), sessionStorage);
+	} catch {
+		// Sign-in still works if the browser disables storage.
+	}
+	location.replace('/onboarding');
+}
 
 export function initializeApi() {
 	lovatAPI.cache.load();

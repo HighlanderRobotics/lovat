@@ -64,6 +64,7 @@ export interface Report {
 	metrics?: Readonly<Record<string, number | null | undefined>>;
 	breakdowns?: Readonly<Record<string, string | null>>;
 	forms?: Readonly<Record<string, Readonly<Record<string, Answer | null>>>>;
+	capturedFormQuestions?: Readonly<Record<string, readonly Question[]>>;
 }
 export interface Source {
 	id: string;

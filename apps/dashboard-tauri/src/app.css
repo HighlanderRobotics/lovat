@@ -78,6 +78,30 @@ body {
 	overscroll-behavior: none;
 }
 
+/* Suppress browser selection and image/link menus on touch UI chrome.
+   Keep native editing and explicitly copyable content, and leave desktop alone. */
+@media (pointer: coarse) {
+	body {
+		-webkit-user-select: none;
+		user-select: none;
+		-webkit-touch-callout: none;
+	}
+
+	:where(input, textarea, [contenteditable]:not([contenteditable='false']), [data-copyable]) {
+		-webkit-user-select: text;
+		user-select: text;
+		-webkit-touch-callout: default;
+	}
+
+	img:not([data-photo], [draggable='true']) {
+		-webkit-user-drag: none;
+	}
+
+	img[data-photo] {
+		-webkit-touch-callout: default;
+	}
+}
+
 a {
 	color: var(--primary);
 }
@@ -381,4 +405,11 @@ textarea.input {
 	overflow: hidden;
 	clip: rect(0 0 0 0);
 	white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.skeleton {
+		animation: none;
+		background: var(--surface-high);
+	}
 }

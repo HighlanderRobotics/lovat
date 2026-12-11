@@ -175,6 +175,20 @@ whole bottom bars. Reduced-motion preferences disable decorative transitions and
 make section changes immediate; the existing directional page swipe also respects
 that preference. These UI refinements apply to the Svelte rewrite.
 
+## Loading and refresh
+
+Startup uses the Collection splash. After startup, preloading keeps the current
+screen interactive and shows a slim progress indicator after a short delay.
+A failed navigation can retry the same route with its original parameters.
+Page animations affect content only, and Back restores scroll by route and
+query. The outgoing page keeps its scroll position during the transition.
+
+Use section-shaped skeletons for a first data load, keep loaded content during
+refresh, and show empty states only after a successful response. Schedule
+consumers share an in-flight request for the active event. A response from an
+earlier event cannot update the current schedule. These presentation changes
+apply to the Svelte Dashboard. Flutter has its own navigation and loading UI.
+
 ## Home search
 
 In the rewrite mock, Home suggests teams by number or name using the Official
@@ -237,3 +251,66 @@ Plan source: `jackshim415/server-dashboard-rewrite-spec`,
 `docs/rewrite/README.md` and `docs/rewrite/pages/home-and-events.md` (draft 3).
 The plan is a separate integration milestone; this slice does not declare LVT-398
 or the full rewrite complete and changes no shipping Flutter contracts.
+
+## Home integration slice
+
+`features/home/HomePage.svelte` registers Home and its existing search entry.
+It reads the shared event context, presents confirmed live play separately from
+unconfirmed scheduled matches, and shows explicit missing-team, no-next-match,
+unpublished-ranking and no-tournament states. Its full event directory comes
+from `DashboardDataSource.listTeams`, independently of rankings. Search uses the
+shared `TeamRow`/`TeamIdentity`, normalizes names, prioritizes exact team numbers,
+and supports clear, cancel, Escape and arrow/Enter selection without creating a
+results route. Directory failures never claim there are no matching teams.
+Complete previously loaded directories remain usable after a directory refresh
+failure. Match cards link to the existing Schedule, focused by opaque match key;
+full match detail integration remains separate work.
+
+Shared event reads commit together and carry a selection generation. Bootstrap,
+refresh, schedule and status responses from superseded selections cannot overwrite
+the current event. Home retains loaded content during refresh failure, and
+restores event-specific scroll on return. The session serializes tournament
+selection writes. This is an in-memory frontend boundary; persistent offline
+storage, server revision propagation and telemetry remain follow-up work.
+
+### API branch inspected (read only)
+
+Implementation follows the available routes on
+`rohanseshan/lvt-243-ground-up-server-rewrite` at `1cc5a17a`:
+`apps/api/src/services/catalog.ts` provides the session-authorized event roster
+(`GET /v1/manager/tournament/:tournament/teams`, capped at 1000 without a cursor);
+`services/events.ts` provides rankedTeams and team-verified matches. The client
+refuses to claim a complete directory at the cap and does not call the verified
+match endpoint for an account with no team. RankedTeams can be empty while the
+roster still contains teams. The legacy finished boolean does not confirm live
+play, so Home labels the first unfinished match as scheduled.
+
+Also inspected `rohanseshan/lvt-243-specification-api` at `ccb695e3`:
+`docs/rewrite/implementation-status.json` marks `events.home`, `events.teams`,
+`events.matches` and `events.rankings` as pending. The current frontend therefore
+uses implemented compatibility reads through the existing signed-in client,
+without inventing an event API or redirecting production traffic. Every change
+in this slice stays in `apps/dashboard-tauri`; neither API branch is modified.
+The shipping Flutter app retains its current Home behavior until migration.
+
+### Home and Rankings
+
+The Matches heading opens the schedule. Individual match cards link to their preview or results. Home reserves the dock height below its scroll area.
+
+The Rankings tabs replace the current history entry. Official Rank uses provider standings. Average Score and Record use the qualification rankings compatibility reads and share computation with the v2 event-ranking modes. The Flutter Dashboard retains its existing Rankings presentation.
+
+### Strategy and scoring
+
+Quick Whiteboards are temporary, open as a blank canvas, and stay outside the strategy workspace sync. Match boards still use the existing local draft and conditional save flow.
+
+Team Lookup Overview renders the event OPR calculated by the API and the scope-filtered Lovat scouting averages. These changes are specific to the Svelte rewrite. The Flutter Dashboard still uses its existing strategy and score presentation.
+
+### Dashboard session and scouting polish
+
+Returning registered accounts skip data-source setup. Signing out returns to the app entry point, and a rejected session opens the sign-in screen from protected pages.
+
+Scouting links to the legacy QR scanner. Scouter rows offer rename and archive actions. Report flags use the existing server flag writer and a session-scoped read. Favorite teams appear in Home search and are stored on this device by account.
+
+The Alliances screen reads official selections, plus playoff matches from the schedule. Strategy resumes queued match-board saves and preserves the local draft if a sync fails. Match whiteboards seed both alliances, including when opening older boards with stored positions for only one side.
+
+Favorite teams stay in account-scoped device preferences after sign-out and appear when Home search opens. `TeamLogo` renders a numbered gray tile for missing or broken logos. Team Lookup match cards use the schedule's scores, status and ranking bonuses. Each shift editor starts with an empty unassigned pool and retains the shift’s existing station assignments.

@@ -2,6 +2,7 @@
 // and status handling mirror apps/dashboard/lib/reusable/lovat_api.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+import type { QualificationRanking, QualificationRankingMode } from '#lib/data/model.ts';
 import { AutoPath } from '#lib/models/autoPath.ts';
 import { GameMatchIdentity, type Alliance, MatchType } from '#lib/models/match.ts';
 import {
@@ -21,7 +22,7 @@ import {
 } from '#lib/models/types.ts';
 import { prefs } from '#lib/storage.ts';
 import { currentTournament, tournamentFromJson, type Tournament } from '#lib/tournament.svelte.ts';
-import { LovatAPIException, apiErrorFromBody, lovatAPI as api, raise } from './client';
+import { LovatAPIException, apiErrorFromBody, lovatAPI as api, raise, type ApiResponse } from './client';
 import type { CachedQuery } from './query.svelte';
 
 function tournamentQuery() {
@@ -62,7 +63,7 @@ export function getCachedUserProfile(): LovatUserProfile | null {
 
 export async function getUserProfile(): Promise<LovatUserProfile> {
 	const response = await api.get(profilePath);
-	if (response.status !== 200) throw new Error(`Failed to get user profile: ${response.status}`);
+	if (response.status !== 200) raise(response, 'Could not load your account. Please retry.');
 	return userProfileFromJson(response.json());
 }
 
@@ -178,8 +179,8 @@ export async function getSourceTeamSettings(): Promise<{ mode: SourceTeamMode; t
 }
 
 export async function setSourceTeams(mode: SourceTeamMode, teams?: number[]) {
-	const r = await api.post('/v1/manager/settings/teamsource', { mode, teams: teams ?? null });
-	if (r.status !== 200) throw new Error('Failed to set source teams');
+	const r = await api.post('/v1/manager/settings/teamsource', { mode, teams: teams ?? [] });
+	if (r.status !== 200) raise(r, 'Could not save source teams. Please retry.');
 }
 
 export async function getSourceTournamentKeys(): Promise<string[]> {
@@ -190,7 +191,7 @@ export async function getSourceTournamentKeys(): Promise<string[]> {
 
 export async function setSourceTournamentKeys(tournaments: string[]) {
 	const r = await api.post('/v1/manager/settings/tournamentsource', { tournaments });
-	if (r.status !== 200) throw new Error('Failed to set source tournaments');
+	if (r.status !== 200) raise(r, 'Could not save source tournaments. Please retry.');
 }
 
 // ── API keys ─────────────────────────────────────────────────────────────
@@ -207,16 +208,13 @@ export interface ApiKeyRecord {
 export async function getApiKeys(): Promise<ApiKeyRecord[]> {
 	const r = await api.get('/v1/manager/apikey');
 	if (r.status !== 200) throw new Error('Failed to get API keys');
-	return r.json<{ apiKeys: ApiKeyRecord[] }>().apiKeys;
+	const result = r.json<ApiKeyRecord[] | { apiKeys: ApiKeyRecord[] }>();
+	return Array.isArray(result) ? result : result.apiKeys;
 }
 
 // ── Tournaments & teams ──────────────────────────────────────────────────
 
-export async function getTournaments(opts: { take?: number; skip?: number; filter?: string } = {}) {
-	const r = await api.get('/v1/manager/tournaments', { take: opts.take, skip: opts.skip, filter: opts.filter ?? '' });
-	if (r.status !== 200) throw new Error('Failed to get tournaments');
-	const json = r.json<any>();
-	const tournaments: Tournament[] = json.tournaments.map(tournamentFromJson);
+function sortTournaments(tournaments: Tournament[]) {
 	const now = Date.now();
 	const distance = (t: Tournament) => (t.date ? Math.abs(Math.trunc((t.date.getTime() - now) / 86_400_000)) : null);
 	tournaments.sort((a, b) => {
@@ -228,7 +226,27 @@ export async function getTournaments(opts: { take?: number; skip?: number; filte
 		if (db === null) return -1;
 		return da - db;
 	});
-	return { tournaments, total: json.count as number };
+	return tournaments;
+}
+
+/** No options means the complete catalog; explicit paging remains available to list consumers. */
+export async function getTournaments(opts?: { take?: number; skip?: number; filter?: string }): Promise<{tournaments:Tournament[];total:number}> {
+	if (opts === undefined) {
+		const tournaments:Tournament[]=[];
+		let skip=0, total=Infinity;
+		while(skip<total) {
+			const page=await getTournaments({take:500,skip});
+			if(!Number.isSafeInteger(page.total)||page.total<0)throw new Error('Invalid tournament catalog count');
+			total=page.total;
+			if(!page.tournaments.length && skip<total)throw new Error('Tournament catalog is incomplete. Try again.');
+			tournaments.push(...page.tournaments);skip+=page.tournaments.length;
+		}
+		return {tournaments:sortTournaments(tournaments),total};
+	}
+	const r=await api.get('/v1/manager/tournaments',{take:opts.take,skip:opts.skip,filter:opts.filter??''});
+	if(r.status!==200)raise(r,'Failed to get tournaments');
+	const json=r.json<{tournaments:unknown[];count:number}>();
+	return {tournaments:sortTournaments(json.tournaments.map(tournamentFromJson)),total:json.count};
 }
 
 export async function getTeams(opts: { take?: number; skip?: number; filter?: string } = {}) {
@@ -323,6 +341,15 @@ async function loadStatusRankings(key: string, teams: TeamRanking[]): Promise<Te
 	return results;
 }
 
+export async function getQualificationRankings(
+	eventId: string,
+	mode: QualificationRankingMode,
+): Promise<QualificationRanking[]> {
+	const response = await api.get(`/v1/analysis/tournament/${encodeURIComponent(eventId)}/${mode}`);
+	if (!response.ok) raise(response, 'Could not load qualification rankings.');
+	return response.json<QualificationRanking[]>();
+}
+
 export async function getTeamRankings(key: string): Promise<TeamRanking[]> {
 	const r = await api.get(`/v1/manager/tournament/${key}/rankedTeams`);
 	if (r.status === 404) return [];
@@ -361,6 +388,7 @@ export interface MatchScheduleTeamInfo {
 }
 
 export interface MatchScheduleMatch {
+ scores?:{red:{score:number|null;auto:number|null;fouls?:number;autoClimb?:number;climb?:number;rankingBonuses?:boolean[]};blue:{score:number|null;auto:number|null;fouls?:number;autoClimb?:number;climb?:number;rankingBonuses?:boolean[]}};
 	identity: GameMatchIdentity;
 	isScouted: boolean;
 	isFinished: boolean;
@@ -384,6 +412,7 @@ function matchFromJson(json: any, tournamentKey: string): MatchScheduleMatch {
 		identity: new GameMatchIdentity(json.matchType as MatchType, json.matchNumber, tournamentKey),
 		isScouted: json.scouted,
 		isFinished: json.finished,
+ scores:json.scores,
 		red: [teamInfo(json.team1, 'red'), teamInfo(json.team2, 'red'), teamInfo(json.team3, 'red')],
 		blue: [teamInfo(json.team4, 'blue'), teamInfo(json.team5, 'blue'), teamInfo(json.team6, 'blue')]
 	};
@@ -503,15 +532,35 @@ export interface ScouterReportInfo {
 	matchIdentity: GameMatchIdentity;
 	reportId: string;
 	teamNumber: number;
+	startTime?: string | null;
+	flagged: boolean;
 }
 
-export async function getScoutReportsByScouter(scouterUuid: string): Promise<ScouterReportInfo[]> {
-	const r = await api.get('/v1/manager/scouterreports', { scouterUuid, ...tournamentQuery() });
+export async function getScoutReportsByScouter(
+	scouterUuid: string,
+	scope: 'current-event' | 'all-events' = 'current-event'
+): Promise<ScouterReportInfo[]> {
+	const r = await api.get('/v1/manager/scouterreports', {
+		scouterUuid,
+		...(scope === 'current-event' ? tournamentQuery() : {})
+	});
 	if (r.status !== 200) raise(r, 'Failed to get scout reports by scouter');
-	return r.json<any[]>().map((e) => ({
-		matchIdentity: GameMatchIdentity.fromLongKey(e.teamMatchData.key, e.teamMatchData.tournament.name),
+	return r.json<Array<{
+		uuid: string;
+		startTime?: string | null;
+		flagged?: boolean;
+		reliability?: string | null;
+		teamMatchData: {
+			key: string;
+			teamNumber: number;
+			tournament?: { name?: string } | null;
+		};
+	}>>().map((e) => ({
+		matchIdentity: GameMatchIdentity.fromLongKey(e.teamMatchData.key, e.teamMatchData.tournament?.name),
 		reportId: e.uuid,
-		teamNumber: e.teamMatchData.teamNumber
+		teamNumber: e.teamMatchData.teamNumber,
+		startTime: e.startTime,
+		flagged: e.flagged === true || (e.reliability?.startsWith('FLAGGED') ?? false)
 	}));
 }
 
@@ -596,6 +645,8 @@ export interface MinimalScoutReportInfo {
 	uuid: string;
 	scout: Scout;
 	timestamp: Date;
+	sourceTeam?: number;
+	fuelScored?: number;
 	canModify: boolean | null;
 }
 
@@ -606,14 +657,40 @@ export async function getScoutReportsByLongMatchKey(key: string): Promise<Minima
 		uuid: e.uuid,
 		scout: { id: e.scouterUuid, name: e.scouter.name },
 		canModify: e.canModify ?? null,
+		sourceTeam: e.scouter.sourceTeamNumber,
+		fuelScored: e.fuelScored,
 		timestamp: new Date(e.startTime)
 	}));
+}
+
+export interface AllianceSelection {
+	teams: number[];
+	backup: { in: number; out: number } | null;
+}
+export async function getAllianceSelections(eventId: string): Promise<AllianceSelection[]> {
+	const r = await api.get(`/v1/manager/tournament/${encodeURIComponent(eventId)}/alliances`);
+	if (!r.ok) raise(r, 'Could not load alliance selections.');
+	return r.json<{ alliances: AllianceSelection[] }>().alliances;
+}
+
+export async function getScoutReportFlag(id: string) {
+	const r = await api.get(`/v1/manager/scoutreports/${encodeURIComponent(id)}/flag`);
+	if (!r.ok) raise(r, 'Could not load report flag.');
+	return r.json<{ flagged: boolean }>().flagged;
+}
+
+export async function setScoutReportFlag(id: string, flag: boolean) {
+	const r = await api.post(`/v1/manager/scoutreports/setflag/${encodeURIComponent(id)}`, undefined, { flag: String(flag) });
+	if (!r.ok) raise(r, 'Could not save report flag.');
+	return r.json<{ flagged: boolean }>().flagged;
 }
 
 export async function getScoutReportAnalysis(id: string): Promise<SingleScoutReportAnalysis> {
 	const r = await api.get(`/v1/analysis/metrics/scoutreport/${id}`);
 	if (r.status !== 200) raise(r, 'Failed to get scout report analysis');
-	return scoutReportAnalysisFromJson(r.json());
+	const value = r.json<any>();
+	if (!value?.autoPath) throw new LovatAPIException('This report is unavailable for your selected sources.');
+	return scoutReportAnalysisFromJson(value);
 }
 
 export async function getEventsForScoutReport(id: string): Promise<ScoutReportEvent[]> {
@@ -641,17 +718,24 @@ export async function updateNote(uuid: string, note: string) {
 
 export type CategoryMetrics = Record<string, unknown>;
 
+function analysisBody(response: ApiResponse): unknown {
+	const text = response.body.trim();
+	if (text === 'NO_DATA_FOR_TEAM' || text === 'TEAM_DOES_NOT_EXIST') return text;
+	return response.json();
+}
+
+function categoryMetricsFromJson(value: unknown): CategoryMetrics {
+	if (value === 'NO_DATA_FOR_TEAM') return {};
+	if (value === 'TEAM_DOES_NOT_EXIST') throw new LovatAPIException('Team does not exist.');
+	return value as CategoryMetrics;
+}
+
 export function categoryMetricsQuery(team: number): CachedQuery<CategoryMetrics> {
 	const path = `/v1/analysis/category/team/${team}`;
-	return cachedQuery(['categoryMetrics', team], 'category metrics', path, undefined, (j) => j, async () => {
+	return cachedQuery(['categoryMetrics', team], 'category metrics', path, undefined, categoryMetricsFromJson, async () => {
 		const r = await api.get(path);
 		if (r.status !== 200) raise(r, 'Failed to get category metrics');
-		try {
-			return r.json<CategoryMetrics>();
-		} catch {
-			if (['TEAM_DOES_NOT_EXIST', 'NO_DATA_FOR_TEAM'].includes(r.body)) throw new LovatAPIException(r.body);
-			throw new Error('Failed to get category metrics');
-		}
+		return categoryMetricsFromJson(analysisBody(r));
 	});
 }
 
@@ -659,16 +743,24 @@ export type BreakdownMetrics = Record<string, Record<string, number>>;
 
 export function breakdownMetricsQuery(team: number): CachedQuery<BreakdownMetrics> {
 	const path = `/v1/analysis/breakdown/team/${team}`;
-	return cachedQuery(['breakdownMetrics', team], 'breakdown metrics', path, undefined, (json) => {
+	const parse = (json: unknown): BreakdownMetrics => {
+		if (json === 'NO_DATA_FOR_TEAM') return {};
+		if (json === 'TEAM_DOES_NOT_EXIST') throw new LovatAPIException('Team does not exist.');
 		const out: BreakdownMetrics = {};
 		for (const [b, segments] of Object.entries(json as Record<string, Record<string, number | null>>)) {
 			out[b] = Object.fromEntries(Object.entries(segments ?? {}).map(([s, v]) => [s, v ?? 0]));
 		}
 		return out;
+	};
+	return cachedQuery(['breakdownMetrics', team], 'breakdown metrics', path, undefined, parse, async () => {
+		const response = await api.get(path);
+		if (response.status !== 200) raise(response, 'Failed to get breakdown metrics');
+		return parse(analysisBody(response));
 	});
 }
 
 export interface BreakdownDetailsReport {
+	report?: string;
 	segmentPath: string;
 	match: GameMatchIdentity;
 	sourceTeam: number;
@@ -680,6 +772,7 @@ export function breakdownDetailsQuery(team: number, breakdownPath: string): Cach
 	return cachedQuery(['breakdownDetails', team, breakdownPath], 'breakdown details', path, undefined, (json) =>
 		(json as any[]).map((r) => ({
 			segmentPath: r.breakdown,
+				report: r.uuid,
 			match: GameMatchIdentity.fromLongKey(r.key, r.tournamentName),
 			sourceTeam: r.sourceTeam,
 			scouterName: r.scouter ?? null
@@ -773,6 +866,8 @@ export async function getFlag(path: string, team: number) {
 // ── Alliance & match prediction ──────────────────────────────────────────
 
 export interface AllianceTeam {
+	fuelScored?: number | null;
+	defenseSeconds?: number | null;
 	team: number;
 	role: number | null;
 	averagePoints: number | null;
@@ -795,6 +890,8 @@ function allianceFromJson(json: any): AllianceAnalysis {
 			team: t.team,
 			role: t.role ?? null,
 			averagePoints: t.averagePoints ?? null,
+			fuelScored: t.fuelScored ?? null,
+			defenseSeconds: t.defenseSeconds ?? null,
 			paths: (t.paths ?? []).map((p: any) => AutoPath.fromMap(p))
 		})),
 		totalPoints: json.totalPoints ?? null,
@@ -807,7 +904,7 @@ function allianceFromJson(json: any): AllianceAnalysis {
 }
 
 export function allianceAnalysisQuery(teams: number[]): CachedQuery<AllianceAnalysis> {
-	const query = { teamOne: String(teams[0]), teamTwo: String(teams[1]), teamThree: String(teams[2]) };
+	const query = { team1: String(teams[0]), team2: String(teams[1]), team3: String(teams[2]) };
 	return cachedQuery(['allianceAnalysis', ...teams], 'alliance analysis', '/v1/analysis/alliance', query, allianceFromJson);
 }
 
@@ -1064,7 +1161,7 @@ export async function deleteMutablePicklist(id: string) {
 
 // ── CSV export ───────────────────────────────────────────────────────────
 
-export type CSVExportFormat = 'csvplain' | 'reportcsv';
+export type CSVExportFormat = 'csvplain' | 'reportcsv' | 'matchcsv';
 export type CSVExportFilter = '' | 'auto' | 'teleop';
 
 export async function getCSVExport(tournamentKey: string, format: CSVExportFormat, filter: CSVExportFilter) {
@@ -1073,4 +1170,64 @@ export async function getCSVExport(tournamentKey: string, format: CSVExportForma
 	const r = await api.get(`/v1/analysis/${format}`, query);
 	if (r.status !== 200) raise(r, 'Failed to get CSV export');
 	return r.body;
+}
+
+export interface OverviewStatistics {
+	rawLovatScore: number | null;
+	opr: number | null;
+	averageTotal: number | null;
+	averageAuto: number | null;
+	averageTeleop: number | null;
+}
+export async function getOverviewStatistics(team: number, tournamentKey: string) {
+	const r = await api.get('/v1/analysis/overview/team/' + team, { tournamentKey });
+	if (!r.ok) raise(r, 'Could not load overview statistics.');
+	return r.json<OverviewStatistics>();
+}
+
+export interface AllianceNotes {
+	matchKey: string;
+	alliance: 'RED' | 'BLUE';
+	teams: number[];
+	revision: string;
+	notes: Record<string, string>;
+}
+export async function getAllianceNotes(match: string): Promise<AllianceNotes> {
+	const r = await api.get(
+		'/v1/manager/alliance-notes/' + encodeURIComponent(match),
+	);
+	if (!r.ok) raise(r, 'Could not load alliance notes.');
+	return r.json<AllianceNotes>();
+}
+export async function saveAllianceNote(
+	match: string,
+	team: number,
+	body: string,
+	revision: string,
+): Promise<AllianceNotes> {
+	const r = await api.resource(
+		'PUT',
+		'/v1/manager/alliance-notes/' + encodeURIComponent(match),
+		{ team, body },
+		{ 'If-Match': '"' + revision + '"' },
+	);
+	if (!r.ok) raise(r, 'Could not save alliance notes.');
+	return r.json<AllianceNotes>();
+}
+export interface MetricRanking {
+	team: number;
+	name: string;
+	value: number;
+	rank: number;
+}
+export async function getTournamentMetricRanks(
+	event: string,
+	metrics: string[],
+): Promise<Record<string, MetricRanking[]>> {
+	const r = await api.get(
+		'/v1/analysis/tournament/' + encodeURIComponent(event) + '/metric-rankings',
+		{ metrics: metrics.join(',') },
+	);
+	if (!r.ok) raise(r, 'Could not load tournament ranks.');
+	return r.json<{ metrics: Record<string, MetricRanking[]> }>().metrics;
 }

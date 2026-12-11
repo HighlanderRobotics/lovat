@@ -73,6 +73,27 @@ export interface ActionContext {
 	choice: (key: string) => string | undefined;
 }
 export function dispatch(action: AppAction, ctx: ActionContext): void {
+	const write =
+		action.type.startsWith('assignments.') ||
+		action.type.startsWith('apiKeys.') ||
+		['members.promote', 'members.promoteSelected'].includes(action.type) ||
+		[
+			'forms.create',
+			'forms.delete',
+			'forms.copy',
+			'forms.publish',
+			'questions.create',
+			'questions.edit',
+			'questions.optionSave',
+			'questions.saved',
+		].includes(action.type) ||
+		(action.type === 'picklists.manage' &&
+			!['export'].includes(action.operation));
+	if (write && ctx.session.user?.role !== 'admin') {
+		ctx.notify('Read-only access. An Admin must make this change.');
+		return;
+	}
+
 	if (
 		handlePicklistAction(action, ctx) ||
 		handleScoutingAction(action, ctx) ||

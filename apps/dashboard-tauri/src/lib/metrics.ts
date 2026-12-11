@@ -5,7 +5,7 @@ import type { PicklistWeight } from '#lib/api/endpoints.ts';
 
 export function numToStringRounded(value: number | null | undefined): string {
 	if (value === null || value === undefined || Number.isNaN(value)) return '--';
-	return value.toFixed(1).replace(/\.?0+$/, '') || '0';
+	return Number.isFinite(value) ? value.toFixed(1) : '--';
 }
 
 export interface CategoryMetric {

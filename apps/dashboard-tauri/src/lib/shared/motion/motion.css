@@ -28,9 +28,7 @@
 	opacity: 1;
 }
 [data-motion-group='nav']::before {
-	background: #b59aff14;
-	border-radius: 10px;
-	box-shadow: inset 0 1px 0 #b59aff32;
+	background: transparent;
 }
 [data-motion-group] [data-motion-tab] {
 	position: relative;
@@ -77,6 +75,10 @@
 	scale: 0.98;
 }
 .design-viewport:not(.reference-mode) .mg2-dialog {
+	width: 358px;
+	margin-inline-start: max(16px, calc((100vw - 393px) / 2 + 16px));
+	transform: translateY(calc(-1 * min(34px, 4dvh)));
+	max-height: calc(100dvh - 100px);
 	animation: dialog-enter 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .design-viewport:not(.reference-mode) .mg2-dialog::backdrop {
@@ -168,4 +170,35 @@
 }
 .design-viewport .mg2-dialog-actions:empty {
 	display: none;
+}
+
+.route-progress {
+	position: absolute;
+	inset: 0 0 auto;
+	height: 2px;
+	overflow: hidden;
+	pointer-events: none;
+	z-index: 35;
+	background: color-mix(in srgb, var(--mg-primary, #b59aff) 18%, transparent);
+}
+.route-progress span {
+	display: block;
+	width: 42%;
+	height: 100%;
+	background: var(--mg-primary, #b59aff);
+	animation: route-progress 1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes route-progress {
+	from {
+		transform: translateX(-100%);
+	}
+	to {
+		transform: translateX(240%);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.route-progress span {
+		width: 100%;
+		animation: none;
+	}
 }

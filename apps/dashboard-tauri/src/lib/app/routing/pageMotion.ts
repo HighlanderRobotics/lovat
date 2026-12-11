@@ -1,6 +1,6 @@
 export type Direction = 'forward' | 'back';
 
-/** Slide only page content. The persistent dock is never cloned or faded. */
+/** Move only page content. The persistent dock stays anchored. */
 export class PageMotion {
 	private snapshot?: HTMLElement;
 	private animations: Animation[] = [];
@@ -8,6 +8,7 @@ export class PageMotion {
 	private frame?: HTMLElement;
 	private host?: HTMLElement;
 	private direction: Direction = 'forward';
+	private axis: 'X' | 'Y' = 'X';
 	finish() {
 		this.animations.forEach((animation) => animation.cancel());
 		this.animations = [];
@@ -24,6 +25,7 @@ export class PageMotion {
 		canvas: HTMLElement | undefined,
 		host: HTMLElement | undefined,
 		direction: Direction,
+		axis: 'X' | 'Y' = 'X',
 	) {
 		this.finish();
 		if (
@@ -35,10 +37,13 @@ export class PageMotion {
 		this.frame = canvas.parentElement!;
 		this.host = host;
 		this.direction = direction;
+		this.axis = axis;
 		const snapshot = canvas.cloneNode(true) as HTMLElement;
 		snapshot.inert = true;
 		snapshot.setAttribute('aria-hidden', 'true');
-		for (const element of [snapshot, ...snapshot.querySelectorAll('*')]) {
+		const original = [canvas, ...canvas.querySelectorAll<HTMLElement>('*')];
+		const copies = [snapshot, ...snapshot.querySelectorAll<HTMLElement>('*')];
+		for (const element of copies) {
 			for (const name of [
 				'id',
 				'data-figma-node',
@@ -54,6 +59,25 @@ export class PageMotion {
 		snapshot.style.transform = 'translateX(0)';
 		host.style.zIndex = direction === 'back' ? '3' : '1';
 		host.append(snapshot);
+		copies.forEach((copy, index) => {
+			const source = original[index];
+			if (source.scrollTop || source.scrollLeft) {
+				copy.scrollTop = source.scrollTop;
+				copy.scrollLeft = source.scrollLeft;
+			}
+			if (
+				copy instanceof HTMLInputElement &&
+				source instanceof HTMLInputElement
+			) {
+				if (source.type !== 'file') copy.value = source.value;
+				copy.checked = source.checked;
+			} else if (
+				copy instanceof HTMLTextAreaElement &&
+				source instanceof HTMLTextAreaElement
+			) {
+				copy.value = source.value;
+			}
+		});
 		this.snapshot = snapshot;
 		this.frame.style.setProperty('--live-visibility', 'hidden');
 	}
@@ -66,6 +90,8 @@ export class PageMotion {
 		canvas.style.zIndex = '2';
 		canvas.style.willChange = 'transform';
 		const backward = this.direction === 'back';
+		const translate = (offset: number) => `translate${this.axis}(${offset}%)`;
+		const beneath = this.axis === 'Y' ? 0 : -25;
 		const options: KeyframeAnimationOptions = {
 			duration: 170,
 			easing: 'cubic-bezier(.2,.8,.2,1)',
@@ -74,20 +100,21 @@ export class PageMotion {
 		this.animations = [
 			canvas.animate(
 				[
-					{ transform: `translateX(${backward ? -25 : 100}%)` },
-					{ transform: 'translateX(0)' },
+					{ transform: translate(backward ? beneath : 100) },
+					{ transform: translate(0) },
 				],
 				options,
 			),
 			this.snapshot.animate(
 				[
-					{ transform: 'translateX(0)' },
-					{ transform: `translateX(${backward ? 100 : -25}%)` },
+					{ transform: translate(0) },
+					{ transform: translate(backward ? 100 : beneath) },
 				],
 				options,
 			),
 		];
 		this.frame!.dataset.navigationDirection = this.direction;
+		this.frame!.dataset.navigationAxis = this.axis.toLowerCase();
 		this.frame?.style.removeProperty('--live-visibility');
 		const current = this.animations;
 		void Promise.all(current.map((animation) => animation.finished))

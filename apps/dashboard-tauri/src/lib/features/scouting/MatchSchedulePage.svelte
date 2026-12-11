@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { page } from '$app/state';
+	import SkeletonRows from '#lib/shared/loading/SkeletonRows.svelte';
+	import RefreshButton from '#lib/shared/loading/RefreshButton.svelte';
 	import {
 		IconButton,
 		MultiSelect,
@@ -20,7 +23,11 @@
 	const assets = '/design-assets/match-schedule';
 
 	const team = $derived(session.values[searchKey] ?? '');
-	const schedule = $derived(session.schedule);
+	const schedule = $derived(
+		session.schedule?.eventId === session.event?.id
+			? session.schedule
+			: undefined,
+	);
 	const rows = $derived(
 		schedule
 			? scheduleRows(schedule, { team, levels: session.scouting.matchLevels })
@@ -30,20 +37,28 @@
 	let refreshing = $state(false);
 	let failed = $state(false);
 	let body: HTMLDivElement;
+	let refreshingEvent: string | undefined;
 
 	async function refresh() {
+		const eventId = session.event?.id;
+		if (!eventId || (refreshing && eventId === refreshingEvent)) return;
+		refreshingEvent = eventId;
 		refreshing = true;
 		failed = false;
 		try {
 			await Promise.all([session.loadSchedule(), session.refreshMatchStatus()]);
-			now = Math.floor(Date.now() / 1000);
+			if (refreshingEvent === eventId) now = Math.floor(Date.now() / 1000);
 		} catch {
-			failed = true;
+			if (refreshingEvent === eventId && session.event?.id === eventId)
+				failed = true;
 		} finally {
-			refreshing = false;
+			if (refreshingEvent === eventId) refreshing = false;
 		}
 	}
 
+	$effect(() => {
+		if (session.event && !schedule) untrack(() => void refresh());
+	});
 	// A changed filter shows its results from the top.
 	let filterKey: string | undefined;
 	$effect(() => {
@@ -64,7 +79,7 @@
 		onaction({
 			type: 'navigation.open',
 			route: destination === 'results' ? 'match.post.blue' : 'match.pre.blue',
-			params: { match: String(match.number) },
+			params: { match: match.key },
 		});
 	}
 
@@ -80,7 +95,14 @@
 		void tick().then(() =>
 			untrack(() => {
 				const saved = session.scrolls[route];
-				if (saved !== undefined) body.scrollTop = saved;
+				const focus = (page.shallow?.url ?? page.url).searchParams.get('focus');
+				const focused =
+					focus &&
+					Array.from(
+						body.querySelectorAll<HTMLElement>('[data-match-key]'),
+					).find((el) => el.dataset.matchKey === focus);
+				if (focused) focused.scrollIntoView({ block: 'start' });
+				else if (saved !== undefined) body.scrollTop = saved;
 				else
 					body
 						.querySelector<HTMLElement>('[data-phase="in-progress"]')
@@ -123,20 +145,11 @@
 				/>{/snippet}
 		</IconButton>
 		<h1>Match Schedule</h1>
-		<IconButton
-			variant="tertiary"
+		<RefreshButton
 			label="Refresh match schedule"
-			disabled={refreshing}
+			{refreshing}
 			onclick={refresh}
-		>
-			{#snippet icon()}<img
-					class:spinning={refreshing}
-					src={`${assets}/refresh.svg`}
-					width="24"
-					height="24"
-					alt=""
-				/>{/snippet}
-		</IconButton>
+		/>
 	</header>
 
 	<!-- Filters stay put while the long schedule scrolls beneath them. -->
@@ -158,7 +171,10 @@
 			<MultiSelect
 				label="Match type"
 				items={matchLevelFilters.map((value) => ({ value, label: value }))}
-				bind:value={session.scouting.matchLevels}
+				bind:value={
+					() => session.scouting.matchLevels,
+					(value) => (session.scouting.matchLevels = value)
+				}
 			/>
 		</div>
 	</div>
@@ -172,11 +188,17 @@
 	>
 		{#if failed}
 			<p class="notice" role="alert">
-				Couldn’t refresh the schedule. Showing the last loaded matches.
+				{schedule
+					? 'Couldn’t refresh the schedule. Showing the last loaded matches.'
+					: 'Couldn’t load the schedule.'}
 			</p>
 		{/if}
 
-		{#if !schedule?.matches.length}
+		{#if refreshing || (!schedule && session.event && !failed)}
+			<SkeletonRows label="Loading match schedule" height={138} />
+		{:else if failed && !schedule}
+			<button class="schedule-retry" onclick={refresh}>Try again</button>
+		{:else if !schedule?.matches.length}
 			<div class="empty">
 				<h2>No matches scheduled yet</h2>
 				<p>The schedule appears here once the event publishes it.</p>
@@ -193,7 +215,11 @@
 				{#if row.kind === 'match'}
 					{@const match = row.match}
 					{@const destination = matchDestination(match)}
-					<article class="match" data-phase={match.phase}>
+					<article
+						class="match"
+						data-match-key={match.key}
+						data-phase={match.phase}
+					>
 						<button
 							class="match-header"
 							disabled={!destination}
@@ -248,6 +274,10 @@
 </section>
 
 <style>
+	.schedule-retry {
+		color: var(--mg-primary, #b59aff);
+		padding: 12px;
+	}
 	.schedule-page {
 		position: absolute;
 		inset: 0 0 var(--keyboard-inset, 0px);
@@ -270,20 +300,6 @@
 			500 var(--mg-text-title-sm, 17px) / var(--mg-text-title-sm-lh, 24px)
 				Roboto,
 			sans-serif;
-	}
-	.spinning {
-		animation: spin 0.8s linear infinite;
-	}
-	@keyframes spin {
-		to {
-			transform: rotate(-360deg);
-		}
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.spinning {
-			animation: none;
-			opacity: 0.5;
-		}
 	}
 	.filters {
 		display: flex;

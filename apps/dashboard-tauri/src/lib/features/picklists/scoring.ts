@@ -1,28 +1,29 @@
 import { demoLookup } from '#lib/features/team-lookup/demo.ts';
 
-const metrics: Record<string, string> = {
-	'Total Points': 'totalPoints',
-	'Auto Points': 'autoPoints',
-	'Teleop Points': 'teleopPoints',
-	'Driver Ability': 'driverAbility',
-	Defends: 'totalDefenseTime',
-	'Endgame Result': 'endgameResult',
-	'Defense Effectiveness': 'defenseEffectiveness',
-	Feeds: 'feedsPerMatch',
-	'Total Throughput': 'totalFuelOutputted',
-	'Camping Defense Time': 'campingDefenseTime',
-	'Contact Defense Time': 'contactDefenseTime',
+import { picklistWeights } from '#lib/metrics.ts';
+
+// Demo reports use the Team Lookup metric names. The live API always receives
+// the wire names in picklistWeights instead.
+const reportMetricNames: Record<string, string> = {
+	totalDefensiveTime: 'totalDefenseTime',
+	totalFuelThroughput: 'totalFuelOutputted',
+	scoringRate: 'fuelPerSecond',
 };
+const demoReports = demoLookup.reports.filter(
+	(report) => report.source === 'regional',
+);
 
 export function picklistScores(
 	teams: readonly number[],
-	weights: Record<string, number>,
+	weights: Readonly<Record<string, number>>,
+	reports: readonly Pick<
+		(typeof demoReports)[number],
+		'team' | 'metrics'
+	>[] = demoReports,
 ) {
-	const reports = demoLookup.reports.filter(
-		(report) => report.source === 'regional',
-	);
 	const scores = teams.map(() => ({ weighted: 0, weight: 0 }));
-	for (const [label, key] of Object.entries(metrics)) {
+	for (const { path, localizedName: label } of picklistWeights) {
+		const key = reportMetricNames[path] ?? path;
 		const weight = weights[label] ?? 3;
 		if (!weight) continue;
 		const averages = teams.map((team) => {
@@ -50,5 +51,21 @@ export function picklistScores(
 				weight ? Math.round((1000 * weighted) / weight) / 10 : undefined,
 			];
 		}),
+	);
+}
+
+/** Weighted rankings break ties by team number and put unscored teams last. */
+export function rankedPicklistTeams(
+	teams: readonly number[],
+	scores: Readonly<Record<number, number | undefined>>,
+) {
+	const score = (team: number) => {
+		const value = scores[team];
+		return typeof value === 'number' && Number.isFinite(value)
+			? value
+			: -Infinity;
+	};
+	return [...teams].sort(
+		(left, right) => score(right) - score(left) || left - right,
 	);
 }

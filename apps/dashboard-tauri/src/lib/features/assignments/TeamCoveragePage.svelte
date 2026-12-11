@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { teamGradientColor } from '#lib/teamColors.ts';
+	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import { Button, IconButton } from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import type { FormTab } from '#lib/features/forms/actions.ts';
@@ -26,7 +28,10 @@
 	const statusIcon = {
 		submitted: { src: '/design-assets/0026c.svg', label: 'Submitted' },
 		assigned: { src: '/design-assets/a82d2.svg', label: 'Assigned' },
-		unassigned: { src: '/design-assets/9d1a2.svg', label: 'Unassigned' },
+		unassigned: {
+			src: '/design-assets/team-unassigned.svg',
+			label: 'Unassigned',
+		},
 	};
 	const emptyCopy: Record<CoverageFilter, string> = {
 		All: 'This form has no teams to scout yet.',
@@ -138,11 +143,12 @@
 						{@const brand = team.branding}
 						<li
 							style:--team-tint={brand?.logo && brand.tint
-								? brand.tint
+								? teamGradientColor(brand.tint)
 								: 'transparent'}
 						>
 							<button
 								class="team"
+								use:teamColor={Number(team.number)}
 								onclick={() =>
 									onaction({ type: 'lookup.team', team: Number(team.number) })}
 							>
