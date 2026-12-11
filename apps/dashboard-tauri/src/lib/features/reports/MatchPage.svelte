@@ -9,6 +9,7 @@
 	import MatchTeamCard from '#lib/components/MatchTeamCard.svelte';
 	import PredictionBar from '#lib/components/PredictionBar.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import { allianceWash } from '#lib/shared/workspace/allianceWash.ts';
 	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import { motionDuration } from '#lib/shared/motion/duration.ts';
 	const scoreText = (value: number | null | undefined) =>
@@ -29,7 +30,6 @@
 		(page.shallow?.url ?? page.url).searchParams.get('match') ?? '',
 	);
 	const pre = $derived(route.startsWith('match.pre'));
-	const allianceColors = ['red', 'blue'] as const;
 	let match = $state<ScheduledMatch>(),
 		alliance = $state<'red' | 'blue'>('blue'),
 		metrics = $state<Record<number, Record<string, MatchMetric>>>({}),
@@ -209,6 +209,11 @@
 	const summary = $derived(official?.[alliance]);
 </script>
 
+<div
+	class="match-wash-anchor"
+	use:allianceWash={alliance}
+	aria-hidden="true"
+></div>
 <Page
 	title={`${session.event?.name ?? 'Event'} - ${match?.label ?? 'Match'}`}
 	back={() => onaction({ type: 'navigation.back' })}
@@ -274,42 +279,37 @@
 						{/if}
 					</span>
 				{/snippet}
-				<div class="official-score" aria-label="Final score" role="group">
-					{#each allianceColors as color (color)}
-						{@const result = color === 'red' ? red : blue}
-						{@const opponent = color === 'red' ? blue : red}
-						<div
-							class="score-side {color}"
-							role="group"
-							aria-label={color === 'red'
-								? 'Red final score'
-								: 'Blue final score'}
+				<div class="official-score">
+					{@render bonuses('red')}
+					<strong>
+						<span
+							class:winner={red.score != null &&
+								blue.score != null &&
+								red.score > blue.score}>{scoreText(red.score)}</span
 						>
-							{@render bonuses(color)}
-							<strong
-								class:winner={result.score != null &&
-									opponent.score != null &&
-									result.score > opponent.score}
-								>{scoreText(result.score)}</strong
-							>
-						</div>
-					{/each}
+						-
+						<span
+							class:winner={red.score != null &&
+								blue.score != null &&
+								blue.score > red.score}>{scoreText(blue.score)}</span
+						>
+					</strong>
+					{@render bonuses('blue')}
 				</div>
 			{/if}
-			<div class="tabs alliance-tabs" role="tablist" aria-label="Alliance">
-				{#each allianceColors as color (color)}<button
-						class={color}
+			<div class="tabs" role="tablist" aria-label="Alliance">
+				{#each ['red', 'blue'] as color}<button
 						role="tab"
 						aria-selected={alliance === color}
 						onclick={() => {
-							alliance = color;
+							alliance = color as typeof alliance;
 							if (pre) void rankOutcome(outcome);
 						}}>{color === 'red' ? 'Red' : 'Blue'}</button
 					>{/each}
 			</div>
 		</div>
 		{#key alliance}<section
-				class="alliance-content {alliance}"
+				class="alliance-content"
 				in:fly={{
 					x: alliance === 'blue' ? 16 : -16,
 					duration: motionDuration(180),
@@ -439,62 +439,22 @@
 		position: absolute;
 		inset: 0 -26px;
 		z-index: -1;
-		background: var(--mg-base, #1f1f1f);
-	}
-	.red {
-		--alliance-fill: #512e32;
-		--alliance-line: #91565d;
-		--alliance-text: #ffc2c4;
-	}
-	.blue {
-		--alliance-fill: #303951;
-		--alliance-line: #626f9b;
-		--alliance-text: #d1daff;
+		background-color: var(--mg-base, #1f1f1f);
+		background-image: var(--match-wash, none);
+		background-attachment: fixed;
 	}
 	.official-score {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 4px;
+		height: 41px;
 		margin: 7px -3px 10px;
-	}
-	.score-side {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 4px;
-		min-height: 42px;
-		padding: 0 8px;
-		background: var(--alliance-fill);
-		border: 1px solid var(--alliance-line);
+		gap: 8px;
+		padding: 0 15px;
+		background: #292929;
+		border: 1px solid #424242;
 		border-radius: 7px;
-		color: var(--alliance-text);
 	}
-	.score-side.blue {
-		flex-direction: row-reverse;
-	}
-	.score-side strong {
-		min-width: 3ch;
-		text-align: center;
-		font-variant-numeric: tabular-nums;
-	}
-	.alliance-tabs button {
-		color: var(--alliance-text);
-		border: 1px solid var(--alliance-line);
-	}
-	.tabs.alliance-tabs button[aria-selected='true'] {
-		background: var(--alliance-fill);
-		color: var(--alliance-text);
-		border-color: var(--alliance-text);
-	}
-	.alliance-tabs button:focus-visible {
-		outline: 2px solid var(--alliance-text);
-		outline-offset: -3px;
-	}
-	.alliance-content > h2:first-child {
-		border-inline-start: 3px solid var(--alliance-line);
-		padding-inline-start: 9px;
-	}
-
 	.official-score strong {
 		font:
 			500 20px/32px Heebo,

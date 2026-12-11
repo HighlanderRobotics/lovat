@@ -126,7 +126,7 @@ test('whiteboard shows an editable full palette, eraser, exit and alliance halos
 	await expect(field).toHaveCount(0);
 });
 
-test('post-match pages stay flat when switching alliances', async ({
+test('post-match background changes by alliance while cards stay flat', async ({
 	page,
 }) => {
 	await page.goto('/dashboard/matches/post/blue?match=2026casnf_qm1');
@@ -136,7 +136,14 @@ test('post-match pages stay flat when switching alliances', async ({
 		const tab = page.getByRole('tab', { name: alliance, exact: true });
 		await tab.click();
 		await expect(tab).toHaveAttribute('aria-selected', 'true');
-		await expect(page.locator('html')).toHaveCSS('background-image', 'none');
+		await expect(page.locator('html')).toHaveAttribute(
+			'data-alliance',
+			alliance.toLowerCase(),
+		);
+		await expect(page.locator('html')).toHaveCSS(
+			'background-image',
+			/linear-gradient/,
+		);
 		for (const card of await cards.all())
 			await expect(card).toHaveCSS('background-image', 'none');
 		for (const note of await page.locator('.note-card').all())
@@ -145,7 +152,7 @@ test('post-match pages stay flat when switching alliances', async ({
 			await page
 				.locator('.match-pinned')
 				.evaluate((node) => getComputedStyle(node, '::before').backgroundImage),
-		).toBe('none');
+		).toContain('linear-gradient');
 	}
 });
 

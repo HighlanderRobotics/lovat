@@ -63,7 +63,11 @@ test('pre-match uses the designed prediction, fuel and rank sections', async ({
 	await expect(blue).toHaveAttribute('aria-selected', 'true');
 	await red.click();
 	await expect(red).toHaveAttribute('aria-selected', 'true');
-	await expect(page.locator('html')).toHaveCSS('background-image', 'none');
+	await expect(page.locator('html')).toHaveAttribute('data-alliance', 'red');
+	await expect(page.locator('html')).toHaveCSS(
+		'background-image',
+		/linear-gradient/,
+	);
 	await expect(page.locator('.prediction-bar')).toHaveCSS(
 		'background-image',
 		'none',
