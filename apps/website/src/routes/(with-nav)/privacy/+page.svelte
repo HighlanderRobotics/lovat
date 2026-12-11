@@ -103,6 +103,13 @@
 			<p>Usage Data</p>
 		</li>
 	</ul>
+	<h3>Lovat Blog</h3>
+	<p>
+		Reading the blog does not require an account. When you sign in to comment, the blog uses a
+		private identifier from your Dashboard sign-in and a session cookie. Your chosen display name,
+		comment, and posting date are public. You can remove your comments while signed in or
+		<a href="/contact">contact the Lovat team</a> for help.
+	</p>
 	<h3>Usage Data</h3>
 	<p>Usage Data is collected automatically when using the Service.</p>
 	<p>
