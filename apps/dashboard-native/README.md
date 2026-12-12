@@ -70,3 +70,32 @@ the API's CORS allowlist, then exercise sign-in and sign-out using an approved
 test workspace. No Auth0 settings are changed by this application code.
 Browser account verification for v2-only support and team totals is still
 unavailable.
+
+### Verify an iOS distribution archive before upload
+
+Expo SDK 58 has a [minimum of iOS 16.4](https://docs.expo.dev/versions/v58.0.0/).
+That is higher than the previous Dashboard's iOS 15.0 minimum. Confirm the
+support change before release; do not set the expected minimum to 16.4 just to
+make the check pass.
+
+On macOS, check the signed Xcode archive against the release's approved minimum
+and the existing app's Apple Developer team ID:
+
+```sh
+python3 scripts/check-ios-archive.py /path/to/Dashboard.xcarchive \
+  --expected-min-ios 15.0 --team-id YOUR_TEAM_ID
+```
+
+The check reads the host and widget signatures and embedded provisioning
+profiles, checks the shared App Group and build numbers, and verifies the
+archived deployment targets. It does not export, re-sign, upload, or install.
+Run the metadata tests with `python3 -B test/check_ios_archive_test.py`.
+
+The React Native app uses the existing Dashboard bundle ID. On an owned test
+device, verify a clean install and then separately install over the supported
+Tauri build without deleting it first. Use a test account to verify reauth,
+preservation or recovery of pending data, and sign-out. On iPhone, start the
+next-match Live Activity, return from the background, dismiss it, and verify
+sign-out ends tracking. The tracker does not receive push updates. Repeat the
+installation check with the exact exported build; an archive check is not an
+installation test.
