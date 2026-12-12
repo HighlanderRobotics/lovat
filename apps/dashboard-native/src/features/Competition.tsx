@@ -40,8 +40,8 @@ export function Schedule({ team }: { team?: number }) {
       <Search value={query} onChange={setQuery} placeholder="Search matches" />
       <Segmented items={['All', 'Qualifiers', 'Eliminations']} selected={filter} onSelect={value => setFilter(value as ScheduleFilter)} />
     </>}>
-    <Message {...scheduleState} retry={scheduleState.reload} empty={!scheduleState.loading && !rows.length ? event ? 'No matching matches' : 'Choose a tournament' : undefined} />
-    {rows.map(match => <MatchCard key={match.key} coverage match={match} names={roster} onPress={() => go({ name: 'match', key: match.key })} />)}
+    <Message {...scheduleState} loading={scheduleState.loading && !matches.length} retry={scheduleState.reload} empty={!scheduleState.loading && !rows.length ? event ? 'No matching matches' : 'Choose a tournament' : undefined} />
+    {rows.map(match => <MatchCard key={match.key} coverage={!scheduleState.unconfirmed} match={match} names={roster} onPress={() => go({ name: 'match', key: match.key })} />)}
   </Page>;
 }
 

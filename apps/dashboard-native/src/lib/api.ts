@@ -2,6 +2,8 @@ import { accessToken, expireRejectedToken } from './auth';
 import { browserMode, browserRequest } from './browser-preview';
 
 import { apiOrigin } from './api-origin';
+import { ApiError, NetworkError } from './request-error';
+export { ApiError } from './request-error';
 export type Team = { number: number; name: string; avatar?: string | null };
 export type Event = { key: string; name: string; location?: string; date?: string };
 export type Person = { id: string; username: string | null; email: string; role: 'ANALYST' | 'SCOUTING_LEAD' | null };
@@ -16,10 +18,6 @@ export type Match = {
   scores?: Record<'red' | 'blue', { score: number | null; rankingBonuses?: boolean[]; fouls?: number; autoClimb?: number; climb?: number }>;
 };
 export type Resource<T> = { id: string; revision: string; deleted: boolean; value: T };
-
-export class ApiError extends Error {
-  constructor(readonly status: number, message: string) { super(message); }
-}
 
 export async function request<T>(
   path: string,
@@ -40,12 +38,18 @@ export async function request<T>(
   if (browserMode === 'authenticated' && (!path.startsWith('/') || path.startsWith('//') || path.includes('\\'))) {
     throw new ApiError(400, 'Invalid Lovat API path.');
   }
-  const response = await fetch(apiOrigin + path, {
-    method, signal,
-    ...(browserMode === 'authenticated' ? { credentials: 'omit', redirect: 'error' } as const : {}),
-    headers: { Authorization: 'Bearer ' + token, ...(browserMode === 'native' ? { 'X-Lovat-Error-Format': 'json-v1' } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  let response: Response;
+  try {
+    response = await fetch(apiOrigin + path, {
+      method, signal,
+      ...(browserMode === 'authenticated' ? { credentials: 'omit', redirect: 'error' } as const : {}),
+      headers: { Authorization: 'Bearer ' + token, ...(browserMode === 'native' ? { 'X-Lovat-Error-Format': 'json-v1' } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch (error) {
+    if (signal?.aborted || !(error instanceof TypeError)) throw error;
+    throw new NetworkError(error.message);
+  }
   const raw = await response.text();
   let data: unknown = raw;
   if (raw) try { data = JSON.parse(raw); } catch { /* Legacy writes can return plain text. */ }

@@ -30,7 +30,7 @@ type SourcePickerProps<T extends number | string> = {
 function SourcePicker<T extends number | string>({
   current, title, placeholder, onlyLabel, own, getRule, setRule, catalog, summarize,
 }: SourcePickerProps<T>) {
-  const { back, notice } = useDashboard();
+  const { back, notice, scheduleState } = useDashboard();
   const [search, setSearch] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('');
@@ -93,6 +93,7 @@ function SourcePicker<T extends number | string>({
         return;
       }
       await request(settingsPath, { method: 'PUT', body: setRule(latest, draft) });
+      scheduleState.reload();
       notice('Data sources updated');
       if (visible.current) back();
     } catch (error) { notice((error as Error).message, true); }

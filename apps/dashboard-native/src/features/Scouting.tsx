@@ -124,7 +124,8 @@ function DirectoryDialog({ mode, archived, close, saved }: {
 
 function CoverageSchedule({ current }: { current: boolean }) {
   const { event, matches, scheduleState } = useDashboard();
-  const [focused, setFocused] = useState<Match>();
+  const [focusedKey, setFocused] = useState<string>();
+  const focused = !scheduleState.unconfirmed ? matches.find(match => match.key === focusedKey) : undefined;
   const shifts = useLoad(current ? event?.key ?? null : null, signal => request<{
     data: { startMatchOrdinalNumber: number; endMatchOrdinalNumber: number }[];
   }>('/v1/manager/tournament/' + event!.key + '/scoutershifts', { signal }));
@@ -140,10 +141,11 @@ function CoverageSchedule({ current }: { current: boolean }) {
     <Message {...scheduleState} retry={scheduleState.reload}
       empty={!event ? 'Choose a tournament' : !scheduleState.loading && !matches.length ? 'Schedule not available' : undefined} />
     <Message {...shifts} retry={shifts.reload} />
-    {!shifts.loading && groups.map(group => <View key={group[0].key} style={[styles.card, { gap: 4 }]}>
+    {scheduleState.unconfirmed && <Message empty="Scouting coverage needs a fresh schedule." />}
+    {!scheduleState.unconfirmed && !shifts.loading && groups.map(group => <View key={group[0].key} style={[styles.card, { gap: 4 }]}>
       <Text style={styles.text}>{group[0].qualification ? 'Quals' : 'Eliminations'} {group[0].number}–{group.at(-1)?.number}</Text>
       {group.map(match => <Pressable accessibilityRole="button" key={match.key} accessibilityLabel={match.label}
-        onPress={() => setFocused(match)} onLongPress={() => setFocused(match)} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 22 }}>
+        onPress={() => setFocused(match.key)} onLongPress={() => setFocused(match.key)} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 22 }}>
         <Text style={[styles.caption, { width: 41 }]}>{match.qualification ? 'Q' : 'E'}{match.number}</Text>
         {[...match.red, ...match.blue].map((slot, index) => {
           const coverage = stationCoverage(slot.scouters);

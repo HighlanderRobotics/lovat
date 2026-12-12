@@ -9,7 +9,7 @@ import { DashboardContext, type Route } from './lib/navigation';
 import { showWideNavigation, wideRailWidth } from './lib/wide-navigation';
 import { DashboardRail } from './components/DashboardRail';
 import { accessToken, observeSessionExpiry, signIn, signOut as clearAuth } from './lib/auth';
-import { ApiError, request, schedule, type Event, type Profile, type Ranking, type Team } from './lib/api';
+import { ApiError, request, type Event, type Profile, type Ranking, type Team } from './lib/api';
 import { useLoad } from './lib/load';
 import { Onboarding, Welcome } from './features/Onboarding';
 import { Events, Favorites, Home, Settings } from './features/Home';
@@ -30,6 +30,7 @@ import { Picklist, PicklistEditor, Picklists } from './features/Picklists';
 import { PicklistTeam } from './features/PicklistTeam';
 import { Whiteboard } from './features/Whiteboard';
 import { MatchPlans, MatchStrategy, PredictedRankings, Predictor, Strategy } from './features/Strategy';
+import { useScheduleRefresh } from './features/useScheduleRefresh';
 import { nextTrackerMatch } from './features/match-tracker-state';
 import { reconcileMatchTracker } from './features/match-tracker-native';
 import { useMatchTracker } from './features/useMatchTracker';
@@ -171,12 +172,12 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent }: {
   const key = event?.key ?? null;
   const rosterState = useLoad(key, signal => request<Team[]>('/v1/manager/tournament/' + key + '/teams', { signal }));
   const rankingsState = useLoad(key, signal => request<Ranking[]>('/v1/manager/tournament/' + key + '/rankedTeams', { signal }));
-  const scheduleState = useLoad(key, signal => schedule(key!, signal));
+  const scheduleState = useScheduleRefresh(key, profile);
   const teamNumber = profile.team?.team.number;
-  const target = useMemo(() => preferences.loading ? undefined : event && teamNumber != null ? {
+  const target = useMemo(() => preferences.loading ? undefined : !scheduleState.denied && event && teamNumber != null ? {
     scope: JSON.stringify([apiOrigin, profile.id, event.key, teamNumber]),
-    content: scheduleState.data ? nextTrackerMatch(event, scheduleState.data, teamNumber) : undefined,
-  } : null, [preferences.loading, event, profile.id, teamNumber, scheduleState.data]);
+    content: scheduleState.data && !scheduleState.unconfirmed ? nextTrackerMatch(event, scheduleState.data, teamNumber) : undefined,
+  } : null, [preferences.loading, event, profile.id, teamNumber, scheduleState.data, scheduleState.unconfirmed, scheduleState.denied]);
   const matchTracker = useMatchTracker(target, scheduleState.reload, notice);
   const standings = [...(rankingsState.data ?? [])].sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity));
   const roster = new Map((rosterState.data ?? []).map(team => [team.number, team]));
@@ -296,6 +297,10 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent }: {
             </Animated.View>;
           })}
         </View>
+        {scheduleState.stale && <View style={[styles.card, { marginHorizontal: 8, marginVertical: 4, gap: 3 }]}>
+          <Text accessibilityLiveRegion="polite" style={styles.caption}>Couldn’t refresh. Showing the last loaded schedule.</Text>
+          <Button secondary label="Retry schedule" disabled={scheduleState.loading} onPress={scheduleState.reload} />
+        </View>}
         {docked && <TabBar selected={activeTab} onSelect={selectTab} />}
         <ToastNotice bottom={docked ? 67 : 12} />
       </View>

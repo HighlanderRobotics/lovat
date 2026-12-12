@@ -28,6 +28,8 @@ try {
   let nonce;
   let manualOrder = [9902, 9903, 9904];
   const savedOrders = [];
+  const matchListPath = '/v1/manager/matches/' + previewEvent.key;
+  let scheduleResponse = 'ok';
   const manualPath = '/v1/manager/mutablepicklists';
   const manualId = 'fixture-manual-picklist';
   const fixtureMatch = previewEvent.key + '_qm12';
@@ -158,6 +160,10 @@ try {
       strategy = { ...strategy, value: body, revision: 'fixture-r' + boardSaves.length };
       return route.fulfill({ status: 200, headers: cors, json: strategy });
     }
+    if (url.origin === api && url.pathname === matchListPath && req.method() === 'GET' && scheduleResponse !== 'ok') {
+      if (scheduleResponse === 'offline') return route.abort('internetdisconnected');
+      return route.fulfill({ status: 403, headers: cors, json: { message: 'Fixture schedule access denied.' } });
+    }
     if (url.origin === api && req.method() === 'GET' && [
       '/v1/manager/tournament/' + previewEvent.key + '/teams',
       '/v1/manager/tournament/' + previewEvent.key + '/rankedTeams',
@@ -207,6 +213,37 @@ try {
   assert.deepEqual(calls.unexpected, []);
   const browserStorage = await page.evaluate(() => [...Object.values(localStorage), ...Object.values(sessionStorage)].join(' '));
   assert.equal(browserStorage.includes('fixture-access-token'), false);
+  if (verified) {
+    const scheduleLink = page.getByRole('button', { name: 'Match schedule', exact: true });
+    if (!await scheduleLink.isVisible()) await page.getByRole('button', { name: /^Home/ }).first().click();
+    await scheduleLink.click();
+    const fresh = page.getByRole('button', { name: 'Qualification 12 SCOUTED', exact: true });
+    await fresh.waitFor();
+    await page.setViewportSize({ width: 393, height: 852 });
+    const refresh = page.getByRole('button', { name: 'Refresh match schedule', exact: true });
+    scheduleResponse = 'offline';
+    await refresh.click();
+    const staleWarning = page.getByText('Couldn’t refresh. Showing the last loaded schedule.', { exact: true });
+    await staleWarning.waitFor();
+    const cached = page.getByRole('button', { name: 'Qualification 12 COMPLETED', exact: true });
+    await cached.waitFor();
+    assert.equal(await fresh.count(), 0, 'cached schedules do not imply scouted status');
+    assert.equal(await page.getByRole('button', { name: /Sample Scout/ }).count(), 0, 'cached schedules omit scout identities');
+    scheduleResponse = 'ok';
+    await page.getByRole('button', { name: 'Retry schedule', exact: true }).click();
+    await fresh.waitFor();
+    await staleWarning.waitFor({ state: 'hidden' });
+    scheduleResponse = 'denied';
+    await refresh.click();
+    await page.getByText('Fixture schedule access denied.', { exact: true }).filter({ visible: true }).waitFor();
+    assert.equal(await cached.count(), 0);
+    assert.equal(await fresh.count(), 0);
+    assert.equal(await staleWarning.count(), 0);
+    scheduleResponse = 'ok';
+    await refresh.click();
+    await fresh.waitFor();
+    await page.setViewportSize({ width: 1280, height: 900 });
+  }
   const openManualList = async () => {
     await page.getByRole('button', { name: /^Picklists/ }).first().click();
     await page.getByRole('button', { name: 'Picklists', exact: true }).last().click();
@@ -372,7 +409,7 @@ try {
   assert.equal(calls.token, 1);
   assert.equal(new URL(page.url()).search, '');
   assert.deepEqual(calls.unexpected, []);
-  if (verified) console.log('Browser verified sign-in, desktop manual picklist editing with explicit save, keyboard whiteboard edits and undo, shift save serialization, team totals, contact receipt and logout against intercepted services.');
+  if (verified) console.log('Browser verified sign-in, desktop manual picklist editing with explicit save, keyboard whiteboard edits and undo, shift save serialization, transient schedule failure and permission loss, team totals, contact receipt and logout against intercepted services.');
   else console.log('Configured browser exercised the real SDK PKCE exchange and logout against an intercepted provider and API. It verified read-only picklists and whiteboards, rejected an unmatched callback, and kept access tokens out of browser storage.');
 } finally {
   await browser?.close();

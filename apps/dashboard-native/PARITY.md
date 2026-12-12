@@ -8,7 +8,7 @@ Do not activate the static Homework or Live Draft mocks as part of a port.
 
 | Area | React Native port | Still open |
 | --- | --- | --- |
-| Home and competition | Home match sequence, official and labeled predicted scores, searchable schedule, per-station scouting coverage, playoffs, rankings, named ranking bonuses, match forecasts, grouped scouting reports and ordered timelines, post-match alliance stats and notes | Compare home and the pre/post results controls on device; verify the hosted schedule actually supplies official alliance breakdown fields. Missing stats stay unavailable. Verified report summaries and missing timelines with read-only fixtures; verify actual report flag behavior and source filters separately. Check playoff backups, upcoming matches, mixed scouting coverage and long team names. Never infer a live match from an unfinished schedule row. |
+| Home and competition | Home match sequence, official and labeled predicted scores, searchable schedule with same-session reconnect fallback, per-station scouting coverage, playoffs, rankings, named ranking bonuses, match forecasts, grouped scouting reports and ordered timelines, post-match alliance stats and notes | Compare home and the pre/post results controls on device; verify the hosted schedule actually supplies official alliance breakdown fields. Missing stats stay unavailable. Verified report summaries and missing timelines with read-only fixtures; verify actual report flag behavior and source filters separately. Check playoff backups, upcoming matches, mixed scouting coverage and long team names. Never infer a live match from an unfinished schedule row. |
 | Team Lookup and forms | Team data, validated qualification records, scrub-able official qualification scores, metric breakdowns, event-scoped metric standings, match drill-down, form editor, response detail, photo carousel, full-screen viewing and durable recovery for form edits, creation, duplication and template publishing | Verify restart after an ambiguous save, role loss, and a revision conflict on device. Verify native chart tap, horizontal drag, vertical scroll and screen-reader adjustment on a phone; Chromium verifies keyboard and pointer. Compare form interactions at phone sizes. |
 | Scouting | Coverage, paired blue-left/red-right shift editing, Scouters, flagging, offset-based Collection QR reassembly and upload | Verify multiline shifts, search, multiple scouts, native camera permissions, QR image capture and report upload using controlled test data. QR reassembly is verified with synthetic Collection wire payloads. |
 | Picklists and Strategy | Weighted/manual picklists, browser comparison table with pinned Rank/Team, weighted contributions and manual reordering, saved lists, CSV, predictor, lineups, portrait whiteboards with browser keyboard marker movement and durable save queues and alliance-note recovery | Verify team-scoped sharing, notes, drag/drawing and reconnect/conflict behavior. Compare both clients' visible error and recovery states. |
@@ -30,7 +30,9 @@ Browser fixtures are a way to test shared UI, not a substitute for device QA.
 - **Real data and shared edits:** Automated tests use fixtures. Before
   rollout, verify native sign-in with an approved sandbox account, then
   exercise team/source filtering, real form and report payloads, role changes,
-  and conflicting shared edits. The per-shift editor uses the supported legacy
+  and conflicting shared edits. Schedule retries retain only an in-memory
+  copy of match numbers, teams and official scores; scouting coverage is hidden
+  until refreshed. Cold offline launch is not covered. The per-shift editor uses the supported legacy
   API; Tauri's bulk shift save relies on a tournament-level PUT contract not
   implemented in the server at the comparison baseline. Do not emulate an
   atomic bulk save with a series of individual writes.
