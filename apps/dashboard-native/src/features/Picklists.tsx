@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Modal, PanResponder, Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, PanResponder, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { randomUUID } from 'expo-crypto';
@@ -17,6 +17,8 @@ import {
   hasWeights, moveTeam, picklistCsv, readWeights, snapshotPicklist, weightFields,
   type LocalPicklist, type PicklistKind, type ScoredTeam, type Weights,
 } from './picklist-model';
+import { DesktopPicklistTable } from './DesktopPicklistTable';
+import { showWideNavigation } from '../lib/wide-navigation';
 import { localPicklists, saveLocalPicklist, scorePicklist, scoreQuery } from './picklist-store';
 
 type RemoteKind = Exclude<PicklistKind, 'local'>;
@@ -175,6 +177,7 @@ function DragHandle({ number, index, length, start, move, end }: {
 export function Picklist({ id, kind, current }: { id: string; kind: PicklistKind; current: boolean }) {
   const { back, go, event, roster, profile, notice } = useDashboard();
   const admin = profile.role === 'SCOUTING_LEAD';
+  const { width } = useWindowDimensions();
   const result = useLoad(current ? kind + ':' + id : null, async signal => {
     if (kind !== 'local') return { remote: await request<RemotePicklist>(endpoint(kind) + '/' + encodeURIComponent(id), { signal }) };
     const local = (await localPicklists(profile.id)).find(list => list.uuid === id);
@@ -215,6 +218,10 @@ export function Picklist({ id, kind, current }: { id: string; kind: PicklistKind
   const baseline = local?.manualOrder ?? remote?.teams ?? scores.map(row => row.team);
   const ordered = order ?? baseline;
   const visible = ordered.filter(number => !filter?.trim() || (number + ' ' + (roster.get(number)?.name ?? '')).toLowerCase().includes(filter.trim().toLowerCase()));
+
+  const openTeam = (number: number) => go({ name: 'picklist-team', title: data?.name ?? 'Picklist', number, score: scored.get(number) });
+  const desktopTable = DesktopPicklistTable.available && !unlocked && ordered.length > 0 && showWideNavigation(width, { name: 'picklist', id, kind })
+    ? <DesktopPicklistTable visible={visible} ordered={ordered} roster={roster} scores={scored} flags={flagFields} openTeam={openTeam} /> : null;
 
   useEffect(() => () => { if (drag.current?.frame) cancelAnimationFrame(drag.current.frame); }, []);
 
@@ -327,13 +334,13 @@ export function Picklist({ id, kind, current }: { id: string; kind: PicklistKind
       {admin && local?.manualOrder && <Pressable accessibilityRole="button" onPress={() => ask('reset')}>
         <Text style={[styles.text, { color: colors.accent, textDecorationLine: 'underline' }]}>Reset to weighted mode</Text>
       </Pressable>}
-      <View style={{ flexDirection: 'row', paddingHorizontal: 5, alignItems: 'center' }}>
+      {!desktopTable && <View style={{ flexDirection: 'row', paddingHorizontal: 5, alignItems: 'center' }}>
         {!unlocked && <Text style={[styles.caption, { width: 50 }]}>Rank</Text>}
         <Text style={[styles.caption, styles.flexText]}>Team</Text><Text style={[styles.caption, { marginRight: 24 }]}>Score</Text>
-      </View>
+      </View>}
       {!unlocked && <Message {...rankings} loading={rankings.loading && !scores.length} retry={rankings.reload}
         empty={!key ? 'Choose a tournament' : !rankings.loading && !ordered.length ? 'No team data' : undefined} />}
-      {visible.map(number => {
+      {desktopTable ?? visible.map(number => {
         const index = ordered.indexOf(number);
         const team = roster.get(number) ?? { number, name: '' };
         const score = scored.get(number);
@@ -344,7 +351,7 @@ export function Picklist({ id, kind, current }: { id: string; kind: PicklistKind
             {canReorder && <DragHandle number={number} index={index} length={ordered.length} start={y => start(number, y)}
               move={(target, y) => move(number, target, y)} end={finish} />}
             <Pressable accessibilityRole="button" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 52 }}
-              onPress={() => go({ name: 'picklist-team', title: data.name, number, score })}>
+              onPress={() => openTeam(number)}>
               <TeamLogo team={team} />
               <View style={styles.flexText}>
                 <Text style={styles.text}>{number}</Text>
@@ -361,7 +368,7 @@ export function Picklist({ id, kind, current }: { id: string; kind: PicklistKind
           </View>
         </View>;
       })}
-      {unlocked && !visible.length && <Message empty={filter?.trim() ? 'No matching teams' : 'No teams in this picklist'} />}
+      {!visible.length && (unlocked || !!filter?.trim() && ordered.length > 0) && <Message empty={filter?.trim() ? 'No matching teams' : 'No teams in this picklist'} />}
     </>}
     {menu && data && <SettingsSheet title={data.name} actions={menuItems} close={() => showMenu(false)} />}
     <Dialog open={!!confirm} title={confirm === 'delete' ? 'Delete picklist?' : confirm === 'reset' ? 'Reset manual order?' : 'Unlock teams?'}

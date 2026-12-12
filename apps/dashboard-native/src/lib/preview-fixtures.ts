@@ -62,7 +62,21 @@ export function fixtureRequest(path: string, method = 'GET') {
     case '/v1/manager/mutablepicklists/sample-pick-list': return respond({
       uuid: 'sample-pick-list', name: 'Sample alliance picks', tournamentKey: previewEvent.key, teams: [9902, 9903, 9904],
     });
-    case '/v1/manager/picklists':
+    case '/v1/manager/picklists': return respond([{ uuid: 'sample-weighted-list', name: 'Sample weighted ranking', tournamentKey: previewEvent.key }]);
+    case '/v1/manager/picklists/sample-weighted-list': return respond({
+      uuid: 'sample-weighted-list', name: 'Sample weighted ranking', tournamentKey: previewEvent.key,
+      totalPoints: 3, autoPoints: 2, teleopPoints: 2, driverAbility: 2, scoringRate: 1, feedingRate: 1,
+    });
+    case '/v1/analysis/picklist': return searchParams.get('tournamentKey') === previewEvent.key
+      ? respond({ teams: [
+        { team: 9902, result: 4.75, breakdown: [
+          { type: 'totalPoints', result: 3.5 }, { type: 'autoPoints', result: 0 },
+          { type: 'teleopPoints', result: 0.75 }, { type: 'driverAbility', result: 0.5 },
+          { type: 'scoringRate', result: 0 }, { type: 'feedingRate', result: 0 },
+        ], unweighted: [{ type: 'totalPoints', result: 1.17 }] },
+        { team: 9903, result: 0, breakdown: [{ type: 'totalPoints', result: 0 }] },
+        { team: 9904, result: null },
+      ] }) : respond({ message: 'Choose the sample event first.' }, 400);
     case '/v1/manager/apikey': return respond([]);
     case '/v1/manager/scoutershift/scouters': return respond([scout]);
     case '/v1/manager/scouterspage': return respond([{ scouterUuid: scout.uuid, scouterName: scout.name, matchesScouted: 4, missedMatches: 1 }]);

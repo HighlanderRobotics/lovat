@@ -123,6 +123,32 @@ try {
   const picklist = await download(desktop.getByText('Export as CSV', { exact: true }), 'Sample alliance picks.csv');
   assert.equal(picklist, 'Rank,Team,Name,Score\r\n1,9902,Demo Circuits,\r\n2,9903,Demo Mechanics,\r\n3,9904,Demo Switchbacks,');
 
+  await desktop.getByRole('button', { name: 'Back', exact: true }).last().click();
+  await desktop.getByText('Sample weighted ranking', { exact: true }).click();
+  const table = desktop.getByRole('table', { name: 'Picklist rankings' });
+  await table.getByRole('columnheader', { name: 'Total Points Contribution' }).waitFor();
+  const leading = table.getByRole('row', { name: /Demo Circuits/ });
+  assert.deepEqual(await leading.getByRole('cell').allTextContents(), ['1', '4.75', '3.5', '0', '0.75', '0.5', '0', '0']);
+  const unscored = table.getByRole('row', { name: /Demo Switchbacks/ });
+  assert.deepEqual(await unscored.getByRole('cell').allTextContents(), ['3', '—', '—', '—', '—', '—', '—', '—']);
+
+  await desktop.setViewportSize({ width: 820, height: 900 });
+  const scroller = desktop.getByRole('region', { name: 'Picklist comparison' });
+  const firstColumns = await table.getByRole('columnheader').evaluateAll(headers => headers.slice(0, 2).map(el => el.getBoundingClientRect().x));
+  assert.ok(await scroller.evaluate(el => { el.scrollLeft = el.scrollWidth; return el.scrollLeft; }) > 0);
+  const pinnedColumns = await table.getByRole('columnheader').evaluateAll(headers => headers.slice(0, 2).map(el => el.getBoundingClientRect().x));
+  assert.ok(pinnedColumns.every((x, i) => Math.abs(x - firstColumns[i]) < 1), 'rank and team stay pinned');
+  assert.equal(await desktop.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  await desktop.setViewportSize({ width: 1280, height: 900 });
+  await desktop.getByRole('button', { name: 'Picklist settings', exact: true }).click();
+  await desktop.getByText('Search teams', { exact: true }).click();
+  await desktop.getByRole('textbox', { name: 'Search teams' }).fill('9904');
+  await leading.waitFor({ state: 'hidden' });
+  assert.equal(await unscored.getByRole('cell').first().textContent(), '3');
+  await unscored.getByRole('button', { name: /9904 Demo Switchbacks/ }).click();
+  await desktop.getByText('Weighted Score', { exact: true }).waitFor();
+  await desktop.getByText('No metric breakdowns available', { exact: true }).waitFor();
+
   await desktop.getByRole('button', { name: /^Strategy/ }).first().click();
   await desktop.getByRole('button', { name: 'Strategy overview', exact: true }).click();
   await desktop.getByText('Export Data', { exact: true }).click();
@@ -145,11 +171,14 @@ try {
   await phone.getByRole('tab', { name: 'Home' }).waitFor();
   assert.equal(await phone.getByRole('button', { name: 'Lovat home' }).count(), 0);
   await phone.getByRole('tab', { name: 'Picklists' }).click();
-  await phone.getByText('Sample alliance picks', { exact: true }).waitFor();
+  await phone.getByText('Sample weighted ranking', { exact: true }).click();
+  await phone.getByText('4.75', { exact: true }).waitFor();
+  assert.equal(await phone.getByRole('table', { name: 'Picklist rankings' }).count(), 0);
+  await phone.getByRole('button', { name: 'Back', exact: true }).last().click();
   await phone.getByRole('tab', { name: 'Strategy' }).click();
   await phone.getByText('Match Predictor', { exact: true }).waitFor();
   assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-  console.log('Wide: sidebar, schedule search, Team Lookup score scrubber, form preview, local CSV/JSON downloads, settings and tablet resizing; phone: dock, picklists, strategy and fit. No external requests.');
+  console.log('Wide: sidebar, schedule search, Team Lookup score scrubber, form preview, picklist comparison, local CSV/JSON downloads, settings and tablet resizing; phone: dock, picklists, strategy and fit. No external requests.');
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));
