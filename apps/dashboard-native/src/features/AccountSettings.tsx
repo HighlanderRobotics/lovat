@@ -1,10 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { randomUUID } from 'expo-crypto';
 import { Text, View } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Button, Dialog, IconButton, Message, Page, Row, TeamLogo, colors, styles } from '../components/ui';
 import { Field } from '../components/edit';
 import { request, type Person } from '../lib/api';
+import { requestApp } from '../lib/app-api';
+import { AppApiError, workspacePath } from '../lib/app-api-contract';
+import { verifyAppSession } from '../lib/auth';
 import { useLoad } from '../lib/load';
 import { useDashboard } from '../lib/navigation';
 
@@ -77,17 +81,40 @@ export function ProfilePage() {
 }
 
 export function ManageTeam({ current }: { current: boolean }) {
-  const { back, go, profile, roster, notice } = useDashboard();
+  const { back, go, profile, roster, notice, event } = useDashboard();
   const team = profile.team?.team;
   const admin = profile.role === 'SCOUTING_LEAD' && !!team;
   const [dialog, setDialog] = useState<'change' | 'verify'>();
   const [draft, setDraft] = useState('');
   const [pending, setPending] = useState<string>();
   const [saving, setSaving] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const key = current && admin ? String(team.number) : null;
   const email = useLoad(key, signal => request<string | null>(manager + 'settings/teamemail', { signal }));
   const members = useLoad(key, signal => request<Person[]>(manager + 'users', { signal }));
   const registration = useLoad(key, signal => request<{ status: string }>(manager + 'registeredteams/' + key + '/registrationstatus', { signal }));
+  const summaryPath = workspacePath(event?.key);
+  const summary = useLoad(key ? key + summaryPath : null, async signal => {
+    try {
+      const result = await requestApp<{
+        teamNumber: number; season: number;
+        stats: { reportsSubmitted: number; matchesScouted: number; eventsScouted: number };
+      }>(summaryPath, profile.id, { signal });
+      if (result.teamNumber !== team?.number) throw new Error('Scouting totals are unavailable for this team.');
+      return result;
+    } catch (error) {
+      if (error instanceof AppApiError && error.status === 401) return null;
+      throw error;
+    }
+  });
+  async function verify() {
+    if (verifying) return;
+    setVerifying(true);
+    try {
+      if (await verifyAppSession(profile.id)) summary.reload();
+    } catch (error) { notice((error as Error).message, true); }
+    finally { setVerifying(false); }
+  }
   const close = () => { if (!saving) setDialog(undefined); };
   const needsVerification = registration.data?.status === 'PENDING_EMAIL_VERIFICATION' || (!registration.data && !!pending);
   const address = pending ?? email.data;
@@ -129,8 +156,16 @@ export function ManageTeam({ current }: { current: boolean }) {
       <Text style={[styles.caption, { marginTop: 12, marginLeft: 12 }]}>Users</Text>
       <Row card title="View all members" detail={members.data?.length.toLocaleString()} onPress={() => go({ name: 'members' })} />
       <Row card title="Promote Analysts" onPress={() => go({ name: 'promote' })} />
-      <Text style={[styles.caption, { marginTop: 12, marginLeft: 12 }]}>Stats</Text>
-      {['Reports Submitted', 'Matches Scouted', 'Tournaments Scouted'].map(label => <Row key={label} card title={label} detail="—" />)}
+      <Text style={[styles.caption, { marginTop: 12, marginLeft: 12 }]}>
+        {summary.data ? 'Stats (' + summary.data.season + ')' : 'Stats'}
+      </Text>
+      <Message {...summary} retry={summary.reload} />
+      {summary.data === null && <Button secondary label="Verify to view scouting totals" disabled={verifying} onPress={() => void verify()} />}
+      {summary.data && <>
+        <Row card title="Reports Submitted" detail={summary.data.stats.reportsSubmitted.toLocaleString()} />
+        <Row card title="Matches Scouted" detail={summary.data.stats.matchesScouted.toLocaleString()} />
+        <Row card title="Tournaments Scouted" detail={summary.data.stats.eventsScouted.toLocaleString()} />
+      </>}
       <View style={{ alignItems: 'center', gap: 10, marginTop: 38 }}>
         <View style={{ backgroundColor: '#333', borderRadius: 24, width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: colors.accent, fontSize: 24 }}>♥</Text>
@@ -153,29 +188,80 @@ export function ManageTeam({ current }: { current: boolean }) {
   </Page>;
 }
 
+type ContactDraft = { subject: string; message: string; commandId?: string };
+const emptyContact: ContactDraft = { subject: '', message: '' };
+
 export function Contact() {
   const { back, profile, notice } = useDashboard();
   const key = 'lovat.dashboard.contact:' + profile.id;
   const stored = useLoad(key, async () => {
     const raw = await AsyncStorage.getItem(key);
-    return raw ? JSON.parse(raw) as { subject: string; message: string } : { subject: '', message: '' };
+    return raw ? JSON.parse(raw) as ContactDraft : emptyContact;
   });
-  const [draft, setDraft] = useState<{ subject: string; message: string }>();
+  const [draft, setDraft] = useState<ContactDraft>();
+  const [busy, setBusy] = useState(false);
+  const [website, setWebsite] = useState(false);
+  const sending = useRef(false);
   const values = draft ?? stored.data;
   const inputStyle = [styles.card, styles.text, { backgroundColor: colors.field, borderWidth: 1, borderColor: '#666',
     paddingHorizontal: 12, minHeight: 44 }];
-  function edit(next: { subject: string; message: string }) {
-    setDraft(next);
-    void AsyncStorage.setItem(key, JSON.stringify(next)).catch(() => notice('Could not save the draft on this device', true));
+  function edit(next: ContactDraft) {
+    if (sending.current) return;
+    const fresh = { subject: next.subject, message: next.message };
+    setDraft(fresh);
+    void AsyncStorage.setItem(key, JSON.stringify(fresh)).catch(() => notice('Could not save the draft on this device', true));
   }
+
+  async function send() {
+    if (sending.current || !values) return;
+    const subject = values.subject.trim();
+    const message = values.message.trim();
+    if (!subject || !message) {
+      notice(subject ? 'Enter a message' : 'Enter a subject', true);
+      return;
+    }
+    sending.current = true;
+    setBusy(true);
+    const commandId = values.commandId ?? randomUUID();
+    const planned = { ...values, commandId };
+    const submit = () => requestApp<{ contactId: string; status: 'accepted' }>('/contact', profile.id, {
+      method: 'POST', body: { subject, message }, key: commandId,
+    });
+    try {
+      await AsyncStorage.setItem(key, JSON.stringify(planned));
+      setDraft(planned);
+      let receipt;
+      try { receipt = await submit(); }
+      catch (error) {
+        if (!(error instanceof AppApiError) || error.status !== 401) throw error;
+        if (!await verifyAppSession(profile.id)) return;
+        receipt = await submit();
+      }
+      if (receipt?.status !== 'accepted') throw new Error('Lovat could not confirm the message.');
+      setDraft(emptyContact);
+      setWebsite(false);
+      // A failed storage cleanup must never report a failed send.
+      await AsyncStorage.removeItem(key).catch(() => {});
+      notice('Message sent');
+    } catch (error) {
+      if (error instanceof AppApiError && (error.status === 404 || error.code === 'contact_unavailable')) setWebsite(true);
+      notice((error as Error).message, true);
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  }
+
   return <Page title="Contact us" back={back}>
     <Message {...stored} retry={stored.reload} />
     {values && <>
-      <Field label="Subject" style={inputStyle} value={values.subject} onChangeText={subject => edit({ ...values, subject })} />
+      <Field label="Subject" style={inputStyle} value={values.subject} editable={!busy}
+        onChangeText={subject => edit({ ...values, subject })} />
       <Field label="Message" multiline textAlignVertical="top" style={[inputStyle, { minHeight: 88 }]} value={values.message}
-        onChangeText={message => edit({ ...values, message })} />
-      <Button label="Open Lovat support" onPress={() => void WebBrowser.openBrowserAsync('https://lovat.app/support')
-        .catch(() => notice('Could not open Lovat support', true))} />
+        editable={!busy} onChangeText={message => edit({ ...values, message })} />
+      <Button label="Send Message" disabled={busy} onPress={() => void send()} />
+      {website && <Button secondary label="Open Lovat support" onPress={() => void WebBrowser.openBrowserAsync('https://lovat.app/support')
+        .catch(() => notice('Could not open Lovat support', true))} />}
     </>}
   </Page>;
 }

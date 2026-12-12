@@ -1,6 +1,6 @@
-import { accessToken } from './auth';
+import { accessToken, expireRejectedToken } from './auth';
 
-const base = process.env.EXPO_PUBLIC_LOVAT_API_BASE ?? 'https://lovat-server-staging.up.railway.app';
+import { apiOrigin } from './api-origin';
 export type Team = { number: number; name: string; avatar?: string | null };
 export type Event = { key: string; name: string; location?: string; date?: string };
 export type Person = { id: string; username: string | null; email: string; role: 'ANALYST' | 'SCOUTING_LEAD' | null };
@@ -25,9 +25,12 @@ export async function request<T>(
   options: { method?: string; body?: unknown; signal?: AbortSignal; headers?: Record<string, string> } = {},
 ): Promise<T> {
   const token = await accessToken();
-  if (!token) throw new ApiError(401, 'Sign in to continue.');
+  if (!token) {
+    await expireRejectedToken(null);
+    throw new ApiError(401, 'Sign in to continue.');
+  }
   const { method = 'GET', body, signal, headers } = options;
-  const response = await fetch(base + path, {
+  const response = await fetch(apiOrigin + path, {
     method, signal,
     headers: { Authorization: 'Bearer ' + token, 'X-Lovat-Error-Format': 'json-v1', ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -36,6 +39,7 @@ export async function request<T>(
   let data: unknown = raw;
   if (raw) try { data = JSON.parse(raw); } catch { /* Legacy writes can return plain text. */ }
   if (!response.ok) {
+    if (response.status === 401) await expireRejectedToken(token);
     const message = typeof data === 'object' && data && 'message' in data && typeof data.message === 'string'
       ? data.message : 'Could not complete this request.';
     throw new ApiError(response.status, message);

@@ -13,7 +13,7 @@ npm run ios
 # Or use npm run android.
 ```
 
-The development build signs in through the existing Dashboard Auth0 client. It uses the staging API by default. Set `EXPO_PUBLIC_LOVAT_API_BASE` to change the API host. The native build uses the existing Dashboard identifier and takes its place when installed with compatible signing.
+The development build signs in through the existing Dashboard Auth0 client. It uses the staging API by default. Set `EXPO_PUBLIC_LOVAT_API_BASE` to change the API host. Team statistics and support messages use the App API v2 on that same host. These screens can verify the signed-in account once to establish the v2 session. The native build uses the existing Dashboard identifier and takes its place when installed with compatible signing.
 
 ## Parity status
 
@@ -27,6 +27,6 @@ The source of the port is the [Lovat 2027 Figma](https://www.figma.com/design/aF
 | Forms | Form search, create from scratch or template, template publishing and interactive previews, versioned question editor with bulk selection, form settings, team and match/alliance assignments, response search, and original answer detail | Verify native photo selection, signed-in edits, and assignment and response layouts on devices |
 | Picklists | Weighted creation and preview, settings sheet, team breakdowns, local snapshots, unlock and reset, drag reorder, metric tags, search, sharing, and CSV export | Compare visual states and verify native drag and signed-in sharing |
 | Strategy | Own-match plan list, qualification forecast tabs, matchup and fuel analysis, portrait phase whiteboards with team markers, undo and redo, alliance notes, and CSV sharing | Verify shared-board resume, native drag and drawing, and Strategy layouts on devices |
-| Settings | Profile and account deletion, tournament selection, data sources, team email and verification, member rename, promotion and removal, API keys, favorites, contact drafts, sign-out, and onboarding | Verify signed-in settings and onboarding; in-app contact requires a v2 session and team-wide stats require a server projection |
+| Settings | Profile and account deletion, tournament selection, data sources, team email and verification, member rename, promotion and removal, API keys, favorites, season-scoped team statistics, support messages with local draft recovery, sign-out, and onboarding | Verify signed-in settings and onboarding; staging support delivery requires server-side email configuration |
 
 Run `npm run export` to check the native JavaScript bundles for both platforms. A simulator or signed device build is still needed for visual and interaction verification.

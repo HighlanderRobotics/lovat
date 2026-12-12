@@ -6,7 +6,7 @@ import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
 import { Button, Message, TabBar, ToastContext, ToastNotice, styles, tabs, type Tab } from './components/ui';
 import { DashboardContext, type Route } from './lib/navigation';
-import { accessToken, signIn, signOut as clearAuth } from './lib/auth';
+import { accessToken, observeSessionExpiry, signIn, signOut as clearAuth } from './lib/auth';
 import { ApiError, request, schedule, type Event, type Profile, type Ranking, type Team } from './lib/api';
 import { useLoad } from './lib/load';
 import { Onboarding, Welcome } from './features/Onboarding';
@@ -76,6 +76,14 @@ function Session() {
     } finally { setBusy(false); }
   }, []);
   useEffect(() => { void verify(); }, [verify]);
+  useEffect(() => {
+    if (!authenticated) return;
+    return observeSessionExpiry(() => {
+      setOnboarded(false);
+      setProfile(undefined);
+      setAuthenticated(false);
+    });
+  }, [authenticated]);
 
   async function login(create: boolean) {
     if (busy) return;
@@ -91,7 +99,8 @@ function Session() {
     setOnboarded(false);
     setProfile(undefined);
     setAuthenticated(false);
-    void clearAuth();
+    setBusy(true);
+    void clearAuth().catch(() => setError('Could not clear the saved sign-in.')).finally(() => setBusy(false));
   }
   if (profile && authenticated) {
     return onboarded ? <Dashboard key={profile.id} profile={profile} updateProfile={setProfile} signOut={signOut} />
