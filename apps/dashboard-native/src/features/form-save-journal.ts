@@ -1,6 +1,6 @@
 import type { Form } from './form-model';
 
-export type FormScope = { origin: string; account: string; team: number; form: string };
+export type FormScope = { origin: string; account: string; team: number; form: string | null };
 export type FormCommand = {
   key: string; revision: string; value: Form;
   status: 'pending' | 'conflict' | 'blocked'; reason?: string;
@@ -15,11 +15,16 @@ export function formSaveKey(scope: FormScope) {
   return 'lovat.dashboard.form-save.v1:' + JSON.stringify([scope.origin, scope.account, scope.team, scope.form]);
 }
 
+function matchesScope(scope: FormScope, revision: string, id: string) {
+  if (scope.form === null) return revision === 'new' && /^local:[0-9a-f-]{36}$/i.test(id);
+  return revision !== 'new' && id === scope.form;
+}
+
 function decode(raw: string | null, scope: FormScope): FormCommand | undefined {
   if (!raw) return;
   const command = JSON.parse(raw) as Partial<FormCommand> | null;
-  if (!command || typeof command.key !== 'string' || typeof command.revision !== 'string' || command.revision === 'new'
-    || command.value?.id !== scope.form || !Array.isArray(command.value.questions) || !Array.isArray(command.value.responses)
+  if (!command || typeof command.key !== 'string' || typeof command.revision !== 'string' || !command.value
+    || !matchesScope(scope, command.revision, command.value.id) || !Array.isArray(command.value.questions) || !Array.isArray(command.value.responses)
     || !command.value.assignments || typeof command.value.assignments !== 'object' || !Array.isArray(command.value.shifts)
     || (command.status !== 'pending' && command.status !== 'conflict' && command.status !== 'blocked')) {
     throw new Error('This saved draft could not be read. No change was sent.');
@@ -61,7 +66,7 @@ export class FormSaveJournal<T> {
       let command = await this.read(scope);
       if (draft) {
         if (command) throw new Error('Review the existing saved draft before editing this form again.');
-        if (draft.value.id !== scope.form || !draft.revision || draft.revision === 'new') throw new Error('Reload this form before saving.');
+        if (!draft.revision || !matchesScope(scope, draft.revision, draft.value.id)) throw new Error('Reload this form before saving.');
         command = { ...draft, value: JSON.parse(JSON.stringify(draft.value)) as Form, key: this.newKey(), status: 'pending' };
         // The original body, revision and key must survive a lost reply or app restart.
         await this.storage.setItem(storageKey, JSON.stringify(command));

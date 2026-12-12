@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import { Button, Dialog, IconButton, Message, Page, Row, Search, Segmented, colors, styles } from '../components/ui';
 import { Field, DialogContents } from '../components/edit';
-import { request, resourcePath, saveWorkspaceResource, workspace, type Resource } from '../lib/api';
+import { request, resourcePath, workspace, type Resource } from '../lib/api';
 import { useLoad } from '../lib/load';
 import { useDashboard } from '../lib/navigation';
 import { targets, type Form, type FormTarget, type Question, type Template } from './form-model';
@@ -18,10 +18,6 @@ import { FormSavedDraft } from './FormSavedDraft';
 import { useFormSave } from './useFormSave';
 import { QuestionCard, RadioCard, TemplatePicker } from './FormTemplates';
 
-function saveForm(form: Form, revision: string) {
-  return saveWorkspaceResource('forms', form, revision, randomUUID());
-}
-
 export function Forms({ current }: { current: boolean }) {
   const { go, profile } = useDashboard();
   const [query, setQuery] = useState('');
@@ -34,8 +30,9 @@ export function Forms({ current }: { current: boolean }) {
   </Page>;
 }
 
-export function CreateForm() {
+export function CreateForm({ current }: { current: boolean }) {
   const { profile, back, go, notice } = useDashboard();
+  const journal = useFormSave(null, current);
   const [name, setName] = useState('');
   const [target, setTarget] = useState<FormTarget>('team');
   const [source, setSource] = useState<'own' | 'template'>('own');
@@ -44,22 +41,33 @@ export function CreateForm() {
   const [saving, setSaving] = useState(false);
   async function create() {
     if (source === 'template' && !template) { setChoosing(true); return; }
-    if (saving || !name.trim()) return;
+    if (saving || journal.locked || !journal.admin || !name.trim()) return;
     setSaving(true);
     const id = 'local:' + randomUUID();
     try {
       const questions = source === 'template' ? (template?.questions ?? []).map(question => ({ ...question, id: randomUUID() })) : [];
-      await saveForm({
+      const saved = await journal.save({ revision: 'new', value: {
         id, name: name.trim(), description: '', target, owner: profile.username ?? profile.email,
         questions, version: 0, acceptResponses: false, committed: false, responses: [], assignments: {}, shifts: [],
-      }, 'new');
-      notice('Form created');
-      go({ name: 'form', id }, { replace: true });
+      } });
+      notice(saved.cleaned ? 'Form created' : 'Form created. The local retry entry could not be cleared.');
+      if (journal.isActive()) go({ name: 'form', id: saved.result.id }, { replace: true });
     } catch (error) { notice((error as Error).message, true); }
     finally { setSaving(false); }
   }
+  async function recover(discard: boolean) {
+    try {
+      if (discard) { await journal.discard(); notice('Saved draft discarded'); }
+      else {
+        const saved = await journal.save();
+        notice(saved.cleaned ? 'Form created' : 'Form created. The local retry entry could not be cleared.');
+        if (journal.isActive()) go({ name: 'form', id: saved.result.id }, { replace: true });
+      }
+    } catch (error) { notice((error as Error).message, true); }
+  }
   return <Page title="Create a form" back={back} footer={<View style={styles.flexText}><Button label="Create form" onPress={() => void create()}
-    disabled={saving || (!name.trim() && !(source === 'template' && !template))} /></View>}>
+    disabled={saving || journal.locked || !journal.admin || (!name.trim() && !(source === 'template' && !template))} /></View>}>
+    <FormSavedDraft journal={journal} retry={() => void recover(false)} onDiscard={() => void recover(true)} />
     <Field label="Name" placeholder="Name" value={name} onChangeText={setName} />
     <Text style={[styles.text, { marginTop: 6 }]}>Source</Text>
     <RadioCard title="Create your own" detail="Make your own form from scratch" selected={source === 'own'} onPress={() => setSource('own')} />

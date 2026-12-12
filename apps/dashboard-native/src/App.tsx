@@ -294,7 +294,7 @@ function Screen({ route, current }: { route: Route; current: boolean }) {
     case 'shift-edit': return <ShiftEditor id={route.id} />;
     case 'scouters': return <Scouters archived={route.archived} current={current} />;
     case 'scouter-profile': return <ScouterProfile id={route.id} archiveOrigin={route.archived} current={current} />;
-    case 'create-form': return <CreateForm />;
+    case 'create-form': return <CreateForm current={current} />;
     case 'form-settings': return <FormSettings id={route.id} current={current} />;
     case 'form-response': return <FormResponseDetail formId={route.form} responseId={route.response} />;
     case 'form': return route.id ? <FormPage id={route.id} current={current} /> : null;

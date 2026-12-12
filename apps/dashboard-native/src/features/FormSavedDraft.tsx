@@ -14,7 +14,7 @@ export function FormSavedDraft({ journal, retry, onDiscard }: {
   if (!journal.admin) return null;
   if (!draft) return <Message error={journal.pending.error} retry={journal.pending.reload} />;
   const title = draft.status === 'conflict' ? 'Form changed on another device'
-    : draft.status === 'blocked' ? 'This edit could not be saved' : 'Unsynced form edit';
+    : draft.status === 'blocked' ? 'This draft could not be saved' : journal.creating ? 'Unsynced new form' : 'Unsynced form edit';
   return <View style={[styles.card, { gap: 8 }]}>
     <Text accessibilityRole="header" style={styles.text}>{title}</Text>
     <Text style={styles.caption}>{draft.status === 'pending' ? 'Review the saved edit before retrying.'

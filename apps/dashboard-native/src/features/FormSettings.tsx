@@ -15,6 +15,7 @@ type FormFields = Pick<Form, 'name' | 'description' | 'acceptResponses'>;
 export function FormSettings({ id, current }: { id: string; current: boolean }) {
   const { profile, back, go, notice } = useDashboard();
   const journal = useFormSave(id, current);
+  const creation = useFormSave(null, current);
   const admin = journal.admin && !journal.locked;
   const result = useLoad(id, signal => request<Resource<Form>>(resourcePath('forms', id), { signal }));
   const [stored, setStored] = useState<Resource<Form>>();
@@ -47,16 +48,16 @@ export function FormSettings({ id, current }: { id: string; current: boolean }) 
   }
   async function duplicate() {
     await perform(async () => {
-      if (!form) return;
+      if (!form || creation.locked) return;
       const uuid = 'local:' + randomUUID();
       const next = {
         ...form, id: uuid, name: form.name + ' copy', owner: profile.username ?? profile.email,
         questions: form.questions.map(question => ({ ...question, id: randomUUID() })),
         acceptResponses: false, committed: false, responses: [], assignments: {}, shifts: [], eligibleScouterIds: [], version: 0,
       };
-      await saveWorkspaceResource('forms', next, 'new', randomUUID());
-      notice('Form duplicated');
-      go({ name: 'form', id: uuid }, { replace: true });
+      const saved = await creation.save({ revision: 'new', value: next });
+      notice(saved.cleaned ? 'Form duplicated' : 'Form duplicated. The local retry entry could not be cleared.');
+      if (creation.isActive()) go({ name: 'form', id: saved.result.id }, { replace: true });
     });
   }
   async function apply() {
@@ -88,6 +89,17 @@ export function FormSettings({ id, current }: { id: string; current: boolean }) 
     } catch (error) { notice((error as Error).message, true); }
   }
 
+  async function recoverCreation(discard: boolean) {
+    try {
+      if (discard) { await creation.discard(); notice('Saved draft discarded'); }
+      else {
+        const saved = await creation.save();
+        notice(saved.cleaned ? 'Form created' : 'Form created. The local retry entry could not be cleared.');
+        if (creation.isActive()) go({ name: 'form', id: saved.result.id }, { replace: true });
+      }
+    } catch (error) { notice((error as Error).message, true); }
+  }
+
   return <Page title="Form settings" back={() => { if (!busy) back(); }} footer={admin && form ? <View style={[styles.flexText, { gap: 8 }]}>
     <Button label="Save changes" disabled={!dirty || !value?.name.trim() || busy || (!!value?.acceptResponses && !form.questions.length)}
       onPress={() => void save()} />
@@ -95,6 +107,7 @@ export function FormSettings({ id, current }: { id: string; current: boolean }) 
       void perform(() => shareJson(form.name, JSON.stringify(form, null, 2)))} />
   </View> : undefined}>
     <FormSavedDraft journal={journal} retry={() => void recover(false)} onDiscard={() => void recover(true)} />
+    <FormSavedDraft journal={creation} retry={() => void recoverCreation(false)} onDiscard={() => void recoverCreation(true)} />
     <Message {...result} retry={result.reload} />
     {value && form && <>
       <Field label="Name" value={value.name} editable={admin} onChangeText={name => setDraft({ ...value, name })} />
@@ -106,7 +119,7 @@ export function FormSettings({ id, current }: { id: string; current: boolean }) 
         <Text style={styles.text}>Accept responses</Text>
       </View>
       {admin && <>
-        <Button secondary label="Duplicate form" disabled={busy} onPress={() => void duplicate()} />
+        <Button secondary label="Duplicate form" disabled={busy || creation.locked} onPress={() => void duplicate()} />
         <Button secondary label="Publish as template" disabled={busy || !form.questions.length} onPress={() => setConfirm('publish')} />
         <Button secondary label="Delete form" disabled={busy} onPress={() => setConfirm('delete')} />
       </>}

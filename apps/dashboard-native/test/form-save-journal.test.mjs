@@ -101,3 +101,18 @@ test('retryable throttling retains the command, and acknowledged cleanup failure
   assert.deepEqual(saved, { result: 'key', cleaned: false });
   assert.equal((await journal.read(scope))?.key, 'key');
 });
+
+test('restarting an unsynced creation reuses the original form id, revision and save key', async () => {
+  const storage = model();
+  const journal = new FormSaveJournal(storage, () => 'original-creation-key');
+  const createScope = { ...scope, form: null };
+  const draft = { revision: 'new', value: { ...edit.value, id: 'local:f3c12152-51a5-4936-a515-5ba0ad547129' } };
+  await assert.rejects(journal.save(createScope, draft, allowed, async () => { throw new Error('No connection'); }));
+  await assert.rejects(journal.save(scope, draft, allowed, () => assert.fail('new command in edit scope')), /Reload/);
+  await assert.rejects(journal.save(createScope, edit, allowed, () => assert.fail('second command in creation scope')), /existing saved draft/);
+  const restarted = new FormSaveJournal(storage, () => 'different-key');
+  const saved = await restarted.save(createScope, undefined, allowed, async command => command);
+  assert.equal(saved.result.key, 'original-creation-key');
+  assert.equal(saved.result.revision, 'new');
+  assert.equal(saved.result.value.id, draft.value.id);
+});

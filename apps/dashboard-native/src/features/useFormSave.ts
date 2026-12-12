@@ -10,7 +10,7 @@ import { FormSaveJournal, formSaveKey, type FormScope } from './form-save-journa
 
 const journal = new FormSaveJournal<Resource<Form>>(AsyncStorage, randomUUID);
 
-export function useFormSave(form: string, current: boolean) {
+export function useFormSave(form: string | null, current: boolean) {
   const { profile } = useDashboard();
   const team = profile.team?.team.number;
   const admin = profile.role === 'SCOUTING_LEAD' && team != null;
@@ -39,7 +39,7 @@ export function useFormSave(form: string, current: boolean) {
   }
 
   return {
-    pending, busy, admin, isActive: canWrite,
+    pending, busy, admin, creating: form === null, isActive: canWrite,
     locked: busy || (admin && (pending.loading || !!pending.error || !!pending.data)),
     save: (draft?: { revision: string; value: Form }) => action(value => journal.save(value, draft, canWrite, async command => {
       const actor = await request<Profile | null>('/v1/manager/profile');
