@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, BackHandler, Easing, Keyboard, StatusBar, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Animated, BackHandler, Easing, Keyboard, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
@@ -34,6 +34,7 @@ import { nextTrackerMatch } from './features/match-tracker-state';
 import { reconcileMatchTracker } from './features/match-tracker-native';
 import { useMatchTracker } from './features/useMatchTracker';
 import { apiOrigin } from './lib/api-origin';
+import { browserMode, browserSeed } from './lib/browser-preview';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -61,9 +62,24 @@ export default function App() {
   return <SafeAreaProvider>
     <SafeAreaView style={styles.fill} onLayout={() => { void SplashScreen.hideAsync(); }} edges={['top', 'bottom', 'left', 'right']}>
       <StatusBar barStyle="light-content" />
-      <DialogBackground><Session /></DialogBackground>
+      <DialogBackground>
+        {browserMode === 'native' ? <Session /> : <BrowserPreview />}
+      </DialogBackground>
     </SafeAreaView>
   </SafeAreaProvider>;
+}
+
+function BrowserPreview() {
+  const [show, setShow] = useState(true);
+  const seed = browserSeed;
+  if (!seed) return <Gate><Message empty="Browser sign-in is not available on this branch." /></Gate>;
+  if (!show) return <Gate><Button label="Open browser preview" onPress={() => setShow(true)} /></Gate>;
+  return <View style={styles.fill}>
+    <Text accessibilityRole="status" style={[styles.caption, { textAlign: 'center', padding: 5 }]}>
+      Browser preview · sample data only
+    </Text>
+    <Dashboard profile={seed.profile} updateProfile={() => {}} signOut={() => setShow(false)} previewEvent={seed.event} />
+  </View>;
 }
 
 function Session() {
@@ -129,9 +145,12 @@ function Session() {
   return <Welcome login={create => void login(create)} busy={busy} error={error} />;
 }
 
-function Dashboard({ profile, signOut, updateProfile }: { profile: Profile; signOut: () => void; updateProfile: (profile: Profile) => void }) {
+function Dashboard({ profile, signOut, updateProfile, previewEvent }: {
+  profile: Profile; signOut: () => void; updateProfile: (profile: Profile) => void; previewEvent?: Event;
+}) {
   const storage = 'lovat.dashboard.preferences:' + (profile.id ?? profile.email);
   const preferences = useLoad(storage, async () => {
+    if (previewEvent) return { ...defaults, event: previewEvent };
     const raw = await AsyncStorage.getItem(storage);
     return raw ? JSON.parse(raw) as Preferences : defaults;
   });
@@ -177,6 +196,7 @@ function Dashboard({ profile, signOut, updateProfile }: { profile: Profile; sign
   }
   function persist(next: Preferences) {
     setOverride(next);
+    if (previewEvent) return;
     void AsyncStorage.setItem(storage, JSON.stringify(next)).catch(() => notice('Could not save your preferences.', true));
   }
   useEffect(() => {

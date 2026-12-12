@@ -49,6 +49,10 @@
         }
       ]
     ],
-    "orientation": "portrait"
+    "orientation": "portrait",
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    }
   }
 }

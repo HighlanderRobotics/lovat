@@ -12,9 +12,13 @@
     "ios": "expo run:ios",
     "check": "tsc --noEmit",
     "export": "expo export --platform ios --platform android",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "build:browser-preview": "node scripts/build-browser-preview.mjs",
+    "serve:browser-preview": "node scripts/serve-browser-preview.mjs",
+    "test:browser-preview": "npm run build:browser-preview && node test/browser-smoke.mjs"
   },
   "dependencies": {
+    "@expo/metro-runtime": "~58.0.19",
     "@expo/ui": "~58.1.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/slider": "5.2.1",
@@ -35,12 +39,15 @@
     "expo-web-browser": "~58.1.0",
     "expo-widgets": "~58.0.33",
     "react": "19.3.0",
+    "react-dom": "^19.3.0",
     "react-native": "0.88.2",
     "react-native-safe-area-context": "~5.11.1",
-    "react-native-svg": "15.16.0"
+    "react-native-svg": "15.16.0",
+    "react-native-web": "^0.21.4"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
+    "playwright": "1.56.1",
     "typescript": "~6.0.3"
   },
   "type": "module"

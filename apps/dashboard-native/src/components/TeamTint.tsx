@@ -1,3 +1,4 @@
+import { browserMode } from '../lib/browser-preview';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -16,6 +17,7 @@ function primaryColor(team: number) {
     const control = new AbortController();
     const timer = setTimeout(() => control.abort(), 5000);
     try {
+      if (browserMode !== 'native') return undefined;
       const response = await fetch(`https://api.frc-colors.com/v1/team/${team}`, { signal: control.signal });
       if (!response.ok) return;
       const { primaryHex } = await response.json();

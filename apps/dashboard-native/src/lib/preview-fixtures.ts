@@ -1,0 +1,72 @@
+import type { Event, Profile, Team } from './api';
+import type { Form } from '../features/form-model';
+
+export const previewEvent: Event = { key: '2026preview', name: 'Preview Invitational' };
+
+const badge = 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%226%22%20fill%3D%22%235b477a%22%2F%3E%3C%2Fsvg%3E';
+const teams: Team[] = ['Demo Highlanders', 'Demo Circuits', 'Demo Mechanics', 'Demo Switchbacks', 'Demo Bearings', 'Demo Assembly']
+  .map((name, i) => ({ number: 9901 + i, name, avatar: badge }));
+export const previewProfile: Profile = {
+  id: 'browser-preview', email: 'preview@example.invalid', username: 'Preview Lead',
+  role: 'SCOUTING_LEAD', team: { team: teams[0] },
+};
+
+const rows = teams.map((team, index) => ({ ...team, rank: index + 1, rankingPoints: 18 - index, matchesPlayed: 7 }));
+const scout = { uuid: 'preview-scout', name: 'Sample Scout' };
+const form: Form = {
+  id: 'preview-pit-form', name: 'Sample pit scouting', description: 'Fixture-only pit questionnaire', target: 'team', owner: 'Preview Lead',
+  version: 1, questions: [{ id: 'sample-question', kind: 'Rating', title: 'Intake consistency', hint: '', required: true,
+    maximum: 5, minimum: 1, maxPhotos: 1, options: [] }], responses: [], assignments: {}, shifts: [],
+  committed: true, acceptResponses: true,
+};
+const resource = { id: form.id, value: form, revision: 'synthetic-preview-revision', deleted: false };
+
+function match(number: number, finished: boolean, matchType = 0) {
+  const entries = number % 2 ? [...teams.slice(3), ...teams.slice(0, 3)] : teams;
+  return {
+    matchNumber: number, matchType, finished, scouted: finished,
+    ...Object.fromEntries(entries.map(({ number }, i) => [
+      'team' + (i + 1), { number, scouters: i === 0 ? [{ name: scout.name, scouted: finished }] : [], externalReports: 0 },
+    ])),
+    ...(finished ? { scores: { red: { score: 142, rankingBonuses: [true, false, true] }, blue: { score: 121, rankingBonuses: [false, true, false] } } } : {}),
+  };
+}
+
+const respond = (value: unknown, status = 200) => ({ value, status });
+export function fixtureRequest(path: string, method = 'GET') {
+  if (method.toUpperCase() !== 'GET') return respond({ message: 'This preview is read-only. No data was sent.' }, 405);
+  if (!path.startsWith('/v1/')) return respond({ message: 'This endpoint has no preview fixture.' }, 404);
+  const { pathname, searchParams } = new URL(path, 'https://fixture.invalid');
+  const eventPath = '/v1/manager/tournament/' + previewEvent.key;
+  switch (pathname) {
+    case '/v1/manager/profile': return respond(previewProfile);
+    case '/v1/manager/tournaments': return respond({ tournaments: [previewEvent], count: 1 });
+    case '/v1/manager/teams': {
+      const filter = searchParams.get('filter')?.toLowerCase() ?? '';
+      const listed = teams.filter(team => (team.number + ' ' + team.name).toLowerCase().includes(filter));
+      return respond({ teams: listed, count: listed.length });
+    }
+    case eventPath + '/teams': return respond(teams);
+    case eventPath + '/rankedTeams': return respond(rows);
+    case eventPath + '/scoutershifts': return respond({ hash: 'fixture', data: [] });
+    case eventPath + '/alliances': return respond({ alliances: [{ teams: [9901, 9902, 9903], backup: null }, { teams: [9904, 9905, 9906], backup: null }] });
+    case '/v1/manager/matches/' + previewEvent.key: return respond([match(12, true), match(13, false), match(14, false), match(1, false, 1)]);
+    case '/v1/manager/workspace/forms': return respond({ items: [resource], nextSkip: null });
+    case '/v1/manager/workspace/forms/' + form.id: return respond(resource);
+    case '/v1/manager/workspace/templates':
+    case '/v1/manager/workspace/strategies': return respond({ items: [], nextSkip: null });
+    case '/v1/manager/mutablepicklists': return respond([{ uuid: 'sample-pick-list', name: 'Sample alliance picks', tournamentKey: previewEvent.key }]);
+    case '/v1/manager/mutablepicklists/sample-pick-list': return respond({
+      uuid: 'sample-pick-list', name: 'Sample alliance picks', tournamentKey: previewEvent.key, teams: [9902, 9903, 9904],
+    });
+    case '/v1/manager/picklists':
+    case '/v1/manager/apikey': return respond([]);
+    case '/v1/manager/scoutershift/scouters': return respond([scout]);
+    case '/v1/manager/scouterspage': return respond([{ scouterUuid: scout.uuid, scouterName: scout.name, matchesScouted: 4, missedMatches: 1 }]);
+    case '/v1/manager/scoutreports': return respond([]);
+    case '/v1/manager/settings/sources': return respond({ teamSourceRule: { mode: 'EXCLUDE', items: [] }, tournamentSourceRule: { mode: 'INCLUDE', items: [previewEvent.key] } });
+    case '/v1/analysis/matchprediction': return respond({ redWinning: 0.58, blueWinning: 0.42, redAlliance: { totalPoints: 138, teams: [] }, blueAlliance: { totalPoints: 126, teams: [] } });
+  }
+  if (pathname.startsWith('/v1/analysis/scoutreports/match/')) return respond([]);
+  return respond({ message: 'This screen has no data fixture for that action.' }, 404);
+}

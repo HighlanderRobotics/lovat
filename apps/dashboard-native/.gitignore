@@ -4,3 +4,6 @@ dist/
 android/
 ios/
 .env.local
+
+dist-web/
+playwright-report/

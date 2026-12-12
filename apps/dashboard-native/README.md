@@ -30,3 +30,19 @@ The source of the port is the [Lovat 2027 Figma](https://www.figma.com/design/aF
 | Settings | Profile and account deletion, tournament selection, data sources, team email and verification, member rename, promotion and removal, API keys, favorites, season-scoped team statistics, support messages with local draft recovery, sign-out, and onboarding | Verify signed-in settings and onboarding; staging support delivery requires server-side email configuration |
 
 Run `npm run export` to check the native JavaScript bundles for both platforms. A simulator or signed device build is still needed for visual and interaction verification.
+
+## Browser parity preview
+
+The browser preview uses bundled sample data only. It does not sign into Auth0,
+read staging, or send a write. Do not deploy it as the real Dashboard.
+
+```sh
+npm run build:browser-preview
+npm run serve:browser-preview
+# Open http://127.0.0.1:4176
+```
+
+To run Chromium's desktop and phone checks, install the browser once with
+`npx playwright install chromium`, then run `npm run test:browser-preview`.
+Without the explicit preview flag, the browser build displays a sign-in
+unavailable screen. Native iOS and Android keep their existing sign-in path.

@@ -203,6 +203,7 @@ export function FormPage({ id, current }: { id: string; current: boolean }) {
         {!preview.length && <Message empty="No questions yet" />}
         {preview.map(item => <QuestionPreview key={item.id} question={item} />)}
       </DialogContents>}
+      <Button secondary label="Close" onPress={() => setPreview(undefined)} />
     </Dialog>
     <Dialog open={confirmQuestions} title="Delete selected questions?" close={() => { if (!saving) setConfirmQuestions(false); }}>
       <Text style={styles.text}>Remove {selected.length} {selected.length === 1 ? 'question' : 'questions'}? Existing responses keep their original definition.</Text>

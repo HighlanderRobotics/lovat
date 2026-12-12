@@ -1,4 +1,5 @@
 import { accessToken, expireRejectedToken } from './auth';
+import { browserMode, browserRequest } from './browser-preview';
 
 import { apiOrigin } from './api-origin';
 export type Team = { number: number; name: string; avatar?: string | null };
@@ -24,6 +25,12 @@ export async function request<T>(
   path: string,
   options: { method?: string; body?: unknown; signal?: AbortSignal; headers?: Record<string, string> } = {},
 ): Promise<T> {
+  if (browserMode !== 'native') {
+    if (options.signal?.aborted) throw new Error('Preview request cancelled.');
+    const { status, value } = browserRequest(path, options.method ?? 'GET');
+    if (status >= 400) throw new ApiError(status, (value as { message: string }).message);
+    return value as T;
+  }
   const token = await accessToken();
   if (!token) {
     await expireRejectedToken(null);
