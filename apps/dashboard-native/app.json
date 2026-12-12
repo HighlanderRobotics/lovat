@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "Lovat Dashboard",
+    "slug": "lovat-dashboard-native",
+    "version": "26.0.4",
+    "scheme": "com.frc8033.lovatdashboard",
+    "userInterfaceStyle": "dark",
+    "icon": "./assets/icon.png",
+    "ios": { "bundleIdentifier": "com.frc8033.lovatdashboard" },
+    "android": { "package": "com.frc8033.lovatdashboard", "predictiveBackGestureEnabled": true },
+    "plugins": [
+      "expo-secure-store",
+      ["expo-splash-screen", { "image": "./assets/splash.png", "backgroundColor": "#1f1f1f", "imageWidth": 176 }]
+    ]
+  }
+}

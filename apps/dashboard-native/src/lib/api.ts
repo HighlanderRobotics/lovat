@@ -1,0 +1,79 @@
+import { accessToken } from './auth';
+
+const base = process.env.EXPO_PUBLIC_LOVAT_API_BASE ?? 'https://lovat-server-staging.up.railway.app';
+export type Team = { number: number; name: string; avatar?: string | null };
+export type Event = { key: string; name: string; location?: string; date?: string };
+export type Person = { id: string; username: string | null; email: string; role: 'ANALYST' | 'SCOUTING_LEAD' | null };
+export type Profile = Person & { team: { team: Team } | null };
+export type Ranking = Team & { rank: number | null; rankingPoints: number | null; matchesPlayed: number | null };
+export type Scout = { uuid: string; name: string };
+export type Slot = { number: number; scouters: { name: string; scouted: boolean }[]; externalReports: number };
+export type Match = {
+  key: string; label: string; number: number; qualification: boolean;
+  phase: 'Completed' | 'In progress' | 'Upcoming'; scouted: boolean;
+  red: Slot[]; blue: Slot[];
+  scores?: Record<'red' | 'blue', { score: number | null; rankingBonuses?: boolean[] }>;
+};
+export type Resource<T> = { id: string; revision: string; deleted: boolean; value: T };
+
+export class ApiError extends Error {
+  constructor(readonly status: number, message: string) { super(message); }
+}
+
+export async function request<T>(
+  path: string,
+  options: { method?: string; body?: unknown; signal?: AbortSignal; headers?: Record<string, string> } = {},
+): Promise<T> {
+  const token = await accessToken();
+  if (!token) throw new ApiError(401, 'Sign in to continue.');
+  const { method = 'GET', body, signal, headers } = options;
+  const response = await fetch(base + path, {
+    method, signal,
+    headers: { Authorization: 'Bearer ' + token, 'X-Lovat-Error-Format': 'json-v1', ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const raw = await response.text();
+  let data: unknown = raw;
+  if (raw) try { data = JSON.parse(raw); } catch { /* Legacy writes can return plain text. */ }
+  if (!response.ok) {
+    const message = typeof data === 'object' && data && 'message' in data && typeof data.message === 'string'
+      ? data.message : 'Could not complete this request.';
+    throw new ApiError(response.status, message);
+  }
+  return data as T;
+}
+
+type WireMatch = {
+  matchNumber: number; matchType: number; finished: boolean; scouted: boolean;
+  team1: Slot; team2: Slot; team3: Slot; team4: Slot; team5: Slot; team6: Slot;
+  scores?: Match['scores'];
+};
+
+export async function schedule(event: string, signal?: AbortSignal): Promise<Match[]> {
+  const rows = await request<WireMatch[]>(`/v1/manager/matches/${encodeURIComponent(event)}`, { signal });
+  const current = rows.find(row => !row.finished);
+  return rows.map(row => ({
+    key: `${event}_${row.matchType === 0 ? 'qm' : row.matchType === 1 ? 'em' : 'pm'}${row.matchNumber}`,
+    label: `${row.matchType === 0 ? 'Qualification' : row.matchType === 1 ? 'Elimination' : 'Practice'} ${row.matchNumber}`,
+    number: row.matchNumber, qualification: row.matchType === 0,
+    phase: row.finished ? 'Completed' : row === current ? 'In progress' : 'Upcoming',
+    scouted: row.scouted, red: [row.team1, row.team2, row.team3], blue: [row.team4, row.team5, row.team6],
+    scores: row.scores,
+  }));
+}
+
+export async function workspace<T>(kind: 'forms' | 'strategies', signal?: AbortSignal) {
+  const rows: Resource<T>[] = [];
+  let skip: number | null = 0;
+  while (skip !== null) {
+    const page: { items: Resource<T>[]; nextSkip: number | null } =
+      await request(`/v1/manager/workspace/${kind}?skip=${skip}`, { signal });
+    rows.push(...page.items.filter(row => !row.deleted));
+    skip = page.nextSkip;
+  }
+  return rows;
+}
+
+export function resourcePath(kind: 'forms' | 'strategies', id: string) {
+  return '/v1/manager/workspace/' + kind + '/' + encodeURIComponent(id);
+}
