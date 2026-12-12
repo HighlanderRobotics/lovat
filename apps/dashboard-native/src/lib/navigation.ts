@@ -5,7 +5,7 @@ import type { Event, Match, Profile, Ranking, Team } from './api';
 
 export type Route =
   | { name: 'root'; tab: Tab }
-  | { name: 'settings' | 'api-keys' | 'members' | 'promote' | 'data-source' | 'team-source' | 'tournament-source' | 'events' | 'profile' | 'rankings' | 'report-scanner' | 'export-data' | 'shifts' | 'alliances' | 'predictor' | 'alliance-viewer' | 'predicted-rankings' | 'quick-board' | 'favorites' }
+  | { name: 'settings' | 'manage-team' | 'contact' | 'api-keys' | 'members' | 'promote' | 'data-source' | 'team-source' | 'tournament-source' | 'events' | 'profile' | 'rankings' | 'report-scanner' | 'export-data' | 'shifts' | 'alliances' | 'predictor' | 'alliance-viewer' | 'predicted-rankings' | 'quick-board' | 'favorites' }
   | { name: 'member'; id: string }
   | { name: 'match' | 'match-strategy'; key: string }
   | { name: 'match-board'; key: string; phase?: string }

@@ -99,9 +99,9 @@ export function Search({ value, onChange, placeholder, autoFocus }: { value: str
   </View>;
 }
 
-export function Button({ label, onPress, secondary, disabled }: { label: string; onPress: () => void; secondary?: boolean; disabled?: boolean }) {
-  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.button, secondary && styles.secondary, disabled && styles.disabled]}>
-    <Text style={[styles.buttonText, secondary && styles.text]}>{label}</Text>
+export function Button({ label, onPress, secondary, danger, disabled }: { label: string; onPress: () => void; secondary?: boolean; danger?: boolean; disabled?: boolean }) {
+  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.button, secondary && styles.secondary, danger && { backgroundColor: "#a82d2a" }, disabled && styles.disabled]}>
+    <Text style={[styles.buttonText, (secondary || danger) && styles.text]}>{label}</Text>
   </Pressable>;
 }
 
