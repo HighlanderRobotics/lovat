@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { randomUUID } from 'expo-crypto';
 import Slider from '@react-native-community/slider';
-import { Button, Dialog, Icon, IconButton, Message, Page, Row, Search, TeamLogo, ToastNotice, colors, styles } from '../components/ui';
+import { Button, Dialog, DialogBackdrop, Icon, IconButton, Message, Page, Row, Search, TeamLogo, ToastNotice, colors, styles } from '../components/ui';
 import { TeamTint } from '../components/TeamTint';
 import { Field, DialogContents } from '../components/edit';
 import { request } from '../lib/api';
@@ -120,7 +120,7 @@ type MenuItem = { icon: keyof typeof sheetIcons; label: string; action: () => vo
 function SettingsSheet({ title, close, actions }: { title: string; close: () => void; actions: MenuItem[] }) {
   return <Modal visible transparent animationType="slide" onRequestClose={close}>
     <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-      <Pressable accessibilityLabel="Dismiss settings" onPress={close} style={{ position: 'absolute', inset: 0, backgroundColor: '#0004' }} />
+      <DialogBackdrop label="Dismiss settings" close={close} />
       <SafeAreaView edges={['bottom']} style={{ backgroundColor: colors.panel, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16, borderTopLeftRadius: 18, borderTopRightRadius: 18 }}>
         <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: '#666', alignSelf: 'center' }} />
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, marginTop: 8 }}>

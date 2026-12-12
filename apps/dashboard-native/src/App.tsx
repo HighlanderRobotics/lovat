@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, BackHandler, Easing, StatusBar, View } from 'react-native';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, Animated, BackHandler, Easing, Keyboard, StatusBar, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
-import { Button, Message, TabBar, ToastContext, ToastNotice, styles, tabs, type Tab } from './components/ui';
+import { Button, DialogBackground, Message, TabBar, ToastContext, ToastNotice, styles, tabs, type Tab } from './components/ui';
 import { DashboardContext, type Route } from './lib/navigation';
 import { accessToken, observeSessionExpiry, signIn, signOut as clearAuth } from './lib/auth';
 import { ApiError, request, schedule, type Event, type Profile, type Ranking, type Team } from './lib/api';
@@ -33,6 +33,11 @@ void SplashScreen.preventAutoHideAsync().catch(() => {});
 type Preferences = { event: Event | null; favorites: number[] };
 const defaults: Preferences = { event: null, favorites: [] };
 const home: Route = { name: 'root', tab: 'Home' };
+const rootTabs: Route[] = tabs.map(tab => ({ name: 'root', tab }));
+const routeKey = (route: Route) => JSON.stringify(route);
+type SceneMove = { from: Route; mode: 'push' | 'pop' | 'tab'; axis: 'x' | 'y'; direction: 1 | -1 };
+const settingsMotion = (from: Route, to: Route) =>
+  (from.name === 'root' && to.name === 'settings') || (from.name === 'settings' && to.name === 'root');
 
 function Brand() {
   return <Image source={require('../assets/splash.png')} style={{ width: '64%', height: 138 }} contentFit="contain" accessibilityLabel="Lovat" />;
@@ -49,7 +54,7 @@ export default function App() {
   return <SafeAreaProvider>
     <SafeAreaView style={styles.fill} onLayout={() => { void SplashScreen.hideAsync(); }} edges={['top', 'bottom', 'left', 'right']}>
       <StatusBar barStyle="light-content" />
-      <Session />
+      <DialogBackground><Session /></DialogBackground>
     </SafeAreaView>
   </SafeAreaProvider>;
 }
@@ -121,15 +126,19 @@ function Dashboard({ profile, signOut, updateProfile }: { profile: Profile; sign
     return raw ? JSON.parse(raw) as Preferences : defaults;
   });
   const [override, setOverride] = useState<Preferences>();
-  const [routeStack, setRoutes] = useState<Route[]>([home]);
+  const routeStack = useRef<Route[]>([home]);
+  const [routes, setRoutes] = useState<Route[]>(routeStack.current);
+  const [move, setMove] = useState<SceneMove>();
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const { width, height } = useWindowDimensions();
   const [toast, setToast] = useState<{ message: string; error: boolean }>();
-  const transition = useRef(new Animated.Value(0)).current;
+  const transition = useRef(new Animated.Value(1)).current;
   const toastOpacity = useRef(new Animated.Value(0)).current;
   const toastTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const prefs = override ?? preferences.data ?? defaults;
   const event = prefs.event;
-  const navigation = routeStack[routeStack.length - 1];
-  const activeTab = routeStack[0].name === 'root' ? routeStack[0].tab : 'Home';
+  const navigation = routes[routes.length - 1];
+  const activeTab = routes[0].name === 'root' ? routes[0].tab : 'Home';
   const key = event?.key ?? null;
   const rosterState = useLoad(key, signal => request<Team[]>('/v1/manager/tournament/' + key + '/teams', { signal }));
   const rankingsState = useLoad(key, signal => request<Ranking[]>('/v1/manager/tournament/' + key + '/rankedTeams', { signal }));
@@ -154,33 +163,56 @@ function Dashboard({ profile, signOut, updateProfile }: { profile: Profile; sign
     setOverride(next);
     void AsyncStorage.setItem(storage, JSON.stringify(next)).catch(() => notice('Could not save your preferences.', true));
   }
-  const animate = useCallback((from: number) => {
-    transition.stopAnimation();
-    transition.setValue(from);
-    Animated.timing(transition, { toValue: 0, duration: 175, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-  }, [transition]);
+  useEffect(() => {
+    let active = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then(value => { if (active) setReduceMotion(value); }).catch(() => {});
+    const listener = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+    return () => { active = false; listener.remove(); };
+  }, []);
+  useLayoutEffect(() => {
+    if (!move) return;
+    transition.setValue(0);
+    const animation = Animated.timing(transition, {
+      toValue: 1, duration: move.mode === 'tab' ? 170 : 205, easing: Easing.out(Easing.cubic), useNativeDriver: true,
+    });
+    animation.start(({ finished }) => {
+      if (finished) setMove(current => current === move ? undefined : current);
+    });
+    return () => animation.stop();
+  }, [move, transition]);
+
+  const changeRoutes = useCallback((next: Route[], mode: SceneMove['mode'], direction: SceneMove['direction']) => {
+    const from = routeStack.current[routeStack.current.length - 1];
+    const to = next[next.length - 1];
+    Keyboard.dismiss();
+    routeStack.current = next;
+    setMove(reduceMotion ? undefined : { from, mode, axis: mode !== 'tab' && settingsMotion(from, to) ? 'y' : 'x', direction });
+    setRoutes(next);
+  }, [reduceMotion]);
   function go(next: Route, options?: { replace?: boolean }) {
-    if (JSON.stringify(next) === JSON.stringify(navigation)) return;
-    const existing = routeStack.findIndex(item => JSON.stringify(item) === JSON.stringify(next));
-    animate(existing >= 0 ? -38 : 42);
-    setRoutes(existing >= 0 ? routeStack.slice(0, existing + 1) : options?.replace ? [...routeStack.slice(0, -1), next] : [...routeStack, next]);
+    const current = routeStack.current;
+    if (routeKey(next) === routeKey(current[current.length - 1])) return;
+    const existing = current.findIndex(item => routeKey(item) === routeKey(next));
+    if (existing >= 0) changeRoutes(current.slice(0, existing + 1), 'pop', -1);
+    else changeRoutes(options?.replace && current.length > 1 ? [...current.slice(0, -1), next] : [...current, next], 'push', 1);
   }
   const back = useCallback(() => {
-    animate(-38);
-    setRoutes(routes => routes.length > 1 ? routes.slice(0, -1) : routes);
-  }, [animate]);
+    const current = routeStack.current;
+    if (current.length > 1) changeRoutes(current.slice(0, -1), 'pop', -1);
+  }, [changeRoutes]);
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (routeStack.length === 1) return false;
+      if (routeStack.current.length === 1) return false;
       back();
       return true;
     });
     return () => listener.remove();
-  }, [back, routeStack.length]);
+  }, [back]);
   function selectTab(tab: Tab) {
-    if (activeTab === tab) { if (navigation.name !== 'root') back(); return; }
-    animate(tabs.indexOf(tab) > tabs.indexOf(activeTab) ? 37 : -37);
-    setRoutes([{ name: 'root', tab }]);
+    const current = routeStack.current[0];
+    const selected = current.name === 'root' ? current.tab : 'Home';
+    if (selected === tab) { back(); return; }
+    changeRoutes([{ name: 'root', tab }], 'tab', tabs.indexOf(tab) > tabs.indexOf(selected) ? 1 : -1);
   }
   function pickEvent(next: Event) {
     persist({ ...prefs, event: next });
@@ -188,22 +220,37 @@ function Dashboard({ profile, signOut, updateProfile }: { profile: Profile; sign
   }
 
   if (preferences.loading) return <Gate />;
-  const settingsMotion = navigation.name === 'settings';
-  const docked = navigation.name === 'root' || settingsMotion;
+  const docked = navigation.name === 'root' || navigation.name === 'settings';
+  const scenes = new Map([...rootTabs, ...routes.slice(1), ...(move ? [move.from] : [])].map(route => [routeKey(route), route]));
+  const activeKey = routeKey(navigation);
+  const departingKey = move && routeKey(move.from);
   return <ToastContext.Provider value={toast ? { ...toast, opacity: toastOpacity } : undefined}><DashboardContext.Provider value={{
     profile, updateProfile, event, roster, standings, rosterState, rankingsState, scheduleState, matches: scheduleState.data ?? [],
     favorites: prefs.favorites, notice, pickEvent, signOut, go, back,
     toggleFavorite: number => persist({ ...prefs, favorites: prefs.favorites.includes(number) ? prefs.favorites.filter(item => item !== number) : [...prefs.favorites, number] }),
   }}>
     <View style={[styles.fill, { overflow: 'hidden' }]}>
-      <Animated.View style={[styles.fill, { transform: settingsMotion ? [{ translateY: transition }] : [{ translateX: transition }] }]}>
-        {tabs.map(tab => <View key={tab} style={navigation.name === 'root' && activeTab === tab ? styles.fill : { display: 'none' }}>
-          <Screen route={{ name: 'root', tab }} current={navigation.name === 'root' && activeTab === tab} />
-        </View>)}
-        {routeStack.slice(1).map((route, index) => <View key={JSON.stringify(route)} style={index === routeStack.length - 2 ? styles.fill : { display: 'none' }}>
-          <Screen route={route} current={index === routeStack.length - 2} />
-        </View>)}
-      </Animated.View>
+      <View style={[styles.fill, { overflow: 'hidden' }]}>
+        {[...scenes].map(([key, route]) => {
+          const active = key === activeKey;
+          const departing = key === departingKey;
+          let transforms;
+          if (move && (active || departing)) {
+            const distance = (move.axis === 'x' ? width : height) * move.direction;
+            const offset = departing
+              ? [0, -distance * (move.mode === 'push' ? 0.25 : 1)]
+              : [distance * (move.mode === 'pop' ? 0.25 : 1), 0];
+            const travel = transition.interpolate({ inputRange: [0, 1], outputRange: offset });
+            transforms = { transform: move.axis === 'x' ? [{ translateX: travel }] : [{ translateY: travel }] };
+          }
+          const raised = move?.mode === 'pop' ? departing : active;
+          return <Animated.View key={key} pointerEvents={active ? 'auto' : 'none'} accessibilityElementsHidden={!active}
+            importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
+            style={[styles.fill, StyleSheet.absoluteFill, { display: active || departing ? 'flex' : 'none', zIndex: raised ? 1 : 0 }, transforms]}>
+            <Screen route={route} current={active} />
+          </Animated.View>;
+        })}
+      </View>
       {docked && <TabBar selected={activeTab} onSelect={selectTab} />}
       <ToastNotice bottom={docked ? 67 : 12} />
     </View>

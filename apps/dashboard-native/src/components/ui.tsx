@@ -1,7 +1,8 @@
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, ComponentRef, ReactNode, RefObject } from 'react';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
+import { BlurTargetView, BlurView } from 'expo-blur';
 import type { Match, Team } from '../lib/api';
 
 export const colors = {
@@ -64,7 +65,7 @@ export function Page({ title, back, action, large, children, footer, refresh, co
     </View>
     {large && <Text style={styles.large}>{title}</Text>}
     {sticky && <View style={{ paddingHorizontal: compact ? 16 : 26, gap: 7, paddingBottom: 6 }}>{sticky}</View>}
-    <ScrollView {...scrollProps} keyboardShouldPersistTaps="handled" refreshControl={refresh}
+    <ScrollView automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} {...scrollProps} keyboardShouldPersistTaps="handled" refreshControl={refresh}
       stickyHeaderIndices={scrollSticky ? [1] : undefined}
       contentContainerStyle={scrollSticky ? { paddingBottom: 24 } : [styles.body, compact && styles.compact]}>
       {scrollSticky ? <>
@@ -85,7 +86,7 @@ export function Row({ title, subtitle, detail, onPress, card, leading, trailing 
       <Text numberOfLines={1} style={styles.text}>{title}</Text>
       {!!subtitle && <Text numberOfLines={1} style={styles.caption}>{subtitle}</Text>}
     </View>
-    {!!detail && <Text style={styles.caption}>{detail}</Text>}
+    {!!detail && <Text numberOfLines={1} style={[styles.caption, { maxWidth: '64%' }]}>{detail}</Text>}
     {trailing}
     {!!onPress && <Icon name="Chevron" color={colors.secondary} />}
   </Pressable>;
@@ -94,7 +95,7 @@ export function Row({ title, subtitle, detail, onPress, card, leading, trailing 
 export function Search({ value, onChange, placeholder, autoFocus }: { value: string; onChange: (s: string) => void; placeholder: string; autoFocus?: boolean }) {
   return <View style={styles.search}>
     <Icon name="Search" color={colors.secondary} />
-    <TextInput accessibilityLabel={placeholder} autoFocus={autoFocus} autoCorrect={false} value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={colors.secondary} style={[styles.text, styles.flexText]} />
+    <TextInput accessibilityLabel={placeholder} autoFocus={autoFocus} autoCorrect={false} value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={colors.secondary} style={[styles.text, styles.flexText, !!value && { color: '#fff' }]} />
     {!!value && <IconButton label="Clear search" icon="×" onPress={() => onChange('')} />}
   </View>;
 }
@@ -149,12 +150,31 @@ export function ToastNotice({ bottom = 12 }: { bottom?: number }) {
   </Animated.View>;
 }
 
+const BlurContext = createContext<RefObject<ComponentRef<typeof View> | null> | undefined>(undefined);
+
+export function DialogBackground({ children }: { children: ReactNode }) {
+  const target = useRef<ComponentRef<typeof View>>(null);
+  if (Platform.OS !== 'android') return <>{children}</>;
+  return <BlurContext.Provider value={target}>
+    <BlurTargetView ref={target} style={styles.fill}>{children}</BlurTargetView>
+  </BlurContext.Provider>;
+}
+
+export function DialogBackdrop({ close, label = 'Dismiss dialog' }: { close: () => void; label?: string }) {
+  const target = useContext(BlurContext);
+  return <>
+    <BlurView pointerEvents="none" style={StyleSheet.absoluteFill} tint="dark" intensity={28} blurTarget={target}
+      blurMethod={target ? 'dimezisBlurView' : 'none'} />
+    <Pressable accessibilityRole="button" accessibilityLabel={label} style={styles.scrim} onPress={close} />
+  </>;
+}
+
 export function Dialog({ open, title, close, children }: { open: boolean; title: string; close: () => void; children: ReactNode }) {
   return <Modal animationType="fade" transparent visible={open} onRequestClose={close}>
-    <Pressable accessibilityLabel="Dismiss dialog" style={styles.scrim} onPress={close} />
+    <DialogBackdrop close={close} />
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} pointerEvents="box-none" style={styles.dialogCenter}>
       <View accessibilityViewIsModal style={styles.dialog}>
-        <Text style={styles.title}>{title}</Text>
+        <Text accessibilityRole="header" style={styles.dialogTitle}>{title}</Text>
         {children}
       </View>
       {open && <ToastNotice />}
@@ -226,9 +246,10 @@ export const styles = StyleSheet.create({
   segment: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 38, borderRadius: 8, paddingHorizontal: 5 },
   selected: { backgroundColor: colors.border },
   empty: { minHeight: 100, alignItems: 'center', justifyContent: 'center', gap: 10 },
-  scrim: { ...StyleSheet.absoluteFill, backgroundColor: '#0009' },
-  dialogCenter: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
-  dialog: { width: '100%', maxWidth: 400, minHeight: 100, backgroundColor: colors.panel, borderColor: colors.border, borderWidth: 1, padding: 16, borderRadius: 12, gap: 12 },
+  scrim: { ...StyleSheet.absoluteFill, backgroundColor: '#0005' },
+  dialogCenter: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 16 },
+  dialog: { width: '100%', maxWidth: 400, minHeight: 100, backgroundColor: '#262626', borderColor: colors.border, borderWidth: 1, padding: 24, borderRadius: 16, gap: 12 },
+  dialogTitle: { color: colors.text, fontSize: 20, fontWeight: '500', lineHeight: 28 },
   match: { borderRadius: 7, backgroundColor: colors.panel, overflow: 'hidden' },
   matchHeading: { minHeight: 43, flexDirection: 'row', gap: 7, alignItems: 'center', paddingHorizontal: 10 },
   badge: { color: colors.text, backgroundColor: colors.border, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 3, fontSize: 10 },
