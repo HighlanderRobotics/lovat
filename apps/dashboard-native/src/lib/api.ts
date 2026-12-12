@@ -25,7 +25,7 @@ export async function request<T>(
   path: string,
   options: { method?: string; body?: unknown; signal?: AbortSignal; headers?: Record<string, string> } = {},
 ): Promise<T> {
-  if (browserMode !== 'native') {
+  if (browserMode === 'preview' || browserMode === 'disabled') {
     if (options.signal?.aborted) throw new Error('Preview request cancelled.');
     const { status, value } = browserRequest(path, options.method ?? 'GET');
     if (status >= 400) throw new ApiError(status, (value as { message: string }).message);
@@ -37,9 +37,13 @@ export async function request<T>(
     throw new ApiError(401, 'Sign in to continue.');
   }
   const { method = 'GET', body, signal, headers } = options;
+  if (browserMode === 'authenticated' && (!path.startsWith('/') || path.startsWith('//') || path.includes('\\'))) {
+    throw new ApiError(400, 'Invalid Lovat API path.');
+  }
   const response = await fetch(apiOrigin + path, {
     method, signal,
-    headers: { Authorization: 'Bearer ' + token, 'X-Lovat-Error-Format': 'json-v1', ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
+    ...(browserMode === 'authenticated' ? { credentials: 'omit', redirect: 'error' } as const : {}),
+    headers: { Authorization: 'Bearer ' + token, ...(browserMode === 'native' ? { 'X-Lovat-Error-Format': 'json-v1' } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const raw = await response.text();

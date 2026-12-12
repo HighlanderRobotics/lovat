@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const root = fileURLToPath(new URL('../dist-web/', import.meta.url));
+const app = fileURLToPath(new URL('../', import.meta.url));
 const contentTypes = {
   '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
@@ -11,8 +11,9 @@ const contentTypes = {
   '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.ico': 'image/x-icon',
 };
 
-export function serveBrowserPreview(port = 4176) {
-  const directory = resolve(root);
+export function serveBrowserPreview(port = 4176, { outputDirectory = 'dist-web', connectOrigins = [] } = {}) {
+  const directory = resolve(app, outputDirectory);
+  const connects = connectOrigins.map(value => new URL(value).origin).join(' ');
   return createServer(async (request, response) => {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       response.writeHead(405, { Allow: 'GET, HEAD' }).end();
@@ -29,7 +30,7 @@ export function serveBrowserPreview(port = 4176) {
       response.writeHead(200, {
         'Content-Type': contentTypes[extname(target)] ?? 'application/octet-stream',
         'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store',
-        'Content-Security-Policy': "connect-src 'self'; img-src 'self' data: blob:; form-action 'none'; object-src 'none'",
+        'Content-Security-Policy': "connect-src 'self' " + connects + "; img-src 'self' data: blob:; form-action 'none'; object-src 'none'",
       }).end(request.method === 'HEAD' ? undefined : content);
     } catch {
       response.writeHead(404).end();

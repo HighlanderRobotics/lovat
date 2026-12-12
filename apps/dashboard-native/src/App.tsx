@@ -63,7 +63,7 @@ export default function App() {
     <SafeAreaView style={styles.fill} onLayout={() => { void SplashScreen.hideAsync(); }} edges={['top', 'bottom', 'left', 'right']}>
       <StatusBar barStyle="light-content" />
       <DialogBackground>
-        {browserMode === 'native' ? <Session /> : <BrowserPreview />}
+        {browserMode === 'native' || browserMode === 'authenticated' ? <Session /> : <BrowserPreview />}
       </DialogBackground>
     </SafeAreaView>
   </SafeAreaProvider>;

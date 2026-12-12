@@ -46,3 +46,27 @@ To run Chromium's desktop and phone checks, install the browser once with
 `npx playwright install chromium`, then run `npm run test:browser-preview`.
 Without the explicit preview flag, the browser build displays a sign-in
 unavailable screen. Native iOS and Android keep their existing sign-in path.
+
+### Authenticated browser build
+
+Web sign-in is separate from the mock. Set these **public build settings** in
+your shell or approved build system. Leave the preview flag unset for this
+build. Never put an Auth0 client secret into an Expo public setting.
+
+| Setting | Value |
+| --- | --- |
+| `EXPO_PUBLIC_LOVAT_BROWSER_AUTH_ORIGIN` | The exact approved browser origin. |
+| `EXPO_PUBLIC_LOVAT_BROWSER_AUTH0_DOMAIN` | The existing web client's Auth0 hostname, without a scheme or path. |
+| `EXPO_PUBLIC_LOVAT_BROWSER_AUTH0_CLIENT_ID` | The existing SPA client ID, not the native app ID. |
+| `EXPO_PUBLIC_LOVAT_BROWSER_AUTH0_AUDIENCE` | The audience used by the intended Lovat API. |
+| `EXPO_PUBLIC_LOVAT_API_BASE` | The explicitly selected API origin. |
+
+Build with `npx expo export --platform web`. The current web adapter uses the
+SPA client's Authorization Code flow with PKCE and stores credentials in memory.
+The app fails closed if configuration is missing or the origin does not match.
+The callback and logout URLs are the configured origin. Before serving this on a
+real host, verify the existing Auth0 callback/logout/web-origin allowlists and
+the API's CORS allowlist, then exercise sign-in and sign-out using an approved
+test workspace. No Auth0 settings are changed by this application code.
+Browser account verification for v2-only support and team totals is still
+unavailable.

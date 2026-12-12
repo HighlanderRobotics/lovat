@@ -1,6 +1,6 @@
 import type { Event, Profile } from './api';
 
-export type BrowserMode = 'native' | 'preview' | 'disabled';
+export type BrowserMode = 'native' | 'preview' | 'authenticated' | 'disabled';
 export type BrowserSeed = { profile: Profile; event: Event };
 export const browserMode: BrowserMode = 'native';
 export const browserSeed: BrowserSeed | undefined = undefined;

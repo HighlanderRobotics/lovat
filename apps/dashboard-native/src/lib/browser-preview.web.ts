@@ -1,7 +1,8 @@
 import type { BrowserMode, BrowserSeed } from './browser-preview';
+import { browserAuthConfig, isPreviewBuild } from './browser-runtime.web';
 import { fixtureRequest, previewEvent, previewProfile } from './preview-fixtures';
 
-export const browserMode: BrowserMode = process.env.EXPO_PUBLIC_LOVAT_BROWSER_PREVIEW === '1' ? 'preview' : 'disabled';
+export const browserMode: BrowserMode = isPreviewBuild ? 'preview' : browserAuthConfig() ? 'authenticated' : 'disabled';
 export const browserSeed: BrowserSeed | undefined = browserMode === 'preview' ? { profile: previewProfile, event: previewEvent } : undefined;
 
 export function browserRequest(path: string, method: string) {
