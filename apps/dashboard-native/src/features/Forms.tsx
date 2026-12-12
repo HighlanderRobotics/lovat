@@ -14,6 +14,8 @@ import { QuestionEditor, QuestionPreview } from './FormQuestions';
 import { removeQuestionDefinitions, saveQuestionDefinition } from './form-questions';
 import { ResponseList } from './FormResponses';
 import { FormMatchAssignments } from './FormMatchAssignments';
+import { FormSavedDraft } from './FormSavedDraft';
+import { useFormSave } from './useFormSave';
 import { QuestionCard, RadioCard, TemplatePicker } from './FormTemplates';
 
 function saveForm(form: Form, revision: string) {
@@ -78,8 +80,9 @@ export function CreateForm() {
 
 const blankQuestion = (): Question => ({ id: randomUUID(), kind: '', title: '', hint: '', required: false, minimum: 0, maximum: 10, maxPhotos: 1, options: [] });
 export function FormPage({ id, current }: { id: string; current: boolean }) {
-  const { back, go, notice, roster, matches, profile, scheduleState } = useDashboard();
-  const canEdit = profile.role === 'SCOUTING_LEAD';
+  const { back, go, notice, roster, matches, scheduleState } = useDashboard();
+  const journal = useFormSave(id, current);
+  const canEdit = journal.admin && !journal.locked;
   const result = useLoad(current ? id : null, signal => request<Resource<Form>>(resourcePath('forms', id), { signal }));
   const [local, setLocal] = useState<Resource<Form>>();
   const [tab, setTab] = useState('Questions');
@@ -107,11 +110,36 @@ export function FormPage({ id, current }: { id: string; current: boolean }) {
     (filter === 'Submitted' && item.submitted) || (filter === 'Unassigned' && !item.assigned.length));
   const scoutName = (id: string) => scouts.data?.find(scout => scout.uuid === id)?.name ?? id;
   async function update(value: Form, message: string, throwFailure = false) {
-    if (!record || saving) return;
+    if (!record || saving || !canEdit) {
+      const error = new Error('Review the saved edit before making another change.');
+      if (throwFailure) throw error;
+      notice(error.message, true);
+      return;
+    }
     setSaving(true);
-    try { setLocal(await saveForm(value, record.revision)); setQuestion(undefined); setSelected([]); setManage(false); setTeam(undefined); notice(message); }
+    try {
+      const saved = await journal.save({ value, revision: record.revision });
+      setLocal(saved.result); setQuestion(undefined); setSelected([]); setManage(false); setTeam(undefined);
+      notice(saved.cleaned ? message : 'Saved to the server. The local retry entry could not be cleared.');
+    }
     catch (error) { if (throwFailure) throw error; notice((error as Error).message, true); }
     finally { setSaving(false); }
+  }
+  async function recover(discard: boolean) {
+    try {
+      if (discard) { await journal.discard(); notice('Saved edit discarded'); }
+      else {
+        const saved = await journal.save();
+        notice(saved.cleaned ? 'Form edit saved' : 'Saved to the server. The local retry entry could not be cleared.');
+      }
+      setLocal(undefined);
+      setSelected([]);
+      setQuestion(undefined);
+      setTeam(undefined);
+      setManage(false);
+      setConfirmQuestions(false);
+      result.reload();
+    } catch (error) { notice((error as Error).message, true); }
   }
   const selectedQuestion = selected.length === 1 ? form?.questions.find(item => item.id === selected[0]) : undefined;
   return <Page title={form?.name ?? 'Form'} back={selected.length ? () => setSelected([]) : back}
@@ -130,6 +158,7 @@ export function FormPage({ id, current }: { id: string; current: boolean }) {
       form && canEdit && tab === 'Assignments' ? <View style={styles.flexText}><Button label="Manage assignments" onPress={() => {
         setAssignmentSearch(''); setManage(true); setTeam(undefined);
       }} /></View> : undefined}>
+    <FormSavedDraft journal={journal} retry={() => void recover(false)} onDiscard={() => void recover(true)} />
     <Message {...result} retry={result.reload} />
     {form && <>
       <Segmented items={['Questions', 'Assignments', 'Responses']} selected={tab} onSelect={value => { setSelected([]); setTab(value); }} />
@@ -159,7 +188,7 @@ export function FormPage({ id, current }: { id: string; current: boolean }) {
       </>}
       {tab === 'Responses' && <ResponseList form={form} />}
     </>}
-    {question && form && <QuestionEditor initial={question} form={form.name} busy={saving} close={() => setQuestion(undefined)}
+    {question && form && <QuestionEditor initial={question} form={form.name} busy={saving || journal.busy} close={() => setQuestion(undefined)}
       save={draft => update(saveQuestionDefinition(form, draft, randomUUID), 'Question saved', true)} />}
     <Dialog open={!!preview} title={preview?.length === 1 ? 'Question preview' : 'Form preview'} close={() => setPreview(undefined)}>
       {preview && <DialogContents>
@@ -190,7 +219,7 @@ export function FormPage({ id, current }: { id: string; current: boolean }) {
           <Message {...scouts} retry={scouts.reload} empty={scouts.data && !scouts.data.length ? 'No active scouters' : undefined} />
           {scouts.data?.map(item => <CheckboxRow key={item.uuid} label={item.name} checked={selection.includes(item.uuid)}
             toggle={() => setSelection(ids => ids.includes(item.uuid) ? ids.filter(id => id !== item.uuid) : [...ids, item.uuid])} />)}
-          <Button label="Save Assignment" disabled={saving || !scouts.data} onPress={() => {
+          <Button label="Save Assignment" disabled={!canEdit || saving || !scouts.data} onPress={() => {
             if (!form || team === undefined) return;
             const assignments = { ...form.assignments };
             if (selection.length) assignments[String(team)] = selection;

@@ -8,11 +8,14 @@ import { useLoad } from '../lib/load';
 import { useDashboard } from '../lib/navigation';
 import { shareJson } from '../lib/shareCsv';
 import { targets, type Form, type Template } from './form-model';
+import { useFormSave } from './useFormSave';
+import { FormSavedDraft } from './FormSavedDraft';
 
 type FormFields = Pick<Form, 'name' | 'description' | 'acceptResponses'>;
-export function FormSettings({ id }: { id: string }) {
+export function FormSettings({ id, current }: { id: string; current: boolean }) {
   const { profile, back, go, notice } = useDashboard();
-  const admin = profile.role === 'SCOUTING_LEAD';
+  const journal = useFormSave(id, current);
+  const admin = journal.admin && !journal.locked;
   const result = useLoad(id, signal => request<Resource<Form>>(resourcePath('forms', id), { signal }));
   const [stored, setStored] = useState<Resource<Form>>();
   const [draft, setDraft] = useState<FormFields>();
@@ -35,10 +38,11 @@ export function FormSettings({ id }: { id: string }) {
       const next = { ...form, name: value.name.trim(), description: value.description, acceptResponses: value.acceptResponses,
         version: value.acceptResponses && form.version === 0 ? 1 : form.version,
         committed: form.committed || value.acceptResponses };
-      setStored(await saveWorkspaceResource('forms', next, record.revision, randomUUID()));
+      const saved = await journal.save({ value: next, revision: record.revision });
+      setStored(saved.result);
       setDraft(undefined);
-      notice('Settings saved');
-      back();
+      notice(saved.cleaned ? 'Settings saved' : 'Saved to the server. The local retry entry could not be cleared.');
+      if (journal.isActive()) back();
     });
   }
   async function duplicate() {
@@ -71,12 +75,26 @@ export function FormSettings({ id }: { id: string }) {
     });
   }
 
+  async function recover(discard: boolean) {
+    try {
+      if (discard) { await journal.discard(); notice('Saved edit discarded'); }
+      else {
+        const saved = await journal.save();
+        notice(saved.cleaned ? 'Form edit saved' : 'Saved to the server. The local retry entry could not be cleared.');
+      }
+      setDraft(undefined);
+      setStored(undefined);
+      result.reload();
+    } catch (error) { notice((error as Error).message, true); }
+  }
+
   return <Page title="Form settings" back={() => { if (!busy) back(); }} footer={admin && form ? <View style={[styles.flexText, { gap: 8 }]}>
     <Button label="Save changes" disabled={!dirty || !value?.name.trim() || busy || (!!value?.acceptResponses && !form.questions.length)}
       onPress={() => void save()} />
     <Button secondary label="Export form data" disabled={busy} onPress={() =>
       void perform(() => shareJson(form.name, JSON.stringify(form, null, 2)))} />
   </View> : undefined}>
+    <FormSavedDraft journal={journal} retry={() => void recover(false)} onDiscard={() => void recover(true)} />
     <Message {...result} retry={result.reload} />
     {value && form && <>
       <Field label="Name" value={value.name} editable={admin} onChangeText={name => setDraft({ ...value, name })} />

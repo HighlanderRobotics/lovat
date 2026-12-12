@@ -295,7 +295,7 @@ function Screen({ route, current }: { route: Route; current: boolean }) {
     case 'scouters': return <Scouters archived={route.archived} current={current} />;
     case 'scouter-profile': return <ScouterProfile id={route.id} archiveOrigin={route.archived} current={current} />;
     case 'create-form': return <CreateForm />;
-    case 'form-settings': return <FormSettings id={route.id} />;
+    case 'form-settings': return <FormSettings id={route.id} current={current} />;
     case 'form-response': return <FormResponseDetail formId={route.form} responseId={route.response} />;
     case 'form': return route.id ? <FormPage id={route.id} current={current} /> : null;
     case 'picklist': return <Picklist id={route.id} kind={route.kind} current={current} />;
