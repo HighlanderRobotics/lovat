@@ -31,7 +31,7 @@ export type DashboardState = {
   toggleFavorite: (number: number) => void;
   pickEvent: (event: Event) => void;
   signOut: () => void;
-  go: (route: Route) => void;
+  go: (route: Route, options?: { replace?: boolean }) => void;
   back: () => void;
 };
 export const DashboardContext = createContext<DashboardState | null>(null);

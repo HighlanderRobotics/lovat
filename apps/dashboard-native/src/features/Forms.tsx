@@ -3,21 +3,18 @@ import { Switch, Text, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import { Button, Dialog, IconButton, Message, Page, Row, Search, Segmented, colors, styles } from '../components/ui';
 import { Field, DialogContents } from '../components/edit';
-import { request, resourcePath, workspace, type Resource } from '../lib/api';
+import { request, resourcePath, saveWorkspaceResource, workspace, type Resource } from '../lib/api';
 import { useLoad } from '../lib/load';
 import { useDashboard } from '../lib/navigation';
-import { types, type Form, type Question, type Response } from './form-model';
+import { targets, types, type Form, type FormTarget, type Question, type Response, type Template } from './form-model';
 import { CheckboxRow } from './Settings';
 import { TeamRow } from './Home';
 import type { Scout } from '../lib/api';
+import { FormMatchAssignments } from './FormMatchAssignments';
+import { QuestionCard, RadioCard, TemplatePicker } from './FormTemplates';
 
-const targets = ['Team', 'Team in a match', 'Alliance in a match'];
-const kinds = ['team', 'match', 'alliance'] as const;
-
-
-async function saveForm(form: Form, revision: string) {
-  return request<Resource<Form>>(resourcePath('forms', form.id), { method: 'PUT', body: form,
-    headers: { 'If-Match': JSON.stringify(revision), 'Idempotency-Key': randomUUID() } });
+function saveForm(form: Form, revision: string) {
+  return saveWorkspaceResource('forms', form, revision, randomUUID());
 }
 
 export function Forms({ current }: { current: boolean }) {
@@ -33,34 +30,52 @@ export function Forms({ current }: { current: boolean }) {
 }
 
 export function CreateForm() {
-  const { profile, back, notice } = useDashboard();
+  const { profile, back, go, notice } = useDashboard();
   const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [target, setTarget] = useState(targets[0]);
+  const [target, setTarget] = useState<FormTarget>('team');
+  const [source, setSource] = useState<'own' | 'template'>('own');
+  const [template, setTemplate] = useState<Template>();
+  const [choosing, setChoosing] = useState(false);
   const [saving, setSaving] = useState(false);
   async function create() {
+    if (source === 'template' && !template) { setChoosing(true); return; }
     if (saving || !name.trim()) return;
     setSaving(true);
     const id = 'local:' + randomUUID();
     try {
-      await saveForm({ id, name: name.trim(), description: description.trim(), target: kinds[targets.indexOf(target)], owner: profile.username ?? profile.email,
-        questions: [], version: 0, acceptResponses: false, committed: false, responses: [], assignments: {}, shifts: [] }, 'new');
+      const questions = source === 'template' ? (template?.questions ?? []).map(question => ({ ...question, id: randomUUID() })) : [];
+      await saveForm({
+        id, name: name.trim(), description: '', target, owner: profile.username ?? profile.email,
+        questions, version: 0, acceptResponses: false, committed: false, responses: [], assignments: {}, shifts: [],
+      }, 'new');
       notice('Form created');
-      back();
+      go({ name: 'form', id }, { replace: true });
     } catch (error) { notice((error as Error).message, true); }
     finally { setSaving(false); }
   }
-  return <Page title="Create Form" back={back} compact footer={<View style={styles.flexText}><Button label="Create Form" onPress={() => void create()} disabled={!name.trim() || saving} /></View>}>
-    <Field label="Name" value={name} onChangeText={setName} />
-    <Field label="Description" value={description} onChangeText={setDescription} multiline />
-    <Text style={styles.section}>Target</Text>
-    {targets.map(item => <Row key={item} card title={item} detail={target === item ? '✓' : undefined} onPress={() => setTarget(item)} />)}
+  return <Page title="Create a form" back={back} footer={<View style={styles.flexText}><Button label="Create form" onPress={() => void create()}
+    disabled={saving || (!name.trim() && !(source === 'template' && !template))} /></View>}>
+    <Field label="Name" placeholder="Name" value={name} onChangeText={setName} />
+    <Text style={[styles.text, { marginTop: 6 }]}>Source</Text>
+    <RadioCard title="Create your own" detail="Make your own form from scratch" selected={source === 'own'} onPress={() => setSource('own')} />
+    <RadioCard title="Find a template" detail={template?.name ?? 'Search our collection of templates'}
+      selected={source === 'template'} onPress={() => { setSource('template'); setChoosing(true); }} />
+    <Text style={[styles.text, { marginTop: 6 }]}>Target</Text>
+    {(Object.keys(targets) as FormTarget[]).map(value => <RadioCard key={value} title={targets[value].label}
+      detail={targets[value].description} selected={target === value} onPress={() => {
+        setTarget(value);
+        if (template?.target !== value) setTemplate(undefined);
+      }} />)}
+    {choosing && <TemplatePicker initialTarget={target} close={() => setChoosing(false)} select={value => {
+      setTemplate(value); setTarget(value.target); setChoosing(false);
+      if (!name.trim()) setName(value.name);
+    }} />}
   </Page>;
 }
 
 const blankQuestion = (): Question => ({ id: randomUUID(), kind: '', title: '', hint: '', required: false, minimum: 0, maximum: 10, maxPhotos: 1, options: [] });
 export function FormPage({ id }: { id: string }) {
-  const { back, notice, roster, matches, profile } = useDashboard();
+  const { back, notice, roster, matches, profile, scheduleState } = useDashboard();
   const canEdit = profile.role === 'SCOUTING_LEAD';
   const result = useLoad(id, signal => request<Resource<Form>>(resourcePath('forms', id), { signal }));
   const [local, setLocal] = useState<Resource<Form>>();
@@ -69,6 +84,7 @@ export function FormPage({ id }: { id: string }) {
   const [settings, setSettings] = useState<{ name: string; description: string; acceptResponses: boolean }>();
   const [response, setResponse] = useState<Response>();
   const [saving, setSaving] = useState(false);
+  const [templateConfirm, setTemplateConfirm] = useState(false);
   const [manage, setManage] = useState(false);
   const [team, setTeam] = useState<number>();
   const [selection, setSelection] = useState<string[]>([]);
@@ -93,7 +109,21 @@ export function FormPage({ id }: { id: string }) {
     catch (error) { notice((error as Error).message, true); }
     finally { setSaving(false); }
   }
-  const optional = (item: Question) => item.kind + (item.required ? '' : ' · Optional');
+  async function publishTemplate() {
+    if (!form?.questions.length || saving) return;
+    setSaving(true);
+    const template: Template = {
+      id: randomUUID(), name: form.name, target: form.target, creator: profile.username ?? profile.email,
+      version: form.version, questions: form.questions,
+    };
+    try {
+      await saveWorkspaceResource('templates', template, 'new', randomUUID());
+      setTemplateConfirm(false);
+      setSettings(undefined);
+      notice('Template published');
+    } catch (error) { notice((error as Error).message, true); }
+    finally { setSaving(false); }
+  }
   const select = question?.kind === 'Single select' || question?.kind === 'Multiple Select';
   const validQuestion = question && question.kind && !!question.title.trim() &&
     (!select || (question.options.length >= 2 && question.options.every(item => item.label.trim()) &&
@@ -103,12 +133,12 @@ export function FormPage({ id }: { id: string }) {
     (question.kind !== 'Multiple Select' || (question.minimum >= 0 && question.maximum >= 1 && question.minimum <= question.maximum && question.maximum <= question.options.length));
   return <Page title={form?.name ?? 'Form'} back={back} compact action={form && canEdit ? <IconButton label="Form settings" icon="⚙" onPress={() => setSettings(form)} /> : undefined}
     footer={form && canEdit && tab === 'Questions' ? <View style={styles.flexText}><Button label="Create Question" onPress={() => setQuestion(blankQuestion())} /></View> :
-      form && canEdit && tab === 'Assignments' && form.target === 'team' ? <View style={styles.flexText}><Button label="Manage assignments" onPress={() => { setAssignmentSearch(''); setManage(true); setTeam(undefined); }} /></View> : undefined}>
+      form && canEdit && tab === 'Assignments' ? <View style={styles.flexText}><Button label="Manage assignments" onPress={() => { setAssignmentSearch(''); setManage(true); setTeam(undefined); }} /></View> : undefined}>
     <Message {...result} retry={result.reload} />
     {form && <>
       <Segmented items={['Questions', 'Assignments', 'Responses']} selected={tab} onSelect={setTab} />
       {tab === 'Questions' && <>
-        {form.questions.map(item => <Row key={item.id} card title={item.title} subtitle={optional(item)} onPress={canEdit ? () => setQuestion(item) : undefined} />)}
+        {form.questions.map(item => <QuestionCard key={item.id} question={item} onPress={canEdit ? () => setQuestion(item) : undefined} />)}
         {!form.questions.length && <Message empty="No questions yet" />}
       </>}
       {tab === 'Assignments' && <>
@@ -121,10 +151,9 @@ export function FormPage({ id }: { id: string }) {
           <Message {...scouts} retry={scouts.reload} empty={!list.length ? 'No matching teams' : undefined} />
           {list.map(item => <TeamRow key={item.number} number={item.number} detail={item.assigned.length ? item.assigned.map(scoutName).join(', ') : 'Unassigned'}
             onPress={canEdit ? () => { setTeam(item.number); setSelection(item.assigned); setManage(true); } : undefined} />)}
-        </> : <>
-          <Message empty={!form.shifts.length ? 'No assignments yet' : undefined} />
-          {form.shifts.map(shift => <Row key={shift.id} title={shift.name} detail={shift.start + '–' + shift.end} card />)}
-        </>}
+        </> : form.target !== 'team' ? <FormMatchAssignments form={form} matches={matches} scouts={scouts.data ?? []}
+          state={scheduleState} manage={manage} closeManage={() => setManage(false)} saving={saving}
+          save={shifts => void update({ ...form, shifts }, 'Assignments saved')} /> : <Message empty="No teams available" />}
       </>}
       {tab === 'Responses' && <>
         <Message empty={form.responses.every(item => item.voided) ? 'No responses yet' : undefined} />
@@ -141,11 +170,18 @@ export function FormPage({ id }: { id: string }) {
       {settings && form && <DialogContents>
         <Field label="Name" value={settings.name} onChangeText={name => setSettings({ ...settings, name })} />
         <Field label="Description" value={settings.description} onChangeText={description => setSettings({ ...settings, description })} multiline />
-        <Row title="Target" detail={targets[kinds.indexOf(form.target)]} />
+        <Row title="Target" detail={targets[form.target].label} />
         <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[styles.text, styles.flexText]}>Accept Responses</Text>
           <Switch accessibilityLabel="Accept responses" value={settings.acceptResponses} trackColor={{ true: colors.accent }} onValueChange={acceptResponses => setSettings({ ...settings, acceptResponses })} /></View>
         <Button label="Save Settings" disabled={!settings.name.trim() || saving || (settings.acceptResponses && !form.questions.length)} onPress={() => void update({ ...form, name: settings.name.trim(), description: settings.description, acceptResponses: settings.acceptResponses }, 'Settings saved')} />
+        {!!form.questions.length && <Button secondary label="Publish as template" onPress={() => {
+          setSettings(undefined); setTemplateConfirm(true);
+        }} />}
       </DialogContents>}
+    </Dialog>
+    <Dialog open={templateConfirm} title="Publish template?" close={() => { if (!saving) setTemplateConfirm(false); }}>
+      <Text style={styles.text}>{form?.name}</Text>
+      <Button label="Publish template" disabled={saving} onPress={() => void publishTemplate()} />
     </Dialog>
     <Dialog open={!!question} title={form?.questions.some(item => item.id === question?.id) ? 'Edit Question' : 'Create Question'} close={() => { if (!saving) setQuestion(undefined); }}>
       {question && form && <DialogContents>
@@ -174,7 +210,7 @@ export function FormPage({ id }: { id: string }) {
         }, 'Question saved')} />
       </DialogContents>}
     </Dialog>
-    <Dialog open={manage} title={team === undefined ? 'Manage Assignments' : 'Team ' + team}
+    <Dialog open={manage && form?.target === 'team'} title={team === undefined ? 'Manage Assignments' : 'Team ' + team}
       close={() => { if (!saving) { setManage(false); setTeam(undefined); } }}>
       <DialogContents>
         {team === undefined ? <>

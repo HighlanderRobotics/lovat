@@ -62,7 +62,9 @@ export async function schedule(event: string, signal?: AbortSignal): Promise<Mat
   }));
 }
 
-export async function workspace<T>(kind: 'forms' | 'strategies', signal?: AbortSignal) {
+type WorkspaceKind = 'forms' | 'templates' | 'strategies';
+
+export async function workspace<T>(kind: WorkspaceKind, signal?: AbortSignal) {
   const rows: Resource<T>[] = [];
   let skip: number | null = 0;
   while (skip !== null) {
@@ -74,6 +76,17 @@ export async function workspace<T>(kind: 'forms' | 'strategies', signal?: AbortS
   return rows;
 }
 
-export function resourcePath(kind: 'forms' | 'strategies', id: string) {
+export function resourcePath(kind: WorkspaceKind, id: string) {
   return '/v1/manager/workspace/' + kind + '/' + encodeURIComponent(id);
+}
+
+
+export async function saveWorkspaceResource<T extends { id: string }>(
+  kind: WorkspaceKind, value: T, revision: string, commandId: string,
+) {
+  return request<Resource<T>>(resourcePath(kind, value.id), {
+    method: 'PUT',
+    body: value,
+    headers: { 'If-Match': JSON.stringify(revision), 'Idempotency-Key': commandId },
+  });
 }

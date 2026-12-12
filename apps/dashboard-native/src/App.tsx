@@ -143,11 +143,11 @@ function Dashboard({ profile, signOut, updateProfile }: { profile: Profile; sign
     transition.setValue(from);
     Animated.timing(transition, { toValue: 0, duration: 175, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [transition]);
-  function go(next: Route) {
+  function go(next: Route, options?: { replace?: boolean }) {
     if (JSON.stringify(next) === JSON.stringify(navigation)) return;
     const existing = routeStack.findIndex(item => JSON.stringify(item) === JSON.stringify(next));
     animate(existing >= 0 ? -38 : 42);
-    setRoutes(existing >= 0 ? routeStack.slice(0, existing + 1) : [...routeStack, next]);
+    setRoutes(existing >= 0 ? routeStack.slice(0, existing + 1) : options?.replace ? [...routeStack.slice(0, -1), next] : [...routeStack, next]);
   }
   const back = useCallback(() => {
     animate(-38);
