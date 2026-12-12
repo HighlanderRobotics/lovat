@@ -68,8 +68,23 @@ The callback and logout URLs are the configured origin. Before serving this on a
 real host, verify the existing Auth0 callback/logout/web-origin allowlists and
 the API's CORS allowlist, then exercise sign-in and sign-out using an approved
 test workspace. No Auth0 settings are changed by this application code.
-Browser account verification for v2-only support and team totals is still
-unavailable.
+#### Verified browser sessions (sandbox only)
+
+Set `EXPO_PUBLIC_LOVAT_BROWSER_APP_V2=1` only when using the separate sandbox
+Auth0 tenant and an HTTPS sandbox API with the v2 App API enabled. This opt-in
+uses the same server-issued nonce and PKCE flow as Tauri's sandbox browser
+adapter. Access and session tokens stay in memory; after a browser reload you
+must sign in again. Reverification must use the same account, and never
+replays a saved support draft automatically.
+
+Before enabling on a hosted build, verify that the API allows the browser's
+exact origin and the `Authorization`, `Content-Type`, `X-Lovat-Session`, and
+`Idempotency-Key` headers. Confirm that the sandbox SPA client is allowed for
+challenge registration and exercise sign-in, team totals, revocation and support
+with a test account and a support stub. The local command
+`npm run test:browser-auth -- --verified` uses intercepted responses, not a
+deployed tenant, and does not deliver mail. The ordinary SPA sign-in path is
+unchanged when the flag is off.
 
 ### Verify an iOS distribution archive before upload
 

@@ -1,14 +1,23 @@
 import { Auth0Client } from '@auth0/auth0-spa-js';
 import { BrowserAuthSession } from './browser-auth-session';
-import { browserAuthConfig } from './browser-runtime.web';
+import { BrowserVerifiedSession } from './browser-verified-session';
+import { expo } from '../../app.json';
+import { browserAuthConfig, usesVerifiedBrowserSession } from './browser-runtime.web';
 
-let session: BrowserAuthSession | undefined;
+let session: BrowserAuthSession | BrowserVerifiedSession | undefined;
 let notify: (() => void) | undefined;
 
 function browserSession() {
   const config = browserAuthConfig();
   if (!config) return;
-  return session ??= new BrowserAuthSession(config, () => {
+  if (session) return session;
+  if (usesVerifiedBrowserSession) return session = new BrowserVerifiedSession(config, expo.version, {
+    href: () => window.location.href, storage: window.sessionStorage,
+    navigate: url => window.location.assign(url),
+    clean: path => window.history.replaceState(window.history.state, document.title, path),
+    fetch: (input, options) => window.fetch(input, options),
+  }, () => notify?.());
+  return session = new BrowserAuthSession(config, () => {
     const client = new Auth0Client({
       domain: config.domain, clientId: config.clientId, cacheLocation: 'memory',
       authorizationParams: { redirect_uri: config.origin, audience: config.audience, scope: 'openid profile email' },
@@ -38,9 +47,15 @@ export async function signIn(signup = false): Promise<null> {
   catch { throw new Error('Could not open sign-in. Try again.'); }
   return null; // Universal Login returns in a new page load.
 }
-export async function readAppSession(_profileId: string): Promise<null> { return null; }
-export async function verifyAppSession(_profileId: string): Promise<false> {
-  throw new Error('Browser account verification is not available yet.');
+export async function readAppSession(profileId: string): Promise<string | null> {
+  const current = browserSession();
+  return current instanceof BrowserVerifiedSession ? current.readBinding(profileId) : null;
+}
+export async function verifyAppSession(profileId: string): Promise<boolean> {
+  const current = browserSession();
+  if (!(current instanceof BrowserVerifiedSession)) throw new Error('Account verification is not enabled on this browser origin.');
+  await current.login(false, profileId);
+  return false; // Fresh browser session after the redirect; never replay a queued support message.
 }
 export async function accessToken(): Promise<string | null> { return browserSession()?.getAccessToken() ?? null; }
 export async function expireRejectedToken(rejected: string | null) { await browserSession()?.reject(rejected); }

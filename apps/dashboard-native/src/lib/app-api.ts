@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { apiOrigin } from './api-origin';
 import { AppApiError, readAppData } from './app-api-contract';
 import { accessToken, readAppSession } from './auth';
@@ -12,6 +13,7 @@ export async function requestApp<T>(path: string, profileId: string, options: {
   const { body, key, method = 'GET', signal } = options;
   return readAppData(await fetch(apiOrigin + '/v2/app' + path, {
     method, signal,
+    ...(Platform.OS === 'web' ? { credentials: 'omit', redirect: 'error', cache: 'no-store' } as const : {}),
     headers: {
       Authorization: 'Bearer ' + token,
       'X-Lovat-Session': binding,

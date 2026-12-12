@@ -35,3 +35,11 @@ export function browserCallback(href: string, expectedOrigin: string) {
   for (const key of oauth) url.searchParams.delete(key);
   return { valid, cleanPath: url.pathname + url.search + url.hash };
 }
+
+// Keep the challenge-based browser flow out of the production tenant and API.
+export function isVerifiedBrowserSandbox(config: BrowserAuthConfig) {
+  return config.apiOrigin.startsWith('https://') &&
+    new URL(config.apiOrigin).hostname.replace(/\.$/, '') !== 'api.lovat.app' &&
+    config.domain.toLowerCase() !== 'lovat.us.auth0.com' &&
+    new URL(config.audience).hostname.replace(/\.$/, '') !== 'api.lovat.app';
+}

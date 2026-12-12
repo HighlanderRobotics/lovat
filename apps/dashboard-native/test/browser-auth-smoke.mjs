@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import { serveBrowserPreview } from '../scripts/serve-browser-preview.mjs';
 
+const verified = process.argv.includes('--verified');
 const provider = 'https://login.lovat.invalid';
 const api = 'https://api.lovat.invalid';
 const server = serveBrowserPreview(0, { outputDirectory: 'dist-web-auth-smoke', connectOrigins: [provider, api] });
@@ -15,16 +16,16 @@ let browser;
 try {
   const built = spawnSync(process.execPath, [decodeURIComponent(cli.pathname), 'export', '--platform', 'web', '--output-dir', 'dist-web-auth-smoke', '--max-workers', '2'], {
     stdio: 'ignore',
-    env: { ...process.env, EXPO_PUBLIC_LOVAT_BROWSER_PREVIEW: '0', EXPO_PUBLIC_LOVAT_BROWSER_AUTH_ORIGIN: origin,
+    env: { ...process.env, EXPO_PUBLIC_LOVAT_BROWSER_APP_V2: verified ? '1' : '0', EXPO_PUBLIC_LOVAT_BROWSER_PREVIEW: '0', EXPO_PUBLIC_LOVAT_BROWSER_AUTH_ORIGIN: origin,
       EXPO_PUBLIC_LOVAT_BROWSER_AUTH0_DOMAIN: 'login.lovat.invalid', EXPO_PUBLIC_LOVAT_BROWSER_AUTH0_CLIENT_ID: 'synthetic-spa',
       EXPO_PUBLIC_LOVAT_BROWSER_AUTH0_AUDIENCE: api, EXPO_PUBLIC_LOVAT_API_BASE: api },
   });
   assert.equal(built.status, 0, 'authenticated web bundle must build');
   browser = await chromium.launch({ args: ['--no-sandbox'] });
   const context = await browser.newContext();
-  const calls = { authorize: 0, token: 0, profile: 0, logout: 0, unexpected: [] };
+  const calls = { authorize: 0, token: 0, profile: 0, logout: 0, oauthChallenges: 0, sessions: 0, bootstrap: 0, totals: 0, contact: 0, revoke: 0, unexpected: [] };
   let nonce;
-  const cors = { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'Authorization, Content-Type, Auth0-Client',
+  const cors = { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'Authorization, Content-Type, Auth0-Client, X-Lovat-Session, Idempotency-Key',
     'access-control-allow-methods': 'GET,POST,OPTIONS' };
   await context.route('**/*', async route => {
     const req = route.request();
@@ -38,6 +39,7 @@ try {
       assert.equal(url.searchParams.get('redirect_uri'), origin);
       assert.equal(url.searchParams.get('audience'), api);
       nonce = url.searchParams.get('nonce');
+      if (verified) assert.equal(nonce, 'fixture-server-nonce');
       const state = url.searchParams.get('state');
       assert.ok(state && nonce);
       return route.fulfill({ status: 302, headers: { location: origin + '/?code=synthetic-code&state=' + encodeURIComponent(state) } });
@@ -55,12 +57,46 @@ try {
         access_token: 'fixture-access-token', id_token: idToken, token_type: 'Bearer', expires_in: 1200, scope: 'openid profile email',
       } });
     }
+    if (verified && url.origin === api && url.pathname.startsWith('/v2/app/')) {
+      const path = url.pathname.slice('/v2/app'.length);
+      const respond = data => route.fulfill({ status: 200, headers: cors, json: { data } });
+      if (path === '/auth/challenges') {
+        calls.oauthChallenges++;
+        assert.equal(req.postDataJSON().clientId, 'synthetic-spa');
+        return respond({ challengeId: 'fixture-challenge', nonce: 'fixture-server-nonce' });
+      }
+      assert.equal(req.headers().authorization, 'Bearer fixture-access-token');
+      if (path === '/auth/sessions') {
+        calls.sessions++;
+        const body = req.postDataJSON();
+        assert.equal(body.challengeId, 'fixture-challenge');
+        assert.equal(body.installation.platform, 'web');
+        assert.equal(JSON.parse(Buffer.from(body.idToken.split('.')[1], 'base64url')).nonce, 'fixture-server-nonce');
+        return respond({ sessionToken: 'fixture-binding' });
+      }
+      assert.equal(req.headers()['x-lovat-session'], 'fixture-binding');
+      if (path === '/auth/bootstrap') { calls.bootstrap++; return respond({ accountState: 'ready' }); }
+      if (path === '/workspace') {
+        calls.totals++;
+        return respond({ teamNumber: 9901, season: 2026, stats: { reportsSubmitted: 321, matchesScouted: 76, eventsScouted: 2 } });
+      }
+      if (path === '/contact') {
+        calls.contact++;
+        assert.deepEqual(req.postDataJSON(), { subject: 'Fixture question', message: 'Synthetic contact test.' });
+        assert.ok(req.headers()['idempotency-key']);
+        return respond({ contactId: 'fixture-contact', status: 'accepted' });
+      }
+      if (path === '/auth/logout') { calls.revoke++; return respond({}); }
+    }
+    if (verified && url.origin === api && ['/v1/manager/settings/teamemail', '/v1/manager/users', '/v1/manager/apikey'].includes(url.pathname)) {
+      return route.fulfill({ status: 200, headers: cors, json: url.pathname.endsWith('teamemail') ? 'fixture@example.invalid' : [] });
+    }
     if (url.origin === api && url.pathname === '/v1/manager/profile') {
       calls.profile++;
       assert.equal(req.headers().authorization, 'Bearer fixture-access-token');
       assert.equal(req.headers()['x-lovat-error-format'], undefined);
       return route.fulfill({ status: 200, headers: cors, json: { id: 'fixture-profile', username: 'Browser Tester',
-        email: 'fixture@example.invalid', role: 'ANALYST', team: { team: { number: 9901, name: 'Sample Team' } } } });
+        email: 'fixture@example.invalid', role: verified ? 'SCOUTING_LEAD' : 'ANALYST', team: { team: { number: 9901, name: 'Sample Team' } } } });
     }
     if (url.origin === api && url.pathname === '/v1/manager/registeredteams/9901/registrationstatus') {
       return route.fulfill({ status: 200, headers: cors, json: { status: 'REGISTERED_ON_TEAM' } });
@@ -92,17 +128,41 @@ try {
   const browserStorage = await page.evaluate(() => [...Object.values(localStorage), ...Object.values(sessionStorage)].join(' '));
   assert.equal(browserStorage.includes('fixture-access-token'), false);
   await page.getByRole('button', { name: 'Account settings' }).click();
+  if (verified) {
+    const openAccount = () => page.getByRole('button', { name: 'Account settings' }).click();
+    assert.equal(browserStorage.includes('fixture-binding'), false);
+    assert.equal(browserStorage.includes('fixture-challenge'), false);
+    await page.getByRole('button', { name: 'Manage my Team' }).click();
+    await page.getByText('Reports Submitted', { exact: true }).waitFor();
+    await page.getByText('321', { exact: true }).waitFor();
+    await openAccount();
+    await page.getByRole('button', { name: 'Contact us', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Subject' }).fill('Fixture question');
+    await page.getByRole('textbox', { name: 'Message' }).fill('Synthetic contact test.');
+    await page.getByRole('button', { name: 'Send Message' }).click();
+    await page.getByText('Message sent', { exact: true }).waitFor();
+    await openAccount();
+    assert.ok(calls.totals > 0);
+    assert.equal(calls.contact, 1);
+    assert.equal(calls.oauthChallenges, 1);
+    assert.equal(calls.sessions, 1);
+    assert.equal(calls.bootstrap, 1);
+  }
   await page.getByRole('button', { name: 'Log out', exact: true }).click();
   await page.getByText('Log out of Lovat?', { exact: true }).waitFor();
+  const returned = page.waitForResponse(response => response.url() === origin + '/' && response.request().isNavigationRequest());
   await page.getByRole('button', { name: 'Log out', exact: true }).last().click();
+  await returned;
   await page.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
   assert.equal(calls.logout, 1);
+  assert.equal(calls.revoke, verified ? 1 : 0);
   await page.goto(origin + '/?code=unmatched&state=unmatched');
   await page.getByText('Sign-in couldn’t be completed. Try signing in again.', { exact: true }).waitFor();
   assert.equal(calls.token, 1);
   assert.equal(new URL(page.url()).search, '');
   assert.deepEqual(calls.unexpected, []);
-  console.log('Configured browser exercised the real SDK PKCE exchange and logout against an intercepted provider and API. It rejected an unmatched callback and kept access tokens out of browser storage.');
+  if (verified) console.log('Browser verified sign-in, team totals, contact receipt and logout against intercepted services.');
+  else console.log('Configured browser exercised the real SDK PKCE exchange and logout against an intercepted provider and API. It rejected an unmatched callback and kept access tokens out of browser storage.');
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));
