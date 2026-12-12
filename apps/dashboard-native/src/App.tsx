@@ -9,6 +9,7 @@ import { DashboardContext, type Route } from './lib/navigation';
 import { accessToken, signIn, signOut as clearAuth } from './lib/auth';
 import { ApiError, request, schedule, type Event, type Profile, type Ranking, type Team } from './lib/api';
 import { useLoad } from './lib/load';
+import { Onboarding, Welcome } from './features/Onboarding';
 import { Events, Favorites, Home, ProfilePage, Settings } from './features/Home';
 import { Alliances, AnalysisDetail, MatchPage, Rankings, Report, Schedule, TeamPage } from './features/Competition';
 import { ReportScanner } from './features/ReportScanner';
@@ -50,6 +51,7 @@ export default function App() {
 function Session() {
   const [authenticated, setAuthenticated] = useState<boolean>();
   const [profile, setProfile] = useState<Profile>();
+  const [onboarded, setOnboarded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const verify = useCallback(async () => {
@@ -78,24 +80,23 @@ function Session() {
     } catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); }
   }
+  const ready = useCallback((user: Profile) => { setProfile(user); setOnboarded(true); }, []);
   function signOut() {
+    setOnboarded(false);
     setProfile(undefined);
     setAuthenticated(false);
     void clearAuth();
   }
-  if (profile && authenticated) return <Dashboard key={profile.email} profile={profile} updateProfile={setProfile} signOut={signOut} />;
+  if (profile && authenticated) {
+    return onboarded ? <Dashboard key={profile.id} profile={profile} updateProfile={setProfile} signOut={signOut} />
+      : <Onboarding key={profile.id} profile={profile} ready={ready} signOut={signOut} />;
+  }
   if (error && authenticated !== false) return <Gate>
     <Message error={error} retry={() => void verify()} />
     <Button secondary label="Sign Out" onPress={signOut} />
   </Gate>;
   if (authenticated === undefined || authenticated === true) return <Gate />;
-  return <Gate>
-    {error && <Message error={error} />}
-    <View style={{ width: '100%', gap: 8 }}>
-      <Button label="Log In" disabled={busy} onPress={() => void login(false)} />
-      <Button label="Sign Up" secondary disabled={busy} onPress={() => void login(true)} />
-    </View>
-  </Gate>;
+  return <Welcome login={create => void login(create)} busy={busy} error={error} />;
 }
 
 function Dashboard({ profile, signOut, updateProfile }: { profile: Profile; signOut: () => void; updateProfile: (profile: Profile) => void }) {
