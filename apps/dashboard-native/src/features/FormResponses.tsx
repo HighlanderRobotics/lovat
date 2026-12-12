@@ -1,14 +1,13 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { Image, type ImageSource } from 'expo-image';
-import { Dialog, Message, Page, Row, Search, styles } from '../components/ui';
+import { Text, View } from 'react-native';
+import { FormPhotoCarousel } from './FormPhotoCarousel';
+import { Message, Page, Row, Search, styles } from '../components/ui';
 import { request, resourcePath, type Match, type Resource } from '../lib/api';
 import { useLoad } from '../lib/load';
 import { useDashboard } from '../lib/navigation';
 import { displayAnswer } from './form-analysis';
 import type { Form, Response } from './form-model';
 import { QuestionIcon } from './FormQuestions';
-import { robotPhoto } from './robot-photos';
 
 function responseMatch(response: Response, matches: Match[]) {
   return matches.find(match => match.key === response.match || match.label === response.match);
@@ -52,17 +51,8 @@ export function ResponseList({ form }: { form: Form }) {
   </>;
 }
 
-function resolvePhoto(value: string, event: string | undefined): ImageSource | number | undefined {
-  if (/^(https:\/\/|data:image\/(?:jpeg|png|webp);base64,)/i.test(value)) return { uri: value };
-  const local = /^\/robot-photos\/2026-(\d+)\.jpg$/.exec(value);
-  if (local) return robotPhoto(event ?? '2026casnf', Number(local[1]));
-  if (value === '/design-assets/baed9.png') return robotPhoto('2026casnf', 8033);
-  return undefined;
-}
-
 export function FormResponseDetail({ formId, responseId }: { formId: string; responseId: string }) {
   const { back, event } = useDashboard();
-  const [photo, setPhoto] = useState<ImageSource | number>();
   const result = useLoad(formId, signal => request<Resource<Form>>(resourcePath('forms', formId), { signal }));
   const form = result.data?.value;
   const response = form?.responses.find(item => item.id === responseId && !item.voided);
@@ -72,11 +62,6 @@ export function FormResponseDetail({ formId, responseId }: { formId: string; res
     {response?.questions.map(question => {
       const answer = response.answers[question.id];
       const shown = displayAnswer(question, answer);
-      const photos = question.kind === 'Photo' ? (Array.isArray(answer) ? answer : typeof answer === 'string' ? [answer] : [])
-        .flatMap((value, index) => {
-          const source = resolvePhoto(value, response.match?.split('_')[0] ?? event?.key);
-          return source ? [{ source, index }] : [];
-        }) : [];
       return <View key={question.id} style={[styles.card, { borderRadius: 9, padding: 12, gap: 7 }]}>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
           <QuestionIcon kind={question.kind} />
@@ -91,15 +76,9 @@ export function FormResponseDetail({ formId, responseId }: { formId: string; res
               <Text style={styles.caption}>{displayAnswer(question, item)}</Text>
             </View>) : <Text style={styles.caption}>—</Text>}
         </View>}
-        {photos.map(({ source, index }) => <Pressable key={index} accessibilityRole="button" accessibilityLabel={'Open response photo ' + (index + 1)}
-          onPress={() => setPhoto(source)}>
-          <Image source={source} style={{ width: '100%', aspectRatio: 1.6, borderRadius: 7 }} contentFit="cover" />
-        </Pressable>)}
-        {question.kind === 'Photo' && !photos.length && <Text style={styles.caption}>—</Text>}
+        {question.kind === 'Photo' &&
+          <FormPhotoCarousel answer={answer} event={response.match?.split('_')[0] ?? event?.key} label={question.title} />}
       </View>;
     })}
-    <Dialog open={photo != null} title="Response photo" close={() => setPhoto(undefined)}>
-      {!!photo && <Image source={photo} style={{ width: '100%', aspectRatio: 1.38 }} contentFit="contain" />}
-    </Dialog>
   </Page>;
 }
