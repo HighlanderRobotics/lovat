@@ -205,7 +205,7 @@ export function TeamPage({ number }: { number: number }) {
     scrollHeader={tab === 'Overview' && photo ? <Image source={photo} contentFit="cover" accessibilityLabel={'Team ' + number + ' robot'}
       style={{ aspectRatio: 341 / 212, width: '100%', borderRadius: 10 }} onError={() => setBrokenPhoto(photoKey)} /> : undefined}
     scrollSticky={<>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+    <View testID={'team-lookup-identity-' + number} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <TeamLogo team={team} />
       <View style={styles.flexText}>
         <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
@@ -311,13 +311,19 @@ function MetricTile({ item, rank, open }: { item: MetricValue; rank?: number; op
     <Text style={[styles.caption, { textAlign: 'center' }]}>{item.label}</Text>
   </Pressable>;
 }
-function StatTile({ label, value, rank, signed }: { label: string; value?: number | null; rank?: number; signed?: boolean }) {
-  return <View style={[styles.card, { flex: 1, alignItems: 'center', paddingHorizontal: 5 }]}>
-    <Text style={styles.section}>{signed && value != null && value > 0 ? '+' : ''}{format(value)}
-      {!!rank && <Text style={[styles.caption, { color: colors.accent }]}>  #{rank}</Text>}
-    </Text>
+function StatTile({ label, value, rank, signed, onRankPress }: {
+  label: string; value?: number | null; rank?: number; signed?: boolean; onRankPress?: () => void;
+}) {
+  const card = [styles.card, { flex: 1, alignItems: 'center' as const, paddingHorizontal: 5 }];
+  const amount = (signed && value != null && value > 0 ? '+' : '') + format(value);
+  const content = <>
+    <Text style={styles.section}>{amount}{rank != null && <Text style={[styles.caption, { color: colors.accent }]}>  #{rank}</Text>}</Text>
     <Text style={[styles.caption, { textAlign: 'center' }]}>{label}</Text>
-  </View>;
+  </>;
+  return onRankPress && rank != null
+    ? <Pressable style={card} accessibilityRole="button" accessibilityLabel={'Tournament rankings, team rank ' + rank + ', ' + amount}
+      onPress={onRankPress}>{content}</Pressable>
+    : <View style={card}>{content}</View>;
 }
 
 const chartTracks = [
@@ -409,14 +415,18 @@ type BreakdownDetail = { uuid?: string; key: string; tournamentName?: string; br
 export function AnalysisDetail({ number, path, kind, groupLabel, siblings }: {
   number: number; path: string; kind: 'metric' | 'breakdown'; groupLabel?: string; siblings?: { id: string; label: string }[];
 }) {
-  const { back, go, event, matches } = useDashboard();
+  const { back, go, event, matches, roster } = useDashboard();
   const [selected, select] = useState(path);
+  const [rankDialogKey, setRankDialogKey] = useState<string>();
   const [reportMatch, setReportMatch] = useState<string>();
   const scope = scoped(event?.key);
   const metric = useLoad(kind === 'metric' ? selected + scope : null, signal => request<MetricDetail>(
     '/v1/analysis/metric/' + encodeURIComponent(selected) + '/team/' + number + scope, { signal }));
   const ranking = useMetricRanks(event?.key, kind === 'metric' ? [selected] : []);
-  const rank = ranking.data?.[selected]?.find(team => team.team === number);
+  const rankedTeams = (ranking.data?.[selected] ?? [])
+    .filter(team => Number.isInteger(team.team) && team.team > 0 && Number.isInteger(team.rank) && team.rank > 0 && Number.isFinite(team.value));
+  const rank = rankedTeams.find(team => team.team === number);
+  const selectedScope = selected + scope;
   const breakdown = useLoad(kind === 'breakdown' ? path + scope : null, signal => request<BreakdownDetail[]>(
     '/v1/analysis/breakdown/team/' + number + '/' + encodeURIComponent(path) + scope, { signal }));
   const reports = useLoad(reportMatch ?? null, signal => request<ReportSummary[]>(
@@ -447,12 +457,13 @@ export function AnalysisDetail({ number, path, kind, groupLabel, siblings }: {
       </ScrollView>}
     <Message {...active} retry={active.reload} />
     {metric.data && <>
+      {(rows.length > 0 || !!rank) && <View style={{ flexDirection: 'row', gap: 7 }}>
+        <StatTile label="This team" value={scopedStanding} rank={rank?.rank} onRankPress={() => setRankDialogKey(selectedScope)} />
+        <StatTile label="All teams" value={metric.data.all} />
+        <StatTile label="Difference" value={difference} signed />
+      </View>}
+      {ranking.error && <Message error="Could not load tournament rankings." retry={ranking.reload} />}
       {rows.length > 0 && <>
-        <View style={{ flexDirection: 'row', gap: 7 }}>
-          <StatTile label="This team" value={scopedStanding} rank={rank?.rank} />
-          <StatTile label="All teams" value={metric.data.all} />
-          <StatTile label="Difference" value={difference} signed />
-        </View>
         <MetricSeries label={metricLabel} points={rows} open={openMatch} />
         {rows.map((row, index) => <Row key={row.match + index} title={matchLabel(row.match)} subtitle={row.tournamentName}
           detail={format(row.dataPoint)} card onPress={() => openMatch(row.match, row.uuid)} />)}
@@ -467,6 +478,19 @@ export function AnalysisDetail({ number, path, kind, groupLabel, siblings }: {
         subtitle={row.scouter ?? row.tournamentName} detail={segmentName(row.breakdown)} card
         onPress={() => openMatch(row.key, row.uuid)} />)}
     </>}
+    <Dialog open={!!rankDialogKey && rankDialogKey === selectedScope} title="Tournament rankings" close={() => setRankDialogKey(undefined)}>
+      <Text style={styles.caption}>{[event?.name, metricLabel].filter(Boolean).join(' · ')}</Text>
+      <DialogContents>
+        <Message {...ranking} retry={ranking.reload} empty={!ranking.loading && !rankedTeams.length ? 'No ranked teams' : undefined} />
+        {rankedTeams.map(row => <Row key={row.team} card title={String(row.team)}
+          subtitle={row.name || roster.get(row.team)?.name} detail={format(row.value)}
+          leading={<Text style={[styles.caption, { color: colors.accent }]}>#{row.rank}</Text>}
+          onPress={() => {
+            setRankDialogKey(undefined);
+            if (row.team !== number) go({ name: 'team', number: row.team });
+          }} />)}
+      </DialogContents>
+    </Dialog>
     <Dialog open={!!reportMatch} title={reportMatch ? matchLabel(reportMatch) + ' · Reports' : 'Match reports'}
       close={() => setReportMatch(undefined)}>
       <DialogContents>

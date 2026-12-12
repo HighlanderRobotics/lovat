@@ -108,6 +108,19 @@ export function fixtureRequest(path: string, method = 'GET') {
     { match: previewEvent.key + '_qm12_3', robotBrokeDescription: 'Fixture blue robot issue', sourceTeam: 9904, scouterName: 'Unauthorized fixture author' },
   ]);
   if (pathname.startsWith('/v1/analysis/notes/team/')) return respond([]);
+  if (pathname === '/v1/analysis/tournament/' + previewEvent.key + '/metric-rankings') {
+    const metrics = searchParams.get('metrics')?.split(',') ?? [];
+    return respond({ metrics: Object.fromEntries(metrics.flatMap(metric => metric === 'totalPoints'
+      ? [[metric, [{ team: 9901, rank: 1, value: 20, name: teams[0].name },
+        { team: 9902, rank: 1, value: 20, name: teams[1].name }, { team: 9903, rank: 3, value: 0 },
+        { team: 9904, rank: 4, value: null }]]] : [])) });
+  }
+  if (pathname.startsWith('/v1/analysis/category/team/') && searchParams.get('tournamentKey') === previewEvent.key) {
+    return respond({ totalPoints: 20 });
+  }
+  if (pathname === '/v1/analysis/metric/totalPoints/team/9901' && searchParams.get('tournamentKey') === previewEvent.key) {
+    return respond({ result: 20, all: 14, array: [{ match: previewEvent.key + '_qm12', dataPoint: 20 }] });
+  }
   if (pathname.startsWith('/v1/analysis/overview/team/')) return respond({});
   if (pathname.startsWith('/v1/analysis/metric/')) return respond({ array: [] });
   if (pathname === '/v1/analysis/scoutreports/match/' + previewEvent.key + '_qm12_0') return respond([

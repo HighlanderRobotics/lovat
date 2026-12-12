@@ -64,6 +64,22 @@ try {
   await desktop.mouse.move(bounds.x + bounds.width * .15, bounds.y + bounds.height / 2, { steps: 5 });
   await desktop.mouse.up();
   await desktop.waitForFunction(() => document.querySelector('[role="slider"][aria-label="Qualification scores by match"]')?.getAttribute('aria-valuenow') === '1', undefined, { timeout: 4000 });
+  await desktop.setViewportSize({ width: 393, height: 852 });
+  await desktop.getByRole('tab', { name: 'Data', exact: true }).click();
+  await desktop.getByRole('button', { name: /20.*Total/ }).click();
+  const rankButton = desktop.getByRole('button', { name: 'Tournament rankings, team rank 1, 20', exact: true });
+  await rankButton.click();
+  await desktop.getByText('Tournament rankings', { exact: true }).waitFor();
+  await desktop.getByText('Preview Invitational · Total', { exact: true }).waitFor();
+  const tied = desktop.getByRole('button', { name: /#1.*9902.*Demo Circuits.*20/ });
+  await tied.waitFor();
+  await desktop.getByRole('button', { name: /#3.*9903.*Demo Mechanics.*0/ }).waitFor();
+  assert.equal(await desktop.getByRole('button', { name: /#4.*9904/ }).count(), 0);
+  await tied.click();
+  await desktop.getByTestId('team-lookup-identity-9902').getByText('Demo Circuits', { exact: true }).waitFor();
+  await desktop.getByText('Tournament rankings', { exact: true }).waitFor({ state: 'hidden' });
+  assert.equal(await desktop.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  await desktop.setViewportSize({ width: 1280, height: 900 });
   await desktop.getByRole('button', { name: 'Match schedule', exact: true }).click();
   await desktop.getByRole('textbox', { name: 'Search matches' }).fill('Qualification 11');
   await desktop.getByRole('button', { name: 'Qualification 11 SCOUTED' }).click();
@@ -225,7 +241,7 @@ try {
   await phone.getByRole('tab', { name: 'Strategy' }).click();
   await phone.getByText('Match Predictor', { exact: true }).waitFor();
   assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-  console.log('Wide: sidebar, schedule search, Team Lookup score scrubber, form preview, picklist comparison, shift assignment, local CSV/JSON downloads, settings and tablet resizing; phone: dock, picklists, strategy and fit. No external requests.');
+  console.log('Wide: sidebar, schedule search, Team Lookup score scrubber and metric rankings, form preview, picklist comparison, shift assignment, local CSV/JSON downloads, settings and tablet resizing; phone: dock, picklists, strategy and fit. No external requests.');
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));
