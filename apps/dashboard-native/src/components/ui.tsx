@@ -1,3 +1,4 @@
+import { stationCoverage } from '../features/coverage-markers';
 import { displayMatchScores, type MatchScores } from '../features/home-matches';
 import type { ComponentProps, ComponentRef, ReactNode, RefObject } from 'react';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
@@ -195,8 +196,8 @@ export function TeamLogo({ team }: { team: Team }) {
   </View>;
 }
 
-export function MatchCard({ match, names, onPress, badge, onTeam, compact = false, showScores = !compact, estimatedScores }: {
-  match: Match; names: Map<number, Team>; onPress: () => void; badge?: string; onTeam?: (number: number) => void; compact?: boolean; showScores?: boolean; estimatedScores?: MatchScores;
+export function MatchCard({ match, names, onPress, badge, onTeam, compact = false, showScores = !compact, estimatedScores, coverage = false }: {
+  match: Match; names: Map<number, Team>; onPress: () => void; badge?: string; onTeam?: (number: number) => void; compact?: boolean; showScores?: boolean; estimatedScores?: MatchScores; coverage?: boolean;
 }) {
   const scores = displayMatchScores(match, estimatedScores);
   return <View style={styles.match}>
@@ -208,12 +209,24 @@ export function MatchCard({ match, names, onPress, badge, onTeam, compact = fals
       <Icon name="Chevron" />
     </Pressable>
     {(['blue', 'red'] as const).map(color => <View key={color} style={[styles.alliance, { backgroundColor: colors[color] }]}>
-      {match[color].map((slot, index) => <Pressable key={slot.number} onPress={() => onTeam ? onTeam(slot.number) : onPress()} style={styles.slot}>
-        <Text style={[styles.text, index === 1 && styles.centerText, index === 2 && styles.endText]}>{slot.number}</Text>
-        {!compact && <Text numberOfLines={1} style={[styles.caption, styles.matchSmall, index === 1 && styles.centerText, index === 2 && styles.endText]}>
-          {names.get(slot.number)?.name ?? slot.scouters[0]?.name}
-        </Text>}
-      </Pressable>)}
+      {match[color].map((slot, index) => {
+        const teamName = names.get(slot.number)?.name;
+        const markers = coverage ? stationCoverage(slot.scouters, slot.externalReports) : undefined;
+        return <Pressable key={slot.number} onPress={() => onTeam ? onTeam(slot.number) : onPress()} accessibilityRole="button"
+          accessibilityLabel={[slot.number, teamName, markers?.label].filter(Boolean).join(', ')}
+          style={[styles.slot, markers && { flexDirection: color === 'blue' ? 'row' : 'row-reverse', alignItems: 'center', gap: 4, paddingVertical: 3 }]}>
+          {markers && <View importantForAccessibility="no-hide-descendants" style={{ alignItems: 'center' }}>
+            {markers.shown.map((marker, i) => <Text key={i} style={[styles.caption, styles.matchSmall]}>{marker}</Text>)}
+            {markers.reportCount > 0 && <Text style={[styles.caption, styles.matchSmall]}>+{markers.reportCount} ext</Text>}
+          </View>}
+          <View style={markers ? styles.flexText : undefined}>
+            <Text style={[styles.text, index === 1 && styles.centerText, index === 2 && styles.endText]}>{slot.number}</Text>
+            {!compact && <Text numberOfLines={1} style={[styles.caption, styles.matchSmall, index === 1 && styles.centerText, index === 2 && styles.endText]}>
+              {teamName ?? slot.scouters[0]?.name}
+            </Text>}
+          </View>
+        </Pressable>;
+      })}
       {showScores && scores[color] != null && <Text style={styles.score}
         accessibilityLabel={(scores.predicted ? 'Predicted ' : '') + color + ' score ' + scores[color]}>
         {scores[color]}

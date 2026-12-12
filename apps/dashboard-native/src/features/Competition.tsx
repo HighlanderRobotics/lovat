@@ -35,11 +35,15 @@ export function Schedule({ team }: { team?: number }) {
   const rows = matches.filter(match => (team == null || [...match.red, ...match.blue].some(slot => slot.number === team)) && includesScheduleMatch(filter, match.key) &&
     (!query.trim() || match.label.toLowerCase().includes(query.trim().toLowerCase()) || [...match.red, ...match.blue].some(slot => String(slot.number).includes(query.trim()))));
   return <Page title={team ? "Match Schedule · " + team : "Match Schedule"} back={back} compact
-    refresh={<RefreshControl refreshing={scheduleState.loading && !!matches.length} onRefresh={scheduleState.reload} tintColor={colors.accent} />}>
-    <Search value={query} onChange={setQuery} placeholder="Search matches" />
-    <Segmented items={['All', 'Qualifiers', 'Eliminations']} selected={filter} onSelect={value => setFilter(value as ScheduleFilter)} />
+    action={event ? scheduleState.loading ? <ActivityIndicator accessibilityLabel="Refreshing match schedule" color={colors.accent} />
+      : <IconButton label="Refresh match schedule" icon="↻" onPress={scheduleState.reload} /> : undefined}
+    refresh={<RefreshControl refreshing={scheduleState.loading && !!matches.length} onRefresh={scheduleState.reload} tintColor={colors.accent} />}
+    sticky={<>
+      <Search value={query} onChange={setQuery} placeholder="Search matches" />
+      <Segmented items={['All', 'Qualifiers', 'Eliminations']} selected={filter} onSelect={value => setFilter(value as ScheduleFilter)} />
+    </>}>
     <Message {...scheduleState} retry={scheduleState.reload} empty={!scheduleState.loading && !rows.length ? event ? 'No matching matches' : 'Choose a tournament' : undefined} />
-    {rows.map(match => <MatchCard key={match.key} match={match} names={roster} onPress={() => go({ name: 'match', key: match.key })} />)}
+    {rows.map(match => <MatchCard key={match.key} coverage match={match} names={roster} onPress={() => go({ name: 'match', key: match.key })} />)}
   </Page>;
 }
 

@@ -1,0 +1,23 @@
+# Dashboard rewrite parity
+
+Compare this branch's iOS and Android app with the Tauri Dashboard at
+[`007bf14`](https://github.com/HighlanderRobotics/lovat/tree/007bf14f53a8b268c54666fd66b70da2bf1af0d3/apps/dashboard-tauri).
+The goal is equivalent behavior and Magnolia layouts, not literal pixel equality where native controls differ.
+Having a route, compiling TypeScript, or exporting a bundle does not by itself establish parity.
+Do not activate the static Homework or Live Draft mocks as part of a port.
+
+| Area | React Native port | Still open |
+| --- | --- | --- |
+| Home and competition | Home match sequence, official and labeled predicted scores, searchable schedule, per-station scouting coverage, playoffs, rankings and match reports | Compare home and the pre/post results controls on device. Check unavailable data, playoff backups, upcoming matches, mixed scouting coverage and long team names. Never infer a live match from an unfinished schedule row. |
+| Team Lookup and forms | Team data, metric breakdowns, match drill-down, form editor, response detail, photo carousel and full-screen viewing | Compare chart gestures, attribution, form photo selection and layout at phone sizes. Port and verify the shared draft/retry behavior used by Tauri forms and templates. |
+| Scouting | Coverage, shift editing, Scouters, flagging, QR upload | Verify multiline shifts, search, multiple scouts, camera permissions, QR reassembly and report upload using controlled test data. |
+| Picklists and Strategy | Weighted/manual picklists, saved lists, CSV, predictor, lineups and portrait whiteboards | Verify check-in on team-scoped sharing, notes, drag/drawing and reconnect/conflict behavior. Compare both clients' visible error and recovery states. |
+| Settings and onboarding | Native sign-in, data-source selectors, role-dependent account/team controls and export | Verify sign-in return, role changes, saved sources and CSV on signed devices. Do not send live support mail or change real records just to test. |
+| Native integration | React Native navigation, camera and share sheet | iOS match tracker Live Activity is not ported. Verify native foreground/return, deep links and install/update separately from JavaScript bundles. |
+| Larger screens | An Expo iOS/Android app builds JS bundles | Tauri's responsive web and desktop shells are not covered by this branch. Tablet, web and desktop parity need a route-by-route check; the existing Tauri staging app stays separate. |
+
+For every completed slice, record automated tests plus the outcome on a simulator or
+signed device when it involves rendering, native gestures, permissions, sign-in, file
+sharing or a native extension. Use a test workspace to verify writes, then reload and
+confirm the stored state and that no duplicate write was created. Leave gaps open until
+the equivalent behavior is verified.

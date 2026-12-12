@@ -1,3 +1,4 @@
+import { stationCoverage } from './coverage-markers';
 import { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Button, Dialog, IconButton, Message, Page, Row, Search, Segmented, colors, styles } from '../components/ui';
@@ -145,11 +146,10 @@ function CoverageSchedule({ current }: { current: boolean }) {
         onPress={() => setFocused(match)} onLongPress={() => setFocused(match)} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 22 }}>
         <Text style={[styles.caption, { width: 41 }]}>{match.qualification ? 'Q' : 'E'}{match.number}</Text>
         {[...match.red, ...match.blue].map((slot, index) => {
-          const shown = slot.scouters.slice(0, slot.scouters.length > 2 ? 1 : 2);
-          const extra = slot.scouters.length - shown.length;
+          const coverage = stationCoverage(slot.scouters);
           return <View key={index} style={{ flex: 1, minHeight: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 0.5,
             borderColor: '#898989', backgroundColor: match.phase === 'Completed' ? index < 3 ? colors.red : colors.blue : colors.panel }}>
-            <Text style={styles.caption}>{shown.map(person => person.scouted ? '⊙' : '⊖').join('') || '◌'}{extra > 0 ? ' +' + extra : ''}</Text>
+            <Text style={styles.caption}>{coverage.shown.join(' ')}</Text>
           </View>;
         })}
       </Pressable>)}
