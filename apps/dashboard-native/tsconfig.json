@@ -1,5 +1,5 @@
 {
   "extends": "expo/tsconfig.base",
-  "compilerOptions": { "strict": true, "noEmit": true, "moduleResolution": "bundler" },
+  "compilerOptions": { "strict": true, "noEmit": true, "moduleResolution": "bundler", "allowImportingTsExtensions": true },
   "include": ["index.ts", "src/**/*.ts", "src/**/*.tsx"]
 }

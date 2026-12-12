@@ -3,19 +3,23 @@ import { Switch, Text, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import { Button, Dialog, Message, Page, Row, colors, styles } from '../components/ui';
 import { Field } from '../components/edit';
-import { request, resourcePath, saveWorkspaceResource, type Resource } from '../lib/api';
+import { request, resourcePath, type Resource } from '../lib/api';
 import { useLoad } from '../lib/load';
 import { useDashboard } from '../lib/navigation';
 import { shareJson } from '../lib/shareCsv';
 import { targets, type Form, type Template } from './form-model';
 import { useFormSave } from './useFormSave';
 import { FormSavedDraft } from './FormSavedDraft';
+import { SavedWorkspaceEdit } from './SavedWorkspaceEdit';
+import { useTemplateSave } from './usePublicationSaves';
+import { QuestionPreview } from './FormQuestions';
 
 type FormFields = Pick<Form, 'name' | 'description' | 'acceptResponses'>;
 export function FormSettings({ id, current }: { id: string; current: boolean }) {
   const { profile, back, go, notice } = useDashboard();
   const journal = useFormSave(id, current);
   const creation = useFormSave(null, current);
+  const publication = useTemplateSave(id, current);
   const admin = journal.admin && !journal.locked;
   const result = useLoad(id, signal => request<Resource<Form>>(resourcePath('forms', id), { signal }));
   const [stored, setStored] = useState<Resource<Form>>();
@@ -67,11 +71,12 @@ export function FormSettings({ id, current }: { id: string; current: boolean }) 
         await request(resourcePath('forms', form.id), { method: 'DELETE',
           headers: { 'If-Match': JSON.stringify(record.revision), 'Idempotency-Key': randomUUID() } });
         setConfirm(undefined); notice('Form deleted'); go({ name: 'root', tab: 'Forms' });
-      } else if (confirm === 'publish' && form.questions.length) {
+      } else if (confirm === 'publish' && form.questions.length && !publication.locked) {
         const template: Template = { id: randomUUID(), name: form.name, target: form.target, creator: profile.username ?? profile.email,
           version: form.version, questions: form.questions };
-        await saveWorkspaceResource('templates', template, 'new', randomUUID());
-        setConfirm(undefined); notice('Template published');
+        setConfirm(undefined);
+        const saved = await publication.save({ revision: 'new', value: template });
+        notice(saved.cleaned ? 'Template published' : 'Template published. The local retry entry could not be cleared.');
       }
     });
   }
@@ -100,6 +105,16 @@ export function FormSettings({ id, current }: { id: string; current: boolean }) 
     } catch (error) { notice((error as Error).message, true); }
   }
 
+  async function recoverPublication(discard: boolean) {
+    try {
+      if (discard) { await publication.discard(); notice('Saved template discarded'); }
+      else {
+        const saved = await publication.save();
+        notice(saved.cleaned ? 'Template published' : 'Template published. The local retry entry could not be cleared.');
+      }
+    } catch (error) { notice((error as Error).message, true); }
+  }
+
   return <Page title="Form settings" back={() => { if (!busy) back(); }} footer={admin && form ? <View style={[styles.flexText, { gap: 8 }]}>
     <Button label="Save changes" disabled={!dirty || !value?.name.trim() || busy || (!!value?.acceptResponses && !form.questions.length)}
       onPress={() => void save()} />
@@ -108,6 +123,13 @@ export function FormSettings({ id, current }: { id: string; current: boolean }) 
   </View> : undefined}>
     <FormSavedDraft journal={journal} retry={() => void recover(false)} onDiscard={() => void recover(true)} />
     <FormSavedDraft journal={creation} retry={() => void recoverCreation(false)} onDiscard={() => void recoverCreation(true)} />
+    <SavedWorkspaceEdit admin={publication.admin} pending={publication.pending} busy={publication.busy} label="template publication"
+      onRetry={() => void recoverPublication(false)} onDiscard={() => void recoverPublication(true)}>
+      {template => <>
+        <Text style={styles.section}>{template.name}</Text>
+        {template.questions.map(question => <QuestionPreview key={question.id} question={question} />)}
+      </>}
+    </SavedWorkspaceEdit>
     <Message {...result} retry={result.reload} />
     {value && form && <>
       <Field label="Name" value={value.name} editable={admin} onChangeText={name => setDraft({ ...value, name })} />
@@ -120,7 +142,7 @@ export function FormSettings({ id, current }: { id: string; current: boolean }) 
       </View>
       {admin && <>
         <Button secondary label="Duplicate form" disabled={busy || creation.locked} onPress={() => void duplicate()} />
-        <Button secondary label="Publish as template" disabled={busy || !form.questions.length} onPress={() => setConfirm('publish')} />
+        <Button secondary label="Publish as template" disabled={busy || publication.locked || !form.questions.length} onPress={() => setConfirm('publish')} />
         <Button secondary label="Delete form" disabled={busy} onPress={() => setConfirm('delete')} />
       </>}
     </>}

@@ -1,3 +1,6 @@
+import { SavedWorkspaceEdit } from './SavedWorkspaceEdit';
+import { useAllianceNoteSave } from './usePublicationSaves';
+import type { NoteSnapshot } from './workspace-draft-scopes';
 import { predictionQuery } from './home-matches';
 import { useState } from 'react';
 import { Pressable, Text, View, type ViewStyle } from 'react-native';
@@ -173,8 +176,6 @@ export function Predictor({ allianceOnly }: { allianceOnly: boolean }) {
   </Page>;
 }
 
-type AllianceNotes = { revision: string; teams: number[]; notes: Record<string, string> };
-
 export function MatchStrategy({ matchKey, current }: { matchKey: string; current: boolean }) {
   const { back, event, matches, notice, profile, roster, go } = useDashboard();
   const match = matches.find(row => row.key === matchKey);
@@ -188,23 +189,31 @@ export function MatchStrategy({ matchKey, current }: { matchKey: string; current
   const lineup = side === 'red' ? prediction.data?.redAlliance : prediction.data?.blueAlliance;
 
   const [editor, setEditor] = useState<{ team: number; body: string }>();
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState<AllianceNotes>();
+  const journal = useAllianceNoteSave(matchKey, current && tab === 'Notes');
   const path = '/v1/manager/alliance-notes/' + encodeURIComponent(matchKey);
-  const notes = useLoad(current && tab === 'Notes' ? path : null, signal => request<AllianceNotes>(path, { signal }));
+  const notes = useLoad(current && tab === 'Notes' ? path : null, signal => request<NoteSnapshot>(path, { signal }));
   const plans = useLoad(current && tab === 'Whiteboards' ? matchKey : null, signal => workspace<Plan>('strategies', signal));
   const plan = plans.data?.find(row => row.value.matchKey === matchKey)?.value;
-  const actual = saved ?? notes.data;
+  const actual = notes.data;
   async function save() {
-    if (!editor || !actual || saving) return;
-    setSaving(true);
+    if (!editor || !actual || journal.locked || !journal.admin || !actual.teams.includes(editor.team) || editor.body.length > 10000) return;
     try {
-      setSaved(await request<AllianceNotes>(path, { method: 'PUT', body: editor,
-        headers: { 'If-Match': JSON.stringify(actual.revision) } }));
+      const saved = await journal.save({ value: editor, revision: actual.revision });
       setEditor(undefined);
-      notice('Note saved');
+      notes.reload();
+      notice(saved.cleaned ? 'Note saved' : 'Note saved. The local retry entry could not be cleared.');
     } catch (error) { notice((error as Error).message, true); }
-    finally { setSaving(false); }
+  }
+  async function recover(discard: boolean) {
+    try {
+      if (discard) { await journal.discard(); notice('Saved note discarded'); }
+      else {
+        const saved = await journal.save();
+        notice(saved.cleaned ? 'Note saved' : 'Note saved. The local retry entry could not be cleared.');
+      }
+      setEditor(undefined);
+      notes.reload();
+    } catch (error) { notice((error as Error).message, true); }
   }
   return <Page title={match && event ? event.name + ' · ' + match.label : match?.label ?? 'Match Strategy'} back={back}>
     {!match && <Message empty="Match unavailable" />}
@@ -264,17 +273,25 @@ export function MatchStrategy({ matchKey, current }: { matchKey: string; current
         </View>
       </>}
       {tab === 'Notes' && <>
+        <SavedWorkspaceEdit admin={journal.admin} pending={journal.pending} busy={journal.busy} label="alliance note"
+          onRetry={() => void recover(false)} onDiscard={() => void recover(true)}>
+          {draft => <>
+            <Text style={styles.section}>Team {draft.team}</Text>
+            <Text selectable style={styles.text}>{draft.body || 'Clear this note'}</Text>
+          </>}
+        </SavedWorkspaceEdit>
         <Message {...notes} retry={notes.reload} />
         {actual?.teams.map(team => <View key={team} style={[styles.card, { gap: 6 }]}>
-          <Row title={String(team)} subtitle={roster.get(team)?.name} onPress={() => setEditor({ team, body: actual.notes[String(team)] ?? '' })} />
+          <Row title={String(team)} subtitle={roster.get(team)?.name}
+            onPress={journal.admin && !journal.locked ? () => setEditor({ team, body: actual.notes[String(team)] ?? '' }) : undefined} />
           {!!actual.notes[String(team)] && <Text style={styles.text}>{actual.notes[String(team)]}</Text>}
         </View>)}
       </>}
     </>}
-    <Dialog open={!!editor} title={editor ? 'Team ' + editor.team : ''} close={() => { if (!saving) setEditor(undefined); }}>
+    <Dialog open={!!editor} title={editor ? 'Team ' + editor.team : ''} close={() => { if (!journal.busy) setEditor(undefined); }}>
       {editor && <DialogContents>
         <Field label="Notes" multiline value={editor.body} onChangeText={body => setEditor({ ...editor, body })} />
-        <Button label="Save Note" disabled={saving} onPress={() => void save()} />
+        <Button label="Save Note" disabled={journal.locked || editor.body.length > 10000} onPress={() => void save()} />
       </DialogContents>}
     </Dialog>
   </Page>;
