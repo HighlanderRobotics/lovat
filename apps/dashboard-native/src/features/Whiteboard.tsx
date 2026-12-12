@@ -7,6 +7,7 @@ import { randomUUID } from 'expo-crypto';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 import { Button, Dialog, Message, TeamLogo, colors, styles } from '../components/ui';
 import { Field } from '../components/edit';
+import { WhiteboardMarkerControls, type MarkerDirection } from './WhiteboardMarkerControls';
 import { ApiError, request, saveWorkspaceResource, workspace, type Profile, type Resource } from '../lib/api';
 import { useLoad } from '../lib/load';
 import { useDashboard } from '../lib/navigation';
@@ -268,9 +269,11 @@ export function Whiteboard({ matchKey, initialPhase, current }: { matchKey?: str
     else if (action.kind === 'marker' ? action.board !== board : action.board.strokes.length !== board.strokes.length) change(action.board);
   }
 
-  function nudge(marker: Marker, direction: string) {
+  function nudge(marker: Marker, direction: MarkerDirection) {
+    if (!current || !enabled || active.current) return;
     const [x, y] = boardPoint(marker.x + (direction === 'left' ? -0.02 : direction === 'right' ? 0.02 : 0),
       marker.y + (direction === 'up' ? -0.02 : direction === 'down' ? 0.02 : 0), 1, 1);
+    if (x === marker.x && y === marker.y) return;
     change({ ...board, markers: board.markers.map(item => item.team === marker.team ? { ...item, x, y } : item) });
   }
 
@@ -282,18 +285,18 @@ export function Whiteboard({ matchKey, initialPhase, current }: { matchKey?: str
     </Pressable>;
   const showBoard = !resource.loading && !resource.error && (!matchKey || !!match);
   return <View style={[styles.fill, { alignItems: 'center', justifyContent: 'center', gap: 4 }]}>
-    {showBoard ? <View onStartShouldSetResponder={() => enabled} onResponderGrant={begin} onResponderMove={move} onResponderRelease={finish}
+    {showBoard ? <View testID="whiteboard-drawing-area" onStartShouldSetResponder={() => enabled} onResponderGrant={begin} onResponderMove={move} onResponderRelease={finish}
       onResponderTerminate={() => { active.current = undefined; setLive(undefined); }} style={{ borderColor: colors.border, borderWidth: 1 }}>
       <FieldBoard width={width} height={height} strokes={(live ?? board).strokes}>
         {(live ?? board).markers.map(marker => {
           const diameter = Math.min(54, width * 0.16);
-          return <View key={marker.team} accessible accessibilityRole="adjustable" accessibilityLabel={'Move team ' + marker.team}
-            accessibilityActions={enabled ? ['left', 'right', 'up', 'down'].map(name => ({ name, label: 'Move ' + name })) : []}
-            onAccessibilityAction={event => nudge(marker, event.nativeEvent.actionName)}
+          return <View key={marker.team}
             pointerEvents="none" style={{ position: 'absolute', left: marker.x * width - diameter / 2, top: marker.y * height - diameter / 2,
               width: diameter, height: diameter, borderRadius: 8, borderWidth: 4, borderColor: red.includes(marker.team) ? '#a72d31' : '#3436b2',
-              backgroundColor: colors.panel, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
-            <TeamLogo team={roster.get(marker.team) ?? { number: marker.team, name: '' }} />
+              backgroundColor: colors.panel, overflow: 'hidden' }}>
+            <WhiteboardMarkerControls team={marker.team} enabled={enabled && current} onNudge={direction => nudge(marker, direction)}>
+              <TeamLogo team={roster.get(marker.team) ?? { number: marker.team, name: '' }} />
+            </WhiteboardMarkerControls>
           </View>;
         })}
       </FieldBoard>

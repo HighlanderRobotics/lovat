@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { spawnSync } from 'node:child_process';
 import { chromium } from 'playwright';
+import { previewEvent, fixtureRequest } from '../src/lib/preview-fixtures.ts';
 import { serveBrowserPreview } from '../scripts/serve-browser-preview.mjs';
 
 const verified = process.argv.includes('--verified');
@@ -22,14 +23,24 @@ try {
   });
   assert.equal(built.status, 0, 'authenticated web bundle must build');
   browser = await chromium.launch({ args: ['--no-sandbox'] });
-  const context = await browser.newContext();
+  const context = await browser.newContext({ reducedMotion: 'reduce' });
   const calls = { authorize: 0, token: 0, profile: 0, logout: 0, oauthChallenges: 0, sessions: 0, bootstrap: 0, totals: 0, contact: 0, revoke: 0, unexpected: [] };
   let nonce;
   let manualOrder = [9902, 9903, 9904];
   const savedOrders = [];
   const manualPath = '/v1/manager/mutablepicklists';
   const manualId = 'fixture-manual-picklist';
-  const cors = { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'Authorization, Content-Type, Auth0-Client, X-Lovat-Session, Idempotency-Key',
+  const fixtureMatch = previewEvent.key + '_qm12';
+  const strategyPath = '/v1/manager/workspace/strategies';
+  const fixturePlan = {
+    id: 'match:' + fixtureMatch, eventId: previewEvent.key, matchKey: fixtureMatch, label: 'Qualification 12',
+    private: false, participants: [9901, 9902, 9903, 9904, 9905, 9906], notes: {},
+    boards: { auto: [] }, markers: { auto: [{ team: 9901, x: 0.99, y: 0.8 }] }, updatedAt: '',
+  };
+  let strategy = { id: fixturePlan.id, value: fixturePlan, revision: 'fixture-r0', deleted: false };
+  const boardSaves = [];
+  const boardWritePath = strategyPath + '/' + encodeURIComponent(fixturePlan.id);
+  const cors = { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'Authorization, Content-Type, Auth0-Client, X-Lovat-Session, Idempotency-Key, If-Match',
     'access-control-allow-methods': 'GET,POST,PUT,OPTIONS' };
   await context.route('**/*', async route => {
     const req = route.request();
@@ -113,6 +124,32 @@ try {
       manualOrder = body.teams;
       return route.fulfill({ status: 200, headers: cors, json: { ...entry, teams: manualOrder } });
     }
+    if (url.origin === api && url.pathname === strategyPath && req.method() === 'GET') {
+      return route.fulfill({ status: 200, headers: cors, json: { items: [strategy], nextSkip: null } });
+    }
+    if (url.origin === api && url.pathname === boardWritePath && req.method() === 'PUT') {
+      assert.equal(verified, true, 'read-only marker controls must not send any board writes');
+      assert.equal(req.headers()['if-match'], JSON.stringify(strategy.revision));
+      const key = req.headers()['idempotency-key'];
+      assert.ok(key && !boardSaves.some(save => save.key === key));
+      const body = req.postDataJSON();
+      assert.equal(body.matchKey, fixtureMatch);
+      assert.deepEqual(body.participants, fixturePlan.participants);
+      assert.deepEqual(body.boards, { auto: [] });
+      assert.equal(body.markers.auto.length, 6);
+      boardSaves.push({ key, marker: body.markers.auto.find(marker => marker.team === 9901) });
+      strategy = { ...strategy, value: body, revision: 'fixture-r' + boardSaves.length };
+      return route.fulfill({ status: 200, headers: cors, json: strategy });
+    }
+    if (url.origin === api && req.method() === 'GET' && [
+      '/v1/manager/tournament/' + previewEvent.key + '/teams',
+      '/v1/manager/tournament/' + previewEvent.key + '/rankedTeams',
+      '/v1/manager/matches/' + previewEvent.key,
+      '/v1/analysis/matchprediction',
+    ].includes(url.pathname)) {
+      const response = fixtureRequest(url.pathname + url.search);
+      return route.fulfill({ status: response.status, headers: cors, json: response.value });
+    }
     if (url.origin === api && url.pathname === '/v1/manager/profile') {
       calls.profile++;
       assert.equal(req.headers().authorization, 'Bearer fixture-access-token');
@@ -136,6 +173,9 @@ try {
     return route.abort();
   });
   const page = await context.newPage({ viewport: { width: 1280, height: 900 } });
+  await page.addInitScript(({ origin, event }) => {
+    if (location.origin === origin) localStorage.setItem('lovat.dashboard.preferences:fixture-profile', JSON.stringify({ event, favorites: [] }));
+  }, { origin, event: previewEvent });
   await page.goto(origin);
   await page.getByText('Sign in', { exact: true }).click();
   await page.waitForFunction(() => !window.location.search);
@@ -179,7 +219,7 @@ try {
     await search.clear();
     await up(9902).waitFor();
 
-    const team9904 = table.getByRole('button', { name: '9904', exact: true });
+    const team9904 = table.getByRole('button', { name: /^9904(?: |$)/ });
     await team9904.press('Alt+ArrowUp');
     assert.deepEqual(await numbers(), [9902, 9904, 9903]);
     await down(9904).click();
@@ -203,9 +243,61 @@ try {
   } else {
     assert.equal(await table.getByRole('columnheader', { name: 'Move', exact: true }).count(), 0);
     assert.equal(await saveOrder.count(), 0);
-    await table.getByRole('button', { name: '9904', exact: true }).press('Alt+ArrowUp');
+    await table.getByRole('button', { name: /^9904(?: |$)/ }).press('Alt+ArrowUp');
     assert.deepEqual(await numbers(), [9902, 9903, 9904]);
     assert.deepEqual(savedOrders, []);
+  }
+  await page.getByRole('button', { name: /^Strategy/ }).first().click();
+  await page.getByRole('button', { name: 'Match plans', exact: true }).last().click();
+  await page.getByRole('button', { name: /^Qualification 12/ }).click();
+  await page.getByRole('tab', { name: 'Whiteboards', exact: true }).click();
+  await page.getByRole('button', { name: 'Auto whiteboard', exact: true }).click();
+  if (verified) {
+    const marker = page.getByRole('group', { name: 'Move team 9901', exact: true });
+    await marker.waitFor();
+    assert.equal(await marker.getAttribute('aria-keyshortcuts'), 'ArrowLeft ArrowRight ArrowUp ArrowDown');
+    const initial = await marker.evaluate(el => el.parentElement.style.left);
+    const waitForBoardSave = () => page.waitForResponse(response =>
+      new URL(response.url()).pathname === boardWritePath && response.request().method() === 'PUT');
+    const moved = waitForBoardSave();
+    await marker.press('ArrowRight');
+    assert.equal((await moved).status(), 200);
+    assert.deepEqual(boardSaves[0].marker, { team: 9901, x: 1, y: 0.8 });
+    const after = await marker.evaluate(el => el.parentElement.style.left);
+    assert.notEqual(after, initial);
+    assert.equal(await marker.evaluate(el => document.activeElement === el), true);
+    await marker.press('ArrowRight'); // A no-op at the boundary must not queue a write.
+    const undone = waitForBoardSave();
+    await page.getByText('Undo', { exact: true }).click();
+    assert.equal((await undone).status(), 200);
+    assert.deepEqual(boardSaves.map(save => save.marker), [
+      { team: 9901, x: 1, y: 0.8 }, { team: 9901, x: 0.99, y: 0.8 },
+    ]);
+    assert.equal(await marker.evaluate(el => el.parentElement.style.left), initial);
+    await page.getByRole('button', { name: 'Exit whiteboard', exact: true }).click();
+    await page.getByRole('tab', { name: 'Whiteboards', exact: true }).waitFor();
+    const strategyOverview = page.getByRole('button', { name: 'Strategy overview', exact: true });
+    if (!await strategyOverview.isVisible()) await page.getByRole('button', { name: /^Strategy/ }).first().click();
+    await strategyOverview.click();
+    await page.getByRole('button', { name: 'Quick Whiteboard', exact: true }).click();
+    const field = page.getByTestId('whiteboard-drawing-area');
+    const bounds = await field.boundingBox();
+    assert.ok(bounds);
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(bounds.x + bounds.width / 2 + 20, bounds.y + bounds.height / 2 + 20, { steps: 4 });
+    await page.mouse.up();
+    const undo = page.getByRole('button', { name: 'Undo', exact: true });
+    assert.equal(await undo.isEnabled(), true, 'drawing still updates quick board history');
+    await undo.click();
+    assert.equal(await undo.isDisabled(), true);
+    await page.getByRole('button', { name: 'Exit whiteboard', exact: true }).click();
+    assert.equal(boardSaves.length, 2, 'quick whiteboards never persist');
+  } else {
+    await page.getByRole('img', { name: 'Team 9901', exact: true }).waitFor();
+    assert.equal(await page.getByRole('group', { name: 'Move team 9901', exact: true }).count(), 0);
+    assert.equal(boardSaves.length, 0);
+    await page.getByRole('button', { name: 'Exit whiteboard', exact: true }).click();
   }
   await page.getByRole('button', { name: 'Account settings' }).click();
   if (verified) {
@@ -241,8 +333,8 @@ try {
   assert.equal(calls.token, 1);
   assert.equal(new URL(page.url()).search, '');
   assert.deepEqual(calls.unexpected, []);
-  if (verified) console.log('Browser verified sign-in, desktop manual picklist editing with explicit save, team totals, contact receipt and logout against intercepted services.');
-  else console.log('Configured browser exercised the real SDK PKCE exchange and logout against an intercepted provider and API. It verified read-only picklists, rejected an unmatched callback, and kept access tokens out of browser storage.');
+  if (verified) console.log('Browser verified sign-in, desktop manual picklist editing with explicit save, keyboard whiteboard edits and undo, team totals, contact receipt and logout against intercepted services.');
+  else console.log('Configured browser exercised the real SDK PKCE exchange and logout against an intercepted provider and API. It verified read-only picklists and whiteboards, rejected an unmatched callback, and kept access tokens out of browser storage.');
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));
