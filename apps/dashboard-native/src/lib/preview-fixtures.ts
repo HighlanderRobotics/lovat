@@ -40,6 +40,8 @@ export function fixtureRequest(path: string, method = 'GET') {
   const { pathname, searchParams } = new URL(path, 'https://fixture.invalid');
   const eventPath = '/v1/manager/tournament/' + previewEvent.key;
   switch (pathname) {
+    case '/v1/analysis/csvplain': return searchParams.get('tournamentKey') === previewEvent.key
+      ? respond('Team,Fuel\r\n9901,17\r\n') : respond({ message: 'Choose the sample event first.' }, 400);
     case '/v1/manager/profile': return respond(previewProfile);
     case '/v1/manager/tournaments': return respond({ tournaments: [previewEvent], count: 1 });
     case '/v1/manager/teams': {

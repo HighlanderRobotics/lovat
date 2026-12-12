@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { serveBrowserPreview } from '../scripts/serve-browser-preview.mjs';
 
@@ -10,6 +11,13 @@ let browser;
 try {
   browser = await chromium.launch({ args: ['--no-sandbox'] });
   const desktop = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  async function download(trigger, filename) {
+    const [file] = await Promise.all([desktop.waitForEvent('download', { timeout: 8000 }), trigger.click()]);
+    assert.equal(file.suggestedFilename(), filename);
+    assert.equal(await file.failure(), null);
+    assert.ok(file.url().startsWith('blob:' + origin), 'downloads must stay local to the browser');
+    return readFile(await file.path(), 'utf8');
+  }
   const external = [];
   const errors = [];
   desktop.on('request', request => { if (!request.url().startsWith(origin + '/') && !request.url().startsWith('data:')) external.push(request.url()); });
@@ -101,6 +109,25 @@ try {
   await desktop.getByRole('button', { name: 'Preview form' }).click();
   await desktop.getByText('Question preview', { exact: true }).waitFor();
   await desktop.getByRole('button', { name: 'Close', exact: true }).click();
+  await desktop.getByRole('button', { name: 'Form settings', exact: true }).click();
+  const exportedForm = JSON.parse(await download(
+    desktop.getByRole('button', { name: 'Export form data', exact: true }), 'Sample pit scouting.json'));
+  assert.equal(exportedForm.id, 'preview-pit-form');
+  assert.equal(exportedForm.questions[0].title, 'Intake consistency');
+  assert.deepEqual(exportedForm.responses, []);
+
+  await desktop.getByRole('button', { name: /^Picklists/ }).first().click();
+  await desktop.getByRole('button', { name: 'Picklists', exact: true }).last().click();
+  await desktop.getByText('Sample alliance picks', { exact: true }).click();
+  await desktop.getByRole('button', { name: 'Picklist settings', exact: true }).click();
+  const picklist = await download(desktop.getByText('Export as CSV', { exact: true }), 'Sample alliance picks.csv');
+  assert.equal(picklist, 'Rank,Team,Name,Score\r\n1,9902,Demo Circuits,\r\n2,9903,Demo Mechanics,\r\n3,9904,Demo Switchbacks,');
+
+  await desktop.getByRole('button', { name: /^Strategy/ }).first().click();
+  await desktop.getByRole('button', { name: 'Strategy overview', exact: true }).click();
+  await desktop.getByText('Export Data', { exact: true }).click();
+  const csv = await download(desktop.getByRole('button', { name: 'Export Data', exact: true }).last(), '2026preview-csvplain-all.csv');
+  assert.equal(csv, 'Team,Fuel\r\n9901,17\r\n');
   await desktop.getByRole('button', { name: 'Account settings' }).click();
   await desktop.getByText('Settings', { exact: true }).waitFor();
   await desktop.setViewportSize({ width: 744, height: 900 });
@@ -122,7 +149,7 @@ try {
   await phone.getByRole('tab', { name: 'Strategy' }).click();
   await phone.getByText('Match Predictor', { exact: true }).waitFor();
   assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-  console.log('Wide: sidebar, schedule search, Team Lookup score scrubber, form preview, settings and tablet resizing; phone: dock, picklists, strategy and fit. No external requests.');
+  console.log('Wide: sidebar, schedule search, Team Lookup score scrubber, form preview, local CSV/JSON downloads, settings and tablet resizing; phone: dock, picklists, strategy and fit. No external requests.');
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));
