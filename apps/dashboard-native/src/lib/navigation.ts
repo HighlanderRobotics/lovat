@@ -11,7 +11,7 @@ export type Route =
   | { name: 'match-board'; key: string; phase?: string }
   | { name: 'report'; id: string; team: number; attribution?: string }
   | { name: 'team'; number: number }
-  | { name: 'metric' | 'breakdown'; number: number; path: string }
+  | { name: 'metric' | 'breakdown'; number: number; path: string; groupLabel?: string; siblings?: { id: string; label: string }[] }
   | { name: 'scouters'; archived: boolean }
   | { name: 'scouter-profile'; id: string; archived: boolean }
   | { name: 'form' | 'create-form' | 'strategy-plan' | 'shift-edit'; id?: string }

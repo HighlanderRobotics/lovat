@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Pressable, RefreshControl, Text, View } from 'react-native';
+import { useRef, useState, useLayoutEffect, type ComponentRef } from 'react';
+import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import Svg, { Circle, G, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { Button, Dialog, IconButton, MatchCard, Message, Page, Row, Search, Segmented, TeamLogo, colors, styles } from '../components/ui';
 import { request, workspace, type Match } from '../lib/api';
@@ -9,6 +10,9 @@ import { TeamRow } from './Home';
 import { DialogContents } from '../components/edit';
 import { TeamFormResponses } from './TeamForms';
 import type { Form } from './form-model';
+import { breakdownName, breakdownSegments, lookupMetricGroups, segmentName, type MetricValue } from './lookup-metrics';
+import { useMetricRanks } from './useMetricRanks';
+import { robotPhoto } from './robot-photos';
 
 const timelineActions = ['Started scoring', 'Finished scoring', 'Started the match', 'Started camping', 'Stopped camping',
   'Started contact defending', 'Stopped contact defending', 'Took in fuel', 'Outtaked fuel', 'Disrupted neutral zone fuel',
@@ -166,13 +170,34 @@ export function TeamPage({ number }: { number: number }) {
   const [noteIndex, setNoteIndex] = useState(0);
   const [formId, setFormId] = useState<string>();
   const [sourceOpen, setSourceOpen] = useState(false);
+  const [brokenPhoto, setBrokenPhoto] = useState<string>();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const position = useRef<Record<string, number>>({});
+  const previous = useRef(tab);
+  useLayoutEffect(() => {
+    if (previous.current === tab) return;
+    previous.current = tab;
+    const frame = requestAnimationFrame(() => scroll.current?.scrollTo({ y: position.current[tab] ?? 0, animated: false }));
+    return () => cancelAnimationFrame(frame);
+  }, [tab]);
   const forms = useLoad(tab === 'Data' ? 'teamForms' : null, signal => workspace<Form>('forms', signal));
   const path = '/v1/analysis/';
-  const scope = scoped(event?.key);
-  const stats = useLoad(event ? number + scope : null, signal => request<Stats>(path + 'overview/team/' + number + scope, { signal }));
-  const categories = useLoad(tab === 'Data' ? number + scope : null, signal => request<unknown>(path + 'category/team/' + number + scope, { signal }));
-  const breakdown = useLoad(tab === 'Data' ? number + scope : null, signal => request<Record<string, Record<string, number | null>> | string>(path + 'breakdown/team/' + number + scope, { signal }));
-  const notes = useLoad(tab === 'Data' ? number + scope : null, signal => request<Note[]>(path + 'notes/team/' + number + scope, { signal }));
+  const supported = !event || event.key.startsWith('2026');
+  const scope = scoped(supported ? event?.key : undefined);
+  const readData = supported && tab === 'Data';
+  const stats = useLoad(event && supported ? number + scope : null, signal => request<Stats>(path + 'overview/team/' + number + scope, { signal }));
+  const categories = useLoad(readData ? number + scope : null, signal => request<unknown>(path + 'category/team/' + number + scope, { signal }));
+  const breakdown = useLoad(readData ? number + scope : null, signal => request<Record<string, Record<string, number | null>> | string>(path + 'breakdown/team/' + number + scope, { signal }));
+  const notes = useLoad(readData ? number + scope : null, signal => request<Note[]>(path + 'notes/team/' + number + scope, { signal }));
+  const metricIds = lookupMetricGroups(categories.data, '2026', number).flatMap(group => group.items.map(item => item.id));
+  const metricRanks = useMetricRanks(event?.key, metricIds);
+  const metricGroups = lookupMetricGroups(categories.data, '2026', number, metricRanks.data);
+  const record = useLoad(event?.key ?? null, async signal => {
+    const rows = await request<Qualified[]>('/v1/analysis/tournament/' + encodeURIComponent(event!.key) + '/record', { signal });
+    return rows.find(row => row.teamNumber === number)?.record;
+  });
+  const photoKey = event?.key + ':' + number;
+  const photo = brokenPhoto !== photoKey ? robotPhoto(event?.key, number) : undefined;
   const team = roster.get(number) ?? { number, name: '' };
   const rank = standings.find(row => row.number === number)?.rank;
   const teamMatches = matches.filter(match => [...match.blue, ...match.red].some(slot => slot.number === number));
@@ -185,9 +210,11 @@ export function TeamPage({ number }: { number: number }) {
   const selectedForm = visibleForms.find(form => form.id === formId);
   const noteList = notes.data?.filter(row => row.notes || row.robotBrokeDescription) ?? [];
   const note = noteList[noteIndex];
-  const rawCategories = typeof categories.data === 'object' && categories.data
-    ? Object.entries(categories.data as Record<string, unknown>) : [];
-  return <Page title="Team Lookup" back={back} compact sticky={<>
+  return <Page title="Team Lookup" back={back}
+    scrollProps={{ ref: scroll, scrollEventThrottle: 16, onScroll: event => { position.current[tab] = event.nativeEvent.contentOffset.y; } }}
+    scrollHeader={tab === 'Overview' && photo ? <Image source={photo} contentFit="cover" accessibilityLabel={'Team ' + number + ' robot'}
+      style={{ aspectRatio: 341 / 212, width: '100%', borderRadius: 10 }} onError={() => setBrokenPhoto(photoKey)} /> : undefined}
+    scrollSticky={<>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <TeamLogo team={team} />
       <View style={styles.flexText}>
@@ -198,9 +225,17 @@ export function TeamPage({ number }: { number: number }) {
         </View>
         <Text style={styles.caption} numberOfLines={1}>{team.name}</Text>
       </View>
-      {rank != null && <Text style={styles.section}>#{rank}</Text>}
+      {(rank != null || record.data) && <View>
+        {rank != null && <Text style={styles.section}>#{rank}</Text>}
+        {record.data && <Text style={styles.caption}>{[record.data.wins, record.data.losses, record.data.ties].join('-')}</Text>}
+      </View>}
     </View>
     <Segmented items={teamTabs} selected={tab} onSelect={setTab} />
+    {tab === 'Data' && <>
+      <Row card title={selectedForm ? selectedForm.name + ' (' + selectedForm.responses.length + ' ' + (selectedForm.responses.length === 1 ? 'report' : 'reports') + ')' : 'Lovat Match Scouting'}
+        onPress={() => setSourceOpen(true)} />
+      {!selectedForm && <Segmented items={detailTabs} selected={dataTab} onSelect={setDataTab} />}
+    </>}
   </>}>
     <View style={{ display: tab === 'Overview' ? 'flex' : 'none', gap: 8 }}>
       <Message {...stats} retry={stats.reload} />
@@ -215,28 +250,38 @@ export function TeamPage({ number }: { number: number }) {
           <StatTile label="Average Tele" value={stats.data.averageTeleop} />
         </View>
       </>}
-      <Text style={styles.section}>Match Scores</Text>
-      <ScoreHistory number={number} scope={scope} />
+      {supported ? <>
+        <Text style={styles.section}>Match Scores</Text>
+        <ScoreHistory number={number} scope={scope} />
+      </> : <Message empty="Analysis is unavailable for this season" />}
     </View>
     <View style={{ display: tab === 'Data' ? 'flex' : 'none', gap: 8 }}>
-      <Row card title={selectedForm ? selectedForm.name + ' (' + selectedForm.responses.length + ' ' + (selectedForm.responses.length === 1 ? 'report' : 'reports') + ')' : 'Lovat Match Scouting'}
-        onPress={() => setSourceOpen(true)} />
-      {selectedForm ? <TeamFormResponses key={selectedForm.id} responses={selectedForm.responses} /> : <>
-      <Segmented items={detailTabs} selected={dataTab} onSelect={setDataTab} />
+      {selectedForm ? <TeamFormResponses key={selectedForm.id} responses={selectedForm.responses} /> : !supported ? <Message empty="Analysis is unavailable for this season" /> : <>
       {dataTab === 'Metrics' && <>
-        <Message {...categories} retry={categories.reload} empty={!categories.loading && !rawCategories.length ? 'No metrics available' : undefined} />
-        {rawCategories.map(([category, value]) => typeof value === 'number'
-          ? <Row key={category} title={title(category)} detail={format(value)} card onPress={() => go({ name: 'metric', path: category, number })} />
-          : <View key={category} style={{ gap: 5 }}><Text style={styles.section}>{title(category)}</Text>
-            {metricsFrom(value).map(([key, result]) => <Row key={key} title={title(key)} detail={format(result)} card onPress={() => go({ name: 'metric', path: key, number })} />)}
-          </View>)}
+        <Message {...categories} loading={categories.loading || metricRanks.loading} retry={categories.reload}
+          empty={!categories.loading && !metricRanks.loading && !metricGroups.length ? 'No metrics available' : undefined} />
+        {!metricRanks.loading && metricGroups.map(group => <View key={group.label} style={{ gap: 7 }}>
+          <Text style={styles.section}>{group.label}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+            {group.items.map(item => <MetricTile key={item.id} item={item} rank={metricRanks.data?.[item.id]?.find(row => row.team === number)?.rank}
+              open={() => go({ name: 'metric', path: item.id, number, groupLabel: group.label, siblings: group.items.map(({ id, label }) => ({ id, label })) })} />)}
+          </View>
+        </View>)}
       </>}
       {dataTab === 'Breakdowns' && <>
-        <Message {...breakdown} retry={breakdown.reload} empty={typeof breakdown.data === 'string' || (breakdown.data && !Object.keys(breakdown.data).length) ? 'No breakdowns available' : undefined} />
-        {typeof breakdown.data === 'object' && Object.entries(breakdown.data).map(([key, values]) =>
-          <Pressable key={key} accessibilityRole="button" style={[styles.card, { gap: 6 }]} onPress={() => go({ name: 'breakdown', path: key, number })}>
-            <Text style={styles.text}>{title(key)}</Text><BreakdownBar values={values} />
-          </Pressable>)}
+        <Message {...breakdown} retry={breakdown.reload}
+          empty={typeof breakdown.data === 'string' || (breakdown.data && !Object.values(breakdown.data).some(value => typeof value === 'object' && value && breakdownSegments(value).length)) ? 'No breakdowns available' : undefined} />
+        {breakdown.data && typeof breakdown.data === 'object' && Object.entries(breakdown.data).map(([key, values]) => {
+          const segments = values && typeof values === 'object' ? breakdownSegments(values) : [];
+          if (!segments.length) return null;
+          return <Pressable key={key} accessibilityRole="button" style={[styles.card, { paddingHorizontal: 0, paddingVertical: 0, overflow: 'hidden' }]}
+            onPress={() => go({ name: 'breakdown', path: key, number })}>
+            <View style={{ minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10 }}>
+              <Text style={styles.text}>{breakdownName(key)}</Text><Text style={styles.caption}>›</Text>
+            </View>
+            <BreakdownBar segments={segments} />
+          </Pressable>;
+        })}
       </>}
       {dataTab === 'Notes' && <>
         <Message {...notes} retry={notes.reload} empty={notes.data && !noteList.length ? 'No notes' : undefined} />
@@ -267,9 +312,19 @@ export function TeamPage({ number }: { number: number }) {
   </Page>;
 }
 
-function StatTile({ label, value }: { label: string; value?: number | null }) {
+function MetricTile({ item, rank, open }: { item: MetricValue; rank?: number; open: () => void }) {
+  return <Pressable accessibilityRole="button" style={[styles.card, { minWidth: '29%', minHeight: 64, paddingVertical: 8, alignItems: 'center', flexGrow: 1 }]} onPress={open}>
+    <Text style={styles.text}>{format(item.value) + (item.unit ?? '')}
+      {!!rank && <Text style={[styles.caption, { color: colors.accent }]}>  #{rank}</Text>}
+    </Text>
+    <Text style={[styles.caption, { textAlign: 'center' }]}>{item.label}</Text>
+  </Pressable>;
+}
+function StatTile({ label, value, rank, signed }: { label: string; value?: number | null; rank?: number; signed?: boolean }) {
   return <View style={[styles.card, { flex: 1, alignItems: 'center', paddingHorizontal: 5 }]}>
-    <Text style={styles.section}>{format(value)}</Text>
+    <Text style={styles.section}>{signed && value != null && value > 0 ? '+' : ''}{format(value)}
+      {!!rank && <Text style={[styles.caption, { color: colors.accent }]}>  #{rank}</Text>}
+    </Text>
     <Text style={[styles.caption, { textAlign: 'center' }]}>{label}</Text>
   </View>;
 }
@@ -344,40 +399,128 @@ function ScoreHistory({ number, scope }: { number: number; scope: string }) {
   </View>;
 }
 
-function BreakdownBar({ values }: { values: Record<string, number | null> }) {
-  if (!values) return null;
-  const segments = Object.entries(values).filter((entry): entry is [string, number] => entry[1] != null && entry[1] > 0);
-  const palette = ['#a58adc', '#7eaed6', '#e6a269', '#80b99e'];
-  const total = segments.reduce((sum, [, value]) => sum + value, 0);
-  return <>
-    <View style={{ flexDirection: 'row', gap: 2 }}>
-      {segments.map(([label, value], i) => <View key={label} style={{ backgroundColor: palette[i % palette.length], height: 15, minWidth: 6, flexGrow: value, flexBasis: 0, borderRadius: 3 }} />)}
-    </View>
-    <Text style={styles.caption}>{segments.map(([label, value]) => title(label) + ' ' + format(value * 100 / total) + '%').join(' · ')}</Text>
-  </>;
+function BreakdownBar({ segments }: { segments: ReturnType<typeof breakdownSegments> }) {
+  const primary = Math.max(...segments.map(item => item.percent));
+  return <View style={{ flexDirection: 'row', backgroundColor: colors.border, gap: 1 }}>
+    {segments.map(item => {
+      const highlight = item.percent === primary;
+      return <View key={item.id} accessibilityLabel={item.label + ' ' + format(item.percent) + '%'}
+        style={{ flexGrow: item.percent, flexBasis: 0, minWidth: 38, paddingHorizontal: 5, paddingVertical: 5,
+          minHeight: 47, backgroundColor: highlight ? colors.accent : '#414141' }}>
+        <Text style={[styles.caption, highlight && { color: '#21142e' }]}>{format(item.percent)}%</Text>
+        <Text style={[styles.caption, highlight && { color: '#21142e' }]} numberOfLines={1}>{item.label}</Text>
+      </View>;
+    })}
+  </View>;
 }
-
-type MetricDetail = { result?: number; array?: { uuid?: string; match: string; tournamentName?: string; dataPoint: number | null }[] };
+type MetricDetail = { result?: number; all?: number; difference?: number; array?: { uuid?: string; match: string; tournamentName?: string; dataPoint: number | null }[] };
 type BreakdownDetail = { uuid?: string; key: string; tournamentName?: string; breakdown: string; scouter?: string };
-export function AnalysisDetail({ number, path, kind }: { number: number; path: string; kind: 'metric' | 'breakdown' }) {
-  const { back, go, event } = useDashboard();
+export function AnalysisDetail({ number, path, kind, groupLabel, siblings }: {
+  number: number; path: string; kind: 'metric' | 'breakdown'; groupLabel?: string; siblings?: { id: string; label: string }[];
+}) {
+  const { back, go, event, matches } = useDashboard();
+  const [selected, select] = useState(path);
+  const [reportMatch, setReportMatch] = useState<string>();
   const scope = scoped(event?.key);
-  const metric = useLoad(kind === 'metric' ? path + scope : null, signal => request<MetricDetail>(
-    '/v1/analysis/metric/' + encodeURIComponent(path) + '/team/' + number + scope, { signal }));
+  const metric = useLoad(kind === 'metric' ? selected + scope : null, signal => request<MetricDetail>(
+    '/v1/analysis/metric/' + encodeURIComponent(selected) + '/team/' + number + scope, { signal }));
+  const ranking = useMetricRanks(event?.key, kind === 'metric' ? [selected] : []);
+  const rank = ranking.data?.[selected]?.find(team => team.team === number);
   const breakdown = useLoad(kind === 'breakdown' ? path + scope : null, signal => request<BreakdownDetail[]>(
     '/v1/analysis/breakdown/team/' + number + '/' + encodeURIComponent(path) + scope, { signal }));
+  const reports = useLoad(reportMatch ?? null, signal => request<ReportSummary[]>(
+    '/v1/analysis/scoutreports/match/' + encodeURIComponent(reportMatch!), { signal }));
+  const rows = (metric.data?.array ?? []).filter((row): row is typeof row & { dataPoint: number } => typeof row.dataPoint === 'number' && Number.isFinite(row.dataPoint));
   const active = kind === 'metric' ? metric : breakdown;
-  return <Page title={title(path) + ' · ' + number} back={back} compact>
+  const metricLabel = siblings?.find(item => item.id === selected)?.label ?? title(selected);
+  const scopedStanding = rank?.value ?? metric.data?.result;
+  const difference = scopedStanding != null && metric.data?.all != null ? scopedStanding - metric.data.all : metric.data?.difference;
+  const totalBreakdown = (breakdown.data ?? []).reduce<Record<string, number>>((counts, item) => {
+    counts[item.breakdown] = (counts[item.breakdown] ?? 0) + 1;
+    return counts;
+  }, {});
+  function openMatch(key: string, reportId?: string) {
+    if (reportId) { go({ name: 'report', id: reportId, team: number }); return; }
+    if (/_\d+$/.test(key)) { setReportMatch(key); return; }
+    const match = matches.find(row => row.key === key);
+    const slot = match ? [...match.red, ...match.blue].findIndex(item => item.number === number) : -1;
+    if (slot !== -1) setReportMatch(key + '_' + slot);
+  }
+  return <Page title={(kind === 'metric' ? groupLabel ?? metricLabel : breakdownName(path)) + ' - ' + number} back={back}>
+    {kind === 'metric' && !!siblings && siblings.length > 1 &&
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, gap: 4 }}>
+        {siblings.map(item => <Pressable key={item.id} accessibilityRole="tab" accessibilityState={{ selected: selected === item.id }}
+          onPress={() => select(item.id)} style={[styles.segment, { flexGrow: 1, minWidth: 84 }, selected === item.id && styles.selected]}>
+          <Text style={selected === item.id ? styles.text : styles.caption}>{item.label}</Text>
+        </Pressable>)}
+      </ScrollView>}
     <Message {...active} retry={active.reload} />
-    {metric.data?.result != null && <Row title="Average" detail={format(metric.data.result)} card />}
-    {(metric.data?.array ?? []).filter(row => row.dataPoint != null).map((row, index) =>
-      <Row key={row.match + index} title={matchLabel(row.match)} subtitle={row.tournamentName} detail={format(row.dataPoint)} card
-        onPress={row.uuid ? () => go({ name: 'report', id: row.uuid!, team: number }) : row.match.startsWith((event?.key ?? '') + '_') ? () => go({ name: 'match', key: row.match.split('_').slice(0, 2).join('_') }) : undefined} />)}
-    {(breakdown.data ?? []).map((row, index) =>
-      <Row key={row.key + index} title={matchLabel(row.key)} subtitle={row.scouter ?? row.tournamentName} detail={title(row.breakdown)} card
-        onPress={row.uuid ? () => go({ name: 'report', id: row.uuid!, team: number, attribution: row.scouter }) : undefined} />)}
-    {active.data && !(metric.data?.array?.length || breakdown.data?.length) && <Message empty="No reports available" />}
+    {metric.data && <>
+      {rows.length > 0 && <>
+        <View style={{ flexDirection: 'row', gap: 7 }}>
+          <StatTile label="This team" value={scopedStanding} rank={rank?.rank} />
+          <StatTile label="All teams" value={metric.data.all} />
+          <StatTile label="Difference" value={difference} signed />
+        </View>
+        <MetricSeries label={metricLabel} points={rows} open={openMatch} />
+        {rows.map((row, index) => <Row key={row.match + index} title={matchLabel(row.match)} subtitle={row.tournamentName}
+          detail={format(row.dataPoint)} card onPress={() => openMatch(row.match, row.uuid)} />)}
+      </>}
+      {!rows.length && <Message empty="No reports available" />}
+    </>}
+    {breakdown.data && <>
+      {!!breakdown.data.length ? <View style={[styles.card, { paddingHorizontal: 0, paddingVertical: 0, overflow: 'hidden' }]}>
+        <BreakdownBar segments={breakdownSegments(totalBreakdown)} />
+      </View> : <Message empty="No reports available" />}
+      {breakdown.data.map((row, index) => <Row key={row.key + index} title={matchLabel(row.key)}
+        subtitle={row.scouter ?? row.tournamentName} detail={segmentName(row.breakdown)} card
+        onPress={() => openMatch(row.key, row.uuid)} />)}
+    </>}
+    <Dialog open={!!reportMatch} title={reportMatch ? matchLabel(reportMatch) + ' · Reports' : 'Match reports'}
+      close={() => setReportMatch(undefined)}>
+      <DialogContents>
+        <Message {...reports} retry={reports.reload} empty={reports.data && !reports.data.length ? 'No scouting reports' : undefined} />
+        {reports.data?.map(report => <Row key={report.uuid} title={report.scouter?.name ?? 'Scouting Report'} card onPress={() => {
+          setReportMatch(undefined);
+          go({ name: 'report', id: report.uuid, team: number, attribution: report.scouter?.name });
+        }} />)}
+      </DialogContents>
+    </Dialog>
   </Page>;
+}
+
+function MetricSeries({ label, points, open }: {
+  label: string; points: { match: string; dataPoint: number; tournamentName?: string; uuid?: string }[];
+  open: (match: string, id?: string) => void;
+}) {
+  const low = Math.min(0, ...points.map(point => point.dataPoint));
+  const high = Math.max(1, ...points.map(point => point.dataPoint));
+  const extent = high - low;
+  const height = 172;
+  const zero = height * high / extent;
+  return <View style={[styles.card, { minHeight: 226, flexDirection: 'row', alignItems: 'center', gap: 5 }]}>
+    <View accessibilityLabel={label} style={{ width: 38, height: height + 16 + 19, marginTop: 9, marginBottom: 9, alignItems: 'flex-end' }}>
+      {Array.from({ length: 5 }, (_, i) => <Text key={i} style={[styles.caption, { position: 'absolute', top: 8 + height * i / 4 }]}>
+        {format(high - extent * i / 4)}
+      </Text>)}
+    </View>
+    <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ gap: 6, paddingVertical: 9 }} style={styles.flexText}>
+      {points.map((point, index) => {
+        const length = Math.max(2, Math.abs(point.dataPoint) * height / extent);
+        const start = point.dataPoint >= 0 ? zero - length : zero;
+        return <Pressable key={point.match + index} accessibilityRole="button" accessibilityLabel={matchLabel(point.match) + ', ' + format(point.dataPoint)}
+          onPress={() => open(point.match, point.uuid)} style={{ width: 42, alignItems: 'center' }}>
+          <View style={{ height: height + 16, width: '100%' }}>
+            {Array.from({ length: 5 }, (_, line) => <View key={line} style={{ position: 'absolute', left: -3, right: -3,
+              top: 16 + height * line / 4, height: 0.7, backgroundColor: colors.border }} />)}
+            <View style={{ position: 'absolute', top: start + 16, left: 7, right: 7, height: length, borderRadius: 3, backgroundColor: colors.accent }} />
+            <Text style={[styles.caption, { position: 'absolute', top: Math.max(0, start), width: '100%', textAlign: 'center' }]}>{format(point.dataPoint)}</Text>
+          </View>
+          <Text style={styles.caption}>{matchLabel(point.match)}</Text>
+        </Pressable>;
+      })}
+    </ScrollView>
+  </View>;
 }
 
 export function Alliances() {

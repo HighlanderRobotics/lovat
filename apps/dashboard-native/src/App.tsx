@@ -224,7 +224,7 @@ function Screen({ route, current }: { route: Route; current: boolean }) {
     case 'match': return <MatchPage matchKey={route.key} />;
     case 'report': return <Report id={route.id} team={route.team} attribution={route.attribution} />;
     case 'team': return <TeamPage number={route.number} />;
-    case 'metric': case 'breakdown': return <AnalysisDetail number={route.number} path={route.path} kind={route.name} />;
+    case 'metric': case 'breakdown': return <AnalysisDetail number={route.number} path={route.path} kind={route.name} groupLabel={route.groupLabel} siblings={route.siblings} />;
     case 'report-scanner': return <ReportScanner />;
     case 'export-data': return <ExportData />;
     case 'shifts': return <Shifts current={current} />;
