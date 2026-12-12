@@ -28,7 +28,8 @@ function match(number: number, finished: boolean, matchType = 0) {
     ...Object.fromEntries(entries.map(({ number }, i) => [
       'team' + (i + 1), { number, scouters: i === 0 ? [{ name: scout.name, scouted: finished }] : [], externalReports: 0 },
     ])),
-    ...(finished ? { scores: { red: { score: 130 + number, rankingBonuses: [true, false, true] }, blue: { score: 109 + number, rankingBonuses: number === 11 ? undefined : [false, true, false] } } } : {}),
+    ...(finished ? { scores: { red: { score: 130 + number, rankingBonuses: [true, false, true], fouls: 0, autoClimb: 15, climb: 20 },
+      blue: { score: 109 + number, rankingBonuses: number === 11 ? undefined : [false, true, false], fouls: 5, climb: 15 } } } : {}),
   };
 }
 
@@ -77,6 +78,14 @@ export function fixtureRequest(path: string, method = 'GET') {
       return respond(order.map(teamNumber => ({ teamNumber })));
     }
   }
+  if (pathname === '/v1/analysis/notes/team/9901') return respond([
+    { match: previewEvent.key + '_qm12_0', notes: 'Fixture red alliance note', sourceTeam: 9901, scouterName: 'Fixture scout' },
+    { match: previewEvent.key + '_qm120_0', notes: 'Do not show this other match note', sourceTeam: 9901, scouterName: 'Fixture scout' },
+  ]);
+  if (pathname === '/v1/analysis/notes/team/9904') return respond([
+    { match: previewEvent.key + '_qm12_3', robotBrokeDescription: 'Fixture blue robot issue', sourceTeam: 9904, scouterName: 'Unauthorized fixture author' },
+  ]);
+  if (pathname.startsWith('/v1/analysis/notes/team/')) return respond([]);
   if (pathname.startsWith('/v1/analysis/overview/team/')) return respond({});
   if (pathname.startsWith('/v1/analysis/metric/')) return respond({ array: [] });
   if (pathname.startsWith('/v1/analysis/scoutreports/match/')) return respond([]);

@@ -13,6 +13,7 @@ import type { Form } from './form-model';
 import { breakdownName, breakdownSegments, lookupMetricGroups, segmentName, type MetricValue } from './lookup-metrics';
 import { useMetricRanks } from './useMetricRanks';
 import { robotPhoto } from './robot-photos';
+import { PostMatchReview } from './PostMatchReview';
 import { MatchAllianceWash, MatchDetailScoreboard } from './MatchDetailScoreboard';
 import { knownOfficialScore, rankOutcome } from './match-detail-scoreboard';
 import { useMatchPrediction } from './useMatchPrediction';
@@ -143,6 +144,7 @@ export function MatchPage({ matchKey }: { matchKey: string }) {
           subtitle={report.scouter?.sourceTeamNumber ? String(report.scouter.sourceTeamNumber) : undefined}
           detail={report.fuelScored == null ? undefined : format(report.fuelScored)}
           onPress={() => go({ name: 'report', id: report.uuid, team: selected!, attribution: report.scouter?.name })} />)}
+        {match.phase === 'Completed' && <PostMatchReview key={match.key + ':' + alliance} match={match} side={alliance} roster={roster} viewerTeam={own} />}
       </>}
       {ownMatch && <Button label="Match Strategy" secondary onPress={() => go({ name: 'match-strategy', key: matchKey })} />}
     </>}

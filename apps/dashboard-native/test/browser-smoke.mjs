@@ -29,6 +29,16 @@ try {
   const earned = desktop.getByLabel('Red Energized: earned', { exact: true });
   const unearned = desktop.getByLabel('Red Supercharged: not earned', { exact: true });
   assert.equal((await earned.boundingBox()).height, (await unearned.boundingBox()).height);
+  await desktop.getByText('Fixture red alliance note', { exact: true }).waitFor();
+  await desktop.getByText('Fixture scout', { exact: true }).waitFor();
+  assert.equal(await desktop.getByText('Do not show this other match note', { exact: true }).count(), 0);
+  await desktop.getByLabel('Fouls: 0', { exact: true }).waitFor();
+  await desktop.getByRole('tab', { name: 'Blue', exact: true }).click();
+  await desktop.getByText('Fixture blue robot issue', { exact: true }).waitFor();
+  await desktop.getByLabel('Auto Climb: unavailable', { exact: true }).waitFor();
+  assert.equal(await desktop.getByText('Unauthorized fixture author', { exact: true }).count(), 0);
+  assert.equal(await desktop.getByText('Fixture red alliance note', { exact: true }).count(), 0);
+  await desktop.getByRole('tab', { name: 'Red', exact: true }).click();
   await desktop.getByRole('button', { name: '9901 Demo Highlanders' }).click();
   await desktop.getByText('1-1-0', { exact: true }).waitFor();
   const scores = desktop.getByRole('slider', { name: 'Qualification scores by match' });
