@@ -18,7 +18,7 @@ export function TeamRow({ number, detail, onPress }: { number: number; detail?: 
 }
 
 export function Home() {
-  const { event, profile, roster, standings, matches, favorites, scheduleState, rosterState, go } = useDashboard();
+  const { event, profile, roster, standings, matches, favorites, scheduleState, rosterState, go, matchTracker } = useDashboard();
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState(false);
   const teamNumber = profile.team?.team.number;
@@ -44,7 +44,17 @@ export function Home() {
           {event?.key === '2026casnf' && <Image source={require('../../assets/event-san-francisco.jpg')} style={{ position: 'absolute', width: '100%', height: '100%' }} contentFit="cover" />}
           <Text style={[styles.section, { padding: 11, backgroundColor: '#1818184a' }]} numberOfLines={1}>{event?.name ?? 'Choose tournament'}</Text>
         </Pressable>
-        <Heading label="Matches" open={() => go({ name: 'schedule' })} />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Heading label="Matches" open={() => go({ name: 'schedule' })} />
+          {matchTracker && (matchTracker.canStart || matchTracker.active) &&
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: matchTracker.active, disabled: matchTracker.busy }}
+              disabled={matchTracker.busy} onPress={() => void matchTracker.toggle()}
+              style={[styles.card, { minHeight: 44, justifyContent: 'center' }]}>
+              <Text style={[styles.caption, matchTracker.active && styles.active]}>
+                {matchTracker.active ? 'Stop tracking' : 'Track next match'}
+              </Text>
+            </Pressable>}
+        </View>
         {shownMatches.map(({ match, label }) => <HomeMatchCard key={match.key} match={match} label={label} />)}
         {!shownMatches.length && <Message {...scheduleState} retry={scheduleState.reload} empty={event && !scheduleState.loading ? 'No scheduled matches' : undefined} />}
         <Heading label="Teams" open={() => go({ name: 'rankings' })} />

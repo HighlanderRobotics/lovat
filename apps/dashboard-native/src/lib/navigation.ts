@@ -31,6 +31,7 @@ export type DashboardState = {
   standings: Ranking[];
   matches: Match[];
   scheduleState: Load;
+  matchTracker?: { active: boolean; busy: boolean; canStart: boolean; toggle: () => Promise<void> };
   rankingsState: Load;
   rosterState: Load;
   favorites: number[];

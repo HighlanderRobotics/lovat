@@ -38,6 +38,15 @@
           "cameraPermission": "Allow Lovat Dashboard to scan reports from Lovat Collection.",
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-widgets",
+        {
+          "bundleIdentifier": "com.frc8033.lovatdashboard.ExpoWidgetsTarget",
+          "groupIdentifier": "group.com.frc8033.lovatdashboard",
+          "enablePushNotifications": false,
+          "enableAndroid": false
+        }
       ]
     ],
     "orientation": "portrait"

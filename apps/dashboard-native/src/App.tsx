@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, BackHandler, Easing, Keyboard, StatusBar, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -30,6 +30,10 @@ import { Picklist, PicklistEditor, Picklists } from './features/Picklists';
 import { PicklistTeam } from './features/PicklistTeam';
 import { Whiteboard } from './features/Whiteboard';
 import { MatchPlans, MatchStrategy, PredictedRankings, Predictor, Strategy } from './features/Strategy';
+import { nextTrackerMatch } from './features/match-tracker-state';
+import { reconcileMatchTracker } from './features/match-tracker-native';
+import { useMatchTracker } from './features/useMatchTracker';
+import { apiOrigin } from './lib/api-origin';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -84,6 +88,9 @@ function Session() {
     } finally { setBusy(false); }
   }, []);
   useEffect(() => { void verify(); }, [verify]);
+  useEffect(() => {
+    if (authenticated === false) void reconcileMatchTracker(null, 'stop').catch(() => {});
+  }, [authenticated]);
   useEffect(() => {
     if (!authenticated) return;
     return observeSessionExpiry(() => {
@@ -146,6 +153,12 @@ function Dashboard({ profile, signOut, updateProfile }: { profile: Profile; sign
   const rosterState = useLoad(key, signal => request<Team[]>('/v1/manager/tournament/' + key + '/teams', { signal }));
   const rankingsState = useLoad(key, signal => request<Ranking[]>('/v1/manager/tournament/' + key + '/rankedTeams', { signal }));
   const scheduleState = useLoad(key, signal => schedule(key!, signal));
+  const teamNumber = profile.team?.team.number;
+  const target = useMemo(() => preferences.loading ? undefined : event && teamNumber != null ? {
+    scope: JSON.stringify([apiOrigin, profile.id, event.key, teamNumber]),
+    content: scheduleState.data ? nextTrackerMatch(event, scheduleState.data, teamNumber) : undefined,
+  } : null, [preferences.loading, event, profile.id, teamNumber, scheduleState.data]);
+  const matchTracker = useMatchTracker(target, scheduleState.reload, notice);
   const standings = [...(rankingsState.data ?? [])].sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity));
   const roster = new Map((rosterState.data ?? []).map(team => [team.number, team]));
   for (const row of standings) {
@@ -235,7 +248,7 @@ function Dashboard({ profile, signOut, updateProfile }: { profile: Profile; sign
   const departingKey = move && routeKey(move.from);
   return <ToastContext.Provider value={toast ? { ...toast, opacity: toastOpacity } : undefined}><DashboardContext.Provider value={{
     profile, updateProfile, event, roster, standings, rosterState, rankingsState, scheduleState, matches: scheduleState.data ?? [],
-    favorites: prefs.favorites, notice, pickEvent, signOut, go, back,
+    favorites: prefs.favorites, notice, pickEvent, signOut, go, back, matchTracker,
     toggleFavorite: number => persist({ ...prefs, favorites: prefs.favorites.includes(number) ? prefs.favorites.filter(item => item !== number) : [...prefs.favorites, number] }),
   }}>
     <View style={[styles.fill, { overflow: 'hidden', flexDirection: 'row' }]}>
