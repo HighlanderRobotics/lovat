@@ -114,3 +114,25 @@ next-match Live Activity, return from the background, dismiss it, and verify
 sign-out ends tracking. The tracker does not receive push updates. Repeat the
 installation check with the exact exported build; an archive check is not an
 installation test.
+
+### Native QA: chart, navigation, and Collection QR
+
+Start with the read-only browser smoke test to check the fixture routes. For
+native verification, use a simulator or an owned test phone/tablet on an
+approved test workspace. Do not sign in to production for this checklist.
+
+- In Team Lookup, tap the first and last qualification scores, drag sideways,
+  then start a vertical swipe on the chart. The drag changes the reading; the
+  vertical gesture should still scroll. With a screen reader, adjust the chart
+  one match at a time and confirm both scores are announced.
+- Verify a phone gets the bottom tabs and a wide tablet gets the sidebar. Resize
+  the tablet window across the breakpoint and confirm the open page stays put.
+- On a camera-capable test device, deny camera permission and then restore it
+  from Settings. Generate a synthetic report in Collection, include notes with
+  `&`, `#`, `+` and an emoji, and make the QR cards small enough to split the
+  report. Scan out of order and repeat a frame. The counter must not double-count
+  and the preview must show the right team and match. Scan one frame from a
+  different report during assembly; the original scan must stay intact.
+- Stop at the preview unless the test API and team are confirmed. If testing upload
+  with those safeguards, verify the original report UUID is unchanged and only
+  one server record exists after a retry. The server still authorizes the scouter.

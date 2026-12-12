@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Button, Message, Page, styles } from '../components/ui';
 import { request } from '../lib/api';
@@ -13,6 +13,7 @@ export function ReportScanner() {
   const latest = useRef<Chunk[]>([]);
   const previous = useRef('');
   const submitting = useRef(false);
+  const conflict = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   let report: ReturnType<typeof assembledReport> = null;
@@ -22,11 +23,12 @@ export function ReportScanner() {
   function clear() {
     latest.current = [];
     previous.current = '';
+    conflict.current = false;
     setChunks([]);
     setError(undefined);
   }
   function detect(value: string) {
-    if (submitting.current || previous.current === value || (latest.current.length > 0 && latest.current.length >= latest.current[0].total)) return;
+    if (submitting.current || conflict.current || previous.current === value || (latest.current.length > 0 && latest.current.length >= latest.current[0].total)) return;
     previous.current = value;
     let chunk: Chunk;
     try { chunk = parseChunk(value); }
@@ -36,13 +38,20 @@ export function ReportScanner() {
       setError('Clear the previous report before scanning another.');
       return;
     }
-    if (latest.current.some(item => item.index === chunk.index)) return;
+    const replacement = latest.current.find(item => item.index === chunk.index);
+    if (replacement) {
+      if (replacement.data !== chunk.data) {
+        conflict.current = true;
+        setError('Conflicting QR codes. Clear and scan the report again.');
+      }
+      return;
+    }
     setError(undefined);
     latest.current = [...latest.current, chunk];
     setChunks(latest.current);
   }
   async function upload() {
-    if (!report || submitting.current) return;
+    if (!report || submitting.current || conflict.current) return;
     submitting.current = true;
     setBusy(true);
     try {
@@ -60,16 +69,18 @@ export function ReportScanner() {
     : chunks.length === chunks[0].total ? 'The scanned report is unreadable' : 'Scanned ' + chunks.length + ' of ' + chunks[0].total + ' codes';
   return <Page title="Scan QR Codes" back={back} footer={<>
     <View style={styles.flexText}><Button label="Clear" secondary disabled={!chunks.length || busy} onPress={clear} /></View>
-    <View style={styles.flexText}><Button label="Upload Report" disabled={!report || busy} onPress={() => void upload()} /></View>
+    <View style={styles.flexText}><Button label="Upload Report" disabled={!report || busy || conflict.current} onPress={() => void upload()} /></View>
   </>}>
     <Message loading={!permission} />
     {permission?.granted ? <>
-      <View style={{ aspectRatio: 1, borderRadius: 8, overflow: 'hidden' }}>
+      {!conflict.current && (!chunks.length || chunks.length < chunks[0].total) && <View style={{ aspectRatio: 1, borderRadius: 8, overflow: 'hidden' }}>
         <CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
           onBarcodeScanned={event => detect(event.data)} />
-      </View>
+      </View>}
       <Text style={[styles.text, { textAlign: 'center' }]}>{status}</Text>
-    </> : permission && <Button label="Allow Camera Access" onPress={() => void requestPermission()} />}
+    </> : permission && (permission.canAskAgain
+      ? <Button label="Allow Camera Access" onPress={() => void requestPermission()} />
+      : <Button label="Open Camera Settings" onPress={() => void Linking.openSettings().catch(() => setError('Could not open camera settings.'))} />)}
     <Message error={error} />
   </Page>;
 }
