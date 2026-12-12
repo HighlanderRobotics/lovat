@@ -48,3 +48,14 @@ Browser fixtures are a way to test shared UI, not a substitute for device QA.
   release signing path and a store-approved build number/version code on each
   platform; do not upload the generated defaults.
 - **Intentional exclusions:** Homework and Live Draft remain static.
+
+### Installed Android fixture
+
+The branch's **Dashboard Android installed fixture** workflow builds a standalone
+APK from the exact pushed revision on Linux, installs it in a hardware-accelerated
+Android emulator, and opens a weighted picklist with sample data. The fixture is
+generated only from a disposable source archive. Its separate application ID
+cannot replace the public app; the merged APK must have no Internet permission.
+It is not distributed or stored as an artifact. A pass checks native launch and
+screen navigation, not real sign-in, a physical camera, or an upgrade of the
+public Play Store build.

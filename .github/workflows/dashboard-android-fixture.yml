@@ -1,0 +1,79 @@
+name: Dashboard Android installed fixture
+
+on:
+  push:
+    branches: [jackshim/dashboard-react-native]
+    paths:
+      - '.github/workflows/dashboard-android-fixture.yml'
+      - 'apps/dashboard-native/scripts/prepare-android-fixture.mjs'
+      - 'apps/dashboard-native/test/android-fixture-smoke.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dashboard-android-fixture-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installed-fixture:
+    if: github.ref == 'refs/heads/jackshim/dashboard-react-native'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_NO_DOTENV: '1'
+      EXPO_OFFLINE: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: apps/dashboard-native/.nvmrc
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Test the UI selector without an emulator
+        run: python3 -B apps/dashboard-native/test/android-fixture-smoke.py --self-test
+      - name: Generate and build the exact-SHA fixture APK
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir "$RUNNER_TEMP/dashboard-fixture"
+          git archive "$GITHUB_SHA" apps/dashboard-native | tar -x -C "$RUNNER_TEMP/dashboard-fixture"
+          cd "$RUNNER_TEMP/dashboard-fixture/apps/dashboard-native"
+          LOVAT_DISPOSABLE_BUILD=1 node scripts/prepare-android-fixture.mjs
+          npm ci --no-audit --no-fund
+          npm run check
+          npx --no-install expo prebuild --platform android --no-install
+          cd android
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon --stacktrace
+          apk="$PWD/app/build/outputs/apk/release/app-release.apk"
+          unzip -Z1 "$apk" > "$RUNNER_TEMP/apk-entries.txt"
+          grep -Fx assets/index.android.bundle "$RUNNER_TEMP/apk-entries.txt"
+          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/apk-badging.txt"
+          grep -E "^package: name='com[.]frc8033[.]lovatdashboard[.]fixture' " "$RUNNER_TEMP/apk-badging.txt"
+          "$aapt" dump permissions "$apk" > "$RUNNER_TEMP/apk-permissions.txt"
+          if grep -F 'android.permission.INTERNET' "$RUNNER_TEMP/apk-permissions.txt"; then
+            echo "A fixture APK must not have network access."
+            exit 1
+          fi
+          printf 'DASHBOARD_FIXTURE_APK=%s\n' "$apk" >> "$GITHUB_ENV"
+      - name: Check emulator hardware acceleration
+        run: |
+          sudo chmod a+rw /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          arch: x86_64
+          cores: 2
+          ram-size: 2048M
+          disable-linux-hw-accel: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none -accel on
+          script: python3 -B apps/dashboard-native/test/android-fixture-smoke.py "$DASHBOARD_FIXTURE_APK"
