@@ -28,7 +28,7 @@ function match(number: number, finished: boolean, matchType = 0) {
     ...Object.fromEntries(entries.map(({ number }, i) => [
       'team' + (i + 1), { number, scouters: i === 0 ? [{ name: scout.name, scouted: finished }] : [], externalReports: 0 },
     ])),
-    ...(finished ? { scores: { red: { score: 130 + number, rankingBonuses: [true, false, true] }, blue: { score: 109 + number, rankingBonuses: [false, true, false] } } } : {}),
+    ...(finished ? { scores: { red: { score: 130 + number, rankingBonuses: [true, false, true] }, blue: { score: 109 + number, rankingBonuses: number === 11 ? undefined : [false, true, false] } } } : {}),
   };
 }
 
@@ -68,7 +68,14 @@ export function fixtureRequest(path: string, method = 'GET') {
     case '/v1/analysis/tournament/' + previewEvent.key + '/record':
       return respond(teams.map((team, index) => ({ teamNumber: team.number, rank: index + 1, value: 1,
         includedMatches: 2, record: { wins: 1, losses: 1, ties: 0 } })));
-    case '/v1/analysis/matchprediction': return respond({ redWinning: 0.58, blueWinning: 0.42, redAlliance: { totalPoints: 138, teams: [] }, blueAlliance: { totalPoints: 126, teams: [] } });
+    case '/v1/analysis/matchprediction': return respond({ redWinning: 0.58, blueWinning: 0.42,
+      redAlliance: { totalPoints: 138, teams: [{ team: 9904, role: 1, fuelScored: 33 }] },
+      blueAlliance: { totalPoints: 126, teams: [{ team: 9901, role: 0, fuelScored: 47 }] } });
+    case '/v1/analysis/qualrankingprediction': {
+      const order = searchParams.get('outcome') === 'red' ? [9904, 9901, 9902, 9903, 9905, 9906]
+        : searchParams.get('outcome') === 'blue' ? [9901, 9904, 9902, 9903, 9905, 9906] : teams.map(team => team.number);
+      return respond(order.map(teamNumber => ({ teamNumber })));
+    }
   }
   if (pathname.startsWith('/v1/analysis/overview/team/')) return respond({});
   if (pathname.startsWith('/v1/analysis/metric/')) return respond({ array: [] });

@@ -13,7 +13,8 @@ import type { Form } from './form-model';
 import { breakdownName, breakdownSegments, lookupMetricGroups, segmentName, type MetricValue } from './lookup-metrics';
 import { useMetricRanks } from './useMetricRanks';
 import { robotPhoto } from './robot-photos';
-import { displayMatchScores } from './home-matches';
+import { MatchAllianceWash, MatchDetailScoreboard } from './MatchDetailScoreboard';
+import { knownOfficialScore, rankOutcome } from './match-detail-scoreboard';
 import { useMatchPrediction } from './useMatchPrediction';
 import { qualificationRecord, qualificationScores, type QualificationRecordRow } from './qualification-scores';
 import { QualificationScoreChart } from './QualificationScoreChart';
@@ -24,7 +25,6 @@ const timelineActions = ['Started scoring', 'Finished scoring', 'Started the mat
   'Crossed into the neutral zone', 'Started climbing', 'Started feeding', 'Finished feeding'];
 const fieldPositions = ['the left trench', 'the left bump', 'the hub', 'the right trench', 'the right bump',
   'the neutral zone', 'the depot', 'the outpost'];
-const allianceColors = ['red', 'blue'] as const;
 const format = (n: number | null | undefined) => n == null ? '—' : n.toLocaleString(undefined, { maximumFractionDigits: 1 });
 const title = (key: string) => key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]/g, ' ').replace(/^./, char => char.toUpperCase());
 const matchLabel = (key: string) => key.split('_')[1]?.toUpperCase() ?? key;
@@ -87,40 +87,63 @@ export function Rankings() {
 
 type ReportSummary = { uuid: string; scouter?: { name?: string; sourceTeamNumber?: number }; startTime?: string; fuelScored?: number };
 export function MatchPage({ matchKey }: { matchKey: string }) {
-  const { matches, roster, profile, go, back } = useDashboard();
+  const { matches, roster, standings, profile, go, back } = useDashboard();
   const match = matches.find(item => item.key === matchKey);
   const prediction = useMatchPrediction(match);
-  const scores = match && displayMatchScores(match, prediction.data);
+  const pre = match?.phase !== 'Completed' && knownOfficialScore(match?.scores?.red?.score) === null && knownOfficialScore(match?.scores?.blue?.score) === null;
   const [color, setColor] = useState<'Red' | 'Blue'>('Red');
   const alliance = color === 'Red' ? 'red' : 'blue';
   const slots = match?.[alliance] ?? [];
   const [selections, setSelections] = useState<Partial<Record<'Red' | 'Blue', number>>>({});
   const selected = selections[color] ?? slots[0]?.number;
   const slot = slots.findIndex(team => team.number === selected);
-  const reportKey = slot === -1 ? null : matchKey + '_' + (alliance === 'red' ? slot : slot + 3);
+  const reportKey = slot === -1 || pre ? null : matchKey + '_' + (alliance === 'red' ? slot : slot + 3);
   const reports = useLoad(reportKey, signal => request<ReportSummary[]>('/v1/analysis/scoutreports/match/' + reportKey, { signal }));
   const own = profile.team?.team.number;
   const ownMatch = match && [...match.red, ...match.blue].some(team => team.number === own);
-  return <Page title={match?.label ?? matchLabel(matchKey)} back={back} compact>
-    {match && <>
-      <View style={{ flexDirection: 'row', gap: 6 }}>
-        {allianceColors.map(side => <View key={side} style={[styles.card, { flex: 1, backgroundColor: colors[side], alignItems: 'center' }]}>
-          <Text style={styles.caption}>{title(side)}</Text>
-          <Text style={[styles.section, { fontSize: 27 }]}>{scores?.[side] ?? '—'}</Text>
-          {!!match.scores?.[side]?.rankingBonuses?.length && <Text style={styles.text} accessibilityLabel="Ranking bonuses">
-            {match.scores[side].rankingBonuses?.map(earned => earned ? '✓' : '○').join('  ')}
-          </Text>}
-        </View>)}
-      </View>
-      {scores?.predicted && <Text style={[styles.caption, { textAlign: 'center' }]}>Predicted scores</Text>}
+  const [outcome, setOutcome] = useState<'Win' | 'Tie' | 'Loss'>('Win');
+  const outcomeParam = rankOutcome(alliance, outcome.toLowerCase() as 'win' | 'tie' | 'loss');
+  const forecast = useLoad(match?.qualification && pre ? match.key + ':' + outcomeParam : null, signal =>
+    request<{ teamNumber: number }[]>('/v1/analysis/qualrankingprediction?' + new URLSearchParams({
+      tournamentKey: matchKey.split('_')[0], match: matchKey, outcome: outcomeParam,
+    }), { signal }));
+  return <Page title={match?.label ?? matchLabel(matchKey)} back={back} compact backdrop={<MatchAllianceWash side={alliance} />}
+    sticky={match ? <>
+      <MatchDetailScoreboard match={match} estimate={prediction.data} loading={prediction.loading} retry={!!prediction.error} />
       <Segmented items={['Red', 'Blue']} selected={color} onSelect={value => setColor(value === 'Red' ? 'Red' : 'Blue')} />
-      <Segmented items={slots.map(team => String(team.number))} selected={String(selected ?? '')} onSelect={value => setSelections({ ...selections, [color]: Number(value) })} />
-      {selected != null && <Row card title={String(selected)} subtitle={roster.get(selected)?.name} onPress={() => go({ name: 'team', number: selected })} />}
-      <Text style={styles.section}>Scouting Reports</Text>
-      <Message {...reports} retry={reports.reload} empty={reports.data && !reports.data.length ? 'No scouting reports' : undefined} />
-      {reports.data?.map(report => <Row key={report.uuid} card title={report.scouter?.name ?? 'Scouting Report'}
-        subtitle={report.scouter?.sourceTeamNumber ? String(report.scouter.sourceTeamNumber) : undefined}
-        onPress={() => go({ name: 'report', id: report.uuid, team: selected!, attribution: report.scouter?.name })} />)}
+    </> : undefined}>
+    {match && <>
+      {pre ? <>
+        {prediction.error && <Message {...prediction} retry={prediction.reload} />}
+        <Text style={styles.section}>Predicted Fuel</Text>
+        {slots.map(team => {
+          const value = prediction.data?.teams[alliance].find(row => row.team === team.number);
+          const role = ['Cycling', 'Scoring', 'Feeding', 'Defending', 'Immobile'][value?.role ?? -1];
+          return <Row key={team.number} card title={String(team.number)} subtitle={[roster.get(team.number)?.name, role].filter(Boolean).join(' · ')}
+            detail={format(value?.fuelScored)} onPress={() => go({ name: 'team', number: team.number })} />;
+        })}
+        {match.qualification && <>
+          <Text style={styles.section}>Predicted Ranking Change</Text>
+          <Segmented items={['Win', 'Tie', 'Loss']} selected={outcome} onSelect={value => setOutcome(value as typeof outcome)} />
+          <Message {...forecast} retry={forecast.reload} empty={forecast.data && !forecast.data.length ? 'No ranking forecast available' : undefined} />
+          {slots.map(team => {
+            const before = standings.find(row => row.number === team.number)?.rank;
+            const after = forecast.data?.findIndex(row => row.teamNumber === team.number) ?? -1;
+            return <Row key={team.number} card title={String(team.number)} subtitle={roster.get(team.number)?.name}
+              detail={(before == null ? '—' : '#' + before) + ' → ' + (after < 0 ? '—' : '#' + (after + 1))}
+              onPress={() => go({ name: 'team', number: team.number })} />;
+          })}
+        </>}
+      </> : <>
+        <Segmented items={slots.map(team => String(team.number))} selected={String(selected ?? '')} onSelect={value => setSelections({ ...selections, [color]: Number(value) })} />
+        {selected != null && <Row card title={String(selected)} subtitle={roster.get(selected)?.name} onPress={() => go({ name: 'team', number: selected })} />}
+        <Text style={styles.section}>Scouting Reports</Text>
+        <Message {...reports} retry={reports.reload} empty={reports.data && !reports.data.length ? 'No scouting reports' : undefined} />
+        {reports.data?.map(report => <Row key={report.uuid} card title={report.scouter?.name ?? 'Scouting Report'}
+          subtitle={report.scouter?.sourceTeamNumber ? String(report.scouter.sourceTeamNumber) : undefined}
+          detail={report.fuelScored == null ? undefined : format(report.fuelScored)}
+          onPress={() => go({ name: 'report', id: report.uuid, team: selected!, attribution: report.scouter?.name })} />)}
+      </>}
       {ownMatch && <Button label="Match Strategy" secondary onPress={() => go({ name: 'match-strategy', key: matchKey })} />}
     </>}
     {!match && <Message empty="Match unavailable" />}

@@ -55,11 +55,12 @@ export function TabBar({ selected, onSelect }: { selected: Tab; onSelect: (tab: 
   </View>;
 }
 
-export function Page({ title, titleControl, back, action, large, children, footer, refresh, compact, sticky, wideActions, scrollProps, scrollHeader, scrollSticky }: {
-  title: string; titleControl?: ReactNode; back?: () => void; action?: ReactNode; large?: boolean; children: ReactNode;
+export function Page({ title, titleControl, back, action, large, children, footer, refresh, compact, sticky, wideActions, scrollProps, scrollHeader, scrollSticky, backdrop }: {
+  title: string; titleControl?: ReactNode; back?: () => void; action?: ReactNode; large?: boolean; children: ReactNode; backdrop?: ReactNode;
   footer?: ReactNode; scrollHeader?: ReactNode; scrollSticky?: ReactNode; wideActions?: boolean; scrollProps?: ComponentProps<typeof ScrollView>; sticky?: ReactNode; refresh?: React.ReactElement<import('react-native').RefreshControlProps>; compact?: boolean;
 }) {
   return <View style={styles.fill}>
+    {backdrop}
     <View style={styles.topbar}>
       <View style={[styles.side, wideActions && { width: 88 }]}>{back && <IconButton label="Back" icon="‹" onPress={back} />}</View>
       {!large && (titleControl || <Text style={styles.title} numberOfLines={1}>{title}</Text>)}
