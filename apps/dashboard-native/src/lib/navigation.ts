@@ -1,10 +1,11 @@
 import { createContext, useContext } from 'react';
+import type { LocalPicklist, PicklistKind, ScoredTeam } from '../features/picklist-model';
 import type { Tab } from '../components/ui';
 import type { Event, Match, Profile, Ranking, Team } from './api';
 
 export type Route =
   | { name: 'root'; tab: Tab }
-  | { name: 'settings' | 'api-keys' | 'members' | 'promote' | 'data-source' | 'team-source' | 'tournament-source' | 'events' | 'profile' | 'rankings' | 'schedule' | 'report-scanner' | 'export-data' | 'shifts' | 'alliances' | 'predictor' | 'alliance-viewer' | 'predicted-rankings' | 'quick-board' | 'favorites' }
+  | { name: 'settings' | 'api-keys' | 'members' | 'promote' | 'data-source' | 'team-source' | 'tournament-source' | 'events' | 'profile' | 'rankings' | 'report-scanner' | 'export-data' | 'shifts' | 'alliances' | 'predictor' | 'alliance-viewer' | 'predicted-rankings' | 'quick-board' | 'favorites' }
   | { name: 'member'; id: string }
   | { name: 'match' | 'match-strategy'; key: string }
   | { name: 'match-board'; key: string; phase?: string }
@@ -14,7 +15,10 @@ export type Route =
   | { name: 'scouters'; archived: boolean }
   | { name: 'scouter-profile'; id: string; archived: boolean }
   | { name: 'form' | 'create-form' | 'strategy-plan' | 'shift-edit'; id?: string }
-  | { name: 'picklist'; id: string; kind: 'manual' | 'weighted' };
+  | { name: 'schedule'; team?: number }
+  | { name: 'picklist'; id: string; kind: PicklistKind }
+  | { name: 'picklist-edit'; draft?: LocalPicklist }
+  | { name: 'picklist-team'; title: string; number: number; score?: ScoredTeam };
 
 type Load = { loading: boolean; error?: string; reload: () => void };
 export type DashboardState = {

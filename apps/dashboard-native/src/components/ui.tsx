@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
@@ -16,6 +16,7 @@ export const icons = {
   Chevron: require('../../assets/chevron.svg'),
   Rename: require('../../assets/scouter-rename.svg'),
   Archive: require('../../assets/scouter-archive.svg'),
+  PicklistSettings: require('../../assets/picklist-settings.svg'),
 };
 export type Tab = 'Home' | 'Scouting' | 'Forms' | 'Picklists' | 'Strategy';
 export const tabs: Tab[] = ['Home', 'Scouting', 'Forms', 'Picklists', 'Strategy'];
@@ -50,9 +51,9 @@ export function TabBar({ selected, onSelect }: { selected: Tab; onSelect: (tab: 
   </View>;
 }
 
-export function Page({ title, back, action, large, children, footer, refresh, compact, sticky, wideActions }: {
+export function Page({ title, back, action, large, children, footer, refresh, compact, sticky, wideActions, scrollProps }: {
   title: string; back?: () => void; action?: ReactNode; large?: boolean; children: ReactNode;
-  footer?: ReactNode; wideActions?: boolean; sticky?: ReactNode; refresh?: React.ReactElement<import('react-native').RefreshControlProps>; compact?: boolean;
+  footer?: ReactNode; wideActions?: boolean; scrollProps?: ComponentProps<typeof ScrollView>; sticky?: ReactNode; refresh?: React.ReactElement<import('react-native').RefreshControlProps>; compact?: boolean;
 }) {
   return <View style={styles.fill}>
     <View style={styles.topbar}>
@@ -62,7 +63,7 @@ export function Page({ title, back, action, large, children, footer, refresh, co
     </View>
     {large && <Text style={styles.large}>{title}</Text>}
     {sticky && <View style={{ paddingHorizontal: compact ? 16 : 26, gap: 7, paddingBottom: 6 }}>{sticky}</View>}
-    <ScrollView keyboardShouldPersistTaps="handled" refreshControl={refresh} contentContainerStyle={[styles.body, compact && styles.compact]}>
+    <ScrollView {...scrollProps} keyboardShouldPersistTaps="handled" refreshControl={refresh} contentContainerStyle={[styles.body, compact && styles.compact]}>
       {children}
     </ScrollView>
     {!!footer && <View style={styles.footer}>{footer}</View>}

@@ -21,13 +21,13 @@ const title = (key: string) => key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replac
 const matchLabel = (key: string) => key.split('_')[1]?.toUpperCase() ?? key;
 const scoped = (event: string | undefined) => event ? '?' + new URLSearchParams({ tournamentKey: event }) : '';
 
-export function Schedule() {
+export function Schedule({ team }: { team?: number }) {
   const { matches, roster, scheduleState, go, back, event } = useDashboard();
   const [filter, setFilter] = useState('All');
   const [query, setQuery] = useState('');
-  const rows = matches.filter(match => (filter === 'All' || (filter === 'Qualifiers' ? match.qualification : !match.qualification)) &&
+  const rows = matches.filter(match => (team == null || [...match.red, ...match.blue].some(slot => slot.number === team)) && (filter === 'All' || (filter === 'Qualifiers' ? match.qualification : !match.qualification)) &&
     (!query.trim() || match.label.toLowerCase().includes(query.trim().toLowerCase()) || [...match.red, ...match.blue].some(slot => String(slot.number).includes(query.trim()))));
-  return <Page title="Match Schedule" back={back} compact
+  return <Page title={team ? "Match Schedule · " + team : "Match Schedule"} back={back} compact
     refresh={<RefreshControl refreshing={scheduleState.loading && !!matches.length} onRefresh={scheduleState.reload} tintColor={colors.accent} />}>
     <Search value={query} onChange={setQuery} placeholder="Search matches" />
     <Segmented items={['All', 'Qualifiers', 'Eliminations']} selected={filter} onSelect={setFilter} />

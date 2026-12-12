@@ -20,7 +20,8 @@ import { Scouters, Scouting } from './features/Scouting';
 import { CreateForm, FormPage, Forms } from './features/Forms';
 import { ApiKeys } from './features/ApiKeys';
 import { DataSources, Member, Members, Promote, TeamSource, TournamentSource } from './features/Settings';
-import { Picklist, Picklists } from './features/Picklists';
+import { Picklist, PicklistEditor, Picklists } from './features/Picklists';
+import { PicklistTeam } from './features/PicklistTeam';
 import { MatchPlans, MatchStrategy, PredictedRankings, Predictor, Strategy, Whiteboard } from './features/Strategy';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -217,7 +218,7 @@ function Screen({ route, current }: { route: Route; current: boolean }) {
     case 'events': return <Events />;
     case 'profile': return <ProfilePage />;
     case 'favorites': return <Favorites />;
-    case 'schedule': return <Schedule />;
+    case 'schedule': return <Schedule team={route.team} />;
     case 'rankings': return <Rankings />;
     case 'alliances': return <Alliances />;
     case 'match': return <MatchPage matchKey={route.key} />;
@@ -232,7 +233,9 @@ function Screen({ route, current }: { route: Route; current: boolean }) {
     case 'scouter-profile': return <ScouterProfile id={route.id} archiveOrigin={route.archived} current={current} />;
     case 'create-form': return <CreateForm />;
     case 'form': return route.id ? <FormPage id={route.id} /> : null;
-    case 'picklist': return <Picklist id={route.id} kind={route.kind} />;
+    case 'picklist': return <Picklist id={route.id} kind={route.kind} current={current} />;
+    case 'picklist-edit': return <PicklistEditor draft={route.draft} />;
+    case 'picklist-team': return <PicklistTeam title={route.title} number={route.number} score={route.score} />;
     case 'strategy-plan': return <MatchPlans />;
     case 'predictor': return <Predictor allianceOnly={false} />;
     case 'alliance-viewer': return <Predictor allianceOnly />;

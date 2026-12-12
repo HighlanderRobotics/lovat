@@ -25,7 +25,7 @@ The source of the port is the [Lovat 2027 Figma](https://www.figma.com/design/aF
 | Competition | Schedule, official rank, average score, record, alliance selections, match reports, flagging and timelines, Team Lookup, metric and breakdown detail, and individual and aggregated custom form answers | Verify season-specific scores and source scopes. Finish the compact photo header and per-metric rankings |
 | Scouting | Schedule coverage with match focus, Scouters and Responses tabs, scouter history, add, rename, swipe-to-archive and restore, shift editing and station drag and drop, and QR import | Verify swipe, drag, scanner, and match focus on devices |
 | Forms | Form search, create from scratch or template, template publishing and preview, settings, question editor, team and match/alliance assignment editing, and response drill-down | Full form preview, remaining question and response variants, and device comparison of assignment states |
-| Picklists | Manual create, reorder, and save. Weighted rankings, weights, and score breakdown | Match the weighted flags, filter, and drag gestures |
+| Picklists | Weighted creation and preview, settings sheet, team breakdowns, local snapshots, unlock and reset, drag reorder, metric tags, search, sharing, and CSV export | Compare visual states and verify native drag and signed-in sharing |
 | Strategy | Own-match plan list, qualifier forecast, matchup tools, phase whiteboards, alliance notes, and CSV sharing | Complete field markers and detailed strategy analysis layout |
 | Settings | Profile, tournament selection, data sources, members and promotion, API keys, favorites, sign-out, and onboarding | Remaining team administration, account support, and signed-in onboarding verification |
 
