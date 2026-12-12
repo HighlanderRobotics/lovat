@@ -1,26 +1,21 @@
 import { useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Image } from 'expo-image';
 import { Button, Message, Page, Row, Search, colors, styles } from '../components/ui';
 import { workspace } from '../lib/api';
 import { useLoad } from '../lib/load';
 import { targets, type FormTarget, type Question, type Template } from './form-model';
+import { QuestionIcon, QuestionPreview } from './FormQuestions';
 
-const questionIcons = {
-  Rating: require('../../assets/question-rating.svg'),
-  Photo: require('../../assets/question-photo.svg'),
-  'Single select': require('../../assets/question-single-select.svg'),
-  'Multiple Select': require('../../assets/question-multi-select.svg'),
-  'Short Answer Text': require('../../assets/question-short-answer.svg'),
-};
-
-export function QuestionCard({ question, onPress }: { question: Question; onPress?: () => void }) {
-  const icon = question.kind && questionIcons[question.kind];
+export function QuestionCard({ question, onPress, onLongPress, selected }: {
+  question: Question; onPress?: () => void; onLongPress?: () => void; selected?: boolean;
+}) {
   const type = question.kind === 'Rating' ? 'Rating ' + question.minimum + '–' + question.maximum : question.kind;
-  return <Pressable accessibilityRole={onPress ? 'button' : undefined} onPress={onPress} disabled={!onPress}
-    style={[styles.card, { flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 12, alignItems: 'flex-start', minHeight: 72 }]}>
-    {icon && <Image accessible={false} source={icon} style={{ width: 24, height: 24 }} contentFit="contain" />}
+  return <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityState={{ selected: !!selected }}
+    onPress={onPress} onLongPress={onLongPress}
+    style={[styles.card, { flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 12, alignItems: 'flex-start', minHeight: 72 },
+      selected && { borderColor: colors.accent, backgroundColor: '#34313d' }]}>
+    <QuestionIcon kind={question.kind} selected={selected} />
     <View style={styles.flexText}>
       <Text style={styles.text}>{question.title}</Text>
       <Text style={styles.caption}>{type + (question.required ? '' : ' · Optional')}</Text>
@@ -55,7 +50,7 @@ export function TemplatePicker({ initialTarget, close, select }: {
     <SafeAreaView style={styles.fill}>
       {preview ? <Page title={preview.name + ' - By ' + preview.creator} back={back}
         footer={<View style={styles.flexText}><Button label="Use template" onPress={() => select(preview)} /></View>}>
-        {preview.questions.map(question => <QuestionCard key={question.id} question={question} />)}
+        {preview.questions.map(question => <QuestionPreview key={question.id} question={question} />)}
       </Page> : <Page title="Choose a template" back={close}
         footer={<View style={styles.flexText}><Button label="Use template" disabled={!chosen || chosen.target !== filter} onPress={() => { if (chosen) select(chosen); }} /></View>}>
         <Search value={query} onChange={setQuery} placeholder="Search templates" />

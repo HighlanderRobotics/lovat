@@ -1,15 +1,18 @@
-import { useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Text, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import { Button, Dialog, IconButton, Message, Page, Row, Search, Segmented, colors, styles } from '../components/ui';
 import { Field, DialogContents } from '../components/edit';
 import { request, resourcePath, saveWorkspaceResource, workspace, type Resource } from '../lib/api';
 import { useLoad } from '../lib/load';
 import { useDashboard } from '../lib/navigation';
-import { targets, types, type Form, type FormTarget, type Question, type Response, type Template } from './form-model';
+import { targets, type Form, type FormTarget, type Question, type Template } from './form-model';
 import { CheckboxRow } from './Settings';
 import { TeamRow } from './Home';
 import type { Scout } from '../lib/api';
+import { QuestionEditor, QuestionPreview } from './FormQuestions';
+import { removeQuestionDefinitions, saveQuestionDefinition } from './form-questions';
+import { ResponseList } from './FormResponses';
 import { FormMatchAssignments } from './FormMatchAssignments';
 import { QuestionCard, RadioCard, TemplatePicker } from './FormTemplates';
 
@@ -74,17 +77,17 @@ export function CreateForm() {
 }
 
 const blankQuestion = (): Question => ({ id: randomUUID(), kind: '', title: '', hint: '', required: false, minimum: 0, maximum: 10, maxPhotos: 1, options: [] });
-export function FormPage({ id }: { id: string }) {
-  const { back, notice, roster, matches, profile, scheduleState } = useDashboard();
+export function FormPage({ id, current }: { id: string; current: boolean }) {
+  const { back, go, notice, roster, matches, profile, scheduleState } = useDashboard();
   const canEdit = profile.role === 'SCOUTING_LEAD';
-  const result = useLoad(id, signal => request<Resource<Form>>(resourcePath('forms', id), { signal }));
+  const result = useLoad(current ? id : null, signal => request<Resource<Form>>(resourcePath('forms', id), { signal }));
   const [local, setLocal] = useState<Resource<Form>>();
   const [tab, setTab] = useState('Questions');
   const [question, setQuestion] = useState<Question>();
-  const [settings, setSettings] = useState<{ name: string; description: string; acceptResponses: boolean }>();
-  const [response, setResponse] = useState<Response>();
+  const [preview, setPreview] = useState<Question[]>();
+  const [selected, setSelected] = useState<string[]>([]);
+  const [confirmQuestions, setConfirmQuestions] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [templateConfirm, setTemplateConfirm] = useState(false);
   const [manage, setManage] = useState(false);
   const [team, setTeam] = useState<number>();
   const [selection, setSelection] = useState<string[]>([]);
@@ -92,6 +95,7 @@ export function FormPage({ id }: { id: string }) {
   const [assignmentSearch, setAssignmentSearch] = useState('');
   const scouts = useLoad(tab === 'Assignments' ? 'scouters' : null,
     signal => request<Scout[]>('/v1/manager/scoutershift/scouters?archived=false', { signal }));
+  useEffect(() => { if (!current) setLocal(undefined); }, [current]);
   const record = local ?? result.data;
   const form = record?.value;
   const teamRows = [...roster.values()].map(item => {
@@ -102,43 +106,41 @@ export function FormPage({ id }: { id: string }) {
   const list = teamRows.filter(item => filter === 'All' || (filter === 'Assigned' && item.assigned.length) ||
     (filter === 'Submitted' && item.submitted) || (filter === 'Unassigned' && !item.assigned.length));
   const scoutName = (id: string) => scouts.data?.find(scout => scout.uuid === id)?.name ?? id;
-  async function update(value: Form, message: string) {
+  async function update(value: Form, message: string, throwFailure = false) {
     if (!record || saving) return;
     setSaving(true);
-    try { setLocal(await saveForm(value, record.revision)); setQuestion(undefined); setSettings(undefined); setManage(false); setTeam(undefined); notice(message); }
-    catch (error) { notice((error as Error).message, true); }
+    try { setLocal(await saveForm(value, record.revision)); setQuestion(undefined); setSelected([]); setManage(false); setTeam(undefined); notice(message); }
+    catch (error) { if (throwFailure) throw error; notice((error as Error).message, true); }
     finally { setSaving(false); }
   }
-  async function publishTemplate() {
-    if (!form?.questions.length || saving) return;
-    setSaving(true);
-    const template: Template = {
-      id: randomUUID(), name: form.name, target: form.target, creator: profile.username ?? profile.email,
-      version: form.version, questions: form.questions,
-    };
-    try {
-      await saveWorkspaceResource('templates', template, 'new', randomUUID());
-      setTemplateConfirm(false);
-      setSettings(undefined);
-      notice('Template published');
-    } catch (error) { notice((error as Error).message, true); }
-    finally { setSaving(false); }
-  }
-  const select = question?.kind === 'Single select' || question?.kind === 'Multiple Select';
-  const validQuestion = question && question.kind && !!question.title.trim() &&
-    (!select || (question.options.length >= 2 && question.options.every(item => item.label.trim()) &&
-      new Set(question.options.map(option => option.label.trim().toLowerCase())).size === question.options.length)) &&
-    (question.kind !== 'Rating' || question.minimum < question.maximum) &&
-    (question.kind !== 'Photo' || question.maxPhotos >= 1) &&
-    (question.kind !== 'Multiple Select' || (question.minimum >= 0 && question.maximum >= 1 && question.minimum <= question.maximum && question.maximum <= question.options.length));
-  return <Page title={form?.name ?? 'Form'} back={back} compact action={form && canEdit ? <IconButton label="Form settings" icon="⚙" onPress={() => setSettings(form)} /> : undefined}
-    footer={form && canEdit && tab === 'Questions' ? <View style={styles.flexText}><Button label="Create Question" onPress={() => setQuestion(blankQuestion())} /></View> :
-      form && canEdit && tab === 'Assignments' ? <View style={styles.flexText}><Button label="Manage assignments" onPress={() => { setAssignmentSearch(''); setManage(true); setTeam(undefined); }} /></View> : undefined}>
+  const selectedQuestion = selected.length === 1 ? form?.questions.find(item => item.id === selected[0]) : undefined;
+  return <Page title={form?.name ?? 'Form'} back={selected.length ? () => setSelected([]) : back}
+    wideActions={!!form && canEdit && tab === 'Questions'}
+    action={form ? <View style={{ flexDirection: 'row' }}>
+      {tab === 'Questions' && <IconButton label="Preview form" icon="QuestionPreview" onPress={() => setPreview(form.questions)} />}
+      {canEdit && <IconButton label="Form settings" icon="⚙" onPress={() => go({ name: 'form-settings', id: form.id })} />}
+    </View> : undefined}
+    footer={form && canEdit && tab === 'Questions' ? selected.length ? <>
+      {selectedQuestion && <>
+        <View style={styles.flexText}><Button secondary label="Edit" onPress={() => setQuestion(selectedQuestion)} /></View>
+        <View style={styles.flexText}><Button secondary label="Preview" onPress={() => setPreview([selectedQuestion])} /></View>
+      </>}
+      <View style={styles.flexText}><Button secondary label="Delete" onPress={() => setConfirmQuestions(true)} /></View>
+    </> : <View style={styles.flexText}><Button label="Add new question" onPress={() => setQuestion(blankQuestion())} /></View> :
+      form && canEdit && tab === 'Assignments' ? <View style={styles.flexText}><Button label="Manage assignments" onPress={() => {
+        setAssignmentSearch(''); setManage(true); setTeam(undefined);
+      }} /></View> : undefined}>
     <Message {...result} retry={result.reload} />
     {form && <>
-      <Segmented items={['Questions', 'Assignments', 'Responses']} selected={tab} onSelect={setTab} />
+      <Segmented items={['Questions', 'Assignments', 'Responses']} selected={tab} onSelect={value => { setSelected([]); setTab(value); }} />
       {tab === 'Questions' && <>
-        {form.questions.map(item => <QuestionCard key={item.id} question={item} onPress={canEdit ? () => setQuestion(item) : undefined} />)}
+        {form.questions.map(item => <QuestionCard key={item.id} question={item} selected={selected.includes(item.id)}
+          onLongPress={canEdit ? () => setSelected([item.id]) : undefined}
+          onPress={() => {
+            if (!canEdit) setPreview([item]);
+            else if (selected.length) setSelected(selected.includes(item.id) ? selected.filter(id => id !== item.id) : [...selected, item.id]);
+            else setQuestion(item);
+          }} />)}
         {!form.questions.length && <Message empty="No questions yet" />}
       </>}
       {tab === 'Assignments' && <>
@@ -155,60 +157,26 @@ export function FormPage({ id }: { id: string }) {
           state={scheduleState} manage={manage} closeManage={() => setManage(false)} saving={saving}
           save={shifts => void update({ ...form, shifts }, 'Assignments saved')} /> : <Message empty="No teams available" />}
       </>}
-      {tab === 'Responses' && <>
-        <Message empty={form.responses.every(item => item.voided) ? 'No responses yet' : undefined} />
-        {form.responses.filter(item => !item.voided).map(item => <Row key={item.id} card
-          title={item.team ? String(item.team) : item.alliance
-            ? (item.alliance === 'red' ? 'Red' : 'Blue') + (matches.find(match => match.key === item.match)?.[item.alliance].map(slot => slot.number).join(',').replace(/^(.+)$/, ' ($1)') ?? '')
-            : 'Response'}
-          subtitle={item.match?.split('_')[1]?.toUpperCase()}
-          detail={new Date(item.receivedAt).toLocaleString(undefined, { year: '2-digit', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
-          onPress={() => setResponse(item)} />)}
-      </>}
+      {tab === 'Responses' && <ResponseList form={form} />}
     </>}
-    <Dialog open={!!settings} title="Form Settings" close={() => { if (!saving) setSettings(undefined); }}>
-      {settings && form && <DialogContents>
-        <Field label="Name" value={settings.name} onChangeText={name => setSettings({ ...settings, name })} />
-        <Field label="Description" value={settings.description} onChangeText={description => setSettings({ ...settings, description })} multiline />
-        <Row title="Target" detail={targets[form.target].label} />
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[styles.text, styles.flexText]}>Accept Responses</Text>
-          <Switch accessibilityLabel="Accept responses" value={settings.acceptResponses} trackColor={{ true: colors.accent }} onValueChange={acceptResponses => setSettings({ ...settings, acceptResponses })} /></View>
-        <Button label="Save Settings" disabled={!settings.name.trim() || saving || (settings.acceptResponses && !form.questions.length)} onPress={() => void update({ ...form, name: settings.name.trim(), description: settings.description, acceptResponses: settings.acceptResponses }, 'Settings saved')} />
-        {!!form.questions.length && <Button secondary label="Publish as template" onPress={() => {
-          setSettings(undefined); setTemplateConfirm(true);
-        }} />}
+    {question && form && <QuestionEditor initial={question} form={form.name} busy={saving} close={() => setQuestion(undefined)}
+      save={draft => update(saveQuestionDefinition(form, draft, randomUUID), 'Question saved', true)} />}
+    <Dialog open={!!preview} title={preview?.length === 1 ? 'Question preview' : 'Form preview'} close={() => setPreview(undefined)}>
+      {preview && <DialogContents>
+        {!preview.length && <Message empty="No questions yet" />}
+        {preview.map(item => <QuestionPreview key={item.id} question={item} />)}
       </DialogContents>}
     </Dialog>
-    <Dialog open={templateConfirm} title="Publish template?" close={() => { if (!saving) setTemplateConfirm(false); }}>
-      <Text style={styles.text}>{form?.name}</Text>
-      <Button label="Publish template" disabled={saving} onPress={() => void publishTemplate()} />
-    </Dialog>
-    <Dialog open={!!question} title={form?.questions.some(item => item.id === question?.id) ? 'Edit Question' : 'Create Question'} close={() => { if (!saving) setQuestion(undefined); }}>
-      {question && form && <DialogContents>
-        <Field label="Question title" value={question.title} onChangeText={title => setQuestion({ ...question, title })} />
-        <Field label="Hint" value={question.hint} onChangeText={hint => setQuestion({ ...question, hint })} />
-        {types.map(kind => <Row key={kind} title={kind} detail={question.kind === kind ? '✓' : undefined} onPress={() => setQuestion({ ...question, kind, maximum: kind === 'Multiple Select' && question.kind !== kind ? 1 : question.maximum })} />)}
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[styles.text, styles.flexText]}>Required</Text>
-          <Switch accessibilityLabel="Required" value={question.required} onValueChange={required => setQuestion({ ...question, required })} /></View>
-        {(question.kind === 'Rating' || question.kind === 'Multiple Select') && <>
-          <Field label="Minimum" keyboardType="number-pad" value={String(question.minimum)} onChangeText={value => { if (/^\d*$/.test(value)) setQuestion({ ...question, minimum: Number(value) }); }} />
-          <Field label="Maximum" keyboardType="number-pad" value={String(question.maximum)} onChangeText={value => { if (/^\d*$/.test(value)) setQuestion({ ...question, maximum: Number(value) }); }} />
-        </>}
-        {question.kind === 'Photo' && <Field label="Maximum photos" keyboardType="number-pad" value={String(question.maxPhotos)}
-          onChangeText={value => { if (/^\d*$/.test(value)) setQuestion({ ...question, maxPhotos: Number(value) }); }} />}
-        {select && <>
-          {question.options.map((option, index) => <View key={option.id} style={{ gap: 4 }}>
-            <Field label={'Option ' + (index + 1)} value={option.label}
-              onChangeText={label => setQuestion({ ...question, options: question.options.map(item => item.id === option.id ? { ...item, label } : item) })} />
-            <Field label="Hint" value={option.hint} onChangeText={hint => setQuestion({ ...question, options: question.options.map(item => item.id === option.id ? { ...item, hint } : item) })} />
-            <Button secondary label="Remove option" onPress={() => setQuestion({ ...question, options: question.options.filter(item => item.id !== option.id) })} />
-          </View>)}
-          <Button secondary label="Add Option" onPress={() => setQuestion({ ...question, options: [...question.options, { id: randomUUID(), label: '', hint: '' }] })} />
-        </>}
-        <Button label="Save Question" disabled={!validQuestion || saving} onPress={() => void update({
-          ...form, version: form.version + 1, committed: true, questions: form.questions.some(item => item.id === question.id) ? form.questions.map(item => item.id === question.id ? question : item) : [...form.questions, question],
-        }, 'Question saved')} />
-      </DialogContents>}
+    <Dialog open={confirmQuestions} title="Delete selected questions?" close={() => { if (!saving) setConfirmQuestions(false); }}>
+      <Text style={styles.text}>Remove {selected.length} {selected.length === 1 ? 'question' : 'questions'}? Existing responses keep their original definition.</Text>
+      <Button label="Delete questions" disabled={saving} onPress={() => {
+        if (!form) return;
+        try {
+          const next = removeQuestionDefinitions(form, selected);
+          void update(next, 'Questions deleted', true).then(() => setConfirmQuestions(false), cause => notice((cause as Error).message, true));
+        } catch (cause) { notice((cause as Error).message, true); }
+      }} />
+      <Button secondary label="Cancel" disabled={saving} onPress={() => setConfirmQuestions(false)} />
     </Dialog>
     <Dialog open={manage && form?.target === 'team'} title={team === undefined ? 'Manage Assignments' : 'Team ' + team}
       close={() => { if (!saving) { setManage(false); setTeam(undefined); } }}>
@@ -231,14 +199,6 @@ export function FormPage({ id }: { id: string }) {
           }} />
         </>}
       </DialogContents>
-    </Dialog>
-    <Dialog open={!!response} title="Response" close={() => setResponse(undefined)}>
-      <DialogContents>{response?.questions.map(item => {
-        const answer = response.answers[item.id];
-        const option = (value: string) => item.options.find(choice => choice.id === value)?.label ?? value;
-        return <View style={styles.card} key={item.id}><Text style={styles.text}>{item.title}</Text>
-          <Text style={styles.caption}>{Array.isArray(answer) ? answer.map(option).join(', ') : typeof answer === 'string' ? option(answer) : answer ?? '—'}</Text></View>;
-      })}</DialogContents>
     </Dialog>
   </Page>;
 }

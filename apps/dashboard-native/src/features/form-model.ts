@@ -1,6 +1,6 @@
 export const types = ['Rating', 'Photo', 'Single select', 'Multiple Select', 'Short Answer Text'] as const;
 export type Question = { id: string; kind: typeof types[number] | ''; title: string; hint: string; required: boolean; minimum: number; maximum: number; maxPhotos: number; options: { id: string; label: string; hint: string }[] };
-export type Response = { id: string; version: number; team: number | null; match: string | null; alliance: 'red' | 'blue' | null; scouter: string; receivedAt: string; voided?: boolean; answers: Record<string, string | number | string[] | null>; questions: Question[] };
+export type Response = { id: string; formId: string; version: number; team: number | null; match: string | null; alliance: 'red' | 'blue' | null; scouter: string; receivedAt: string; voided?: boolean; answers: Record<string, string | number | string[] | null>; questions: Question[] };
 export type FormTarget = 'team' | 'match' | 'alliance';
 export type FormShift = {
   id: string;

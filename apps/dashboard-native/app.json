@@ -29,6 +29,14 @@
           "cameraPermission": "Allow Lovat Dashboard to scan reports from Lovat Collection.",
           "recordAudioAndroid": false
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Lovat Dashboard to choose photos in a form preview.",
+          "cameraPermission": "Allow Lovat Dashboard to scan reports from Lovat Collection.",
+          "microphonePermission": false
+        }
       ]
     ],
     "orientation": "portrait"

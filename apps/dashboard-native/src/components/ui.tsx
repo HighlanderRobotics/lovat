@@ -17,6 +17,7 @@ export const icons = {
   Rename: require('../../assets/scouter-rename.svg'),
   Archive: require('../../assets/scouter-archive.svg'),
   PicklistSettings: require('../../assets/picklist-settings.svg'),
+  QuestionPreview: require('../../assets/form-preview.svg'),
 };
 export type Tab = 'Home' | 'Scouting' | 'Forms' | 'Picklists' | 'Strategy';
 export const tabs: Tab[] = ['Home', 'Scouting', 'Forms', 'Picklists', 'Strategy'];

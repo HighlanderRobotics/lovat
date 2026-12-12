@@ -14,6 +14,8 @@ export type Route =
   | { name: 'metric' | 'breakdown'; number: number; path: string; groupLabel?: string; siblings?: { id: string; label: string }[] }
   | { name: 'scouters'; archived: boolean }
   | { name: 'scouter-profile'; id: string; archived: boolean }
+  | { name: 'form-settings'; id: string }
+  | { name: 'form-response'; form: string; response: string }
   | { name: 'form' | 'create-form' | 'strategy-plan' | 'shift-edit'; id?: string }
   | { name: 'schedule'; team?: number }
   | { name: 'picklist'; id: string; kind: PicklistKind }

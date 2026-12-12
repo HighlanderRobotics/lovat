@@ -1,0 +1,104 @@
+import { useState } from 'react';
+import { Switch, Text, View } from 'react-native';
+import { randomUUID } from 'expo-crypto';
+import { Button, Dialog, Message, Page, Row, colors, styles } from '../components/ui';
+import { Field } from '../components/edit';
+import { request, resourcePath, saveWorkspaceResource, type Resource } from '../lib/api';
+import { useLoad } from '../lib/load';
+import { useDashboard } from '../lib/navigation';
+import { shareJson } from '../lib/shareCsv';
+import { targets, type Form, type Template } from './form-model';
+
+type FormFields = Pick<Form, 'name' | 'description' | 'acceptResponses'>;
+export function FormSettings({ id }: { id: string }) {
+  const { profile, back, go, notice } = useDashboard();
+  const admin = profile.role === 'SCOUTING_LEAD';
+  const result = useLoad(id, signal => request<Resource<Form>>(resourcePath('forms', id), { signal }));
+  const [stored, setStored] = useState<Resource<Form>>();
+  const [draft, setDraft] = useState<FormFields>();
+  const [confirm, setConfirm] = useState<'publish' | 'delete'>();
+  const [busy, setBusy] = useState(false);
+  const record = stored ?? result.data;
+  const form = record?.value;
+  const value = draft ?? (form ? { name: form.name, description: form.description, acceptResponses: form.acceptResponses } : undefined);
+  const dirty = !!draft && form && (draft.name.trim() !== form.name || draft.description !== form.description || draft.acceptResponses !== form.acceptResponses);
+  async function perform(action: () => Promise<void>) {
+    if (busy || !record || !admin) return;
+    setBusy(true);
+    try { await action(); }
+    catch (cause) { notice((cause as Error).message, true); }
+    finally { setBusy(false); }
+  }
+  async function save() {
+    await perform(async () => {
+      if (!value || !form || !record || !value.name.trim()) return;
+      const next = { ...form, name: value.name.trim(), description: value.description, acceptResponses: value.acceptResponses,
+        version: value.acceptResponses && form.version === 0 ? 1 : form.version,
+        committed: form.committed || value.acceptResponses };
+      setStored(await saveWorkspaceResource('forms', next, record.revision, randomUUID()));
+      setDraft(undefined);
+      notice('Settings saved');
+      back();
+    });
+  }
+  async function duplicate() {
+    await perform(async () => {
+      if (!form) return;
+      const uuid = 'local:' + randomUUID();
+      const next = {
+        ...form, id: uuid, name: form.name + ' copy', owner: profile.username ?? profile.email,
+        questions: form.questions.map(question => ({ ...question, id: randomUUID() })),
+        acceptResponses: false, committed: false, responses: [], assignments: {}, shifts: [], eligibleScouterIds: [], version: 0,
+      };
+      await saveWorkspaceResource('forms', next, 'new', randomUUID());
+      notice('Form duplicated');
+      go({ name: 'form', id: uuid }, { replace: true });
+    });
+  }
+  async function apply() {
+    await perform(async () => {
+      if (!form || !record) return;
+      if (confirm === 'delete') {
+        await request(resourcePath('forms', form.id), { method: 'DELETE',
+          headers: { 'If-Match': JSON.stringify(record.revision), 'Idempotency-Key': randomUUID() } });
+        setConfirm(undefined); notice('Form deleted'); go({ name: 'root', tab: 'Forms' });
+      } else if (confirm === 'publish' && form.questions.length) {
+        const template: Template = { id: randomUUID(), name: form.name, target: form.target, creator: profile.username ?? profile.email,
+          version: form.version, questions: form.questions };
+        await saveWorkspaceResource('templates', template, 'new', randomUUID());
+        setConfirm(undefined); notice('Template published');
+      }
+    });
+  }
+
+  return <Page title="Form settings" back={() => { if (!busy) back(); }} footer={admin && form ? <View style={[styles.flexText, { gap: 8 }]}>
+    <Button label="Save changes" disabled={!dirty || !value?.name.trim() || busy || (!!value?.acceptResponses && !form.questions.length)}
+      onPress={() => void save()} />
+    <Button secondary label="Export form data" disabled={busy} onPress={() =>
+      void perform(() => shareJson(form.name, JSON.stringify(form, null, 2)))} />
+  </View> : undefined}>
+    <Message {...result} retry={result.reload} />
+    {value && form && <>
+      <Field label="Name" value={value.name} editable={admin} onChangeText={name => setDraft({ ...value, name })} />
+      <Field label="Description" value={value.description} editable={admin} onChangeText={description => setDraft({ ...value, description })} multiline />
+      <Row title="Target" detail={targets[form.target].label} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+        <Switch accessibilityLabel="Accept responses" value={value.acceptResponses} disabled={busy || !admin || !form.questions.length}
+          trackColor={{ true: colors.accent }} onValueChange={acceptResponses => setDraft({ ...value, acceptResponses })} />
+        <Text style={styles.text}>Accept responses</Text>
+      </View>
+      {admin && <>
+        <Button secondary label="Duplicate form" disabled={busy} onPress={() => void duplicate()} />
+        <Button secondary label="Publish as template" disabled={busy || !form.questions.length} onPress={() => setConfirm('publish')} />
+        <Button secondary label="Delete form" disabled={busy} onPress={() => setConfirm('delete')} />
+      </>}
+    </>}
+    <Dialog title={confirm === 'delete' ? 'Delete form?' : 'Publish template?'} open={!!confirm} close={() => { if (!busy) setConfirm(undefined); }}>
+      <Text style={styles.text}>{confirm === 'delete' ? 'This removes ' + form?.name + ' and its responses.' : form?.name}</Text>
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 7 }}>
+        <Button secondary label="Cancel" disabled={busy} onPress={() => setConfirm(undefined)} />
+        <Button label={confirm === 'delete' ? 'Delete form' : 'Publish template'} disabled={busy} onPress={() => void apply()} />
+      </View>
+    </Dialog>
+  </Page>;
+}
