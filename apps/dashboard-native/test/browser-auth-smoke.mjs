@@ -25,8 +25,12 @@ try {
   const context = await browser.newContext();
   const calls = { authorize: 0, token: 0, profile: 0, logout: 0, oauthChallenges: 0, sessions: 0, bootstrap: 0, totals: 0, contact: 0, revoke: 0, unexpected: [] };
   let nonce;
+  let manualOrder = [9902, 9903, 9904];
+  const savedOrders = [];
+  const manualPath = '/v1/manager/mutablepicklists';
+  const manualId = 'fixture-manual-picklist';
   const cors = { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'Authorization, Content-Type, Auth0-Client, X-Lovat-Session, Idempotency-Key',
-    'access-control-allow-methods': 'GET,POST,OPTIONS' };
+    'access-control-allow-methods': 'GET,POST,PUT,OPTIONS' };
   await context.route('**/*', async route => {
     const req = route.request();
     const url = new URL(req.url());
@@ -91,6 +95,24 @@ try {
     if (verified && url.origin === api && ['/v1/manager/settings/teamemail', '/v1/manager/users', '/v1/manager/apikey'].includes(url.pathname)) {
       return route.fulfill({ status: 200, headers: cors, json: url.pathname.endsWith('teamemail') ? 'fixture@example.invalid' : [] });
     }
+    if (url.origin === api && url.pathname === '/v1/manager/picklists' && req.method() === 'GET') {
+      return route.fulfill({ status: 200, headers: cors, json: [] });
+    }
+    if (url.origin === api && [manualPath, manualPath + '/' + manualId].includes(url.pathname)) {
+      assert.equal(req.headers().authorization, 'Bearer fixture-access-token');
+      const entry = { uuid: manualId, name: 'Fixture manual picks', teams: manualOrder };
+      if (req.method() === 'GET') {
+        return route.fulfill({ status: 200, headers: cors, json: url.pathname === manualPath ? [entry] : entry });
+      }
+      assert.equal(req.method(), 'PUT');
+      assert.equal(url.pathname, manualPath + '/' + manualId);
+      assert.equal(verified, true, 'read-only roles must not send any picklist writes');
+      const body = req.postDataJSON();
+      assert.deepEqual(body, { name: 'Fixture manual picks', teams: [9904, 9902, 9903] });
+      savedOrders.push(body.teams);
+      manualOrder = body.teams;
+      return route.fulfill({ status: 200, headers: cors, json: { ...entry, teams: manualOrder } });
+    }
     if (url.origin === api && url.pathname === '/v1/manager/profile') {
       calls.profile++;
       assert.equal(req.headers().authorization, 'Bearer fixture-access-token');
@@ -127,6 +149,64 @@ try {
   assert.deepEqual(calls.unexpected, []);
   const browserStorage = await page.evaluate(() => [...Object.values(localStorage), ...Object.values(sessionStorage)].join(' '));
   assert.equal(browserStorage.includes('fixture-access-token'), false);
+  const openManualList = async () => {
+    await page.getByRole('button', { name: /^Picklists/ }).first().click();
+    await page.getByRole('button', { name: 'Picklists', exact: true }).last().click();
+    await page.getByText('Fixture manual picks', { exact: true }).click();
+  };
+  await openManualList();
+  const table = page.getByRole('table', { name: 'Picklist rankings' });
+  await table.waitFor();
+  const numbers = async () => (await table.getByRole('rowheader').locator('strong').allTextContents()).map(Number);
+  assert.deepEqual(await numbers(), [9902, 9903, 9904]);
+  const saveOrder = page.getByRole('button', { name: 'Save order', exact: true });
+  if (verified) {
+    const up = number => table.getByRole('button', { name: 'Move ' + number + ' up', exact: true });
+    const down = number => table.getByRole('button', { name: 'Move ' + number + ' down', exact: true });
+    assert.equal(await up(9902).isDisabled(), true);
+    assert.equal(await down(9904).isDisabled(), true);
+    assert.equal(await saveOrder.isDisabled(), true);
+
+    await page.getByRole('button', { name: 'Picklist settings', exact: true }).click();
+    await page.getByText('Search teams', { exact: true }).click();
+    const search = page.getByRole('textbox', { name: 'Search teams', exact: true });
+    await search.fill('9904');
+    await up(9902).waitFor({ state: 'hidden' });
+    assert.deepEqual(await numbers(), [9904]);
+    assert.equal(await up(9904).isDisabled(), true);
+    assert.equal(await down(9904).isDisabled(), true);
+    assert.equal(await saveOrder.isDisabled(), true);
+    await search.clear();
+    await up(9902).waitFor();
+
+    const team9904 = table.getByRole('button', { name: '9904', exact: true });
+    await team9904.press('Alt+ArrowUp');
+    assert.deepEqual(await numbers(), [9902, 9904, 9903]);
+    await down(9904).click();
+    assert.deepEqual(await numbers(), [9902, 9903, 9904]);
+    await table.getByTitle('Drag team 9904 to reorder').dragTo(table.getByRole('row', { name: /9902/ }), {
+      targetPosition: { x: 10, y: 10 },
+    });
+    assert.deepEqual(await numbers(), [9904, 9902, 9903]);
+    assert.equal(await up(9904).isDisabled(), true);
+    assert.deepEqual(savedOrders, [], 'moving rows must update only the draft');
+    const put = page.waitForResponse(response => new URL(response.url()).pathname === manualPath + '/' + manualId && response.request().method() === 'PUT');
+    await saveOrder.click();
+    assert.equal((await put).status(), 200);
+    await page.getByText('Order saved', { exact: true }).waitFor();
+    assert.deepEqual(savedOrders, [[9904, 9902, 9903]]);
+    await page.getByRole('button', { name: 'Back', exact: true }).last().click();
+    await page.getByText('Fixture manual picks', { exact: true }).click();
+    await saveOrder.waitFor();
+    assert.deepEqual(await numbers(), [9904, 9902, 9903], 'server-confirmed order survives reopening');
+    assert.equal(await saveOrder.isDisabled(), true);
+  } else {
+    assert.equal(await table.getByRole('columnheader', { name: 'Move', exact: true }).count(), 0);
+    assert.equal(await saveOrder.count(), 0);
+    await table.getByRole('button', { name: '9904', exact: true }).press('Alt+ArrowUp');
+    assert.deepEqual(await numbers(), [9902, 9903, 9904]);
+    assert.deepEqual(savedOrders, []);
+  }
   await page.getByRole('button', { name: 'Account settings' }).click();
   if (verified) {
     const openAccount = () => page.getByRole('button', { name: 'Account settings' }).click();
@@ -161,8 +241,8 @@ try {
   assert.equal(calls.token, 1);
   assert.equal(new URL(page.url()).search, '');
   assert.deepEqual(calls.unexpected, []);
-  if (verified) console.log('Browser verified sign-in, team totals, contact receipt and logout against intercepted services.');
-  else console.log('Configured browser exercised the real SDK PKCE exchange and logout against an intercepted provider and API. It rejected an unmatched callback and kept access tokens out of browser storage.');
+  if (verified) console.log('Browser verified sign-in, desktop manual picklist editing with explicit save, team totals, contact receipt and logout against intercepted services.');
+  else console.log('Configured browser exercised the real SDK PKCE exchange and logout against an intercepted provider and API. It verified read-only picklists, rejected an unmatched callback, and kept access tokens out of browser storage.');
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));

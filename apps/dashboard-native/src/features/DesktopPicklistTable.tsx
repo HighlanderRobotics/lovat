@@ -8,6 +8,11 @@ export type DesktopPicklistProps = {
   scores: ReadonlyMap<number, ScoredTeam>;
   flags: Record<string, string>;
   openTeam: (number: number) => void;
+  manual: boolean;
+  edit?: {
+    move?: (source: number, target: number) => void;
+    remove?: (number: number) => void;
+  };
 };
 
 // Desktop browsers get the semantic table; native keeps its existing list and drag gestures.

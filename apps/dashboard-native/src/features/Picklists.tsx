@@ -219,9 +219,20 @@ export function Picklist({ id, kind, current }: { id: string; kind: PicklistKind
   const ordered = order ?? baseline;
   const visible = ordered.filter(number => !filter?.trim() || (number + ' ' + (roster.get(number)?.name ?? '')).toLowerCase().includes(filter.trim().toLowerCase()));
 
+  const canReorder = admin && unlocked && !filter?.trim();
+  const canAddTeam = admin && unlocked;
   const openTeam = (number: number) => go({ name: 'picklist-team', title: data?.name ?? 'Picklist', number, score: scored.get(number) });
-  const desktopTable = DesktopPicklistTable.available && !unlocked && ordered.length > 0 && showWideNavigation(width, { name: 'picklist', id, kind })
-    ? <DesktopPicklistTable visible={visible} ordered={ordered} roster={roster} scores={scored} flags={flagFields} openTeam={openTeam} /> : null;
+  const desktopTable = DesktopPicklistTable.available && ordered.length > 0 && showWideNavigation(width, { name: 'picklist', id, kind })
+    ? <DesktopPicklistTable visible={visible} ordered={ordered} roster={roster} scores={scored} flags={flagFields}
+      openTeam={openTeam} manual={unlocked} edit={admin && unlocked ? {
+        move: canReorder && !busy ? (source, target) =>
+          setOrder(previous => {
+            const current = previous ?? baseline;
+            const next = moveTeam(current, source, current.indexOf(target));
+            return next === current ? previous : next;
+          }) : undefined,
+        remove: canReorder && !busy ? setRemove : undefined,
+      } : undefined} /> : null;
 
   useEffect(() => () => { if (drag.current?.frame) cancelAnimationFrame(drag.current.frame); }, []);
 
@@ -296,8 +307,6 @@ export function Picklist({ id, kind, current }: { id: string; kind: PicklistKind
     if (drag.current?.frame) cancelAnimationFrame(drag.current.frame);
     drag.current = undefined; setDragging(undefined);
   }
-  const canReorder = admin && unlocked && !filter?.trim();
-  const canAddTeam = admin && unlocked;
   const menuItems: MenuItem[] = [];
   if (admin && data) {
     if (local && !unlocked) menuItems.push({ icon: 'share', label: 'Share to team', action: () => void perform(async () => {

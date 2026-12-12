@@ -134,10 +134,19 @@ try {
 
   await desktop.setViewportSize({ width: 820, height: 900 });
   const scroller = desktop.getByRole('region', { name: 'Picklist comparison' });
-  const firstColumns = await table.getByRole('columnheader').evaluateAll(headers => headers.slice(0, 2).map(el => el.getBoundingClientRect().x));
-  assert.ok(await scroller.evaluate(el => { el.scrollLeft = el.scrollWidth; return el.scrollLeft; }) > 0);
-  const pinnedColumns = await table.getByRole('columnheader').evaluateAll(headers => headers.slice(0, 2).map(el => el.getBoundingClientRect().x));
-  assert.ok(pinnedColumns.every((x, i) => Math.abs(x - firstColumns[i]) < 1), 'rank and team stay pinned');
+  const pinned = await scroller.evaluate(el => {
+    // Measure relative to the table's viewport. The whole route may still slide into place.
+    const headers = Array.from(el.querySelectorAll('thead th'));
+    const offsets = () => headers.map(header => header.getBoundingClientRect().left - el.getBoundingClientRect().left);
+    el.scrollLeft = 0;
+    const initial = offsets();
+    el.scrollLeft = el.scrollWidth;
+    return { scroll: el.scrollLeft, initial, after: offsets(), rankWidth: headers[0].getBoundingClientRect().width };
+  });
+  assert.ok(pinned.scroll > 0, 'metric columns can scroll within the table');
+  assert.ok(pinned.after.slice(0, 2).every((x, i) => Math.abs(x - pinned.initial[i]) < 1), 'rank and team stay pinned');
+  assert.ok(Math.abs(pinned.after[1] - pinned.after[0] - pinned.rankWidth) < 1, 'pinned columns remain adjacent');
+  assert.ok(pinned.after.at(-1) < pinned.initial.at(-1), 'metric columns move independently of rank and team');
   assert.equal(await desktop.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   await desktop.setViewportSize({ width: 1280, height: 900 });
   await desktop.getByRole('button', { name: 'Picklist settings', exact: true }).click();
