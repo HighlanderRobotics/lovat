@@ -6,6 +6,8 @@ import { request, type Event } from '../lib/api';
 import { useLoad } from '../lib/load';
 import { teamSearch, useDashboard } from '../lib/navigation';
 import { AccountAvatar, LogoutDialog } from './AccountSettings';
+import { loadSourceRules } from './SourceSettings';
+import { describeSources } from './source-rules';
 
 export function TeamRow({ number, detail, onPress }: { number: number; detail?: string; onPress?: () => void }) {
   const { roster, go } = useDashboard();
@@ -85,19 +87,13 @@ export function Settings({ current }: { current: boolean }) {
   const { event, profile, go, back } = useDashboard();
   const [logout, setLogout] = useState(false);
   const admin = profile.role === 'SCOUTING_LEAD' && !!profile.team;
-  const teams = useLoad(current ? 'settings-team-source' : null, signal =>
-    request<number[] | 'ALL_TEAMS' | 'THIS_TEAM'>('/v1/manager/settings/teamsource', { signal }));
-  const tournaments = useLoad(current ? 'settings-tournament-source' : null, signal =>
-    request<string[]>('/v1/manager/settings/tournamentsource', { signal }));
+  const sources = useLoad(current ? 'settings-sources' : null, loadSourceRules);
   const keys = useLoad(current && admin ? 'settings-keys' : null, async signal => {
     const result = await request<unknown[] | { apiKeys: unknown[] }>('/v1/manager/apikey', { signal });
     return Array.isArray(result) ? result.length : result.apiKeys.length;
   });
-  const teamSummary = teams.data === 'ALL_TEAMS' ? 'All' : teams.data === 'THIS_TEAM'
-    ? profile.team ? 'Team ' + profile.team.team.number : 'Just my team'
-    : teams.data?.length === 1 ? 'Team ' + teams.data[0] : teams.data ? teams.data.length + ' teams' : undefined;
-  const tournamentSummary = tournaments.data?.length === 1 ? 'Just ' + tournaments.data[0].toUpperCase()
-    : tournaments.data?.length ? tournaments.data.length + ' tournaments' : tournaments.data ? 'None' : undefined;
+  const teamSummary = sources.data && describeSources(sources.data.teamSourceRule, 'team', number => 'Team ' + number);
+  const tournamentSummary = sources.data && describeSources(sources.data.tournamentSourceRule, 'tournament', key => 'Just ' + key.toUpperCase());
   const name = profile.username ?? profile.email;
   const section = (label: string) => <Text style={[styles.caption, { marginTop: 12, marginLeft: 12 }]}>{label}</Text>;
 

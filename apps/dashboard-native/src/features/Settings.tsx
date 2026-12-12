@@ -3,15 +3,15 @@ import { Pressable, Text, View } from 'react-native';
 import { Button, Dialog, IconButton, Message, Page, Row, Search, colors, styles } from '../components/ui';
 import { Field } from '../components/edit';
 import { AccountIdentity, DialogActions, roleLabels } from './AccountSettings';
-import { request, type Event, type Person, type Team } from '../lib/api';
+import { request, type Person } from '../lib/api';
 import { useLoad } from '../lib/load';
 import { useDashboard } from '../lib/navigation';
 
 const manager = '/v1/manager/';
 const nameOf = (user: Person) => user.username ?? user.email;
 
-export function CheckboxRow({ label, checked, toggle }: { label: string; checked: boolean; toggle: () => void }) {
-  return <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={toggle} style={[styles.card, { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }]}>
+export function CheckboxRow({ label, checked, toggle, disabled }: { label: string; checked: boolean; toggle: () => void; disabled?: boolean }) {
+  return <Pressable accessibilityRole="checkbox" accessibilityState={{ checked, disabled }} disabled={disabled} onPress={toggle} style={[styles.card, { borderWidth: 0, backgroundColor: '#262626', paddingHorizontal: 8, borderRadius: 8, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }]}>
     <View style={{ width: 20, height: 20, borderRadius: 4, borderWidth: 1, borderColor: checked ? colors.accent : '#777',
       alignItems: 'center', justifyContent: 'center', backgroundColor: checked ? colors.accent : 'transparent' }}>
       {checked && <Text style={{ color: '#211631', fontWeight: '700' }}>✓</Text>}
@@ -120,95 +120,5 @@ export function Promote() {
     <Message {...result} retry={result.reload} empty={result.data && !result.data.length ? 'No analysts to promote' : undefined} />
     {result.data?.map(user => <CheckboxRow key={user.id} label={nameOf(user)} checked={selected.includes(user.id)}
       toggle={() => { if (!saving) setSelected(current => current.includes(user.id) ? current.filter(id => id !== user.id) : [...current, user.id]); }} />)}
-  </Page>;
-}
-
-export function DataSources() {
-  const { back, event, go } = useDashboard();
-  const teamSetting = useLoad('teamSource', signal => request<number[] | 'ALL_TEAMS' | 'THIS_TEAM'>(manager + 'settings/teamsource', { signal }));
-  const tournamentSetting = useLoad('tourSource', signal => request<string[]>(manager + 'settings/tournamentsource', { signal }));
-  const team = teamSetting.data;
-  return <Page title="Data Source" back={back}>
-    <Row card title="Tournament At" subtitle={event?.name} onPress={() => go({ name: 'events' })} />
-    <Row card title="Use Data From Teams" subtitle={team === 'ALL_TEAMS' ? 'All teams' : team === 'THIS_TEAM' ? 'Just my team' : team?.length === 1 ? 'Team ' + team[0] : team ? team.length + ' teams' : undefined}
-      onPress={() => go({ name: 'team-source' })} />
-    <Row card title="Use Data From Tournaments" subtitle={tournamentSetting.data ? tournamentSetting.data.length + ' tournaments' : undefined}
-      onPress={() => go({ name: 'tournament-source' })} />
-  </Page>;
-}
-
-export function TeamSource() {
-  const { back, event, roster, profile, notice } = useDashboard();
-  const [query, setQuery] = useState('');
-  const [draft, setDraft] = useState<number[] | 'ALL_TEAMS' | 'THIS_TEAM'>();
-  const [saving, setSaving] = useState(false);
-  const result = useLoad('teamSource', signal => request<number[] | 'ALL_TEAMS' | 'THIS_TEAM'>(manager + 'settings/teamsource', { signal }));
-  const current = draft ?? result.data;
-  const own = profile.team?.team.number;
-  const search = useLoad(query.trim() ? query : null, signal => request<{ teams: Team[] }>(
-    manager + 'teams?' + new URLSearchParams({ take: '40', skip: '0', filter: query.trim() }), { signal }));
-  const teams = query.trim() ? search.data?.teams ?? [] : [...roster.values()];
-  if (!event && !query.trim() && own) teams.push(profile.team!.team);
-  const chosen = current === 'THIS_TEAM' ? own ? [own] : [] : Array.isArray(current) ? current : [];
-  async function save() {
-    if (draft === undefined || saving) return;
-    setSaving(true);
-    try {
-      await request(manager + 'settings/teamsource', { method: 'POST', body: { mode: Array.isArray(draft) ? 'SPECIFIC_TEAMS' : draft, teams: Array.isArray(draft) ? draft : [] } });
-      notice('Team sources updated');
-      back();
-    } catch (error) { notice((error as Error).message, true); }
-    finally { setSaving(false); }
-  }
-  return <Page title="Use Data From Teams" back={back} footer={<View style={{ flex: 1, gap: 7 }}>
-    <View style={{ flexDirection: 'row', gap: 7 }}>
-      <View style={styles.flexText}><Button secondary label="Just my team" disabled={!own || saving} onPress={() => setDraft('THIS_TEAM')} /></View>
-      <View style={styles.flexText}><Button secondary label={current === 'ALL_TEAMS' ? 'Deselect all' : 'Select all'} disabled={saving}
-        onPress={() => setDraft(current === 'ALL_TEAMS' ? [] : 'ALL_TEAMS')} /></View>
-    </View>
-    <Button label="Apply changes" disabled={draft === undefined || saving} onPress={() => void save()} />
-  </View>}>
-    <Search value={query} onChange={setQuery} placeholder="Search teams" />
-    <Message {...result} retry={result.reload} />
-    <Message {...search} retry={search.reload} />
-    {teams.map(team => <CheckboxRow key={team.number} label={'Team ' + team.number + (team.name ? ' · ' + team.name : '')}
-      checked={current === 'ALL_TEAMS' || chosen.includes(team.number)}
-      toggle={() => {
-        if (saving) return;
-        const selected = current === 'ALL_TEAMS' ? [...roster.keys()] : chosen;
-        setDraft(selected.includes(team.number) ? selected.filter(item => item !== team.number) : [...selected, team.number]);
-      }} />)}
-  </Page>;
-}
-
-export function TournamentSource() {
-  const { back, notice } = useDashboard();
-  const [query, setQuery] = useState('');
-  const [draft, setDraft] = useState<string[]>();
-  const [saving, setSaving] = useState(false);
-  const result = useLoad('tourSource', signal => request<string[]>(manager + 'settings/tournamentsource', { signal }));
-  const catalog = useLoad(query, signal => request<{ tournaments: Event[] }>(manager + 'tournaments?' +
-    new URLSearchParams({ take: '75', skip: '0', filter: query.trim() }), { signal }));
-  const picked = draft ?? result.data ?? [];
-  async function save() {
-    if (!draft || saving) return;
-    setSaving(true);
-    try {
-      await request(manager + 'settings/tournamentsource', { method: 'POST', body: { tournaments: picked } });
-      notice('Tournament sources updated');
-      back();
-    } catch (error) { notice((error as Error).message, true); }
-    finally { setSaving(false); }
-  }
-  return <Page title="Use Data From Tournaments" back={back} footer={<View style={styles.flexText}>
-    <Button label="Apply changes" disabled={!draft || saving} onPress={() => void save()} />
-  </View>}>
-    <Search placeholder="Search tournaments" value={query} onChange={setQuery} />
-    <Message {...result} retry={result.reload} />
-    <Message {...catalog} retry={catalog.reload} />
-    {catalog.data?.tournaments.map(event => <CheckboxRow key={event.key} label={event.name}
-      checked={picked.includes(event.key)} toggle={() => {
-        if (!saving && result.data) setDraft(picked.includes(event.key) ? picked.filter(key => key !== event.key) : [...picked, event.key]);
-      }} />)}
   </Page>;
 }
