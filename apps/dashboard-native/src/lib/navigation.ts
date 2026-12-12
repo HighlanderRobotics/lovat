@@ -4,7 +4,7 @@ import type { Event, Match, Profile, Ranking, Team } from './api';
 
 export type Route =
   | { name: 'root'; tab: Tab }
-  | { name: 'settings' | 'api-keys' | 'members' | 'promote' | 'data-source' | 'team-source' | 'tournament-source' | 'events' | 'profile' | 'rankings' | 'schedule' | 'scouting-schedule' | 'report-scanner' | 'export-data' | 'shifts' | 'alliances' | 'predictor' | 'alliance-viewer' | 'predicted-rankings' | 'quick-board' | 'favorites' }
+  | { name: 'settings' | 'api-keys' | 'members' | 'promote' | 'data-source' | 'team-source' | 'tournament-source' | 'events' | 'profile' | 'rankings' | 'schedule' | 'report-scanner' | 'export-data' | 'shifts' | 'alliances' | 'predictor' | 'alliance-viewer' | 'predicted-rankings' | 'quick-board' | 'favorites' }
   | { name: 'member'; id: string }
   | { name: 'match' | 'match-strategy'; key: string }
   | { name: 'match-board'; key: string; phase?: string }
@@ -12,6 +12,7 @@ export type Route =
   | { name: 'team'; number: number }
   | { name: 'metric' | 'breakdown'; number: number; path: string }
   | { name: 'scouters'; archived: boolean }
+  | { name: 'scouter-profile'; id: string; archived: boolean }
   | { name: 'form' | 'create-form' | 'strategy-plan' | 'shift-edit'; id?: string }
   | { name: 'picklist'; id: string; kind: 'manual' | 'weighted' };
 

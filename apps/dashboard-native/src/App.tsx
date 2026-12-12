@@ -15,6 +15,7 @@ import { Alliances, AnalysisDetail, MatchPage, Rankings, Report, Schedule, TeamP
 import { ReportScanner } from './features/ReportScanner';
 import { ExportData } from './features/ExportData';
 import { ShiftEditor, Shifts } from './features/Shifts';
+import { ScouterProfile } from './features/ScouterReports';
 import { Scouters, Scouting } from './features/Scouting';
 import { CreateForm, FormPage, Forms } from './features/Forms';
 import { ApiKeys } from './features/ApiKeys';
@@ -200,7 +201,7 @@ function Screen({ route, current }: { route: Route; current: boolean }) {
     case 'root':
       switch (route.tab) {
         case 'Home': return <Home />;
-        case 'Scouting': return <Scouting />;
+        case 'Scouting': return <Scouting current={current} />;
         case 'Forms': return <Forms current={current} />;
         case 'Picklists': return <Picklists current={current} />;
         case 'Strategy': return <Strategy />;
@@ -217,7 +218,6 @@ function Screen({ route, current }: { route: Route; current: boolean }) {
     case 'profile': return <ProfilePage />;
     case 'favorites': return <Favorites />;
     case 'schedule': return <Schedule />;
-    case 'scouting-schedule': return <Schedule scouting />;
     case 'rankings': return <Rankings />;
     case 'alliances': return <Alliances />;
     case 'match': return <MatchPage matchKey={route.key} />;
@@ -228,7 +228,8 @@ function Screen({ route, current }: { route: Route; current: boolean }) {
     case 'export-data': return <ExportData />;
     case 'shifts': return <Shifts current={current} />;
     case 'shift-edit': return <ShiftEditor id={route.id} />;
-    case 'scouters': return <Scouters archived={route.archived} />;
+    case 'scouters': return <Scouters archived={route.archived} current={current} />;
+    case 'scouter-profile': return <ScouterProfile id={route.id} archiveOrigin={route.archived} current={current} />;
     case 'create-form': return <CreateForm />;
     case 'form': return route.id ? <FormPage id={route.id} /> : null;
     case 'picklist': return <Picklist id={route.id} kind={route.kind} />;

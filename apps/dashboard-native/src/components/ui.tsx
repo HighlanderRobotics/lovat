@@ -14,6 +14,8 @@ export const icons = {
   Forms: require('../../assets/forms.svg'), Picklists: require('../../assets/picklists.svg'),
   Strategy: require('../../assets/strategy.svg'), Search: require('../../assets/search.svg'),
   Chevron: require('../../assets/chevron.svg'),
+  Rename: require('../../assets/scouter-rename.svg'),
+  Archive: require('../../assets/scouter-archive.svg'),
 };
 export type Tab = 'Home' | 'Scouting' | 'Forms' | 'Picklists' | 'Strategy';
 export const tabs: Tab[] = ['Home', 'Scouting', 'Forms', 'Picklists', 'Strategy'];
@@ -48,15 +50,15 @@ export function TabBar({ selected, onSelect }: { selected: Tab; onSelect: (tab: 
   </View>;
 }
 
-export function Page({ title, back, action, large, children, footer, refresh, compact, sticky }: {
+export function Page({ title, back, action, large, children, footer, refresh, compact, sticky, wideActions }: {
   title: string; back?: () => void; action?: ReactNode; large?: boolean; children: ReactNode;
-  footer?: ReactNode; sticky?: ReactNode; refresh?: React.ReactElement<import('react-native').RefreshControlProps>; compact?: boolean;
+  footer?: ReactNode; wideActions?: boolean; sticky?: ReactNode; refresh?: React.ReactElement<import('react-native').RefreshControlProps>; compact?: boolean;
 }) {
   return <View style={styles.fill}>
     <View style={styles.topbar}>
-      <View style={styles.side}>{back && <IconButton label="Back" icon="‹" onPress={back} />}</View>
+      <View style={[styles.side, wideActions && { width: 88 }]}>{back && <IconButton label="Back" icon="‹" onPress={back} />}</View>
       {!large && <Text style={styles.title} numberOfLines={1}>{title}</Text>}
-      <View style={[styles.side, styles.right]}>{action}</View>
+      <View style={[styles.side, styles.right, wideActions && { width: 88 }]}>{action}</View>
     </View>
     {large && <Text style={styles.large}>{title}</Text>}
     {sticky && <View style={{ paddingHorizontal: compact ? 16 : 26, gap: 7, paddingBottom: 6 }}>{sticky}</View>}
@@ -67,8 +69,8 @@ export function Page({ title, back, action, large, children, footer, refresh, co
   </View>;
 }
 
-export function Row({ title, subtitle, detail, onPress, card, leading }: {
-  title: string; subtitle?: string; detail?: string; onPress?: () => void; card?: boolean; leading?: ReactNode;
+export function Row({ title, subtitle, detail, onPress, card, leading, trailing }: {
+  title: string; subtitle?: string; detail?: string; onPress?: () => void; card?: boolean; leading?: ReactNode; trailing?: ReactNode;
 }) {
   return <Pressable accessibilityRole={onPress ? 'button' : undefined} disabled={!onPress} onPress={onPress} style={[styles.row, card && styles.card]}>
     {leading}<View style={styles.flexText}>
@@ -76,6 +78,7 @@ export function Row({ title, subtitle, detail, onPress, card, leading }: {
       {!!subtitle && <Text numberOfLines={1} style={styles.caption}>{subtitle}</Text>}
     </View>
     {!!detail && <Text style={styles.caption}>{detail}</Text>}
+    {trailing}
     {!!onPress && <Icon name="Chevron" color={colors.secondary} />}
   </Pressable>;
 }

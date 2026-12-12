@@ -21,28 +21,18 @@ const title = (key: string) => key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replac
 const matchLabel = (key: string) => key.split('_')[1]?.toUpperCase() ?? key;
 const scoped = (event: string | undefined) => event ? '?' + new URLSearchParams({ tournamentKey: event }) : '';
 
-export function Schedule({ scouting = false }: { scouting?: boolean }) {
+export function Schedule() {
   const { matches, roster, scheduleState, go, back, event } = useDashboard();
   const [filter, setFilter] = useState('All');
   const [query, setQuery] = useState('');
-  const [focused, setFocused] = useState<Match | null>(null);
   const rows = matches.filter(match => (filter === 'All' || (filter === 'Qualifiers' ? match.qualification : !match.qualification)) &&
     (!query.trim() || match.label.toLowerCase().includes(query.trim().toLowerCase()) || [...match.red, ...match.blue].some(slot => String(slot.number).includes(query.trim()))));
-  return <Page title={scouting ? 'Scouting Schedule' : 'Match Schedule'} back={back} compact
-    action={scouting ? <IconButton label="Manage shifts" icon="▦" onPress={() => go({ name: 'shifts' })} /> : undefined}
+  return <Page title="Match Schedule" back={back} compact
     refresh={<RefreshControl refreshing={scheduleState.loading && !!matches.length} onRefresh={scheduleState.reload} tintColor={colors.accent} />}>
     <Search value={query} onChange={setQuery} placeholder="Search matches" />
     <Segmented items={['All', 'Qualifiers', 'Eliminations']} selected={filter} onSelect={setFilter} />
     <Message {...scheduleState} retry={scheduleState.reload} empty={!scheduleState.loading && !rows.length ? event ? 'No matching matches' : 'Choose a tournament' : undefined} />
-    {rows.map(match => <MatchCard key={match.key} match={match} names={roster} onPress={() => scouting ? setFocused(match) : go({ name: 'match', key: match.key })} />)}
-    <Dialog open={!!focused} title={focused?.label ?? ''} close={() => setFocused(null)}>
-      {focused && allianceColors.map(color => <View key={color} style={{ gap: 5 }}>
-        <Text style={styles.caption}>{title(color)}</Text>
-        {focused[color].map(slot => <Row key={slot.number} title={String(slot.number)}
-          subtitle={slot.scouters.map(scout => scout.name).join(', ') || 'Unassigned'}
-          detail={slot.scouters.filter(scout => scout.scouted).length + ' / ' + slot.scouters.length} />)}
-      </View>)}
-    </Dialog>
+    {rows.map(match => <MatchCard key={match.key} match={match} names={roster} onPress={() => go({ name: 'match', key: match.key })} />)}
   </Page>;
 }
 

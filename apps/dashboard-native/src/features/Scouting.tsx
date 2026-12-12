@@ -1,59 +1,166 @@
-import { useState } from 'react';
-import { Text, View } from 'react-native';
-import { Button, Dialog, IconButton, Message, Page, Row, Search, styles } from '../components/ui';
+import { useRef, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { Button, Dialog, IconButton, Message, Page, Row, Search, Segmented, colors, styles } from '../components/ui';
 import { Field, DialogContents } from '../components/edit';
-import { request, type Scout } from '../lib/api';
+import { request, type Match, type Scout } from '../lib/api';
 import { useDashboard } from '../lib/navigation';
 import { useLoad } from '../lib/load';
+import { archiveScouter, scouterDirectory, ScouterReports } from './ScouterReports';
 
-export function Scouting() {
-  const { event, go } = useDashboard();
-  return <Page title="Scouting" large compact action={<IconButton label="Scan QR codes" icon="▦" onPress={() => go({ name: 'report-scanner' })} />}>
-    <Row title="Schedule" subtitle={event?.name} card onPress={() => go({ name: 'scouting-schedule' })} />
-    <Row title="Scouters" card onPress={() => go({ name: 'scouters', archived: false })} />
-    <Row title="Team Rankings" card onPress={() => go({ name: 'rankings' })} />
-    <Row title="Alliances" card onPress={() => go({ name: 'alliances' })} />
+const tabs = ['Schedule', 'Scouters', 'Responses'];
+type DirectoryMode = { kind: 'add' } | { kind: 'archive'; person: Scout };
+type DirectoryRow = Scout & { reports?: number; missed?: number };
+
+export function Scouting({ current }: { current: boolean }) {
+  const { profile, go } = useDashboard();
+  const [tab, setTab] = useState(tabs[0]);
+  const [dialog, setDialog] = useState<DirectoryMode>();
+  const [generation, setGeneration] = useState(0);
+  const admin = profile.role === 'SCOUTING_LEAD';
+  return <Page title="Scouting" large wideActions
+    action={<View style={{ flexDirection: 'row' }}>
+      {tab === 'Scouters' && <IconButton label="Archived scouters" icon="Archive" onPress={() => go({ name: 'scouters', archived: true })} />}
+      <IconButton label="Scan QR codes" icon="▦" onPress={() => go({ name: 'report-scanner' })} />
+    </View>}
+    sticky={<Segmented items={tabs} selected={tab} onSelect={setTab} />}
+    footer={admin && tab !== 'Responses' ? <View style={styles.flexText}>
+      <Button label={tab === 'Schedule' ? 'Manage assignments' : 'Add scouter'}
+        onPress={() => tab === 'Schedule' ? go({ name: 'shifts' }) : setDialog({ kind: 'add' })} />
+    </View> : undefined}>
+    <View style={{ display: tab === 'Schedule' ? 'flex' : 'none', gap: 8 }}><CoverageSchedule current={current && tab === 'Schedule'} /></View>
+    <View style={{ display: tab === 'Scouters' ? 'flex' : 'none', gap: 8 }}>
+      <Directory archived={false} current={current && tab === 'Scouters'} revision={generation}
+        onArchive={admin ? person => setDialog({ kind: 'archive', person }) : undefined} />
+    </View>
+    <View style={{ display: tab === 'Responses' ? 'flex' : 'none', gap: 8 }}><ScouterReports current={current && tab === 'Responses'} /></View>
+    {!!dialog && <DirectoryDialog mode={dialog} archived={false} close={() => setDialog(undefined)} saved={() => {
+      setDialog(undefined); setGeneration(value => value + 1);
+    }} />}
   </Page>;
 }
 
-export function Scouters({ archived }: { archived: boolean }) {
-  const { back, go, notice } = useDashboard();
-  const result = useLoad(String(archived), signal => request<Scout[]>('/v1/manager/scoutershift/scouters?archived=' + archived, { signal }));
+export function Scouters({ archived, current }: { archived: boolean; current: boolean }) {
+  const { back, profile } = useDashboard();
+  const [dialog, setDialog] = useState<DirectoryMode>();
+  const [generation, setGeneration] = useState(0);
+  return <Page title={archived ? 'Archived Scouters' : 'Scouters'} back={back}>
+    <Directory archived={archived} current={current} revision={generation}
+      onArchive={profile.role === 'SCOUTING_LEAD' ? person => setDialog({ kind: 'archive', person }) : undefined} />
+    {!!dialog && <DirectoryDialog mode={dialog} archived={archived} close={() => setDialog(undefined)} saved={() => {
+      setDialog(undefined); setGeneration(value => value + 1);
+    }} />}
+  </Page>;
+}
+
+function Directory({ archived, current, revision, onArchive }: {
+  archived: boolean; current: boolean; revision: number; onArchive?: (person: Scout) => void;
+}) {
+  const { event, go, profile } = useDashboard();
+  const admin = profile.role === 'SCOUTING_LEAD';
   const [query, setQuery] = useState('');
-  const [dialog, setDialog] = useState<{ kind: 'add' | 'rename' | 'archive'; scout?: Scout }>();
+  const state = useLoad(current ? [archived, revision, event?.key].join(':') : null, async signal => {
+    if (!admin) return scouterDirectory(archived, signal) as Promise<DirectoryRow[]>;
+    const params = new URLSearchParams({ archived: String(archived), ...(event ? { tournamentKey: event.key } : {}) });
+    const rows = await request<{ scouterUuid: string; scouterName: string; matchesScouted: number; missedMatches: number }[]>(
+      '/v1/manager/scouterspage?' + params, { signal });
+    return rows.map(row => ({ uuid: row.scouterUuid, name: row.scouterName, reports: row.matchesScouted, missed: row.missedMatches }));
+  });
+  const rows = (state.data ?? []).filter(scout => scout.name.toLowerCase().includes(query.trim().toLowerCase()))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const gesture = useRef<{ x: number; y: number; handled: boolean } | undefined>(undefined);
+  return <>
+    <Search value={query} onChange={setQuery} placeholder="Search scouters" />
+    <Message {...state} retry={state.reload} empty={state.data && !rows.length ? 'No scouters found' : undefined} />
+    {rows.map(scout => <View key={scout.uuid}
+      onTouchStart={event => { gesture.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY, handled: false }; }}
+      onTouchEnd={event => {
+        const start = gesture.current;
+        if (!start || !onArchive) return;
+        const dx = event.nativeEvent.pageX - start.x;
+        const dy = event.nativeEvent.pageY - start.y;
+        if (dx > -50 || Math.abs(dy) > 35) return;
+        start.handled = true;
+        onArchive(scout);
+      }}>
+      <Row title={scout.name} subtitle={scout.reports === undefined ? undefined :
+        scout.reports + (scout.reports === 1 ? ' report' : ' reports') + ' · ' + (scout.missed ?? 0) + ' missed'}
+        onPress={() => {
+          if (!gesture.current?.handled) go({ name: 'scouter-profile', id: scout.uuid, archived });
+        }} />
+    </View>)}
+  </>;
+}
+
+function DirectoryDialog({ mode, archived, close, saved }: {
+  mode: DirectoryMode; archived: boolean; close: () => void; saved: () => void;
+}) {
+  const { notice, scheduleState } = useDashboard();
   const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
-  const rows = (result.data ?? []).filter(scout => scout.name.toLowerCase().includes(query.trim().toLowerCase())).sort((a, b) => a.name.localeCompare(b.name));
-  const open = (kind: 'add' | 'rename' | 'archive', scout?: Scout) => { setDialog({ kind, scout }); setName(scout?.name ?? ''); };
+  const add = mode.kind === 'add';
   async function save() {
-    if (!dialog || saving) return;
-    const { kind, scout } = dialog;
+    if (saving) return;
     setSaving(true);
     try {
-      if (kind === 'add') await request('/v1/manager/scouterdashboard', { method: 'POST', body: { name: name.trim() } });
-      if (kind === 'rename') await request('/v1/manager/scoutername', { method: 'PUT', body: { scouterUuid: scout!.uuid, newName: name.trim() } });
-      if (kind === 'archive') await request('/v1/manager/' + (archived ? 'unarchive' : 'archive') + '/uuid/' + scout!.uuid, { method: 'POST' });
-      setDialog(undefined);
-      result.reload();
-      notice(kind === 'add' ? 'Scouter added' : kind === 'rename' ? 'Scouter renamed' : archived ? 'Scouter restored' : 'Scouter archived');
+      if (mode.kind === 'add') await request('/v1/manager/scouterdashboard', { method: 'POST', body: { name: name.trim() } });
+      else await archiveScouter(mode.person.uuid, archived);
+      saved();
+      scheduleState.reload();
+      notice(add ? 'Scouter added' : archived ? 'Scouter restored' : 'Scouter archived');
     } catch (error) { notice((error as Error).message, true); }
     finally { setSaving(false); }
   }
-  return <Page title={archived ? 'Archived Scouters' : 'Scouters'} back={back} compact
-    action={!archived ? <IconButton label="Archived scouters" icon="▣" onPress={() => go({ name: 'scouters', archived: true })} /> : undefined}
-    footer={!archived ? <View style={styles.flexText}><Button label="Add Scouter" onPress={() => open('add')} /></View> : undefined}>
-    <Search value={query} onChange={setQuery} placeholder="Search scouters" />
-    <Message {...result} retry={result.reload} empty={result.data && !rows.length ? 'No scouters found' : undefined} />
-    {rows.map(scout => <View key={scout.uuid} style={[styles.card, { flexDirection: 'row', alignItems: 'center' }]}>
-      <Text numberOfLines={1} style={[styles.text, styles.flexText]}>{scout.name}</Text>
-      {!archived && <IconButton label={'Rename ' + scout.name} icon="✎" onPress={() => open('rename', scout)} />}
-      <IconButton label={(archived ? 'Restore ' : 'Archive ') + scout.name} icon={archived ? '↶' : '▣'} onPress={() => open('archive', scout)} />
+  return <Dialog open title={add ? 'Add scouter' : archived ? 'Restore scouter?' : 'Archive scouter?'} close={() => { if (!saving) close(); }}>
+    <DialogContents>
+      {mode.kind === 'add' ? <Field label="Name" value={name} onChangeText={setName} /> : <Text style={styles.text}>{mode.person.name}</Text>}
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+        <Button secondary label="Cancel" disabled={saving} onPress={close} />
+        <Button label={add ? 'Add scouter' : archived ? 'Restore' : 'Archive'} disabled={saving || (add && !name.trim())} onPress={() => void save()} />
+      </View>
+    </DialogContents>
+  </Dialog>;
+}
+
+function CoverageSchedule({ current }: { current: boolean }) {
+  const { event, matches, scheduleState } = useDashboard();
+  const [focused, setFocused] = useState<Match>();
+  const shifts = useLoad(current ? event?.key ?? null : null, signal => request<{
+    data: { startMatchOrdinalNumber: number; endMatchOrdinalNumber: number }[];
+  }>('/v1/manager/tournament/' + event!.key + '/scoutershifts', { signal }));
+  const groups: Match[][] = [];
+  for (const [index, match] of matches.entries()) {
+    const ordinal = index + 1;
+    const newGroup = index === 0 || match.qualification !== matches[index - 1].qualification ||
+      shifts.data?.data.some(shift => shift.startMatchOrdinalNumber === ordinal || shift.endMatchOrdinalNumber + 1 === ordinal);
+    if (newGroup) groups.push([]);
+    groups.at(-1)?.push(match);
+  }
+  return <>
+    <Message {...scheduleState} retry={scheduleState.reload}
+      empty={!event ? 'Choose a tournament' : !scheduleState.loading && !matches.length ? 'Schedule not available' : undefined} />
+    <Message {...shifts} retry={shifts.reload} />
+    {!shifts.loading && groups.map(group => <View key={group[0].key} style={[styles.card, { gap: 4 }]}>
+      <Text style={styles.text}>{group[0].qualification ? 'Quals' : 'Eliminations'} {group[0].number}–{group.at(-1)?.number}</Text>
+      {group.map(match => <Pressable accessibilityRole="button" key={match.key} accessibilityLabel={match.label}
+        onPress={() => setFocused(match)} onLongPress={() => setFocused(match)} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 22 }}>
+        <Text style={[styles.caption, { width: 41 }]}>{match.qualification ? 'Q' : 'E'}{match.number}</Text>
+        {[...match.red, ...match.blue].map((slot, index) => {
+          const shown = slot.scouters.slice(0, slot.scouters.length > 2 ? 1 : 2);
+          const extra = slot.scouters.length - shown.length;
+          return <View key={index} style={{ flex: 1, minHeight: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 0.5,
+            borderColor: '#898989', backgroundColor: match.phase === 'Completed' ? index < 3 ? colors.red : colors.blue : colors.panel }}>
+            <Text style={styles.caption}>{shown.map(person => person.scouted ? '⊙' : '⊖').join('') || '◌'}{extra > 0 ? ' +' + extra : ''}</Text>
+          </View>;
+        })}
+      </Pressable>)}
     </View>)}
-    <Dialog open={!!dialog} title={dialog?.kind === 'archive' ? archived ? 'Restore Scouter' : 'Archive Scouter' : dialog?.kind === 'rename' ? 'Rename Scouter' : 'Add Scouter'} close={() => { if (!saving) setDialog(undefined); }}>
-      <DialogContents>{dialog?.kind === 'archive' ? <Text style={styles.text}>{dialog.scout?.name}</Text>
-        : <Field label="Name" value={name} onChangeText={setName} />}
-        <Button label="Confirm" disabled={saving || (dialog?.kind !== 'archive' && !name.trim())} onPress={() => void save()} />
-      </DialogContents>
+    <Dialog open={!!focused} title={focused?.label ?? ''} close={() => setFocused(undefined)}>
+      <DialogContents>{focused && (['red', 'blue'] as const).map(color => <View key={color} style={{ gap: 5 }}>
+        <Text style={styles.caption}>{color === 'red' ? 'Red' : 'Blue'}</Text>
+        {focused[color].map(slot => <Row key={slot.number} card title={String(slot.number)}
+          subtitle={slot.scouters.map(scout => scout.name).join(', ') || 'Unassigned'}
+          detail={slot.scouters.length ? slot.scouters.filter(scout => scout.scouted).length + '/' + slot.scouters.length : undefined} />)}
+      </View>)}</DialogContents>
     </Dialog>
-  </Page>;
+  </>;
 }

@@ -28,7 +28,7 @@ export function Shifts({ current }: { current: boolean }) {
     {shifts.map(row => <Row key={row.uuid} card title={'Matches ' + row.startMatchOrdinalNumber + '–' + row.endMatchOrdinalNumber}
       subtitle={stationKeys.reduce((sum, key) => sum + row[key].length, 0) + ' assigned'}
       onPress={() => go({ name: 'shift-edit', id: row.uuid })} />)}
-    <Button label="View Schedule" secondary onPress={() => { scheduleState.reload(); go({ name: 'scouting-schedule' }); }} />
+    <Button label="View Schedule" secondary onPress={() => { scheduleState.reload(); back(); }} />
   </Page>;
 }
 
