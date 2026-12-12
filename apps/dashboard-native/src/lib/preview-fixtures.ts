@@ -51,7 +51,13 @@ export function fixtureRequest(path: string, method = 'GET') {
     }
     case eventPath + '/teams': return respond(teams);
     case eventPath + '/rankedTeams': return respond(rows);
-    case eventPath + '/scoutershifts': return respond({ hash: 'fixture', data: [] });
+    case eventPath + '/scoutershifts': return respond({ hash: 'fixture', data: [{
+      uuid: 'fixture-shift', startMatchOrdinalNumber: 11, endMatchOrdinalNumber: 14,
+      team1: [{ uuid: 'red-scout', name: 'Demo Red' }],
+      team2: [], team3: [],
+      team4: [scout, { uuid: 'long-blue-scout', name: 'Demo ExtremelyLongScoutSurnameThatMustNotWrap' }],
+      team5: [], team6: [],
+    }] });
     case eventPath + '/alliances': return respond({ alliances: [{ teams: [9901, 9902, 9903], backup: null }, { teams: [9904, 9905, 9906], backup: null }] });
     case '/v1/manager/matches/' + previewEvent.key: return respond([match(11, true), match(12, true), match(13, false), match(14, false), match(1, false, 1)]);
     case '/v1/manager/workspace/forms': return respond({ items: [resource], nextSkip: null });

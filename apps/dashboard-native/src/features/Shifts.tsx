@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Animated, PanResponder, Text, View } from 'react-native';
+import { Animated, PanResponder, Pressable, Text, View } from 'react-native';
 import { Button, Dialog, IconButton, Message, Page, Row, Search, colors, styles } from '../components/ui';
 import { DialogContents, Field } from '../components/edit';
 import { request, type Scout } from '../lib/api';
@@ -15,19 +15,21 @@ type WireShift = {
 };
 type Shift = { id?: string; start: string; end: string; stations: Scout[][] };
 const stationKeys = ['team1', 'team2', 'team3', 'team4', 'team5', 'team6'] as const;
+const stationPairs = [[3, 0], [4, 1], [5, 2]] as const;
 const names = ['Red 1', 'Red 2', 'Red 3', 'Blue 1', 'Blue 2', 'Blue 3', 'Unassigned'];
 const emptyShift = (): Shift => ({ start: '', end: '', stations: names.map(() => []) });
 
 export function Shifts({ current }: { current: boolean }) {
-  const { back, event, go, scheduleState } = useDashboard();
+  const { back, event, go, profile, scheduleState } = useDashboard();
+  const canEdit = profile.role === 'SCOUTING_LEAD';
   const path = event ? '/v1/manager/tournament/' + event.key + '/scoutershifts' : null;
   const result = useLoad(current ? path : null, signal => request<{ hash: string; data: WireShift[] }>(path!, { signal }));
   const shifts = result.data?.data ?? [];
-  return <Page title="Scouter Shifts" back={back} footer={event ? <View style={styles.flexText}><Button label="Add Shift" onPress={() => go({ name: 'shift-edit' })} /></View> : undefined}>
+  return <Page title="Scouter Shifts" back={back} footer={event && canEdit ? <View style={styles.flexText}><Button label="Add Shift" onPress={() => go({ name: 'shift-edit' })} /></View> : undefined}>
     <Message {...result} retry={result.reload} empty={event ? result.data && !shifts.length ? 'No shifts scheduled' : undefined : 'Choose a tournament'} />
     {shifts.map(row => <Row key={row.uuid} card title={'Matches ' + row.startMatchOrdinalNumber + '–' + row.endMatchOrdinalNumber}
       subtitle={stationKeys.reduce((sum, key) => sum + row[key].length, 0) + ' assigned'}
-      onPress={() => go({ name: 'shift-edit', id: row.uuid })} />)}
+      onPress={canEdit ? () => go({ name: 'shift-edit', id: row.uuid }) : undefined} />)}
     <Button label="View Schedule" secondary onPress={() => { scheduleState.reload(); back(); }} />
   </Page>;
 }
@@ -42,7 +44,7 @@ function DragCard({ scout, begin, hover, drop, onPress }: {
   const callbacks = useRef({ begin, hover, drop, onPress });
   callbacks.current = { begin, hover, drop, onPress };
   const handlers = useMemo(() => PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
+    onStartShouldSetPanResponderCapture: () => true,
     onPanResponderGrant: () => { dragging.current = false; callbacks.current.begin(); },
     onPanResponderMove: (_, gesture) => {
       if (Math.abs(gesture.dx) + Math.abs(gesture.dy) < 6 && !dragging.current) return;
@@ -58,18 +60,27 @@ function DragCard({ scout, begin, hover, drop, onPress }: {
     onPanResponderTerminate: () => { offset.setValue({ x: 0, y: 0 }); callbacks.current.drop(-1, -1); },
     onPanResponderTerminationRequest: () => !dragging.current,
   }), [offset]);
-  return <Animated.View {...handlers.panHandlers} accessible accessibilityRole="button" accessibilityLabel={'Move ' + scout.name}
-    accessibilityActions={[{ name: 'activate', label: 'Move ' + scout.name }]} onAccessibilityAction={onPress}
-    style={[styles.card, { paddingVertical: 5, zIndex: 9, elevation: 6, transform: offset.getTranslateTransform() }]}>
-    <Text style={styles.text}>{scout.name} <Text style={styles.caption}>⋮⋮</Text></Text>
+  const initials = scout.name.trim().split(/\s+/u).filter(Boolean).slice(0, 2).map(name => Array.from(name)[0]).join('').toUpperCase();
+  return <Animated.View {...handlers.panHandlers}
+    style={{ zIndex: 9, elevation: 6, transform: offset.getTranslateTransform(), minWidth: 0 }}>
+    <Pressable accessibilityRole="button" accessibilityLabel={'Move ' + scout.name} onPress={onPress}
+      style={[styles.card, { minHeight: 46, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 6, paddingVertical: 5 }]}>
+      <View aria-hidden style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: colors.field,
+        alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={styles.caption}>{initials}</Text>
+      </View>
+      <Text numberOfLines={1} ellipsizeMode="tail" style={[styles.text, styles.flexText, { minWidth: 0 }]}>{scout.name}</Text>
+      <Text aria-hidden style={styles.caption}>⋮⋮</Text>
+    </Pressable>
   </Animated.View>;
 }
 
 export function ShiftEditor({ id }: { id?: string }) {
-  const { event, back, notice, scheduleState } = useDashboard();
+  const { event, back, notice, profile, scheduleState } = useDashboard();
+  const canEdit = profile.role === 'SCOUTING_LEAD';
   const path = event ? '/v1/manager/tournament/' + event.key + '/scoutershifts' : null;
-  const result = useLoad(path, signal => request<{ data: WireShift[] }>(path!, { signal }));
-  const scouts = useLoad('activeScouters', signal => request<Scout[]>('/v1/manager/scoutershift/scouters?archived=false', { signal }));
+  const result = useLoad(canEdit ? path : null, signal => request<{ data: WireShift[] }>(path!, { signal }));
+  const scouts = useLoad(canEdit ? 'activeScouters' : null, signal => request<Scout[]>('/v1/manager/scoutershift/scouters?archived=false', { signal }));
   const [draft, setDraft] = useState<Shift>();
   const [saving, setSaving] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -98,7 +109,7 @@ export function ShiftEditor({ id }: { id?: string }) {
       : station.filter(item => item.uuid !== scout.uuid)) });
   }
   async function submit(remove = false) {
-    if (!path || saving || (!remove && !valid)) return;
+    if (!canEdit || !path || saving || (!remove && !valid)) return;
     setSaving(true);
     try {
       if (remove && id) await request('/v1/manager/scoutershifts/' + id, { method: 'DELETE' });
@@ -113,6 +124,19 @@ export function ShiftEditor({ id }: { id?: string }) {
     finally { setSaving(false); }
   }
   const showEditor = !!result.data && (!id || !!original);
+  const station = (index: number) => <View key={names[index]} testID={'shift-station-' + index}
+    ref={view => { targets.current[index] = view; }} collapsable={false}
+    style={{ flex: 1, gap: 4, minWidth: 0, minHeight: 65, borderRadius: 7, borderWidth: 1, padding: 7,
+      borderColor: landing === index ? colors.accent : index < 3 ? colors.red : index < 6 ? colors.blue : colors.border }}>
+    <Text style={styles.caption}>{names[index]}</Text>
+    {shift.stations[index].map(scout => <DragCard key={scout.uuid} scout={scout} begin={() => {
+      bounds.current = [];
+      targets.current.forEach((target, number) => target?.measureInWindow((x, y, width, height) => { bounds.current[number] = { x, y, width, height }; }));
+    }} hover={(x, y) => setLanding(targetAt(x, y))} drop={(x, y) => { move(scout, targetAt(x, y)); setLanding(-1); }}
+      onPress={() => setMoving(scout)} />)}
+    {index === 6 && <Button secondary label="Add Scouter" onPress={() => { setQuery(''); setPicking(true); }} />}
+  </View>;
+  if (!canEdit) return <Page title="Scouting assignments" back={back}><Message empty="Read-only access" /></Page>;
   return <Page title={id ? 'Edit Shift' : 'Add Shift'} back={back} compact
     action={id && original ? <IconButton label="Delete shift" icon="×" onPress={() => setDeleting(true)} /> : undefined}
     footer={showEditor ? <View style={styles.flexText}><Button label="Save Shift" disabled={saving || !valid} onPress={() => void submit()} /></View> : undefined}>
@@ -125,16 +149,8 @@ export function ShiftEditor({ id }: { id?: string }) {
           onChangeText={value => { if (/^\d*$/.test(value)) setDraft({ ...shift, end: value }); }} /></View>
       </View>
       {!!shift.start && !!shift.end && !valid && <Text style={[styles.caption, { color: '#f0a09e' }]}>Enter a match range that does not overlap another shift.</Text>}
-      {names.map((name, index) => <View key={name} ref={view => { targets.current[index] = view; }} collapsable={false}
-        style={[styles.card, { gap: 4, minHeight: landing === index ? 70 : 55, borderColor: landing === index ? colors.accent :
-          index < 3 ? colors.red : index < 6 ? colors.blue : colors.border }]}>
-        <Text style={styles.caption}>{name}</Text>
-        {shift.stations[index].map(scout => <DragCard key={scout.uuid} scout={scout} begin={() => {
-          targets.current.forEach((target, number) => target?.measureInWindow((x, y, width, height) => { bounds.current[number] = { x, y, width, height }; }));
-        }} hover={(x, y) => setLanding(targetAt(x, y))} drop={(x, y) => { move(scout, targetAt(x, y)); setLanding(-1); }}
-          onPress={() => setMoving(scout)} />)}
-        {index === 6 && <Button secondary label="Add Scouter" onPress={() => { setQuery(''); setPicking(true); }} />}
-      </View>)}
+      {stationPairs.map(pair => <View key={pair[0]} style={{ flexDirection: 'row', gap: 8 }}>{pair.map(station)}</View>)}
+      <View style={{ flexDirection: 'row' }}>{station(6)}</View>
     </>}
     <Dialog open={picking} title="Add Scouter" close={() => setPicking(false)}>
       <Search value={query} onChange={setQuery} placeholder="Search scouters" />

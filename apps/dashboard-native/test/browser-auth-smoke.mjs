@@ -40,6 +40,11 @@ try {
   let strategy = { id: fixturePlan.id, value: fixturePlan, revision: 'fixture-r0', deleted: false };
   const boardSaves = [];
   const boardWritePath = strategyPath + '/' + encodeURIComponent(fixturePlan.id);
+  const shiftListPath = '/v1/manager/tournament/' + previewEvent.key + '/scoutershifts';
+  const shiftWritePath = '/v1/manager/scoutershifts/fixture-shift';
+  const initialShift = fixtureRequest(shiftListPath).value.data[0];
+  let savedShift = initialShift;
+  const shiftWrites = [];
   const cors = { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'Authorization, Content-Type, Auth0-Client, X-Lovat-Session, Idempotency-Key, If-Match',
     'access-control-allow-methods': 'GET,POST,PUT,OPTIONS' };
   await context.route('**/*', async route => {
@@ -124,6 +129,18 @@ try {
       manualOrder = body.teams;
       return route.fulfill({ status: 200, headers: cors, json: { ...entry, teams: manualOrder } });
     }
+    if (url.origin === api && url.pathname === shiftListPath && req.method() === 'GET') {
+      return route.fulfill({ status: 200, headers: cors, json: { hash: 'fixture', data: [savedShift] } });
+    }
+    if (url.origin === api && url.pathname === shiftWritePath && req.method() === 'POST') {
+      assert.equal(verified, true, 'read-only roles cannot edit shift assignments');
+      const body = req.postDataJSON();
+      assert.deepEqual(body, { startMatchOrdinalNumber: 11, endMatchOrdinalNumber: 14,
+        team1: ['red-scout', 'preview-scout'], team2: [], team3: [], team4: ['long-blue-scout'], team5: [], team6: [] });
+      shiftWrites.push(body);
+      savedShift = { ...initialShift, team1: [...initialShift.team1, initialShift.team4[0]], team4: [initialShift.team4[1]] };
+      return route.fulfill({ status: 200, headers: cors, json: savedShift });
+    }
     if (url.origin === api && url.pathname === strategyPath && req.method() === 'GET') {
       return route.fulfill({ status: 200, headers: cors, json: { items: [strategy], nextSkip: null } });
     }
@@ -145,6 +162,7 @@ try {
       '/v1/manager/tournament/' + previewEvent.key + '/teams',
       '/v1/manager/tournament/' + previewEvent.key + '/rankedTeams',
       '/v1/manager/matches/' + previewEvent.key,
+      '/v1/manager/scoutershift/scouters',
       '/v1/analysis/matchprediction',
     ].includes(url.pathname)) {
       const response = fixtureRequest(url.pathname + url.search);
@@ -299,6 +317,27 @@ try {
     assert.equal(boardSaves.length, 0);
     await page.getByRole('button', { name: 'Exit whiteboard', exact: true }).click();
   }
+  const shiftsLink = page.getByRole('button', { name: 'Shifts', exact: true });
+  if (!await shiftsLink.isVisible()) await page.getByRole('button', { name: /^Scouting/ }).first().click();
+  if (verified) {
+    await shiftsLink.click();
+    await page.getByRole('button', { name: /Matches 11–14/ }).click();
+    await page.getByTestId('shift-station-3').getByRole('button', { name: 'Move Sample Scout', exact: true }).press('Enter');
+    await page.getByRole('button', { name: 'Red 1', exact: true }).click();
+    await page.getByTestId('shift-station-0').getByRole('button', { name: 'Move Sample Scout', exact: true }).waitFor();
+    assert.deepEqual(shiftWrites, [], 'moving between paired columns only changes the draft');
+    const saved = page.waitForResponse(response =>
+      new URL(response.url()).pathname === shiftWritePath && response.request().method() === 'POST');
+    await page.getByRole('button', { name: 'Save Shift', exact: true }).click();
+    assert.equal((await saved).status(), 200);
+    await page.getByText('Shift saved', { exact: true }).waitFor();
+    await page.getByRole('button', { name: /Matches 11–14/ }).click();
+    await page.getByTestId('shift-station-0').getByRole('button', { name: 'Move Sample Scout', exact: true }).waitFor();
+    assert.equal(shiftWrites.length, 1);
+  } else {
+    assert.equal(await shiftsLink.count(), 0);
+    assert.deepEqual(shiftWrites, []);
+  }
   await page.getByRole('button', { name: 'Account settings' }).click();
   if (verified) {
     const openAccount = () => page.getByRole('button', { name: 'Account settings' }).click();
@@ -333,7 +372,7 @@ try {
   assert.equal(calls.token, 1);
   assert.equal(new URL(page.url()).search, '');
   assert.deepEqual(calls.unexpected, []);
-  if (verified) console.log('Browser verified sign-in, desktop manual picklist editing with explicit save, keyboard whiteboard edits and undo, team totals, contact receipt and logout against intercepted services.');
+  if (verified) console.log('Browser verified sign-in, desktop manual picklist editing with explicit save, keyboard whiteboard edits and undo, shift save serialization, team totals, contact receipt and logout against intercepted services.');
   else console.log('Configured browser exercised the real SDK PKCE exchange and logout against an intercepted provider and API. It verified read-only picklists and whiteboards, rejected an unmatched callback, and kept access tokens out of browser storage.');
 } finally {
   await browser?.close();

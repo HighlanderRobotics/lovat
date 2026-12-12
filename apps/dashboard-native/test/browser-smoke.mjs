@@ -163,6 +163,44 @@ try {
   await desktop.getByText('Export Data', { exact: true }).click();
   const csv = await download(desktop.getByRole('button', { name: 'Export Data', exact: true }).last(), '2026preview-csvplain-all.csv');
   assert.equal(csv, 'Team,Fuel\r\n9901,17\r\n');
+  await desktop.getByRole('button', { name: /^Scouting/ }).first().click();
+  await desktop.getByRole('button', { name: 'Shifts', exact: true }).click();
+  await desktop.getByRole('button', { name: /Matches 11–14/ }).click();
+  const blue1 = desktop.getByTestId('shift-station-3');
+  const red1 = desktop.getByTestId('shift-station-0');
+  const blue2 = desktop.getByTestId('shift-station-4');
+  const sampleScout = blue1.getByRole('button', { name: 'Move Sample Scout', exact: true });
+  await sampleScout.waitFor();
+  const longName = blue1.getByText('Demo ExtremelyLongScoutSurnameThatMustNotWrap', { exact: true });
+  const paired = async () => {
+    const [blue, red] = await Promise.all([blue1.boundingBox(), red1.boundingBox()]);
+    assert.ok(blue.x + blue.width <= red.x + 1, 'blue is left of red');
+    assert.ok(Math.abs(blue.y - red.y) < 1, 'paired stations share a row');
+  };
+  await paired();
+  assert.equal(await blue2.getByRole('button').count(), 0);
+  await desktop.setViewportSize({ width: 393, height: 852 });
+  await paired();
+  assert.ok(await longName.evaluate(el => {
+    const style = getComputedStyle(el);
+    return style.whiteSpace === 'nowrap' && style.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth;
+  }), 'long scout names truncate on one line');
+  assert.equal(await desktop.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  await sampleScout.press('Enter');
+  await desktop.getByRole('button', { name: 'Blue 2', exact: true }).click();
+  await blue2.getByRole('button', { name: 'Move Sample Scout', exact: true }).waitFor();
+  assert.equal(await sampleScout.count(), 0);
+  assert.equal(await blue1.getByRole('button').count(), 1);
+  await desktop.setViewportSize({ width: 1280, height: 900 });
+  const dragScout = blue2.getByRole('button', { name: 'Move Sample Scout', exact: true });
+  await dragScout.hover();
+  const [source, target] = await Promise.all([dragScout.boundingBox(), blue1.boundingBox()]);
+  await desktop.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+  await desktop.mouse.down();
+  await desktop.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 8 });
+  await desktop.mouse.up();
+  await sampleScout.waitFor();
+  assert.equal(await blue2.getByRole('button').count(), 0);
   await desktop.getByRole('button', { name: 'Account settings' }).click();
   await desktop.getByText('Settings', { exact: true }).waitFor();
   await desktop.setViewportSize({ width: 744, height: 900 });
@@ -187,7 +225,7 @@ try {
   await phone.getByRole('tab', { name: 'Strategy' }).click();
   await phone.getByText('Match Predictor', { exact: true }).waitFor();
   assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-  console.log('Wide: sidebar, schedule search, Team Lookup score scrubber, form preview, picklist comparison, local CSV/JSON downloads, settings and tablet resizing; phone: dock, picklists, strategy and fit. No external requests.');
+  console.log('Wide: sidebar, schedule search, Team Lookup score scrubber, form preview, picklist comparison, shift assignment, local CSV/JSON downloads, settings and tablet resizing; phone: dock, picklists, strategy and fit. No external requests.');
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));
