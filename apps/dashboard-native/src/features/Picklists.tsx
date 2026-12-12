@@ -52,7 +52,7 @@ export function Picklists({ current }: { current: boolean }) {
   return <Page title="Picklists" large compact action={<IconButton label="Create picklist" icon="+" onPress={() => { setName(''); setKind('manual'); setCreating(true); }} />}>
     <Search value={query} onChange={setQuery} placeholder="Search picklists" />
     <Message {...result} retry={result.reload} empty={result.data && !items.length ? 'No picklists found' : undefined} />
-    {items.map(entry => <Row key={entry.kind + entry.uuid} title={entry.name} subtitle={entry.author?.username ?? (entry.kind === 'manual' ? 'Manual' : 'Weighted')}
+    {items.map(entry => <Row key={entry.kind + entry.uuid} title={entry.name} subtitle={entry.author?.username ? 'Created by ' + entry.author.username : (entry.kind === 'manual' ? 'Manual' : 'Weighted')}
       onPress={() => go({ name: 'picklist', id: entry.uuid, kind: entry.kind })} />)}
     <Dialog title="Create Picklist" open={creating} close={() => { if (!saving) setCreating(false); }}>
       <DialogContents>

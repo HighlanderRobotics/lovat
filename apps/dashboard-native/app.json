@@ -6,11 +6,31 @@
     "scheme": "com.frc8033.lovatdashboard",
     "userInterfaceStyle": "dark",
     "icon": "./assets/icon.png",
-    "ios": { "bundleIdentifier": "com.frc8033.lovatdashboard" },
-    "android": { "package": "com.frc8033.lovatdashboard", "predictiveBackGestureEnabled": true },
+    "ios": {
+      "bundleIdentifier": "com.frc8033.lovatdashboard"
+    },
+    "android": {
+      "package": "com.frc8033.lovatdashboard",
+      "predictiveBackGestureEnabled": true
+    },
     "plugins": [
       "expo-secure-store",
-      ["expo-splash-screen", { "image": "./assets/splash.png", "backgroundColor": "#1f1f1f", "imageWidth": 176 }]
-    ]
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "backgroundColor": "#1f1f1f",
+          "imageWidth": 176
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Lovat Dashboard to scan reports from Lovat Collection.",
+          "recordAudioAndroid": false
+        }
+      ]
+    ],
+    "orientation": "portrait"
   }
 }

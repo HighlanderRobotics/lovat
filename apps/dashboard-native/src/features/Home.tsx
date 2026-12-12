@@ -5,6 +5,7 @@ import { Button, Icon, IconButton, MatchCard, Message, Page, Row, Search, TeamLo
 import { request, type Event } from '../lib/api';
 import { useLoad } from '../lib/load';
 import { teamSearch, useDashboard } from '../lib/navigation';
+import { RenameProfile } from './Settings';
 
 export function TeamRow({ number, detail, onPress }: { number: number; detail?: string; onPress?: () => void }) {
   const { roster, go } = useDashboard();
@@ -21,11 +22,14 @@ export function Home() {
   const recent = (ownMatches.length ? ownMatches : matches);
   const next = recent.findIndex(match => match.phase !== 'Completed');
   const shownMatches = next < 0 ? recent.slice(-2) : recent.slice(next, next + 2);
+  const initials = (profile.username ?? profile.email).split(/[ @]+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join('').slice(0, 2);
   const top = [...new Set([...favorites, ...standings.map(row => row.number), ...roster.keys()])].slice(0, 4);
   return <View style={styles.fill}>
     <View style={styles.topbar}>
-      <IconButton label="Settings" icon="◉" onPress={() => go({ name: 'settings' })} />
-      <Text style={[styles.title, { color: colors.accent, fontSize: 24, fontWeight: '600' }]}>Lovat</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => go({ name: 'settings' })}
+        style={{ width: 40, height: 40, marginLeft: 10, borderRadius: 20, borderWidth: 1, borderColor: colors.border,
+          backgroundColor: '#393939', alignItems: 'center', justifyContent: 'center' }}><Text style={styles.text}>{initials}</Text></Pressable>
+      <Text style={[styles.title, { color: colors.accent, fontSize: 30, fontWeight: '600' }]}>Lovat</Text>
       <IconButton label={search ? 'Close search' : 'Search teams'} icon={search ? '×' : 'Search'} onPress={() => { setSearch(!search); setQuery(''); }} />
     </View>
     <HomeContent refreshing={scheduleState.loading && !!matches.length} refresh={() => { scheduleState.reload(); rosterState.reload(); }}>
@@ -35,23 +39,28 @@ export function Home() {
         <Message loading={rosterState.loading} empty={!rosterState.loading && !teamSearch(roster.values(), query).length ? 'No matching teams' : undefined} />
       </>}
       {(!search || !query.trim()) && <>
-        <Pressable accessibilityRole="button" accessibilityLabel="Choose tournament" onPress={() => go({ name: 'events' })} style={{ height: 166, borderRadius: 8, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: colors.panel }}>
-          {event?.key === '2026casnf' && <Image source={require('../../assets/event-san-francisco.png')} style={{ position: 'absolute', width: '100%', height: '100%' }} contentFit="cover" />}
-          <Text style={[styles.text, { padding: 10, backgroundColor: '#181818b8' }]} numberOfLines={1}>{event?.name ?? 'Choose tournament'}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Choose tournament" onPress={() => go({ name: 'events' })} style={{ height: 182, borderRadius: 8, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: colors.panel }}>
+          {event?.key === '2026casnf' && <Image source={require('../../assets/event-san-francisco.jpg')} style={{ position: 'absolute', width: '100%', height: '100%' }} contentFit="cover" />}
+          <Text style={[styles.section, { padding: 11, backgroundColor: '#1818184a' }]} numberOfLines={1}>{event?.name ?? 'Choose tournament'}</Text>
         </Pressable>
         <Heading label="Matches" open={() => go({ name: 'schedule' })} />
-        {shownMatches.map(match => <MatchCard key={match.key} match={match} names={roster} compact onPress={() => go({ name: 'match', key: match.key })} />)}
+        {shownMatches.map((match, index) => <MatchCard key={match.key} match={match} names={roster} compact
+          badge={match.phase === 'In progress' ? 'Now Playing' : match.phase === 'Upcoming' && ownMatches.length && index === 1 ? 'Next for ' + teamNumber : undefined} onPress={() => go({ name: 'match', key: match.key })} />)}
         {!shownMatches.length && <Message {...scheduleState} retry={scheduleState.reload} empty={event && !scheduleState.loading ? 'No scheduled matches' : undefined} />}
         <Heading label="Teams" open={() => go({ name: 'rankings' })} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {top.map(number => {
             const team = roster.get(number) ?? { number, name: '' };
+            const standing = standings.find(row => row.number === number);
             return <Pressable key={number} accessibilityRole="button" onPress={() => go({ name: 'team', number })} style={[styles.card, { width: '48.9%', flexDirection: 'row', alignItems: 'center', gap: 7, padding: 6 }]}>
               <TeamLogo team={team} />
               <View style={styles.flexText}>
                 <Text style={styles.text}>{number}</Text>
-                <Text style={styles.caption} numberOfLines={1}>{team.name}</Text>
+                <Text style={[styles.caption, { fontSize: 10 }]} numberOfLines={1}>
+                  {standing?.rankingPoints != null && standing.matchesPlayed != null ? standing.rankingPoints + ' RP / ' + standing.matchesPlayed + ' QM' : team.name}
+                </Text>
               </View>
+              {standing?.rank != null && <Text style={styles.section}>{standing.rank}</Text>}
             </Pressable>;
           })}
         </View>
@@ -67,7 +76,7 @@ function HomeContent({ children, refreshing, refresh }: { children: ReactNode; r
 }
 
 function Heading({ label, open }: { label: string; open: () => void }) {
-  return <Pressable accessibilityRole="button" onPress={open} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+  return <Pressable accessibilityRole="button" onPress={open} style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
     <Text style={styles.section}>{label}</Text><Icon name="Chevron" />
   </Pressable>;
 }
@@ -75,19 +84,33 @@ function Heading({ label, open }: { label: string; open: () => void }) {
 export function Settings() {
   const { event, profile, go, back, signOut } = useDashboard();
   return <Page title="Settings" back={back}>
-    <Row card title={profile.username ?? profile.email} subtitle="Profile" onPress={() => go({ name: 'profile' })} />
-    <Row card title="Data Source" subtitle={event?.name} onPress={() => go({ name: 'events' })} />
+    <Row card title={profile.username ?? profile.email} subtitle={profile.email} onPress={() => go({ name: 'profile' })} />
+    <Row card title="At tournament" detail={event?.name} onPress={() => go({ name: 'events' })} />
+    <Text style={styles.caption}>Data Sourcing</Text>
+    <Row card title="Team Source" onPress={() => go({ name: 'team-source' })} />
+    <Row card title="Tournament Source" onPress={() => go({ name: 'tournament-source' })} />
+    {profile.role === 'SCOUTING_LEAD' && <>
+      <Text style={styles.caption}>Integrations</Text>
+      <Row card title="Lovat API" onPress={() => go({ name: 'api-keys' })} />
+    </>}
+    {!!profile.team && <>
+      <Text style={styles.caption}>Team</Text>
+      <Row card title="Manage my Team" onPress={() => go({ name: 'members' })} />
+    </>}
+    <Text style={styles.caption}>Account</Text>
     <Row card title="Favorite Teams" onPress={() => go({ name: 'favorites' })} />
-    <Button label="Sign Out" onPress={signOut} secondary />
+    <Row card title="Log out" onPress={signOut} />
   </Page>;
 }
 
 export function ProfilePage() {
   const { profile, back } = useDashboard();
+  const [renaming, setRenaming] = useState(false);
   const roles = { ANALYST: 'Member', SCOUTING_LEAD: 'Admin' };
-  return <Page title="Profile" back={back}>
+  return <Page title="Profile" back={back} action={<IconButton label="Rename profile" icon="✎" onPress={() => setRenaming(true)} />}>
     <Row card title={profile.username ?? profile.email} subtitle={profile.email} />
     {profile.team && <Row card title={profile.team.team.name} subtitle={String(profile.team.team.number)} detail={profile.role ? roles[profile.role] : undefined} leading={<TeamLogo team={profile.team.team} />} />}
+    {renaming && <RenameProfile open close={() => setRenaming(false)} />}
   </Page>;
 }
 

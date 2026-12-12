@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { randomUUID } from 'expo-crypto';
 import Svg, { Polyline } from 'react-native-svg';
 import { Button, Dialog, IconButton, Message, Page, Row, Search, Segmented, TeamLogo, colors, styles } from '../components/ui';
-import { DialogContents } from '../components/edit';
+import { DialogContents, Field } from '../components/edit';
 import { request, resourcePath, workspace, type Resource } from '../lib/api';
 import { useLoad } from '../lib/load';
 import { teamSearch, useDashboard } from '../lib/navigation';
@@ -30,6 +30,7 @@ export function Strategy() {
     <Row title="Match Predictor" card onPress={() => go({ name: 'predictor' })} />
     <Row title="Alliance Viewer" card onPress={() => go({ name: 'alliance-viewer' })} />
     <Row title="Alliance Selections" card onPress={() => go({ name: 'alliances' })} />
+    <Row title="Export Data" card onPress={() => go({ name: 'export-data' })} />
   </Page>;
 }
 
@@ -42,7 +43,7 @@ export function MatchPlans() {
   return <Page title="Match Plans" back={back} compact>
     <Search placeholder="Search match plans" value={query} onChange={setQuery} />
     {rows.map(match => <Row key={match.key} title={match.label} subtitle={[...match.red, ...match.blue].map(slot => roster.get(slot.number)?.number ?? slot.number).join(', ')}
-      card onPress={() => go({ name: 'match-board', key: match.key })} />)}
+      card onPress={() => go({ name: 'match-strategy', key: match.key })} />)}
     {!rows.length && <Message empty="No match plans" />}
   </Page>;
 }
@@ -128,11 +129,99 @@ export function Predictor({ allianceOnly }: { allianceOnly: boolean }) {
   </Page>;
 }
 
-export function Whiteboard({ matchKey }: { matchKey?: string }) {
+type AllianceNotes = { revision: string; teams: number[]; notes: Record<string, string> };
+
+export function MatchStrategy({ matchKey }: { matchKey: string }) {
+  const { back, event, matches, notice, profile, roster, go } = useDashboard();
+  const match = matches.find(row => row.key === matchKey);
+  const own = profile.team?.team.number;
+  const ally = match?.blue.some(slot => slot.number === own) ? 'blue' : 'red';
+  const opponent = ally === 'red' ? 'blue' : 'red';
+  const [tab, setTab] = useState('Overview');
+  const [editor, setEditor] = useState<{ team: number; body: string }>();
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState<AllianceNotes>();
+  const path = '/v1/manager/alliance-notes/' + encodeURIComponent(matchKey);
+  const notes = useLoad(tab === 'Notes' ? path : null, signal => request<AllianceNotes>(path, { signal }));
+  const plans = useLoad(tab === 'Whiteboards' ? matchKey : null, signal => workspace<Plan>('strategies', signal));
+  const plan = plans.data?.find(row => row.value.matchKey === matchKey)?.value;
+  const actual = saved ?? notes.data;
+  async function save() {
+    if (!editor || !actual || saving) return;
+    setSaving(true);
+    try {
+      setSaved(await request<AllianceNotes>(path, { method: 'PUT', body: editor,
+        headers: { 'If-Match': JSON.stringify(actual.revision) } }));
+      setEditor(undefined);
+      notice('Note saved');
+    } catch (error) { notice((error as Error).message, true); }
+    finally { setSaving(false); }
+  }
+  return <Page title={match?.label ?? 'Match Strategy'} back={back}>
+    {!match && <Message empty="Match unavailable" />}
+    {match && <>
+      {([ally, opponent] as const).map((side, index) => <View key={side} style={{ gap: 6 }}>
+        {index === 1 && <Text style={[styles.caption, { alignSelf: 'center' }]}>vs</Text>}
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          {match[side].map(slot => {
+            const team = roster.get(slot.number) ?? { number: slot.number, name: '' };
+            return <Pressable key={slot.number} accessibilityRole="button" style={[styles.card, { flex: 1,
+              minHeight: 85, paddingHorizontal: 3, gap: 3, borderColor: index === 0 && slot.number === own ? colors.accent : colors.border, alignItems: 'center' }]}
+              onPress={() => go({ name: 'team', number: slot.number })}>
+              <TeamLogo team={team} />
+              <Text style={styles.text}>{slot.number}</Text>
+              <Text numberOfLines={1} style={styles.caption}>{team.name}</Text>
+            </Pressable>;
+          })}
+        </View>
+      </View>)}
+      <Segmented items={['Overview', 'Whiteboards', 'Notes']} selected={tab} onSelect={setTab} />
+      {tab === 'Overview' && <>
+        <Row card title={event?.name ?? 'Match'} detail={match.phase} />
+        {match.scores && <Row card title="Score" detail={(match.scores.red.score ?? '—') + ' – ' + (match.scores.blue.score ?? '—')} />}
+        <Button secondary label="Match Reports" onPress={() => go({ name: 'match', key: match.key })} />
+      </>}
+      {tab === 'Whiteboards' && <>
+        <Message {...plans} retry={plans.reload} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {(Object.keys(phases) as (keyof typeof phases)[]).map(phase => {
+            const savedStrokes = plan?.boards[phase] ?? (phase === 'active' ? plan?.boards.teleop : undefined) ?? [];
+            return <Pressable key={phase} accessibilityRole="button" style={[styles.card, { width: '48%', gap: 5, alignItems: 'center' }]}
+              onPress={() => go({ name: 'match-board', key: matchKey, phase })}>
+              <View style={{ width: '100%', aspectRatio: 1.88 }}>
+                <Image source={require('../../assets/field.svg')} style={{ position: 'absolute', width: '100%', height: '100%' }} contentFit="fill" />
+                <Svg width="100%" height="100%" viewBox="0 0 188 100" preserveAspectRatio="none">
+                  {savedStrokes.map(stroke => <Polyline key={stroke.id} fill="none" stroke={stroke.color} strokeWidth={stroke.width / 2}
+                    strokeLinecap="round" points={stroke.points.map(([x, y]) => (x * 188) + ',' + (y * 100)).join(' ')} />)}
+                </Svg>
+              </View>
+              <Text style={styles.text}>{phases[phase]}</Text>
+            </Pressable>;
+          })}
+        </View>
+      </>}
+      {tab === 'Notes' && <>
+        <Message {...notes} retry={notes.reload} />
+        {actual?.teams.map(team => <View key={team} style={[styles.card, { gap: 6 }]}>
+          <Row title={String(team)} subtitle={roster.get(team)?.name} onPress={() => setEditor({ team, body: actual.notes[String(team)] ?? '' })} />
+          {!!actual.notes[String(team)] && <Text style={styles.text}>{actual.notes[String(team)]}</Text>}
+        </View>)}
+      </>}
+    </>}
+    <Dialog open={!!editor} title={editor ? 'Team ' + editor.team : ''} close={() => { if (!saving) setEditor(undefined); }}>
+      {editor && <DialogContents>
+        <Field label="Notes" multiline value={editor.body} onChangeText={body => setEditor({ ...editor, body })} />
+        <Button label="Save Note" disabled={saving} onPress={() => void save()} />
+      </DialogContents>}
+    </Dialog>
+  </Page>;
+}
+
+export function Whiteboard({ matchKey, initialPhase }: { matchKey?: string; initialPhase?: string }) {
   const { event, matches, profile, roster, back, notice } = useDashboard();
   const match = matches.find(row => row.key === matchKey);
   const [local, setLocal] = useState<Resource<Plan>>();
-  const [phase, setPhase] = useState<keyof typeof phases>('auto');
+  const [phase, setPhase] = useState<keyof typeof phases>(initialPhase && initialPhase in phases ? initialPhase as keyof typeof phases : 'auto');
   const [draft, setDraft] = useState<Partial<Record<Phase, Stroke[]>>>({});
   const [writing, setWriting] = useState<Stroke>();
   const [saving, setSaving] = useState(false);

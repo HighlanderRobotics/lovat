@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
-import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import type { Match, Team } from '../lib/api';
 
@@ -48,9 +48,9 @@ export function TabBar({ selected, onSelect }: { selected: Tab; onSelect: (tab: 
   </View>;
 }
 
-export function Page({ title, back, action, large, children, footer, refresh, compact }: {
+export function Page({ title, back, action, large, children, footer, refresh, compact, sticky }: {
   title: string; back?: () => void; action?: ReactNode; large?: boolean; children: ReactNode;
-  footer?: ReactNode; refresh?: React.ReactElement<import('react-native').RefreshControlProps>; compact?: boolean;
+  footer?: ReactNode; sticky?: ReactNode; refresh?: React.ReactElement<import('react-native').RefreshControlProps>; compact?: boolean;
 }) {
   return <View style={styles.fill}>
     <View style={styles.topbar}>
@@ -59,6 +59,7 @@ export function Page({ title, back, action, large, children, footer, refresh, co
       <View style={[styles.side, styles.right]}>{action}</View>
     </View>
     {large && <Text style={styles.large}>{title}</Text>}
+    {sticky && <View style={{ paddingHorizontal: compact ? 16 : 26, gap: 7, paddingBottom: 6 }}>{sticky}</View>}
     <ScrollView keyboardShouldPersistTaps="handled" refreshControl={refresh} contentContainerStyle={[styles.body, compact && styles.compact]}>
       {children}
     </ScrollView>
@@ -100,10 +101,23 @@ export function Segmented({ items, selected, onSelect }: { items: readonly strin
     </Pressable>)}</View>;
 }
 
+function SkeletonRows() {
+  const opacity = useRef(new Animated.Value(0.42)).current;
+  useEffect(() => {
+    const pulse = Animated.loop(Animated.sequence([
+      Animated.timing(opacity, { toValue: 0.82, duration: 620, useNativeDriver: true }),
+      Animated.timing(opacity, { toValue: 0.42, duration: 620, useNativeDriver: true }),
+    ]));
+    pulse.start();
+    return () => pulse.stop();
+  }, [opacity]);
+  return <Animated.View accessibilityLabel="Loading" style={{ gap: 8, opacity }}>
+    {[0, 1, 2].map(index => <View key={index} style={{ minHeight: 48, borderRadius: 7, backgroundColor: '#393939', opacity: 1 - index * 0.17 }} />)}
+  </Animated.View>;
+}
+
 export function Message({ loading, error, empty, retry }: { loading?: boolean; error?: string; empty?: string; retry?: () => void }) {
-  if (loading) return <View accessibilityLabel="Loading" style={{ gap: 8 }}>
-    {[0, 1, 2].map(index => <View key={index} style={[styles.card, { minHeight: 48, opacity: 1 - index * 0.18 }]} />)}
-  </View>;
+  if (loading) return <SkeletonRows />;
   if (!error && !empty) return null;
   return <View style={styles.empty}>
     <Text style={styles.title}>{error ?? empty}</Text>
@@ -111,15 +125,29 @@ export function Message({ loading, error, empty, retry }: { loading?: boolean; e
   </View>;
 }
 
+type Toast = { message: string; error: boolean; opacity: Animated.Value };
+export const ToastContext = createContext<Toast | undefined>(undefined);
+
+export function ToastNotice({ bottom = 12 }: { bottom?: number }) {
+  const toast = useContext(ToastContext);
+  if (!toast) return null;
+  return <Animated.View pointerEvents="none" style={[styles.card, {
+    position: 'absolute', left: 16, right: 16, bottom, opacity: toast.opacity, borderColor: toast.error ? colors.red : colors.border,
+  }]}>
+    <Text accessibilityLiveRegion="polite" style={styles.text}>{toast.message}</Text>
+  </Animated.View>;
+}
+
 export function Dialog({ open, title, close, children }: { open: boolean; title: string; close: () => void; children: ReactNode }) {
   return <Modal animationType="fade" transparent visible={open} onRequestClose={close}>
     <Pressable accessibilityLabel="Dismiss dialog" style={styles.scrim} onPress={close} />
-    <View pointerEvents="box-none" style={styles.dialogCenter}>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} pointerEvents="box-none" style={styles.dialogCenter}>
       <View accessibilityViewIsModal style={styles.dialog}>
         <Text style={styles.title}>{title}</Text>
         {children}
       </View>
-    </View>
+      {open && <ToastNotice />}
+    </KeyboardAvoidingView>
   </Modal>;
 }
 

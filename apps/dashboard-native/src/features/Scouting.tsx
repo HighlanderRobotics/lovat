@@ -8,7 +8,7 @@ import { useLoad } from '../lib/load';
 
 export function Scouting() {
   const { event, go } = useDashboard();
-  return <Page title="Scouting" large compact>
+  return <Page title="Scouting" large compact action={<IconButton label="Scan QR codes" icon="▦" onPress={() => go({ name: 'report-scanner' })} />}>
     <Row title="Schedule" subtitle={event?.name} card onPress={() => go({ name: 'scouting-schedule' })} />
     <Row title="Scouters" card onPress={() => go({ name: 'scouters', archived: false })} />
     <Row title="Team Rankings" card onPress={() => go({ name: 'rankings' })} />

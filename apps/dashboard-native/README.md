@@ -8,6 +8,7 @@ The native Dashboard uses Expo SDK 58, React Native, and TypeScript. Each of the
 nvm use
 npm ci
 npm run check
+npm test
 npm run ios
 # Or use npm run android.
 ```
@@ -21,11 +22,11 @@ The source of the port is the [Lovat 2027 Figma](https://www.figma.com/design/aF
 | Area | Native flows in this branch | Remaining parity work |
 | --- | --- | --- |
 | Home and navigation | Tournament picker, event search, team autocomplete, upcoming matches, favorites, five tabs, back stack | Verify layout and motion on devices and cover the onboarding variants |
-| Competition | Schedule, official rank, average score, record, alliance selections, match reports and flagging, Team Lookup, metric and breakdown detail | Verify season-specific scores and report timelines. Finish source-team and tournament scopes, aggregated custom form answers, and per-metric ranking |
-| Scouting | Match focus, scouter search, add, rename, archive, and restore | Shift editing with drag and drop and the QR scanner handoff |
-| Forms | Form search, create, settings, question editor, assignment readout, response drill-down | Publishing, templates, previews, and assignment editing |
+| Competition | Schedule, official rank, average score, record, alliance selections, match reports, flagging and timelines, Team Lookup, metric and breakdown detail, and individual and aggregated custom form answers | Verify season-specific scores and source scopes. Finish the compact photo header and per-metric rankings |
+| Scouting | Match focus, scouter search, add, rename, archive, and restore, shift editing and station drag and drop, and QR import | Verify scanning on a device and finish swipe-to-archive and drag motion parity |
+| Forms | Form search, create, settings, question editor, team assignment editing, response drill-down | Templates, previews, and match and alliance assignment editing |
 | Picklists | Manual create, reorder, and save. Weighted rankings, weights, and score breakdown | Match the weighted flags, filter, and drag gestures |
-| Strategy | Own-match plan list, qualifier forecast, matchup tools, and phase whiteboards | Complete alliance notes, field markers, strategy overview, and CSV export |
-| Settings | Profile, tournament selection, favorites, and sign-out | Team and account administration, API keys, and onboarding |
+| Strategy | Own-match plan list, qualifier forecast, matchup tools, phase whiteboards, alliance notes, and CSV sharing | Complete field markers and detailed strategy analysis layout |
+| Settings | Profile, tournament selection, data sources, members and promotion, API keys, favorites, and sign-out | Finish onboarding, remaining team administration, and account support flows |
 
 Run `npm run export` to check the native JavaScript bundles for both platforms. A simulator or signed device build is still needed for visual and interaction verification.

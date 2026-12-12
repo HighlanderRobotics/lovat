@@ -1,20 +1,25 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, BackHandler, Easing, StatusBar, Text, View } from 'react-native';
+import { Animated, BackHandler, Easing, StatusBar, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
-import { Button, Message, TabBar, colors, styles, tabs, type Tab } from './components/ui';
+import { Button, Message, TabBar, ToastContext, ToastNotice, styles, tabs, type Tab } from './components/ui';
 import { DashboardContext, type Route } from './lib/navigation';
 import { accessToken, signIn, signOut as clearAuth } from './lib/auth';
 import { ApiError, request, schedule, type Event, type Profile, type Ranking, type Team } from './lib/api';
 import { useLoad } from './lib/load';
 import { Events, Favorites, Home, ProfilePage, Settings } from './features/Home';
 import { Alliances, AnalysisDetail, MatchPage, Rankings, Report, Schedule, TeamPage } from './features/Competition';
+import { ReportScanner } from './features/ReportScanner';
+import { ExportData } from './features/ExportData';
+import { ShiftEditor, Shifts } from './features/Shifts';
 import { Scouters, Scouting } from './features/Scouting';
 import { CreateForm, FormPage, Forms } from './features/Forms';
+import { ApiKeys } from './features/ApiKeys';
+import { DataSources, Member, Members, Promote, TeamSource, TournamentSource } from './features/Settings';
 import { Picklist, Picklists } from './features/Picklists';
-import { MatchPlans, PredictedRankings, Predictor, Strategy, Whiteboard } from './features/Strategy';
+import { MatchPlans, MatchStrategy, PredictedRankings, Predictor, Strategy, Whiteboard } from './features/Strategy';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -54,7 +59,9 @@ function Session() {
       const token = await accessToken();
       if (!token) { setProfile(undefined); setAuthenticated(false); return; }
       setAuthenticated(true);
-      setProfile(await request<Profile>('/v1/manager/profile'));
+      const user = await request<Profile | null>('/v1/manager/profile');
+      if (!user) throw new Error('Could not load your Dashboard profile.');
+      setProfile(user);
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 401) { setProfile(undefined); setAuthenticated(false); }
       else { setError((cause as Error).message); }
@@ -76,7 +83,7 @@ function Session() {
     setAuthenticated(false);
     void clearAuth();
   }
-  if (profile && authenticated) return <Dashboard key={profile.email} profile={profile} signOut={signOut} />;
+  if (profile && authenticated) return <Dashboard key={profile.email} profile={profile} updateProfile={setProfile} signOut={signOut} />;
   if (error && authenticated !== false) return <Gate>
     <Message error={error} retry={() => void verify()} />
     <Button secondary label="Sign Out" onPress={signOut} />
@@ -91,7 +98,7 @@ function Session() {
   </Gate>;
 }
 
-function Dashboard({ profile, signOut }: { profile: Profile; signOut: () => void }) {
+function Dashboard({ profile, signOut, updateProfile }: { profile: Profile; signOut: () => void; updateProfile: (profile: Profile) => void }) {
   const storage = 'lovat.dashboard.preferences:' + (profile.id ?? profile.email);
   const preferences = useLoad(storage, async () => {
     const raw = await AsyncStorage.getItem(storage);
@@ -155,7 +162,7 @@ function Dashboard({ profile, signOut }: { profile: Profile; signOut: () => void
     return () => listener.remove();
   }, [back, routeStack.length]);
   function selectTab(tab: Tab) {
-    if (activeTab === tab) return;
+    if (activeTab === tab) { if (navigation.name !== 'root') back(); return; }
     animate(tabs.indexOf(tab) > tabs.indexOf(activeTab) ? 37 : -37);
     setRoutes([{ name: 'root', tab }]);
   }
@@ -166,8 +173,9 @@ function Dashboard({ profile, signOut }: { profile: Profile; signOut: () => void
 
   if (preferences.loading) return <Gate />;
   const settingsMotion = navigation.name === 'settings';
-  return <DashboardContext.Provider value={{
-    profile, event, roster, standings, rosterState, rankingsState, scheduleState, matches: scheduleState.data ?? [],
+  const docked = navigation.name === 'root' || settingsMotion;
+  return <ToastContext.Provider value={toast ? { ...toast, opacity: toastOpacity } : undefined}><DashboardContext.Provider value={{
+    profile, updateProfile, event, roster, standings, rosterState, rankingsState, scheduleState, matches: scheduleState.data ?? [],
     favorites: prefs.favorites, notice, pickEvent, signOut, go, back,
     toggleFavorite: number => persist({ ...prefs, favorites: prefs.favorites.includes(number) ? prefs.favorites.filter(item => item !== number) : [...prefs.favorites, number] }),
   }}>
@@ -180,13 +188,10 @@ function Dashboard({ profile, signOut }: { profile: Profile; signOut: () => void
           <Screen route={route} current={index === routeStack.length - 2} />
         </View>)}
       </Animated.View>
-      {navigation.name === 'root' && <TabBar selected={activeTab} onSelect={selectTab} />}
-      {toast && <Animated.View pointerEvents="none" style={[styles.card, { position: 'absolute', bottom: navigation.name === 'root' ? 67 : 12,
-        left: 16, right: 16, opacity: toastOpacity, borderColor: toast.error ? colors.red : colors.border }]}>
-        <Text accessibilityLiveRegion="polite" style={styles.text}>{toast.message}</Text>
-      </Animated.View>}
+      {docked && <TabBar selected={activeTab} onSelect={selectTab} />}
+      <ToastNotice bottom={docked ? 67 : 12} />
     </View>
-  </DashboardContext.Provider>;
+  </DashboardContext.Provider></ToastContext.Provider>;
 }
 
 function Screen({ route, current }: { route: Route; current: boolean }) {
@@ -200,6 +205,13 @@ function Screen({ route, current }: { route: Route; current: boolean }) {
         case 'Strategy': return <Strategy />;
       }
     case 'settings': return <Settings />;
+    case 'api-keys': return <ApiKeys />;
+    case 'members': return <Members />;
+    case 'member': return <Member id={route.id} />;
+    case 'promote': return <Promote />;
+    case 'data-source': return <DataSources />;
+    case 'team-source': return <TeamSource />;
+    case 'tournament-source': return <TournamentSource />;
     case 'events': return <Events />;
     case 'profile': return <ProfilePage />;
     case 'favorites': return <Favorites />;
@@ -211,6 +223,10 @@ function Screen({ route, current }: { route: Route; current: boolean }) {
     case 'report': return <Report id={route.id} team={route.team} attribution={route.attribution} />;
     case 'team': return <TeamPage number={route.number} />;
     case 'metric': case 'breakdown': return <AnalysisDetail number={route.number} path={route.path} kind={route.name} />;
+    case 'report-scanner': return <ReportScanner />;
+    case 'export-data': return <ExportData />;
+    case 'shifts': return <Shifts current={current} />;
+    case 'shift-edit': return <ShiftEditor id={route.id} />;
     case 'scouters': return <Scouters archived={route.archived} />;
     case 'create-form': return <CreateForm />;
     case 'form': return route.id ? <FormPage id={route.id} /> : null;
@@ -220,6 +236,7 @@ function Screen({ route, current }: { route: Route; current: boolean }) {
     case 'alliance-viewer': return <Predictor allianceOnly />;
     case 'predicted-rankings': return <PredictedRankings />;
     case 'quick-board': return <Whiteboard />;
-    case 'match-board': return <Whiteboard matchKey={route.key} />;
+    case 'match-strategy': return <MatchStrategy matchKey={route.key} />;
+    case 'match-board': return <Whiteboard matchKey={route.key} initialPhase={route.phase} />;
   }
 }

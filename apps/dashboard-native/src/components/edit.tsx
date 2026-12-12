@@ -1,4 +1,4 @@
-import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { ScrollView, Text, TextInput, View, type TextInputProps } from 'react-native';
 import type { ReactNode } from 'react';
 import { colors, styles } from './ui';
 
@@ -10,7 +10,5 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
 }
 
 export function DialogContents({ children }: { children: ReactNode }) {
-  return <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 340 }} contentContainerStyle={{ gap: 8 }}>{children}</ScrollView>
-  </KeyboardAvoidingView>;
+  return <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 340 }} contentContainerStyle={{ gap: 8 }}>{children}</ScrollView>;
 }

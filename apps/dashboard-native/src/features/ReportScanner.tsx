@@ -1,0 +1,75 @@
+import { useRef, useState } from 'react';
+import { Text, View } from 'react-native';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { Button, Message, Page, styles } from '../components/ui';
+import { request } from '../lib/api';
+import { useDashboard } from '../lib/navigation';
+import { assembledReport, parseChunk, type Chunk } from './report-qr';
+
+export function ReportScanner() {
+  const { back, notice, scheduleState } = useDashboard();
+  const [permission, requestPermission] = useCameraPermissions();
+  const [chunks, setChunks] = useState<Chunk[]>([]);
+  const latest = useRef<Chunk[]>([]);
+  const previous = useRef('');
+  const submitting = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  let report: ReturnType<typeof assembledReport> = null;
+  try { report = assembledReport(chunks); } catch { /* Show the unreadable status below. */ }
+  const matchType = report?.matchType === 'ELIMINATION' ? 'Elimination' : report?.matchType === 'PRACTICE' ? 'Practice' : 'Qualification';
+
+  function clear() {
+    latest.current = [];
+    previous.current = '';
+    setChunks([]);
+    setError(undefined);
+  }
+  function detect(value: string) {
+    if (submitting.current || previous.current === value || (latest.current.length > 0 && latest.current.length >= latest.current[0].total)) return;
+    previous.current = value;
+    let chunk: Chunk;
+    try { chunk = parseChunk(value); }
+    catch { setError('That QR code is not from Lovat Collection.'); return; }
+    const first = latest.current[0];
+    if (first && (first.uuid !== chunk.uuid || first.total !== chunk.total)) {
+      setError('Clear the previous report before scanning another.');
+      return;
+    }
+    if (latest.current.some(item => item.index === chunk.index)) return;
+    setError(undefined);
+    latest.current = [...latest.current, chunk];
+    setChunks(latest.current);
+  }
+  async function upload() {
+    if (!report || submitting.current) return;
+    submitting.current = true;
+    setBusy(true);
+    try {
+      await request('/v1/manager/dashboard/scoutreport', { method: 'POST', body: report });
+      notice('Report uploaded');
+      scheduleState.reload();
+      clear();
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally { submitting.current = false; setBusy(false); }
+  }
+
+  const status = report ? report.teamNumber + ' · ' + matchType + ' ' + report.matchNumber
+    : !chunks.length ? 'Scan QR codes from Lovat Collection'
+    : chunks.length === chunks[0].total ? 'The scanned report is unreadable' : 'Scanned ' + chunks.length + ' of ' + chunks[0].total + ' codes';
+  return <Page title="Scan QR Codes" back={back} footer={<>
+    <View style={styles.flexText}><Button label="Clear" secondary disabled={!chunks.length || busy} onPress={clear} /></View>
+    <View style={styles.flexText}><Button label="Upload Report" disabled={!report || busy} onPress={() => void upload()} /></View>
+  </>}>
+    <Message loading={!permission} />
+    {permission?.granted ? <>
+      <View style={{ aspectRatio: 1, borderRadius: 8, overflow: 'hidden' }}>
+        <CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+          onBarcodeScanned={event => detect(event.data)} />
+      </View>
+      <Text style={[styles.text, { textAlign: 'center' }]}>{status}</Text>
+    </> : permission && <Button label="Allow Camera Access" onPress={() => void requestPermission()} />}
+    <Message error={error} />
+  </Page>;
+}

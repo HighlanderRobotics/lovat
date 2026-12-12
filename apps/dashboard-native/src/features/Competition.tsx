@@ -1,11 +1,20 @@
 import { useState } from 'react';
 import { Pressable, RefreshControl, Text, View } from 'react-native';
+import Svg, { Circle, G, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { Button, Dialog, IconButton, MatchCard, Message, Page, Row, Search, Segmented, TeamLogo, colors, styles } from '../components/ui';
-import { request, type Match } from '../lib/api';
+import { request, workspace, type Match } from '../lib/api';
 import { useLoad } from '../lib/load';
 import { teamSearch, useDashboard } from '../lib/navigation';
 import { TeamRow } from './Home';
+import { DialogContents } from '../components/edit';
+import { TeamFormResponses } from './TeamForms';
+import type { Form } from './form-model';
 
+const timelineActions = ['Started scoring', 'Finished scoring', 'Started the match', 'Started camping', 'Stopped camping',
+  'Started contact defending', 'Stopped contact defending', 'Took in fuel', 'Outtaked fuel', 'Disrupted neutral zone fuel',
+  'Crossed into the neutral zone', 'Started climbing', 'Started feeding', 'Finished feeding'];
+const fieldPositions = ['the left trench', 'the left bump', 'the hub', 'the right trench', 'the right bump',
+  'the neutral zone', 'the depot', 'the outpost'];
 const allianceColors = ['red', 'blue'] as const;
 const format = (n: number | null | undefined) => n == null ? '—' : n.toLocaleString(undefined, { maximumFractionDigits: 1 });
 const title = (key: string) => key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]/g, ' ').replace(/^./, char => char.toUpperCase());
@@ -20,7 +29,7 @@ export function Schedule({ scouting = false }: { scouting?: boolean }) {
   const rows = matches.filter(match => (filter === 'All' || (filter === 'Qualifiers' ? match.qualification : !match.qualification)) &&
     (!query.trim() || match.label.toLowerCase().includes(query.trim().toLowerCase()) || [...match.red, ...match.blue].some(slot => String(slot.number).includes(query.trim()))));
   return <Page title={scouting ? 'Scouting Schedule' : 'Match Schedule'} back={back} compact
-    action={scouting ? <IconButton label="Manage shifts" icon="▦" onPress={() => go({ name: 'scouters', archived: false })} /> : undefined}
+    action={scouting ? <IconButton label="Manage shifts" icon="▦" onPress={() => go({ name: 'shifts' })} /> : undefined}
     refresh={<RefreshControl refreshing={scheduleState.loading && !!matches.length} onRefresh={scheduleState.reload} tintColor={colors.accent} />}>
     <Search value={query} onChange={setQuery} placeholder="Search matches" />
     <Segmented items={['All', 'Qualifiers', 'Eliminations']} selected={filter} onSelect={setFilter} />
@@ -40,25 +49,36 @@ export function Schedule({ scouting = false }: { scouting?: boolean }) {
 type Qualified = { teamNumber: number; rank: number | null; value: number | null; record: { wins: number; losses: number; ties: number } };
 const rankingModes = ['Official Rank', 'Average Score', 'Record'];
 export function Rankings() {
-  const { back, roster, standings, rankingsState, event } = useDashboard();
+  const { back, roster, standings, rankingsState, event, go } = useDashboard();
   const [mode, setMode] = useState(rankingModes[0]);
+  const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
   const official = mode === rankingModes[0];
   const extras = useLoad(event && !official ? event.key + ':' + mode : null, signal => request<Qualified[]>(
     '/v1/analysis/tournament/' + event!.key + (mode === rankingModes[1] ? '/average-score' : '/record'), { signal }));
   const allowed = new Set(teamSearch(roster.values(), query).map(team => team.number));
-  const list = official ? standings.map(row => ({ number: row.number, rank: row.rank, detail: row.rankingPoints == null ? undefined : format(row.rankingPoints) + ' RP' }))
+  const list = official ? standings.map(row => ({ number: row.number, rank: row.rank, detail: row.rankingPoints == null ? undefined : format(row.rankingPoints) + ' RP' + (row.matchesPlayed == null ? '' : ' / ' + row.matchesPlayed + ' QM') }))
     : (extras.data ?? []).map(row => ({ number: row.teamNumber, rank: row.rank, detail: mode === rankingModes[1] ? format(row.value) : [row.record.wins, row.record.losses, row.record.ties].join('–') }));
   const state = official ? rankingsState : extras;
   const filtered = list.filter(row => !query.trim() || allowed.has(row.number) || String(row.number).includes(query.trim()));
-  return <Page title="Team Rankings" back={back} compact>
+  return <Page title="Teams" back={back}
+    action={<IconButton label={searching ? 'Close team search' : 'Search teams'} icon={searching ? '×' : 'Search'}
+      onPress={() => { setSearching(!searching); setQuery(''); }} />}>
     <Segmented items={rankingModes} selected={mode} onSelect={setMode} />
-    <Search value={query} onChange={setQuery} placeholder="Search teams" />
-    <Message {...state} retry={state.reload} empty={!state.loading && !filtered.length ? 'No rankings available' : undefined} />
-    {filtered.map(row => <View key={row.number} style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-      <Text style={[styles.caption, { width: 25, textAlign: 'center' }]}>{row.rank ?? '—'}</Text>
-      <View style={styles.flexText}><TeamRow number={row.number} detail={row.detail} /></View>
-    </View>)}
+    {searching && <Search value={query} onChange={setQuery} placeholder="Search teams" autoFocus />}
+    <Message {...state} retry={state.reload} empty={!state.loading && !filtered.length ? query.trim() ? 'No matching teams' : 'No rankings available' : undefined} />
+    {filtered.map(row => {
+      const team = roster.get(row.number) ?? { number: row.number, name: '' };
+      return <Pressable key={row.number} accessibilityRole="button" onPress={() => go({ name: 'team', number: row.number })}
+        style={[styles.card, { flexDirection: 'row', alignItems: 'center', gap: 7, padding: 6, minHeight: 52 }]}>
+        <TeamLogo team={team} />
+        <View style={styles.flexText}>
+          <Text style={styles.text} numberOfLines={1}>{team.number}{team.name ? ' - ' + team.name : ''} ›</Text>
+          {!!row.detail && <Text style={styles.caption}>{row.detail}</Text>}
+        </View>
+        <Text style={[styles.section, { width: 39, textAlign: 'center', fontSize: 23 }]}>{row.rank ?? '—'}</Text>
+      </Pressable>;
+    })}
   </Page>;
 }
 
@@ -95,7 +115,7 @@ export function MatchPage({ matchKey }: { matchKey: string }) {
       {reports.data?.map(report => <Row key={report.uuid} card title={report.scouter?.name ?? 'Scouting Report'}
         subtitle={report.scouter?.sourceTeamNumber ? String(report.scouter.sourceTeamNumber) : undefined}
         onPress={() => go({ name: 'report', id: report.uuid, team: selected!, attribution: report.scouter?.name })} />)}
-      {ownMatch && <Button label="Match Whiteboard" secondary onPress={() => go({ name: 'match-board', key: matchKey })} />}
+      {ownMatch && <Button label="Match Strategy" secondary onPress={() => go({ name: 'match-strategy', key: matchKey })} />}
     </>}
     {!match && <Message empty="Match unavailable" />}
   </Page>;
@@ -109,9 +129,11 @@ function metricsFrom(value: unknown): [string, number][] {
 export function Report({ id, team, attribution }: { id: string; team: number; attribution?: string }) {
   const { back, notice } = useDashboard();
   const [saving, setSaving] = useState(false);
+  const [reportTab, setReportTab] = useState('Overview');
   const [pending, setPending] = useState<boolean>();
   const data = useLoad(id, signal => request<Record<string, unknown>>('/v1/analysis/metrics/scoutreport/' + id, { signal }));
   const flag = useLoad(id, signal => request<{ flagged: boolean }>('/v1/manager/scoutreports/' + id + '/flag', { signal }));
+  const timeline = useLoad(reportTab === 'Timeline' ? id : null, signal => request<number[][]>('/v1/analysis/timeline/scoutreport/' + id, { signal }));
   const flagged = pending ?? flag.data?.flagged;
   async function toggle() {
     if (flagged === undefined || saving) return;
@@ -126,10 +148,20 @@ export function Report({ id, team, attribution }: { id: string; team: number; at
   return <Page title={'Scouting Report · ' + team} back={back} compact
     action={flagged !== undefined ? <IconButton label={flagged ? 'Remove flag' : 'Flag report'} icon={flagged ? '⚑' : '⚐'} onPress={() => void toggle()} /> : undefined}>
     {!!attribution && <Text style={styles.section}>{attribution}</Text>}
-    <Message {...data} retry={data.reload} />
+    <Segmented items={['Overview', 'Timeline']} selected={reportTab} onSelect={setReportTab} />
     <Message error={flag.error} retry={flag.reload} />
-    {metricsFrom(data.data).map(([key, number]) => <Row key={key} title={title(key)} detail={format(number)} card />)}
-    {Array.isArray(data.data?.robotRoles) && <Row title="Roles" detail={data.data.robotRoles.map((role: number) => ['Cycling', 'Scoring', 'Feeding', 'Defending', 'Immobile'][role] ?? 'Unspecified').join(', ')} card />}
+    {reportTab === 'Overview' ? <>
+      <Message {...data} retry={data.reload} />
+      {metricsFrom(data.data).map(([key, value]) => <Row key={key} title={title(key)} detail={format(value)} card />)}
+      {Array.isArray(data.data?.robotRoles) && <Row title="Roles" detail={data.data.robotRoles.map((role: number) => ['Cycling', 'Scoring', 'Feeding', 'Defending', 'Immobile'][role] ?? 'Unspecified').join(', ')} card />}
+    </> : <>
+      <Message {...timeline} retry={timeline.reload} empty={timeline.data && !timeline.data.length ? 'No events' : undefined} />
+      {timeline.data?.map(([seconds, action, position, quantity], index) => <Row key={index} card
+        title={timelineActions[action] ?? 'Scouting event'}
+        subtitle={[fieldPositions[position], quantity > 0 ? quantity + ' fuel' : undefined].filter(Boolean).join(' · ')}
+        detail={Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0')} />)}
+    </>}
+
   </Page>;
 }
 
@@ -142,6 +174,9 @@ export function TeamPage({ number }: { number: number }) {
   const [tab, setTab] = useState(teamTabs[0]);
   const [dataTab, setDataTab] = useState(detailTabs[0]);
   const [noteIndex, setNoteIndex] = useState(0);
+  const [formId, setFormId] = useState<string>();
+  const [sourceOpen, setSourceOpen] = useState(false);
+  const forms = useLoad(tab === 'Data' ? 'teamForms' : null, signal => workspace<Form>('forms', signal));
   const path = '/v1/analysis/';
   const scope = scoped(event?.key);
   const stats = useLoad(event ? number + scope : null, signal => request<Stats>(path + 'overview/team/' + number + scope, { signal }));
@@ -151,27 +186,52 @@ export function TeamPage({ number }: { number: number }) {
   const team = roster.get(number) ?? { number, name: '' };
   const rank = standings.find(row => row.number === number)?.rank;
   const teamMatches = matches.filter(match => [...match.blue, ...match.red].some(slot => slot.number === number));
+  const visibleForms = (forms.data ?? []).map(({ value }) => ({ id: value.id, name: value.name, responses: value.responses.filter(response => {
+    if (response.voided) return false;
+    if (response.match && event && !response.match.startsWith(event.key + '_')) return false;
+    if (response.team === number) return true;
+    return response.alliance && teamMatches.some(match => match.key === response.match && match[response.alliance!].some(slot => slot.number === number));
+  }) }));
+  const selectedForm = visibleForms.find(form => form.id === formId);
   const noteList = notes.data?.filter(row => row.notes || row.robotBrokeDescription) ?? [];
   const note = noteList[noteIndex];
   const rawCategories = typeof categories.data === 'object' && categories.data
     ? Object.entries(categories.data as Record<string, unknown>) : [];
-  return <Page title="Team Lookup" back={back} compact action={<IconButton label={favorites.includes(number) ? 'Remove favorite' : 'Favorite team'}
-    icon={favorites.includes(number) ? '★' : '☆'} onPress={() => toggleFavorite(number)} />}>
-    <Row title={String(number)} subtitle={team.name} detail={rank == null ? undefined : '#' + rank} leading={<TeamLogo team={team} />} />
+  return <Page title="Team Lookup" back={back} compact sticky={<>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <TeamLogo team={team} />
+      <View style={styles.flexText}>
+        <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
+          <Text style={[styles.section, { fontSize: 23 }]}>{number}</Text>
+          <IconButton label={favorites.includes(number) ? 'Remove favorite' : 'Favorite team'}
+            icon={favorites.includes(number) ? '★' : '☆'} onPress={() => toggleFavorite(number)} />
+        </View>
+        <Text style={styles.caption} numberOfLines={1}>{team.name}</Text>
+      </View>
+      {rank != null && <Text style={styles.section}>#{rank}</Text>}
+    </View>
     <Segmented items={teamTabs} selected={tab} onSelect={setTab} />
+  </>}>
     <View style={{ display: tab === 'Overview' ? 'flex' : 'none', gap: 8 }}>
       <Message {...stats} retry={stats.reload} />
       {!!stats.data && <>
-        <Row title="Lovat" detail={format(stats.data.rawLovatScore)} card />
-        <Row title="OPR" detail={format(stats.data.opr)} card />
-        <Row title="Average Total" detail={format(stats.data.averageTotal)} card />
-        <Row title="Average Auto" detail={format(stats.data.averageAuto)} card />
-        <Row title="Average Tele" detail={format(stats.data.averageTeleop)} card />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <StatTile label="Lovat" value={stats.data.rawLovatScore} />
+          <StatTile label="OPR" value={stats.data.opr} />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          <StatTile label="Average Total" value={stats.data.averageTotal} />
+          <StatTile label="Average Auto" value={stats.data.averageAuto} />
+          <StatTile label="Average Tele" value={stats.data.averageTeleop} />
+        </View>
       </>}
       <Text style={styles.section}>Match Scores</Text>
-      <ScoreHistory matches={teamMatches} number={number} />
+      <ScoreHistory number={number} scope={scope} />
     </View>
     <View style={{ display: tab === 'Data' ? 'flex' : 'none', gap: 8 }}>
+      <Row card title={selectedForm ? selectedForm.name + ' (' + selectedForm.responses.length + ' ' + (selectedForm.responses.length === 1 ? 'report' : 'reports') + ')' : 'Lovat Match Scouting'}
+        onPress={() => setSourceOpen(true)} />
+      {selectedForm ? <TeamFormResponses key={selectedForm.id} responses={selectedForm.responses} /> : <>
       <Segmented items={detailTabs} selected={dataTab} onSelect={setDataTab} />
       {dataTab === 'Metrics' && <>
         <Message {...categories} retry={categories.reload} empty={!categories.loading && !rawCategories.length ? 'No metrics available' : undefined} />
@@ -200,6 +260,15 @@ export function TeamPage({ number }: { number: number }) {
             <Text style={styles.caption}>{[note.scouterName, matchLabel(note.match)].filter(Boolean).join(' · ')}</Text></View>
         </>}
       </>}
+      </>}
+      <Dialog open={sourceOpen} title="Data Source" close={() => setSourceOpen(false)}>
+        <DialogContents>
+          <Row card title="Lovat Match Scouting" detail={!selectedForm ? '✓' : undefined} onPress={() => { setFormId(undefined); setSourceOpen(false); }} />
+          <Message {...forms} retry={forms.reload} />
+          {visibleForms.map(form => <Row key={form.id} card title={form.name} detail={formId === form.id ? '✓' : String(form.responses.length)}
+            onPress={() => { setFormId(form.id); setSourceOpen(false); }} />)}
+        </DialogContents>
+      </Dialog>
     </View>
     <View style={{ display: tab === 'Matches' ? 'flex' : 'none', gap: 8 }}>
       {teamMatches.map(match => <MatchCard key={match.key} names={roster} match={match} onPress={() => go({ name: 'match', key: match.key })} />)}
@@ -208,22 +277,80 @@ export function TeamPage({ number }: { number: number }) {
   </Page>;
 }
 
-function ScoreHistory({ matches, number }: { matches: Match[]; number: number }) {
-  const { go } = useDashboard();
-  const recent = matches.flatMap(match => {
-    const alliance: 'red' | 'blue' = match.red.some(slot => slot.number === number) ? 'red' : 'blue';
-    const score = match.scores?.[alliance]?.score;
-    return score == null ? [] : [{ match, alliance, score }];
-  }).slice(-8);
-  const top = Math.max(1, ...recent.map(row => row.score));
-  if (!recent.length) return <Message empty="No match scores" />;
-  return <View style={[styles.card, { flexDirection: 'row', justifyContent: 'space-between' }]}>
-    {recent.map(({ match, alliance, score }) => <Pressable key={match.key} accessibilityLabel={match.label + ', ' + score}
-      onPress={() => go({ name: 'match', key: match.key })} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', minHeight: 105 }}>
-      <Text style={[styles.caption, { fontSize: 10 }]}>{score}</Text>
-      <View style={{ width: '65%', minHeight: 3, height: 68 * score / top, borderRadius: 3, backgroundColor: colors[alliance] }} />
-      <Text style={[styles.caption, { fontSize: 10 }]}>{matchLabel(match.key)}</Text>
-    </Pressable>)}
+function StatTile({ label, value }: { label: string; value?: number | null }) {
+  return <View style={[styles.card, { flex: 1, alignItems: 'center', paddingHorizontal: 5 }]}>
+    <Text style={styles.section}>{format(value)}</Text>
+    <Text style={[styles.caption, { textAlign: 'center' }]}>{label}</Text>
+  </View>;
+}
+
+const chartTracks = [
+  { path: 'totalPoints', label: 'Total', color: '#b59aff' },
+  { path: 'teleopPoints', label: 'Tele', color: '#f7b95c' },
+  { path: 'autoPoints', label: 'Auto', color: '#79d2d5' },
+];
+function ScoreHistory({ number, scope }: { number: number; scope: string }) {
+  const history = useLoad(number + scope, async signal => {
+    const results = await Promise.allSettled(chartTracks.map(track => request<MetricDetail>(
+      '/v1/analysis/metric/' + track.path + '/team/' + number + scope, { signal })));
+    if (results.every(entry => entry.status === 'rejected')) throw (results[0] as PromiseRejectedResult).reason;
+    return results.map(entry => {
+      const matchValues = new Map<string, number[]>();
+      if (entry.status !== 'fulfilled') return matchValues;
+      for (const row of entry.value.array ?? []) {
+        if (row.dataPoint == null || !Number.isFinite(row.dataPoint)) continue;
+        const match = row.match.split('_').slice(0, 2).join('_');
+        const points = matchValues.get(match) ?? [];
+        points.push(row.dataPoint);
+        matchValues.set(match, points);
+      }
+      return matchValues;
+    });
+  });
+  const values = history.data ?? [];
+  const matches = [...new Set(values.flatMap(track => [...track.keys()]))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).slice(-8);
+  const means = values.map(track => matches.map(match => {
+    const points = track.get(match);
+    return points?.length ? points.reduce((sum, point) => sum + point, 0) / points.length : null;
+  }));
+  const maximum = Math.max(3, ...means.flatMap(track => track.filter((value): value is number => value != null)));
+  const ticks = 3;
+  const round = Math.pow(10, Math.floor(Math.log10(maximum / ticks)));
+  const step = Math.ceil(maximum / ticks / round) * round;
+  const height = 145;
+  const top = 12;
+  const left = 29;
+  const plotWidth = 239;
+  const x = (index: number) => left + index * plotWidth / Math.max(1, matches.length - 1);
+  const y = (value: number) => top + height - value * height / (step * ticks);
+  return <View style={styles.card}>
+    <Message {...history} retry={history.reload} empty={history.data && !matches.length ? 'No match scores' : undefined} />
+    {matches.length > 0 && <Svg width="100%" height={182} viewBox="0 0 320 182" accessibilityLabel="Total, teleop, and autonomous match scores">
+      {Array.from({ length: ticks + 1 }, (_, i) => i * step).map(value => <G key={value}>
+        <Line x1={left} x2={left + plotWidth} y1={y(value)} y2={y(value)} stroke={colors.border} strokeWidth={0.6} />
+        <SvgText x={left - 7} y={y(value) + 4} fill={colors.secondary} textAnchor="end" fontSize={10}>{format(value)}</SvgText>
+      </G>)}
+      {matches.map((match, index) => <SvgText key={match} x={x(index)} y={top + height + 13} fill={colors.secondary}
+        textAnchor="middle" fontSize={9}>{matchLabel(match)}</SvgText>)}
+      {means.map((track, index) => {
+        const { label, color } = chartTracks[index];
+        const segments: [number, number][][] = [];
+        let segment: [number, number][] = [];
+        track.forEach((value, position) => {
+          if (value != null) segment.push([x(position), y(value)]);
+          else if (segment.length) { segments.push(segment); segment = []; }
+        });
+        if (segment.length) segments.push(segment);
+        const final = segments.at(-1)?.at(-1);
+        return <G key={label}>
+          {segments.map((segment, i) => segment.length === 1
+            ? <Circle key={i} cx={segment[0][0]} cy={segment[0][1]} r={2} fill={color} />
+            : <Polyline key={i} points={segment.map(point => point.join(',')).join(' ')} stroke={color} strokeWidth={1.5}
+              strokeDasharray={index === 0 ? undefined : '4 3'} fill="none" />)}
+          {final && <SvgText x={left + plotWidth + 8} y={final[1] + 3} fill={color} fontSize={10}>{label}</SvgText>}
+        </G>;
+      })}
+    </Svg>}
   </View>;
 }
 
