@@ -22,6 +22,25 @@ try {
   await desktop.getByRole('textbox', { name: 'Search matches' }).fill('Qualification 12');
   await desktop.getByRole('button', { name: 'Qualification 12 SCOUTED' }).waitFor();
   await desktop.getByRole('button', { name: 'Qualification 13 UPCOMING' }).waitFor({ state: 'hidden' });
+  await desktop.getByRole('button', { name: 'Qualification 12 SCOUTED' }).click();
+  await desktop.getByText('Scouting Reports', { exact: true }).waitFor();
+  await desktop.getByRole('button', { name: '9901 Demo Highlanders' }).click();
+  await desktop.getByText('1-1-0', { exact: true }).waitFor();
+  const scores = desktop.getByRole('slider', { name: 'Qualification scores by match' });
+  await scores.waitFor();
+  assert.match(await scores.getAttribute('aria-valuetext'), /Qualification 12, Alliance: 142, Opponent: 121/);
+  await scores.focus();
+  await desktop.keyboard.press('Home');
+  assert.match(await scores.getAttribute('aria-valuetext'), /Qualification 11, Alliance: 120, Opponent: 141/);
+  await desktop.keyboard.press('ArrowRight');
+  assert.equal(await scores.getAttribute('aria-valuenow'), '2');
+  await scores.scrollIntoViewIfNeeded();
+  const bounds = await scores.boundingBox();
+  await desktop.mouse.move(bounds.x + bounds.width * .85, bounds.y + bounds.height / 2);
+  await desktop.mouse.down();
+  await desktop.mouse.move(bounds.x + bounds.width * .15, bounds.y + bounds.height / 2, { steps: 5 });
+  await desktop.mouse.up();
+  await desktop.waitForFunction(() => document.querySelector('[role="slider"][aria-label="Qualification scores by match"]')?.getAttribute('aria-valuenow') === '1', undefined, { timeout: 4000 });
   await desktop.getByRole('button', { name: /^Forms/ }).click();
   await desktop.getByRole('button', { name: 'Forms library', exact: true }).click();
   await desktop.getByText('Sample pit scouting', { exact: true }).click();
@@ -50,7 +69,7 @@ try {
   await phone.getByRole('tab', { name: 'Strategy' }).click();
   await phone.getByText('Match Predictor', { exact: true }).waitFor();
   assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-  console.log('Wide: sidebar, schedule search, form preview, settings and tablet resizing; phone: dock, picklists, strategy and fit. No external requests.');
+  console.log('Wide: sidebar, schedule search, Team Lookup score scrubber, form preview, settings and tablet resizing; phone: dock, picklists, strategy and fit. No external requests.');
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));

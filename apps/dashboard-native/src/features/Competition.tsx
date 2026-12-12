@@ -15,6 +15,8 @@ import { useMetricRanks } from './useMetricRanks';
 import { robotPhoto } from './robot-photos';
 import { displayMatchScores } from './home-matches';
 import { useMatchPrediction } from './useMatchPrediction';
+import { qualificationRecord, qualificationScores, type QualificationRecordRow } from './qualification-scores';
+import { QualificationScoreChart } from './QualificationScoreChart';
 import { includesScheduleMatch, type ScheduleFilter } from './match-level';
 
 const timelineActions = ['Started scoring', 'Finished scoring', 'Started the match', 'Started camping', 'Stopped camping',
@@ -47,7 +49,7 @@ export function Schedule({ team }: { team?: number }) {
   </Page>;
 }
 
-type Qualified = { teamNumber: number; rank: number | null; value: number | null; record: { wins: number; losses: number; ties: number } };
+type Qualified = QualificationRecordRow & { rank: number | null };
 const rankingModes = ['Official Rank', 'Average Score', 'Record'];
 export function Rankings() {
   const { back, roster, standings, rankingsState, event, go } = useDashboard();
@@ -59,7 +61,7 @@ export function Rankings() {
     '/v1/analysis/tournament/' + event!.key + (mode === rankingModes[1] ? '/average-score' : '/record'), { signal }));
   const allowed = new Set(teamSearch(roster.values(), query).map(team => team.number));
   const list = official ? standings.map(row => ({ number: row.number, rank: row.rank, detail: row.rankingPoints == null ? undefined : format(row.rankingPoints) + ' RP' + (row.matchesPlayed == null ? '' : ' / ' + row.matchesPlayed + ' QM') }))
-    : (extras.data ?? []).map(row => ({ number: row.teamNumber, rank: row.rank, detail: mode === rankingModes[1] ? format(row.value) : [row.record.wins, row.record.losses, row.record.ties].join('–') }));
+    : (extras.data ?? []).map(row => ({ number: row.teamNumber, rank: row.rank, detail: mode === rankingModes[1] ? format(row.value) : qualificationRecord(row) }));
   const state = official ? rankingsState : extras;
   const filtered = list.filter(row => !query.trim() || allowed.has(row.number) || String(row.number).includes(query.trim()));
   return <Page title="Teams" back={back}
@@ -202,9 +204,9 @@ export function TeamPage({ number }: { number: number }) {
   const metricIds = lookupMetricGroups(categories.data, '2026', number).flatMap(group => group.items.map(item => item.id));
   const metricRanks = useMetricRanks(event?.key, metricIds);
   const metricGroups = lookupMetricGroups(categories.data, '2026', number, metricRanks.data);
-  const record = useLoad(event?.key ?? null, async signal => {
+  const record = useLoad(event ? event.key + ':' + number : null, async signal => {
     const rows = await request<Qualified[]>('/v1/analysis/tournament/' + encodeURIComponent(event!.key) + '/record', { signal });
-    return rows.find(row => row.teamNumber === number)?.record;
+    return qualificationRecord(rows.find(row => row.teamNumber === number));
   });
   const photoKey = event?.key + ':' + number;
   const photo = brokenPhoto !== photoKey ? robotPhoto(event?.key, number) : undefined;
@@ -237,7 +239,7 @@ export function TeamPage({ number }: { number: number }) {
       </View>
       {(rank != null || record.data) && <View>
         {rank != null && <Text style={styles.section}>#{rank}</Text>}
-        {record.data && <Text style={styles.caption}>{[record.data.wins, record.data.losses, record.data.ties].join('-')}</Text>}
+        {record.data && <Text style={styles.caption}>{record.data}</Text>}
       </View>}
     </View>
     <Segmented items={teamTabs} selected={tab} onSelect={setTab} />
@@ -260,8 +262,9 @@ export function TeamPage({ number }: { number: number }) {
           <StatTile label="Average Tele" value={stats.data.averageTeleop} />
         </View>
       </>}
+      <QualificationScoreChart key={number + scope} scores={qualificationScores(teamMatches, number)} />
       {supported ? <>
-        <Text style={styles.section}>Match Scores</Text>
+        <Text style={styles.section}>Scouted Match Scores</Text>
         <ScoreHistory number={number} scope={scope} />
       </> : <Message empty="Analysis is unavailable for this season" />}
     </View>

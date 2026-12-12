@@ -28,7 +28,7 @@ function match(number: number, finished: boolean, matchType = 0) {
     ...Object.fromEntries(entries.map(({ number }, i) => [
       'team' + (i + 1), { number, scouters: i === 0 ? [{ name: scout.name, scouted: finished }] : [], externalReports: 0 },
     ])),
-    ...(finished ? { scores: { red: { score: 142, rankingBonuses: [true, false, true] }, blue: { score: 121, rankingBonuses: [false, true, false] } } } : {}),
+    ...(finished ? { scores: { red: { score: 130 + number, rankingBonuses: [true, false, true] }, blue: { score: 109 + number, rankingBonuses: [false, true, false] } } } : {}),
   };
 }
 
@@ -50,7 +50,7 @@ export function fixtureRequest(path: string, method = 'GET') {
     case eventPath + '/rankedTeams': return respond(rows);
     case eventPath + '/scoutershifts': return respond({ hash: 'fixture', data: [] });
     case eventPath + '/alliances': return respond({ alliances: [{ teams: [9901, 9902, 9903], backup: null }, { teams: [9904, 9905, 9906], backup: null }] });
-    case '/v1/manager/matches/' + previewEvent.key: return respond([match(12, true), match(13, false), match(14, false), match(1, false, 1)]);
+    case '/v1/manager/matches/' + previewEvent.key: return respond([match(11, true), match(12, true), match(13, false), match(14, false), match(1, false, 1)]);
     case '/v1/manager/workspace/forms': return respond({ items: [resource], nextSkip: null });
     case '/v1/manager/workspace/forms/' + form.id: return respond(resource);
     case '/v1/manager/workspace/templates':
@@ -65,8 +65,13 @@ export function fixtureRequest(path: string, method = 'GET') {
     case '/v1/manager/scouterspage': return respond([{ scouterUuid: scout.uuid, scouterName: scout.name, matchesScouted: 4, missedMatches: 1 }]);
     case '/v1/manager/scoutreports': return respond([]);
     case '/v1/manager/settings/sources': return respond({ teamSourceRule: { mode: 'EXCLUDE', items: [] }, tournamentSourceRule: { mode: 'INCLUDE', items: [previewEvent.key] } });
+    case '/v1/analysis/tournament/' + previewEvent.key + '/record':
+      return respond(teams.map((team, index) => ({ teamNumber: team.number, rank: index + 1, value: 1,
+        includedMatches: 2, record: { wins: 1, losses: 1, ties: 0 } })));
     case '/v1/analysis/matchprediction': return respond({ redWinning: 0.58, blueWinning: 0.42, redAlliance: { totalPoints: 138, teams: [] }, blueAlliance: { totalPoints: 126, teams: [] } });
   }
+  if (pathname.startsWith('/v1/analysis/overview/team/')) return respond({});
+  if (pathname.startsWith('/v1/analysis/metric/')) return respond({ array: [] });
   if (pathname.startsWith('/v1/analysis/scoutreports/match/')) return respond([]);
   return respond({ message: 'This screen has no data fixture for that action.' }, 404);
 }
