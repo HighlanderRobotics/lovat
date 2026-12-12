@@ -136,3 +136,12 @@ approved test workspace. Do not sign in to production for this checklist.
 - Stop at the preview unless the test API and team are confirmed. If testing upload
   with those safeguards, verify the original report UUID is unchanged and only
   one server record exists after a retry. The server still authorizes the scouter.
+
+### React Native branch CI
+
+The `Dashboard React Native CI` workflow checks each pushed rewrite commit that
+changes this app or its workflow. It uses the app's locked dependencies and
+Node pin, runs unit tests and Chromium fixture journeys (both auth paths use
+intercepted services), and exports the iOS and Android JavaScript bundles. It
+runs on Linux and does not sign, install, upload, or deploy anything. The
+separate `Dashboard native integration` workflow still tests Flutter.

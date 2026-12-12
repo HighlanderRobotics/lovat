@@ -1,0 +1,62 @@
+name: Dashboard React Native CI
+
+on:
+  push:
+    branches:
+      - jackshim/dashboard-react-native
+    paths:
+      - 'apps/dashboard-native/**'
+      - '.github/workflows/dashboard-react-native-ci.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dashboard-react-native-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck, fixtures, and bundle exports
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/dashboard-native
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_NO_DOTENV: '1'
+      EXPO_OFFLINE: '1'
+    steps:
+      - name: Check out the pushed commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify the commit under test
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: apps/dashboard-native/.nvmrc
+          cache: npm
+          cache-dependency-path: apps/dashboard-native/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Check the repo and app
+        run: |
+          ../../scripts/check-structure.sh
+          npm run check
+          npm test
+          python3 -B test/check_ios_archive_test.py
+      - name: Install the pinned test browser
+        run: npx --no-install playwright install --with-deps chromium --only-shell
+      - name: Check phone and desktop fixture journeys
+        run: npm run test:browser-preview
+      - name: Check browser sign-in with intercepted services
+        run: |
+          npm run test:browser-auth
+          npm run test:browser-auth -- --verified
+      - name: Export iOS and Android JavaScript bundles
+        run: npm run export -- --max-workers 2
