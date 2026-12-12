@@ -1,0 +1,307 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { BackHandler, Pressable, StyleSheet, Text, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Image } from 'expo-image';
+import { randomUUID } from 'expo-crypto';
+import Svg, { Circle, Polyline } from 'react-native-svg';
+import { Button, Dialog, Message, TeamLogo, colors, styles } from '../components/ui';
+import { Field } from '../components/edit';
+import { ApiError, saveWorkspaceResource, workspace, type Resource } from '../lib/api';
+import { useLoad } from '../lib/load';
+import { useDashboard } from '../lib/navigation';
+import { applyBoard, boardPoint, eraseBoardAt, phases, readBoard, type Board, type Marker, type Phase, type Plan, type Point, type Stroke } from './strategy-board';
+
+const fieldWidth = 367.628;
+const fieldHeight = 748;
+const selectedColors = ['#dddddd', '#ff3b40', '#ffd500', '#22c45b', '#008cff'];
+const additionalColors = ['#ffffff', '#bdbdbd', '#757575', '#000000', '#ff3b40', '#ff8c00', '#ffd500', '#b4d932',
+  '#22c45b', '#00bfa5', '#00bcd4', '#008cff', '#3747dc', '#7c4dff', '#b842d1', '#ff4081'];
+const undoIcon = require('../../assets/whiteboard-undo.svg');
+const redoIcon = require('../../assets/whiteboard-redo.svg');
+
+type Pending = { board: Board; commandId: string; baseRevision: string; updatedAt: string };
+type Interaction = { kind: 'marker'; team: number; board: Board } | { kind: 'ink'; stroke: Stroke } | { kind: 'erase'; board: Board };
+type History = { past: Board[]; future: Board[] };
+const shortHex = /^#[0-9a-f]{6}$/i;
+
+export function FieldBoard({ width, height, strokes, children }: {
+  width: number; height: number; strokes: Stroke[]; children?: ReactNode;
+}) {
+  return <View style={{ width, height, backgroundColor: colors.bg, overflow: 'hidden' }}>
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Image source={require('../../assets/field.svg')} contentFit="contain" accessibilityLabel="2026 competition field"
+        style={{ position: 'absolute', width: height, height: width, left: (width - height) / 2, top: (height - width) / 2,
+          transform: [{ rotate: '-90deg' }] }} />
+      <Svg width={width} height={height} viewBox={`0 0 ${fieldWidth} ${fieldHeight}`} preserveAspectRatio="none">
+        {strokes.map(stroke => stroke.points.length === 1
+          ? <Circle key={stroke.id} cx={stroke.points[0][0] * fieldWidth} cy={stroke.points[0][1] * fieldHeight} r={stroke.width / 2} fill={stroke.color} />
+          : <Polyline key={stroke.id} points={stroke.points.map(([x, y]) => (x * fieldWidth) + ',' + (y * fieldHeight)).join(' ')}
+            stroke={stroke.color} strokeWidth={stroke.width} fill="none" strokeLinecap="round" strokeLinejoin="round" />)}
+      </Svg>
+    </View>
+    {children}
+  </View>;
+}
+
+export function Whiteboard({ matchKey, initialPhase, current }: { matchKey?: string; initialPhase?: string; current: boolean }) {
+  const { event, matches, profile, roster, back, notice } = useDashboard();
+  const size = useWindowDimensions();
+  const safe = useSafeAreaInsets();
+  const match = matches.find(row => row.key === matchKey);
+  const phase: Phase = initialPhase && Object.hasOwn(phases, initialPhase) ? initialPhase as Phase : 'auto';
+  const canEdit = profile.role === 'SCOUTING_LEAD' && (!matchKey || !!match);
+  const red = match?.red.map(slot => slot.number) ?? [];
+  const blue = match?.blue.map(slot => slot.number) ?? [];
+  const storage = matchKey ? ['lovat.dashboard.board-draft', profile.id, matchKey, phase].join(':') : undefined;
+  const resource = useLoad(matchKey ?? null, async signal => {
+    const rows = await workspace<Plan>('strategies', signal);
+    const record = rows.find(row => row.value.matchKey === matchKey && row.value.eventId === event?.key);
+    const saved = storage ? await AsyncStorage.getItem(storage) : null;
+    return { record, pending: saved ? JSON.parse(saved) as Pending : undefined };
+  });
+  const [record, setRecord] = useState<Resource<Plan>>();
+  const [draft, setDraft] = useState<Board>();
+  const [pending, setPending] = useState<Pending>();
+  const [live, setLive] = useState<Board>();
+  const [ink, setInk] = useState(selectedColors[0]);
+  const [eraser, setEraser] = useState(false);
+  const [palette, setPalette] = useState(false);
+  const [custom, setCustom] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState<string>();
+  const [conflict, setConflict] = useState(false);
+  const [reload, showReload] = useState(false);
+  const [exitAfterSave, setExitAfterSave] = useState(false);
+  const [history, setHistory] = useState<History>({ past: [], future: [] });
+  const active = useRef<Interaction | undefined>(undefined);
+  const pendingRef = useRef<Pending | undefined>(undefined);
+  const savedRevision = useRef('new');
+  const localWrites = useRef<Promise<unknown>>(Promise.resolve());
+  const leaving = useRef(false);
+  const width = Math.max(0, Math.min(size.width - 26, fieldWidth, (size.height - safe.top - safe.bottom - 94) * fieldWidth / fieldHeight));
+  const height = width * fieldHeight / fieldWidth;
+  const board = draft ?? readBoard(record?.value, phase, red, blue);
+
+  useEffect(() => {
+    if (!resource.data || leaving.current) return;
+    const { record, pending: cached } = resource.data;
+    setRecord(record);
+    savedRevision.current = record?.revision ?? 'new';
+    const savedBoard = readBoard(record?.value, phase, red, blue);
+    if (cached && JSON.stringify(cached.board) !== JSON.stringify(savedBoard)) {
+      setDraft(cached.board);
+      pendingRef.current = cached;
+      setPending(cached);
+      if (cached.baseRevision !== savedRevision.current) setConflict(true);
+    } else {
+      setDraft(savedBoard);
+      if (storage && cached) void AsyncStorage.removeItem(storage).catch(() => {});
+    }
+    // Read the resource and its matching local draft together. The match and phase cannot change within this route.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resource.data]);
+
+  useEffect(() => {
+    if (!pending || !match || !event || !storage || !canEdit || saving || failure || conflict) return;
+    const timer = setTimeout(() => {
+      const base = record?.value ?? {
+        id: 'match:' + match.key, eventId: event.key, matchKey: match.key, label: match.label, private: false,
+        participants: [...red, ...blue], notes: {}, boards: { auto: [], teleop: [], endgame: [] }, updatedAt: '',
+      };
+      setSaving(true);
+      void saveWorkspaceResource('strategies', applyBoard(base, phase, pending.board, pending.updatedAt), savedRevision.current, pending.commandId).then(result => {
+        setRecord(result);
+        savedRevision.current = result.revision;
+        if (pendingRef.current === pending) {
+          pendingRef.current = undefined;
+          setPending(undefined);
+          localWrites.current = localWrites.current.catch(() => {}).then(() => AsyncStorage.removeItem(storage));
+          void localWrites.current.catch(() => {});
+        } else if (pendingRef.current) {
+          // A new stroke was entered during this save. It now depends on the committed revision.
+          const update = { ...pendingRef.current, baseRevision: result.revision };
+          remember(update);
+        }
+      }).catch(error => {
+        if (error instanceof ApiError && (error.status === 412 || error.status === 409)) setConflict(true);
+        else setFailure(error instanceof Error ? error.message : 'Could not save the whiteboard.');
+      }).finally(() => setSaving(false));
+    }, 180);
+    return () => clearTimeout(timer);
+    // The saved resource and pending document identify this write.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending, match?.key, event?.key, record, storage, saving, failure, conflict, canEdit]);
+
+  function remember(next: Pending) {
+    pendingRef.current = next;
+    setPending(next);
+    if (storage) {
+      localWrites.current = localWrites.current.catch(() => {}).then(() => AsyncStorage.setItem(storage, JSON.stringify(next)));
+      void localWrites.current.catch(() => notice('Could not keep the whiteboard draft on this device.', true));
+    }
+  }
+
+  function change(next: Board, addHistory = true) {
+    if (!canEdit) return;
+    if (addHistory) setHistory(previous => ({ past: [...previous.past.slice(-49), board], future: [] }));
+    setDraft(next);
+    if (storage) remember({ board: next, commandId: randomUUID(), baseRevision: savedRevision.current, updatedAt: new Date().toISOString() });
+  }
+
+  function undo(direction: 'past' | 'future') {
+    const next = history[direction].at(-1);
+    if (!next) return;
+    const other = direction === 'past' ? 'future' : 'past';
+    setHistory({ ...history, [direction]: history[direction].slice(0, -1), [other]: [...history[other], board] });
+    change(next, false);
+  }
+
+  function leave() {
+    if (canEdit && pendingRef.current && !failure && !conflict) { setExitAfterSave(true); return; }
+    leaving.current = true;
+    back();
+  }
+  useEffect(() => {
+    if (!exitAfterSave || (pending && !failure && !conflict)) return;
+    leaving.current = true;
+    back();
+  }, [exitAfterSave, pending, failure, conflict, back]);
+  useEffect(() => {
+    if (!current) return;
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => { leave(); return true; });
+    return () => listener.remove();
+    // Navigation updates the handler when this route is on top.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current, back, failure, conflict, canEdit]);
+
+  const enabled = canEdit && !resource.loading && !resource.error && !conflict && !exitAfterSave;
+  const point = (gesture: GestureResponderEvent): Point => boardPoint(gesture.nativeEvent.locationX, gesture.nativeEvent.locationY, width, height);
+  function begin(event: GestureResponderEvent) {
+    if (!enabled) return;
+    const p = point(event);
+    const size = Math.min(54, width * 0.16);
+    const marker = board.markers.find(item => Math.abs((item.x - p[0]) * width) <= size / 2 &&
+      Math.abs((item.y - p[1]) * height) <= size / 2);
+    if (marker) active.current = { kind: 'marker', team: marker.team, board };
+    else if (eraser) {
+      const next = { ...board, strokes: eraseBoardAt(board.strokes, p) };
+      active.current = { kind: 'erase', board: next };
+      setLive(next);
+    } else if (board.strokes.length < 500) {
+      active.current = { kind: 'ink', stroke: { id: randomUUID(), color: ink, width: 3, points: [p] } };
+      setLive({ ...board, strokes: [...board.strokes, active.current.stroke] });
+    }
+  }
+
+  function move(event: GestureResponderEvent) {
+    const action = active.current;
+    if (!action) return;
+    const p = point(event);
+    if (action.kind === 'marker') {
+      action.board = { ...action.board, markers: action.board.markers.map(item => item.team === action.team ? { team: item.team, x: p[0], y: p[1] } : item) };
+      setLive(action.board);
+    } else if (action.kind === 'erase') {
+      action.board = { ...action.board, strokes: eraseBoardAt(action.board.strokes, p) };
+      setLive(action.board);
+    } else {
+      const last = action.stroke.points.at(-1)!;
+      if (action.stroke.points.length >= 4096 || Math.hypot(last[0] - p[0], last[1] - p[1]) < 0.002) return;
+      action.stroke = { ...action.stroke, points: [...action.stroke.points, p] };
+      setLive({ ...board, strokes: [...board.strokes, action.stroke] });
+    }
+  }
+
+  function finish() {
+    const action = active.current;
+    active.current = undefined;
+    setLive(undefined);
+    if (!action) return;
+    if (action.kind === 'ink') change({ ...board, strokes: [...board.strokes, action.stroke] });
+    else if (action.kind === 'marker' ? action.board !== board : action.board.strokes.length !== board.strokes.length) change(action.board);
+  }
+
+  function nudge(marker: Marker, direction: string) {
+    const [x, y] = boardPoint(marker.x + (direction === 'left' ? -0.02 : direction === 'right' ? 0.02 : 0),
+      marker.y + (direction === 'up' ? -0.02 : direction === 'down' ? 0.02 : 0), 1, 1);
+    change({ ...board, markers: board.markers.map(item => item.team === marker.team ? { ...item, x, y } : item) });
+  }
+
+  const tool = (label: string, symbol: string, action: () => void, selected = false) =>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} onPress={action}
+      style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center',
+        borderWidth: selected ? 2 : 0, borderColor: colors.accent, backgroundColor: '#313131' }}>
+      <Text style={[styles.text, { fontSize: 22, lineHeight: 26 }]}>{symbol}</Text>
+    </Pressable>;
+  const showBoard = !resource.loading && !resource.error && (!matchKey || !!match);
+  return <View style={[styles.fill, { alignItems: 'center', justifyContent: 'center', gap: 4 }]}>
+    {showBoard ? <View onStartShouldSetResponder={() => enabled} onResponderGrant={begin} onResponderMove={move} onResponderRelease={finish}
+      onResponderTerminate={() => { active.current = undefined; setLive(undefined); }} style={{ borderColor: colors.border, borderWidth: 1 }}>
+      <FieldBoard width={width} height={height} strokes={(live ?? board).strokes}>
+        {(live ?? board).markers.map(marker => {
+          const diameter = Math.min(54, width * 0.16);
+          return <View key={marker.team} accessible accessibilityRole="adjustable" accessibilityLabel={'Move team ' + marker.team}
+            accessibilityActions={enabled ? ['left', 'right', 'up', 'down'].map(name => ({ name, label: 'Move ' + name })) : []}
+            onAccessibilityAction={event => nudge(marker, event.nativeEvent.actionName)}
+            pointerEvents="none" style={{ position: 'absolute', left: marker.x * width - diameter / 2, top: marker.y * height - diameter / 2,
+              width: diameter, height: diameter, borderRadius: 8, borderWidth: 4, borderColor: red.includes(marker.team) ? '#a72d31' : '#3436b2',
+              backgroundColor: colors.panel, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+            <TeamLogo team={roster.get(marker.team) ?? { number: marker.team, name: '' }} />
+          </View>;
+        })}
+      </FieldBoard>
+    </View> : <View style={{ width: '86%' }}>
+      <Message {...resource} retry={resource.reload} empty={matchKey && !match && !resource.loading ? 'Match unavailable' : undefined} />
+    </View>}
+    {enabled && <View style={{ width: '100%', paddingHorizontal: 10, gap: 2 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        {(['past', 'future'] as const).map(direction => <Pressable key={direction} accessibilityRole="button" disabled={!history[direction].length}
+          onPress={() => undo(direction)} style={{ flexDirection: 'row', gap: 4, alignItems: 'center', opacity: history[direction].length ? 1 : 0.42 }}>
+          <Image source={direction === 'past' ? undoIcon : redoIcon} style={{ width: 24, height: 24 }} contentFit="contain" />
+          <Text style={styles.text}>{direction === 'past' ? 'Undo' : 'Redo'}</Text>
+        </Pressable>)}
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        {selectedColors.map(color => <Swatch key={color} color={color} selected={!eraser && ink === color} choose={() => { setInk(color); setEraser(false); }} />)}
+        {tool('More colors', '⋯', () => setPalette(true))}
+        {tool('Eraser', '◇', () => setEraser(!eraser), eraser)}
+        {tool('Exit whiteboard', '×', leave)}
+      </View>
+    </View>}
+    {exitAfterSave ? <Text style={styles.caption}>Saving whiteboard…</Text> : !enabled && tool('Exit whiteboard', '×', leave)}
+    {!!failure && <View style={{ position: 'absolute', bottom: 86, left: 12, right: 12 }}>
+      <Message error={failure} retry={() => setFailure(undefined)} />
+    </View>}
+    {conflict && <View style={{ position: 'absolute', bottom: 86, left: 12, right: 12, gap: 5 }}>
+      <Text style={[styles.card, styles.text]}>This whiteboard changed on another device. Your draft is kept here.</Text>
+      <Button label="Load shared board" onPress={() => showReload(true)} />
+    </View>}
+    <Dialog open={reload} title="Load shared whiteboard?" close={() => showReload(false)}>
+      <Text style={styles.text}>Discard this device’s unsaved changes and load the team’s latest board.</Text>
+      <Button label="Load shared board" onPress={() => {
+        pendingRef.current = undefined;
+        setPending(undefined); setFailure(undefined); setConflict(false); setDraft(undefined); setHistory({ past: [], future: [] }); showReload(false);
+        void (storage ? localWrites.current.catch(() => {}).then(() => AsyncStorage.removeItem(storage)) : Promise.resolve()).then(resource.reload, error => {
+          setConflict(true); notice((error as Error).message, true);
+        });
+      }} />
+      <Button label="Cancel" secondary onPress={() => showReload(false)} />
+    </Dialog>
+    <Dialog open={palette} title="Color palette" close={() => setPalette(false)}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {additionalColors.map(color => <Swatch key={color} color={color} selected={!eraser && ink === color}
+          choose={() => { setInk(color); setEraser(false); setPalette(false); }} />)}
+      </View>
+      <Field label="Custom color" placeholder="#b59aff" value={custom} onChangeText={setCustom} autoCapitalize="none" />
+      <Button label="Use color" disabled={!shortHex.test(custom.trim())} onPress={() => {
+        setInk(custom.trim()); setEraser(false); setPalette(false);
+      }} />
+    </Dialog>
+  </View>;
+}
+
+function Swatch({ color, selected, choose }: { color: string; selected: boolean; choose: () => void }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={'Ink ' + color} accessibilityState={{ selected }} onPress={choose}
+    style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: color, borderWidth: selected ? 2 : 1,
+      borderColor: selected ? colors.accent : '#ffffff45' }} />;
+}

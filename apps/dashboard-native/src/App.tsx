@@ -22,7 +22,8 @@ import { ApiKeys } from './features/ApiKeys';
 import { DataSources, Member, Members, Promote, TeamSource, TournamentSource } from './features/Settings';
 import { Picklist, PicklistEditor, Picklists } from './features/Picklists';
 import { PicklistTeam } from './features/PicklistTeam';
-import { MatchPlans, MatchStrategy, PredictedRankings, Predictor, Strategy, Whiteboard } from './features/Strategy';
+import { Whiteboard } from './features/Whiteboard';
+import { MatchPlans, MatchStrategy, PredictedRankings, Predictor, Strategy } from './features/Strategy';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -240,8 +241,8 @@ function Screen({ route, current }: { route: Route; current: boolean }) {
     case 'predictor': return <Predictor allianceOnly={false} />;
     case 'alliance-viewer': return <Predictor allianceOnly />;
     case 'predicted-rankings': return <PredictedRankings />;
-    case 'quick-board': return <Whiteboard />;
-    case 'match-strategy': return <MatchStrategy matchKey={route.key} />;
-    case 'match-board': return <Whiteboard matchKey={route.key} initialPhase={route.phase} />;
+    case 'quick-board': return <Whiteboard current={current} />;
+    case 'match-strategy': return <MatchStrategy matchKey={route.key} current={current} />;
+    case 'match-board': return <Whiteboard matchKey={route.key} initialPhase={route.phase} current={current} />;
   }
 }
