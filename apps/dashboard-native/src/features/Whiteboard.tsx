@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -7,10 +7,10 @@ import { randomUUID } from 'expo-crypto';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 import { Button, Dialog, Message, TeamLogo, colors, styles } from '../components/ui';
 import { Field } from '../components/edit';
-import { ApiError, saveWorkspaceResource, workspace, type Resource } from '../lib/api';
+import { ApiError, request, saveWorkspaceResource, workspace, type Profile, type Resource } from '../lib/api';
 import { useLoad } from '../lib/load';
 import { useDashboard } from '../lib/navigation';
-import { applyBoard, boardPoint, eraseBoardAt, phases, readBoard, type Board, type Marker, type Phase, type Plan, type Point, type Stroke } from './strategy-board';
+import { boardPoint, eraseBoardAt, phases, readBoard, type Board, type Marker, type Phase, type Plan, type Point, type Stroke } from './strategy-board';
 
 const fieldWidth = 367.628;
 const fieldHeight = 748;
@@ -20,7 +20,9 @@ const additionalColors = ['#ffffff', '#bdbdbd', '#757575', '#000000', '#ff3b40',
 const undoIcon = require('../../assets/whiteboard-undo.svg');
 const redoIcon = require('../../assets/whiteboard-redo.svg');
 
-type Pending = { board: Board; commandId: string; baseRevision: string; updatedAt: string };
+import { apiOrigin } from '../lib/api-origin';
+import { acknowledgeBoardSave, boardStorageKey, prepareBoardSave, queueBoard, readBoardQueue, rejectBoardSave, migrateWhiteboardDraft,
+  type BoardQueue, type BoardScope } from './whiteboard-save';
 type Interaction = { kind: 'marker'; team: number; board: Board } | { kind: 'ink'; stroke: Stroke } | { kind: 'erase'; board: Board };
 type History = { past: Board[]; future: Board[] };
 const shortHex = /^#[0-9a-f]{6}$/i;
@@ -53,16 +55,37 @@ export function Whiteboard({ matchKey, initialPhase, current }: { matchKey?: str
   const canEdit = profile.role === 'SCOUTING_LEAD' && (!matchKey || !!match);
   const red = match?.red.map(slot => slot.number) ?? [];
   const blue = match?.blue.map(slot => slot.number) ?? [];
-  const storage = matchKey ? ['lovat.dashboard.board-draft', profile.id, matchKey, phase].join(':') : undefined;
-  const resource = useLoad(matchKey ?? null, async signal => {
+  const own = profile.team?.team.number;
+  const scope: BoardScope | undefined = matchKey && event && own != null ? {
+    origin: apiOrigin, account: profile.id, team: own, event: event.key, match: matchKey, phase,
+  } : undefined;
+  const storage = scope && boardStorageKey(scope);
+  const allowed = useRef<string | undefined>(undefined);
+  useLayoutEffect(() => {
+    allowed.current = current && canEdit ? storage : undefined;
+    return () => { allowed.current = undefined; };
+  }, [current, canEdit, storage]);
+  const resource = useLoad(matchKey && event ? JSON.stringify([event.key, matchKey, storage, canEdit]) : null, async signal => {
     const rows = await workspace<Plan>('strategies', signal);
     const record = rows.find(row => row.value.matchKey === matchKey && row.value.eventId === event?.key);
-    const saved = storage ? await AsyncStorage.getItem(storage) : null;
-    return { record, pending: saved ? JSON.parse(saved) as Pending : undefined };
+    if (!storage || !scope || !canEdit) return { record, queue: {} as BoardQueue };
+    const raw = await AsyncStorage.getItem(storage);
+    if (raw != null || !record || !scope.account || signal.aborted) return { record, queue: readBoardQueue(raw, scope) };
+    // Legacy records only identify account/match/phase. A matching server-issued
+    // revision binds one to this board; an unverified legacy draft is left alone.
+    const oldKey = ['lovat.dashboard.board-draft', scope.account, scope.match, scope.phase].join(':');
+    const legacy = await AsyncStorage.getItem(oldKey);
+    if (!legacy || signal.aborted) return { record, queue: {} as BoardQueue };
+    const migrated = migrateWhiteboardDraft(legacy, record.revision, scope, randomUUID);
+    if (migrated.latest) {
+      await AsyncStorage.setItem(storage, JSON.stringify(migrated));
+      await AsyncStorage.removeItem(oldKey).catch(() => {});
+    }
+    return { record, queue: migrated };
   });
   const [record, setRecord] = useState<Resource<Plan>>();
   const [draft, setDraft] = useState<Board>();
-  const [pending, setPending] = useState<Pending>();
+  const [queue, setQueue] = useState<BoardQueue>({});
   const [live, setLive] = useState<Board>();
   const [ink, setInk] = useState(selectedColors[0]);
   const [eraser, setEraser] = useState(false);
@@ -70,83 +93,93 @@ export function Whiteboard({ matchKey, initialPhase, current }: { matchKey?: str
   const [custom, setCustom] = useState('');
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string>();
-  const [conflict, setConflict] = useState(false);
+  const conflict = queue.conflict === true;
   const [reload, showReload] = useState(false);
   const [exitAfterSave, setExitAfterSave] = useState(false);
   const [history, setHistory] = useState<History>({ past: [], future: [] });
   const active = useRef<Interaction | undefined>(undefined);
-  const pendingRef = useRef<Pending | undefined>(undefined);
+  const queueRef = useRef<BoardQueue>({});
+  const dispatching = useRef(false);
   const savedRevision = useRef('new');
   const localWrites = useRef<Promise<unknown>>(Promise.resolve());
   const leaving = useRef(false);
   const width = Math.max(0, Math.min(size.width - 26, fieldWidth, (size.height - safe.top - safe.bottom - 94) * fieldWidth / fieldHeight));
   const height = width * fieldHeight / fieldWidth;
-  const board = draft ?? readBoard(record?.value, phase, red, blue);
+  const board = (canEdit ? draft : undefined) ?? readBoard(record?.value, phase, red, blue);
 
   useEffect(() => {
     if (!resource.data || leaving.current) return;
-    const { record, pending: cached } = resource.data;
+    const { record, queue: cached } = resource.data;
     setRecord(record);
     savedRevision.current = record?.revision ?? 'new';
-    const savedBoard = readBoard(record?.value, phase, red, blue);
-    if (cached && JSON.stringify(cached.board) !== JSON.stringify(savedBoard)) {
-      setDraft(cached.board);
-      pendingRef.current = cached;
-      setPending(cached);
-      if (cached.baseRevision !== savedRevision.current) setConflict(true);
-    } else {
-      setDraft(savedBoard);
-      if (storage && cached) void AsyncStorage.removeItem(storage).catch(() => {});
-    }
-    // Read the resource and its matching local draft together. The match and phase cannot change within this route.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const staleUnsent = !cached.command && !!cached.latest && cached.latest.baseRevision !== savedRevision.current;
+    const restored = staleUnsent ? { ...cached, conflict: true } : cached;
+    queueRef.current = restored;
+    setQueue(restored);
+    setDraft(restored.latest?.board ?? readBoard(record?.value, phase, red, blue));
+    setFailure(restored.latest && !restored.conflict ? 'You have a saved whiteboard draft. Review it, then tap Retry to sync.' : undefined);
+    // The match and phase are fixed for this route. Do not reload the board mid-stroke.
   }, [resource.data]);
 
+  function persist(next: BoardQueue) {
+    queueRef.current = next;
+    setQueue(next);
+    if (!storage) return Promise.resolve();
+    const write = localWrites.current.catch(() => {}).then(() => next.latest
+      ? AsyncStorage.setItem(storage, JSON.stringify(next))
+      : AsyncStorage.removeItem(storage));
+    localWrites.current = write;
+    return write;
+  }
+
   useEffect(() => {
-    if (!pending || !match || !event || !storage || !canEdit || saving || failure || conflict) return;
-    const timer = setTimeout(() => {
-      const base = record?.value ?? {
+    if (!resource.data || !queue.latest || !match || !event || !scope || !storage || !current || !canEdit || saving || failure || conflict) return;
+    const timer = setTimeout(async () => {
+      if (dispatching.current || allowed.current !== storage || leaving.current) return;
+      const base: Plan = record?.value ?? {
         id: 'match:' + match.key, eventId: event.key, matchKey: match.key, label: match.label, private: false,
         participants: [...red, ...blue], notes: {}, boards: { auto: [], teleop: [], endgame: [] }, updatedAt: '',
       };
+      const prepared = prepareBoardSave(queueRef.current, base, savedRevision.current, phase);
+      dispatching.current = true;
       setSaving(true);
-      void saveWorkspaceResource('strategies', applyBoard(base, phase, pending.board, pending.updatedAt), savedRevision.current, pending.commandId).then(result => {
+      try {
+        // Persist one immutable command before making the request. New drawing updates only latest.
+        await persist(prepared);
+        if (prepared.conflict || !prepared.command || allowed.current !== storage) return;
+        const actor = await request<Profile | null>('/v1/manager/profile');
+        if (allowed.current !== storage || actor?.id !== scope.account || actor.role !== 'SCOUTING_LEAD' || actor.team?.team.number !== scope.team) {
+          throw new Error('Your account or access changed. No board update was sent.');
+        }
+        const { command } = prepared;
+        const result = await saveWorkspaceResource('strategies', command.plan, command.revision, command.key);
         setRecord(result);
         savedRevision.current = result.revision;
-        if (pendingRef.current === pending) {
-          pendingRef.current = undefined;
-          setPending(undefined);
-          localWrites.current = localWrites.current.catch(() => {}).then(() => AsyncStorage.removeItem(storage));
-          void localWrites.current.catch(() => {});
-        } else if (pendingRef.current) {
-          // A new stroke was entered during this save. It now depends on the committed revision.
-          const update = { ...pendingRef.current, baseRevision: result.revision };
-          remember(update);
+        await persist(acknowledgeBoardSave(queueRef.current, command.key, result.revision));
+      } catch (error) {
+        if (prepared.command && error instanceof ApiError && (error.status === 412 || error.status === 409)) {
+          await persist(rejectBoardSave(queueRef.current, prepared.command.key)).catch(() => {});
+        } else {
+          setFailure(error instanceof Error ? error.message : 'Could not save the whiteboard.');
         }
-      }).catch(error => {
-        if (error instanceof ApiError && (error.status === 412 || error.status === 409)) setConflict(true);
-        else setFailure(error instanceof Error ? error.message : 'Could not save the whiteboard.');
-      }).finally(() => setSaving(false));
+      } finally {
+        dispatching.current = false;
+        setSaving(false);
+      }
     }, 180);
     return () => clearTimeout(timer);
-    // The saved resource and pending document identify this write.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pending, match?.key, event?.key, record, storage, saving, failure, conflict, canEdit]);
-
-  function remember(next: Pending) {
-    pendingRef.current = next;
-    setPending(next);
-    if (storage) {
-      localWrites.current = localWrites.current.catch(() => {}).then(() => AsyncStorage.setItem(storage, JSON.stringify(next)));
-      void localWrites.current.catch(() => notice('Could not keep the whiteboard draft on this device.', true));
-    }
-  }
+  }, [resource.data, queue, match?.key, event?.key, record, storage, saving, failure, conflict, canEdit, current]);
 
   function change(next: Board, addHistory = true) {
-    if (!canEdit) return;
+    if (!canEdit || conflict || leaving.current) return;
     if (addHistory) setHistory(previous => ({ past: [...previous.past.slice(-49), board], future: [] }));
     setDraft(next);
-    if (storage) remember({ board: next, commandId: randomUUID(), baseRevision: savedRevision.current, updatedAt: new Date().toISOString() });
+    if (storage) {
+      const updated = queueBoard(queueRef.current, {
+        board: next, commandId: randomUUID(), baseRevision: savedRevision.current, updatedAt: new Date().toISOString(),
+      });
+      void persist(updated).catch(() => setFailure('Could not keep the whiteboard draft on this device.'));
+    }
   }
 
   function undo(direction: 'past' | 'future') {
@@ -158,15 +191,15 @@ export function Whiteboard({ matchKey, initialPhase, current }: { matchKey?: str
   }
 
   function leave() {
-    if (canEdit && pendingRef.current && !failure && !conflict) { setExitAfterSave(true); return; }
+    if (canEdit && queueRef.current.latest && !failure && !conflict) { setExitAfterSave(true); return; }
     leaving.current = true;
     back();
   }
   useEffect(() => {
-    if (!exitAfterSave || (pending && !failure && !conflict)) return;
+    if (!exitAfterSave || (queue.latest && !failure && !conflict)) return;
     leaving.current = true;
     back();
-  }, [exitAfterSave, pending, failure, conflict, back]);
+  }, [exitAfterSave, queue.latest, failure, conflict, back]);
   useEffect(() => {
     if (!current) return;
     const listener = BackHandler.addEventListener('hardwareBackPress', () => { leave(); return true; });
@@ -174,6 +207,20 @@ export function Whiteboard({ matchKey, initialPhase, current }: { matchKey?: str
     // Navigation updates the handler when this route is on top.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current, back, failure, conflict, canEdit]);
+
+  function pendingDiscard() {
+    if (!storage || allowed.current !== storage || dispatching.current) return;
+    const saved = queueRef.current;
+    dispatching.current = true;
+    void persist({}).then(() => {
+      setFailure(undefined); setDraft(undefined); setHistory({ past: [], future: [] });
+      showReload(false); resource.reload();
+    }, error => {
+      queueRef.current = saved;
+      setQueue(saved);
+      notice((error as Error).message, true);
+    }).finally(() => { dispatching.current = false; });
+  }
 
   const enabled = canEdit && !resource.loading && !resource.error && !conflict && !exitAfterSave;
   const point = (gesture: GestureResponderEvent): Point => boardPoint(gesture.nativeEvent.locationX, gesture.nativeEvent.locationY, width, height);
@@ -269,21 +316,20 @@ export function Whiteboard({ matchKey, initialPhase, current }: { matchKey?: str
       </View>
     </View>}
     {exitAfterSave ? <Text style={styles.caption}>Saving whiteboard…</Text> : !enabled && tool('Exit whiteboard', '×', leave)}
-    {!!failure && <View style={{ position: 'absolute', bottom: 86, left: 12, right: 12 }}>
-      <Message error={failure} retry={() => setFailure(undefined)} />
+    {canEdit && !!failure && <View style={{ position: 'absolute', bottom: 86, left: 12, right: 12 }}>
+      <Message error={failure} retry={() => {
+        void persist(queueRef.current).then(() => setFailure(undefined), () => {});
+      }} />
     </View>}
-    {conflict && <View style={{ position: 'absolute', bottom: 86, left: 12, right: 12, gap: 5 }}>
+    {canEdit && conflict && <View style={{ position: 'absolute', bottom: 86, left: 12, right: 12, gap: 5 }}>
       <Text style={[styles.card, styles.text]}>This whiteboard changed on another device. Your draft is kept here.</Text>
       <Button label="Load shared board" onPress={() => showReload(true)} />
     </View>}
     <Dialog open={reload} title="Load shared whiteboard?" close={() => showReload(false)}>
       <Text style={styles.text}>Discard this device’s unsaved changes and load the team’s latest board.</Text>
       <Button label="Load shared board" onPress={() => {
-        pendingRef.current = undefined;
-        setPending(undefined); setFailure(undefined); setConflict(false); setDraft(undefined); setHistory({ past: [], future: [] }); showReload(false);
-        void (storage ? localWrites.current.catch(() => {}).then(() => AsyncStorage.removeItem(storage)) : Promise.resolve()).then(resource.reload, error => {
-          setConflict(true); notice((error as Error).message, true);
-        });
+        if (dispatching.current) return;
+        pendingDiscard();
       }} />
       <Button label="Cancel" secondary onPress={() => showReload(false)} />
     </Dialog>
