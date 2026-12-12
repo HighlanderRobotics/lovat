@@ -1,5 +1,5 @@
 import { useRef, useState, useLayoutEffect, type ComponentRef } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import Svg, { Circle, G, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { Button, Dialog, IconButton, MatchCard, Message, Page, Row, Search, Segmented, TeamLogo, colors, styles } from '../components/ui';
@@ -13,6 +13,7 @@ import type { Form } from './form-model';
 import { breakdownName, breakdownSegments, lookupMetricGroups, segmentName, type MetricValue } from './lookup-metrics';
 import { useMetricRanks } from './useMetricRanks';
 import { robotPhoto } from './robot-photos';
+import { includesScheduleMatch, type ScheduleFilter } from './match-level';
 
 const timelineActions = ['Started scoring', 'Finished scoring', 'Started the match', 'Started camping', 'Stopped camping',
   'Started contact defending', 'Stopped contact defending', 'Took in fuel', 'Outtaked fuel', 'Disrupted neutral zone fuel',
@@ -27,14 +28,14 @@ const scoped = (event: string | undefined) => event ? '?' + new URLSearchParams(
 
 export function Schedule({ team }: { team?: number }) {
   const { matches, roster, scheduleState, go, back, event } = useDashboard();
-  const [filter, setFilter] = useState('All');
+  const [filter, setFilter] = useState<ScheduleFilter>('All');
   const [query, setQuery] = useState('');
-  const rows = matches.filter(match => (team == null || [...match.red, ...match.blue].some(slot => slot.number === team)) && (filter === 'All' || (filter === 'Qualifiers' ? match.qualification : !match.qualification)) &&
+  const rows = matches.filter(match => (team == null || [...match.red, ...match.blue].some(slot => slot.number === team)) && includesScheduleMatch(filter, match.key) &&
     (!query.trim() || match.label.toLowerCase().includes(query.trim().toLowerCase()) || [...match.red, ...match.blue].some(slot => String(slot.number).includes(query.trim()))));
   return <Page title={team ? "Match Schedule · " + team : "Match Schedule"} back={back} compact
     refresh={<RefreshControl refreshing={scheduleState.loading && !!matches.length} onRefresh={scheduleState.reload} tintColor={colors.accent} />}>
     <Search value={query} onChange={setQuery} placeholder="Search matches" />
-    <Segmented items={['All', 'Qualifiers', 'Eliminations']} selected={filter} onSelect={setFilter} />
+    <Segmented items={['All', 'Qualifiers', 'Eliminations']} selected={filter} onSelect={value => setFilter(value as ScheduleFilter)} />
     <Message {...scheduleState} retry={scheduleState.reload} empty={!scheduleState.loading && !rows.length ? event ? 'No matching matches' : 'Choose a tournament' : undefined} />
     {rows.map(match => <MatchCard key={match.key} match={match} names={roster} onPress={() => go({ name: 'match', key: match.key })} />)}
   </Page>;
@@ -524,15 +525,44 @@ function MetricSeries({ label, points, open }: {
 }
 
 export function Alliances() {
-  const { event, back } = useDashboard();
+  const { event, back, go, roster, matches, scheduleState } = useDashboard();
   const data = useLoad(event?.key ?? null, signal => request<{ alliances: { teams: number[]; backup: { in: number; out: number } | null }[] }>(
-    '/v1/manager/tournament/' + event!.key + '/alliances', { signal }));
-  return <Page title="Alliances" back={back} compact>
-    <Message {...data} retry={data.reload} empty={!data.loading && !data.data?.alliances.length ? 'No alliances available' : undefined} />
-    {data.data?.alliances.map((alliance, index) => <View key={index} style={{ gap: 5 }}>
-      <Text style={styles.section}>Alliance {index + 1}</Text>
-      {alliance.teams.map(number => <TeamRow key={number} number={number} />)}
-      {alliance.backup && <TeamRow number={alliance.backup.in} detail="Backup" />}
-    </View>)}
+    '/v1/manager/tournament/' + encodeURIComponent(event!.key) + '/alliances', { signal }));
+  const playoff = matches.filter(match => includesScheduleMatch('Eliminations', match.key));
+  const refreshing = data.loading || scheduleState.loading;
+  const refresh = () => {
+    if (!event || refreshing) return;
+    data.reload();
+    scheduleState.reload();
+  };
+  return <Page title="Alliances" back={back} compact
+    action={event ? refreshing ? <ActivityIndicator accessibilityLabel="Refreshing alliances" color={colors.accent} />
+      : <IconButton label="Refresh alliances" icon="↻" onPress={refresh} /> : undefined}>
+    {!event ? <>
+      <Message empty="Select an event" />
+      <Button secondary label="Choose tournament" onPress={() => go({ name: 'events' })} />
+    </> : <>
+      <Message {...data} retry={data.reload}
+        empty={data.data && !data.data.alliances.length ? 'Alliance selections haven’t been posted' : undefined} />
+      {data.data?.alliances.map((alliance, index) => <View key={index} style={{ gap: 5 }}>
+        <Text accessibilityRole="header" style={styles.section}>Alliance {index + 1}</Text>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          {alliance.teams.map(number => {
+            const team = roster.get(number) ?? { number, name: '' };
+            return <Pressable key={number} accessibilityRole="button" accessibilityLabel={[number, team.name].filter(Boolean).join(' ')}
+              style={[styles.card, styles.flexText, { paddingHorizontal: 6, minHeight: 52 }]}
+              onPress={() => go({ name: 'team', number })}>
+              <Text style={styles.text}>{number}</Text>
+              {!!team.name && <Text numberOfLines={1} style={styles.caption}>{team.name}</Text>}
+            </Pressable>;
+          })}
+        </View>
+        {alliance.backup && <Text style={styles.caption}>Backup {alliance.backup.in} replaces {alliance.backup.out}</Text>}
+      </View>)}
+      {!!playoff.length && <Text accessibilityRole="header" style={styles.section}>Playoff Matches</Text>}
+      <Message {...scheduleState} loading={scheduleState.loading && !data.loading} retry={scheduleState.reload} />
+      {playoff.map(match => <MatchCard key={match.key} match={match} names={roster}
+        onPress={() => go({ name: 'match', key: match.key })} />)}
+    </>}
   </Page>;
 }
