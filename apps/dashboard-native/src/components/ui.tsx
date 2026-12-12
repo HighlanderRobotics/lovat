@@ -1,3 +1,4 @@
+import { displayMatchScores, type MatchScores } from '../features/home-matches';
 import type { ComponentProps, ComponentRef, ReactNode, RefObject } from 'react';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
@@ -194,14 +195,17 @@ export function TeamLogo({ team }: { team: Team }) {
   </View>;
 }
 
-export function MatchCard({ match, names, onPress, badge, onTeam, compact = false }: {
-  match: Match; names: Map<number, Team>; onPress: () => void; badge?: string; onTeam?: (number: number) => void; compact?: boolean;
+export function MatchCard({ match, names, onPress, badge, onTeam, compact = false, showScores = !compact, estimatedScores }: {
+  match: Match; names: Map<number, Team>; onPress: () => void; badge?: string; onTeam?: (number: number) => void; compact?: boolean; showScores?: boolean; estimatedScores?: MatchScores;
 }) {
+  const scores = displayMatchScores(match, estimatedScores);
   return <View style={styles.match}>
     <Pressable onPress={onPress} accessibilityRole="button" style={styles.matchHeading}>
       <Text style={styles.text}>{match.label}</Text>
       <Text style={styles.badge}>{(badge ?? (match.scouted ? 'Scouted' : match.phase)).toUpperCase()}</Text>
-      <View style={styles.flexText} /><Icon name="Chevron" />
+      <View style={styles.flexText} />
+      {showScores && scores.predicted && <Text style={styles.caption}>Predicted</Text>}
+      <Icon name="Chevron" />
     </Pressable>
     {(['blue', 'red'] as const).map(color => <View key={color} style={[styles.alliance, { backgroundColor: colors[color] }]}>
       {match[color].map((slot, index) => <Pressable key={slot.number} onPress={() => onTeam ? onTeam(slot.number) : onPress()} style={styles.slot}>
@@ -210,7 +214,10 @@ export function MatchCard({ match, names, onPress, badge, onTeam, compact = fals
           {names.get(slot.number)?.name ?? slot.scouters[0]?.name}
         </Text>}
       </Pressable>)}
-      {!compact && match.scores?.[color].score != null && <Text style={styles.score}>{match.scores[color].score}</Text>}
+      {showScores && scores[color] != null && <Text style={styles.score}
+        accessibilityLabel={(scores.predicted ? 'Predicted ' : '') + color + ' score ' + scores[color]}>
+        {scores[color]}
+      </Text>}
     </View>)}
   </View>;
 }

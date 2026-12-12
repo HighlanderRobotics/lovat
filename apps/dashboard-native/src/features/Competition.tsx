@@ -13,6 +13,8 @@ import type { Form } from './form-model';
 import { breakdownName, breakdownSegments, lookupMetricGroups, segmentName, type MetricValue } from './lookup-metrics';
 import { useMetricRanks } from './useMetricRanks';
 import { robotPhoto } from './robot-photos';
+import { displayMatchScores } from './home-matches';
+import { useMatchPrediction } from './useMatchPrediction';
 import { includesScheduleMatch, type ScheduleFilter } from './match-level';
 
 const timelineActions = ['Started scoring', 'Finished scoring', 'Started the match', 'Started camping', 'Stopped camping',
@@ -81,6 +83,8 @@ type ReportSummary = { uuid: string; scouter?: { name?: string; sourceTeamNumber
 export function MatchPage({ matchKey }: { matchKey: string }) {
   const { matches, roster, profile, go, back } = useDashboard();
   const match = matches.find(item => item.key === matchKey);
+  const prediction = useMatchPrediction(match);
+  const scores = match && displayMatchScores(match, prediction.data);
   const [color, setColor] = useState<'Red' | 'Blue'>('Red');
   const alliance = color === 'Red' ? 'red' : 'blue';
   const slots = match?.[alliance] ?? [];
@@ -96,12 +100,13 @@ export function MatchPage({ matchKey }: { matchKey: string }) {
       <View style={{ flexDirection: 'row', gap: 6 }}>
         {allianceColors.map(side => <View key={side} style={[styles.card, { flex: 1, backgroundColor: colors[side], alignItems: 'center' }]}>
           <Text style={styles.caption}>{title(side)}</Text>
-          <Text style={[styles.section, { fontSize: 27 }]}>{match.scores?.[side]?.score ?? '—'}</Text>
+          <Text style={[styles.section, { fontSize: 27 }]}>{scores?.[side] ?? '—'}</Text>
           {!!match.scores?.[side]?.rankingBonuses?.length && <Text style={styles.text} accessibilityLabel="Ranking bonuses">
             {match.scores[side].rankingBonuses?.map(earned => earned ? '✓' : '○').join('  ')}
           </Text>}
         </View>)}
       </View>
+      {scores?.predicted && <Text style={[styles.caption, { textAlign: 'center' }]}>Predicted scores</Text>}
       <Segmented items={['Red', 'Blue']} selected={color} onSelect={value => setColor(value === 'Red' ? 'Red' : 'Blue')} />
       <Segmented items={slots.map(team => String(team.number))} selected={String(selected ?? '')} onSelect={value => setSelections({ ...selections, [color]: Number(value) })} />
       {selected != null && <Row card title={String(selected)} subtitle={roster.get(selected)?.name} onPress={() => go({ name: 'team', number: selected })} />}

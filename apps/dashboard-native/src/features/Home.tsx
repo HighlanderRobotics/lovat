@@ -2,12 +2,14 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Button, Icon, IconButton, MatchCard, Message, Page, Row, Search, TeamLogo, colors, styles } from '../components/ui';
-import { request, type Event } from '../lib/api';
+import { request, type Event, type Match } from '../lib/api';
 import { useLoad } from '../lib/load';
 import { teamSearch, useDashboard } from '../lib/navigation';
 import { AccountAvatar, LogoutDialog } from './AccountSettings';
 import { loadSourceRules } from './SourceSettings';
 import { describeSources } from './source-rules';
+import { homeMatchCards } from './home-matches';
+import { useMatchPrediction } from './useMatchPrediction';
 
 export function TeamRow({ number, detail, onPress }: { number: number; detail?: string; onPress?: () => void }) {
   const { roster, go } = useDashboard();
@@ -20,10 +22,7 @@ export function Home() {
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState(false);
   const teamNumber = profile.team?.team.number;
-  const ownMatches = matches.filter(match => [...match.red, ...match.blue].some(slot => slot.number === teamNumber));
-  const recent = (ownMatches.length ? ownMatches : matches);
-  const next = recent.findIndex(match => match.phase !== 'Completed');
-  const shownMatches = next < 0 ? recent.slice(-2) : recent.slice(next, next + 2);
+  const shownMatches = homeMatchCards(matches, teamNumber);
   const initials = (profile.username ?? profile.email).split(/[ @]+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join('').slice(0, 2);
   const top = [...new Set([...favorites, ...standings.map(row => row.number), ...roster.keys()])].slice(0, 4);
   return <View style={styles.fill}>
@@ -46,8 +45,7 @@ export function Home() {
           <Text style={[styles.section, { padding: 11, backgroundColor: '#1818184a' }]} numberOfLines={1}>{event?.name ?? 'Choose tournament'}</Text>
         </Pressable>
         <Heading label="Matches" open={() => go({ name: 'schedule' })} />
-        {shownMatches.map((match, index) => <MatchCard key={match.key} match={match} names={roster} compact
-          badge={match.phase === 'In progress' ? 'Now Playing' : match.phase === 'Upcoming' && ownMatches.length && index === 1 ? 'Next for ' + teamNumber : undefined} onPress={() => go({ name: 'match', key: match.key })} />)}
+        {shownMatches.map(({ match, label }) => <HomeMatchCard key={match.key} match={match} label={label} />)}
         {!shownMatches.length && <Message {...scheduleState} retry={scheduleState.reload} empty={event && !scheduleState.loading ? 'No scheduled matches' : undefined} />}
         <Heading label="Teams" open={() => go({ name: 'rankings' })} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -71,6 +69,13 @@ export function Home() {
   </View>;
 }
 
+
+function HomeMatchCard({ match, label }: { match: Match; label: string }) {
+  const { roster, go } = useDashboard();
+  const result = useMatchPrediction(match);
+  return <MatchCard match={match} names={roster} compact badge={label} showScores estimatedScores={result.data}
+    onPress={() => go({ name: 'match', key: match.key })} />;
+}
 
 function HomeContent({ children, refreshing, refresh }: { children: ReactNode; refreshing: boolean; refresh: () => void }) {
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.body, { paddingTop: 4, gap: 6 }]}

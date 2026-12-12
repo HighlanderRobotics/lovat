@@ -1,3 +1,4 @@
+import { predictionQuery } from './home-matches';
 import { useState } from 'react';
 import { Pressable, Text, View, type ViewStyle } from 'react-native';
 import { Button, Dialog, IconButton, Message, Page, Row, Search, Segmented, TeamLogo, colors, styles } from '../components/ui';
@@ -74,13 +75,6 @@ type AllianceAnalysis = { totalPoints?: number | null; totalFuelOutputted?: numb
 type Prediction = { redWinning: number | null; blueWinning: number | null; redAlliance: AllianceAnalysis; blueAlliance: AllianceAnalysis };
 const roles = ['Cycling', 'Scoring', 'Feeding', 'Defending', 'Immobile'];
 const allianceName = (side: Alliance) => side === 'red' ? 'Red' : 'Blue';
-
-function predictionQuery(slots: (number | null)[], allianceOnly: boolean) {
-  if (!slots.every(number => number != null && number > 0) || new Set(slots).size !== slots.length) return null;
-  return new URLSearchParams(Object.fromEntries(slots.map((number, index) => [
-    allianceOnly ? 'team' + (index + 1) : (index < 3 ? 'red' : 'blue') + (index % 3 + 1), String(number),
-  ]))).toString();
-}
 
 function ScoreBar({ prediction, match }: { prediction?: Prediction; match?: Match }) {
   const complete = match?.phase === 'Completed' && match.scores;

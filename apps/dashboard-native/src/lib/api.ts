@@ -55,12 +55,12 @@ type WireMatch = {
 
 export async function schedule(event: string, signal?: AbortSignal): Promise<Match[]> {
   const rows = await request<WireMatch[]>(`/v1/manager/matches/${encodeURIComponent(event)}`, { signal });
-  const current = rows.find(row => !row.finished);
   return rows.map(row => ({
     key: `${event}_${row.matchType === 0 ? 'qm' : row.matchType === 1 ? 'em' : 'pm'}${row.matchNumber}`,
     label: `${row.matchType === 0 ? 'Qualification' : row.matchType === 1 ? 'Elimination' : 'Practice'} ${row.matchNumber}`,
     number: row.matchNumber, qualification: row.matchType === 0,
-    phase: row.finished ? 'Completed' : row === current ? 'In progress' : 'Upcoming',
+    // The legacy schedule does not confirm when an unfinished match starts.
+    phase: row.finished ? 'Completed' : 'Upcoming',
     scouted: row.scouted, red: [row.team1, row.team2, row.team3], blue: [row.team4, row.team5, row.team6],
     scores: row.scores,
   }));
