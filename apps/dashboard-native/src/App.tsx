@@ -6,6 +6,8 @@ import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
 import { Button, DialogBackground, Message, TabBar, ToastContext, ToastNotice, styles, tabs, type Tab } from './components/ui';
 import { DashboardContext, type Route } from './lib/navigation';
+import { showWideNavigation, wideRailWidth } from './lib/wide-navigation';
+import { DashboardRail } from './components/DashboardRail';
 import { accessToken, observeSessionExpiry, signIn, signOut as clearAuth } from './lib/auth';
 import { ApiError, request, schedule, type Event, type Profile, type Ranking, type Team } from './lib/api';
 import { useLoad } from './lib/load';
@@ -221,7 +223,13 @@ function Dashboard({ profile, signOut, updateProfile }: { profile: Profile; sign
   }
 
   if (preferences.loading) return <Gate />;
-  const docked = navigation.name === 'root' || navigation.name === 'settings';
+  const wide = showWideNavigation(width, navigation);
+  const docked = !wide && (navigation.name === 'root' || navigation.name === 'settings');
+  function openFromRail(tab: Tab, route: Route) {
+    if (routeKey(navigation) === routeKey(route) && activeTab === tab) return;
+    const root: Route = { name: 'root', tab };
+    changeRoutes(route.name === 'root' ? [root] : [root, route], 'tab', tabs.indexOf(tab) < tabs.indexOf(activeTab) ? -1 : 1);
+  }
   const scenes = new Map([...rootTabs, ...routes.slice(1), ...(move ? [move.from] : [])].map(route => [routeKey(route), route]));
   const activeKey = routeKey(navigation);
   const departingKey = move && routeKey(move.from);
@@ -230,30 +238,34 @@ function Dashboard({ profile, signOut, updateProfile }: { profile: Profile; sign
     favorites: prefs.favorites, notice, pickEvent, signOut, go, back,
     toggleFavorite: number => persist({ ...prefs, favorites: prefs.favorites.includes(number) ? prefs.favorites.filter(item => item !== number) : [...prefs.favorites, number] }),
   }}>
-    <View style={[styles.fill, { overflow: 'hidden' }]}>
-      <View style={[styles.fill, { overflow: 'hidden' }]}>
-        {[...scenes].map(([key, route]) => {
-          const active = key === activeKey;
-          const departing = key === departingKey;
-          let transforms;
-          if (move && (active || departing)) {
-            const distance = (move.axis === 'x' ? width : height) * move.direction;
-            const offset = departing
-              ? [0, -distance * (move.mode === 'push' ? 0.25 : 1)]
-              : [distance * (move.mode === 'pop' ? 0.25 : 1), 0];
-            const travel = transition.interpolate({ inputRange: [0, 1], outputRange: offset });
-            transforms = { transform: move.axis === 'x' ? [{ translateX: travel }] : [{ translateY: travel }] };
-          }
-          const raised = move?.mode === 'pop' ? departing : active;
-          return <Animated.View key={key} pointerEvents={active ? 'auto' : 'none'} accessibilityElementsHidden={!active}
-            importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
-            style={[styles.fill, StyleSheet.absoluteFill, { display: active || departing ? 'flex' : 'none', zIndex: raised ? 1 : 0 }, transforms]}>
-            <Screen route={route} current={active} />
-          </Animated.View>;
-        })}
+    <View style={[styles.fill, { overflow: 'hidden', flexDirection: 'row' }]}>
+      {wide && <DashboardRail activeTab={activeTab} route={navigation} profile={profile} open={openFromRail}
+        openAccount={() => go({ name: 'settings' })} />}
+      <View style={[styles.fill, { minWidth: 0, overflow: 'hidden' }]}>
+        <View style={[styles.fill, { overflow: 'hidden' }]}>
+          {[...scenes].map(([key, route]) => {
+            const active = key === activeKey;
+            const departing = key === departingKey;
+            let transforms;
+            if (move && (active || departing)) {
+              const distance = (move.axis === 'x' ? width - (wide ? wideRailWidth : 0) : height) * move.direction;
+              const offset = departing
+                ? [0, -distance * (move.mode === 'push' ? 0.25 : 1)]
+                : [distance * (move.mode === 'pop' ? 0.25 : 1), 0];
+              const travel = transition.interpolate({ inputRange: [0, 1], outputRange: offset });
+              transforms = { transform: move.axis === 'x' ? [{ translateX: travel }] : [{ translateY: travel }] };
+            }
+            const raised = move?.mode === 'pop' ? departing : active;
+            return <Animated.View key={key} pointerEvents={active ? 'auto' : 'none'} accessibilityElementsHidden={!active}
+              importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
+              style={[styles.fill, StyleSheet.absoluteFill, { display: active || departing ? 'flex' : 'none', zIndex: raised ? 1 : 0 }, transforms]}>
+              <Screen route={route} current={active} />
+            </Animated.View>;
+          })}
+        </View>
+        {docked && <TabBar selected={activeTab} onSelect={selectTab} />}
+        <ToastNotice bottom={docked ? 67 : 12} />
       </View>
-      {docked && <TabBar selected={activeTab} onSelect={selectTab} />}
-      <ToastNotice bottom={docked ? 67 : 12} />
     </View>
   </DashboardContext.Provider></ToastContext.Provider>;
 }
