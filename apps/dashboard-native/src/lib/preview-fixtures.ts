@@ -88,6 +88,20 @@ export function fixtureRequest(path: string, method = 'GET') {
   if (pathname.startsWith('/v1/analysis/notes/team/')) return respond([]);
   if (pathname.startsWith('/v1/analysis/overview/team/')) return respond({});
   if (pathname.startsWith('/v1/analysis/metric/')) return respond({ array: [] });
+  if (pathname === '/v1/analysis/scoutreports/match/' + previewEvent.key + '_qm12_0') return respond([
+    { uuid: 'preview-report', scouter: { name: 'Fixture A scout', sourceTeamNumber: 9901 } },
+    { uuid: 'preview-no-report-data', scouter: { name: 'Fixture B scout', sourceTeamNumber: 9901 } },
+  ]);
+  if (pathname === '/v1/analysis/metrics/scoutreport/preview-report') return respond({
+    totalPoints: 83, robotRoles: [1, 2], scoringRate: 3.5, accuracy: null, totalBallsFed: 0, volleys: 8,
+    contactDefenseTime: 17, driverAbility: 3, defenseEffectiveness: 0, autoClimb: 2, climbResult: 3,
+    note: 'Synthetic scouting note.', robotBrokeDescription: 'Synthetic intake issue.',
+  });
+  if (pathname === '/v1/analysis/metrics/scoutreport/preview-no-report-data') return respond({});
+  if (pathname === '/v1/analysis/timeline/scoutreport/preview-report') return respond([[62, 1, 2, 18], [3, 2, 8], ['bad', 1, 0]]);
+  if (pathname === '/v1/analysis/timeline/scoutreport/preview-no-report-data') return respond([]);
+  if (pathname === '/v1/manager/scoutreports/preview-report/flag' ||
+      pathname === '/v1/manager/scoutreports/preview-no-report-data/flag') return respond({ flagged: false });
   if (pathname.startsWith('/v1/analysis/scoutreports/match/')) return respond([]);
   return respond({ message: 'This screen has no data fixture for that action.' }, 404);
 }

@@ -30,8 +30,9 @@ export function Icon({ name, color = colors.text }: { name: keyof typeof icons; 
   return <Image source={icons[name]} contentFit="contain" style={{ width, height: 24 }} tintColor={color} />;
 }
 
-export function IconButton({ label, icon, onPress }: { label: string; icon: keyof typeof icons | string; onPress: () => void }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.iconButton}>
+export function IconButton({ label, icon, onPress, disabled }: { label: string; icon: keyof typeof icons | string; onPress: () => void; disabled?: boolean }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }}
+    onPress={onPress} disabled={disabled} style={[styles.iconButton, disabled && { opacity: 0.5 }]}>
     {icon in icons ? <Icon name={icon as keyof typeof icons} /> : <Text style={styles.glyph}>{icon}</Text>}
   </Pressable>;
 }

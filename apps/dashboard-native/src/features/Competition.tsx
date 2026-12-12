@@ -21,11 +21,6 @@ import { qualificationRecord, qualificationScores, type QualificationRecordRow }
 import { QualificationScoreChart } from './QualificationScoreChart';
 import { includesScheduleMatch, type ScheduleFilter } from './match-level';
 
-const timelineActions = ['Started scoring', 'Finished scoring', 'Started the match', 'Started camping', 'Stopped camping',
-  'Started contact defending', 'Stopped contact defending', 'Took in fuel', 'Outtaked fuel', 'Disrupted neutral zone fuel',
-  'Crossed into the neutral zone', 'Started climbing', 'Started feeding', 'Finished feeding'];
-const fieldPositions = ['the left trench', 'the left bump', 'the hub', 'the right trench', 'the right bump',
-  'the neutral zone', 'the depot', 'the outpost'];
 const format = (n: number | null | undefined) => n == null ? '—' : n.toLocaleString(undefined, { maximumFractionDigits: 1 });
 const title = (key: string) => key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]/g, ' ').replace(/^./, char => char.toUpperCase());
 const matchLabel = (key: string) => key.split('_')[1]?.toUpperCase() ?? key;
@@ -152,49 +147,7 @@ export function MatchPage({ matchKey }: { matchKey: string }) {
   </Page>;
 }
 
-function metricsFrom(value: unknown): [string, number][] {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return [];
-  return Object.entries(value).filter((row): row is [string, number] => typeof row[1] === 'number' && Number.isFinite(row[1]));
-}
-
-export function Report({ id, team, attribution }: { id: string; team: number; attribution?: string }) {
-  const { back, notice } = useDashboard();
-  const [saving, setSaving] = useState(false);
-  const [reportTab, setReportTab] = useState('Overview');
-  const [pending, setPending] = useState<boolean>();
-  const data = useLoad(id, signal => request<Record<string, unknown>>('/v1/analysis/metrics/scoutreport/' + id, { signal }));
-  const flag = useLoad(id, signal => request<{ flagged: boolean }>('/v1/manager/scoutreports/' + id + '/flag', { signal }));
-  const timeline = useLoad(reportTab === 'Timeline' ? id : null, signal => request<number[][]>('/v1/analysis/timeline/scoutreport/' + id, { signal }));
-  const flagged = pending ?? flag.data?.flagged;
-  async function toggle() {
-    if (flagged === undefined || saving) return;
-    setSaving(true);
-    try {
-      await request('/v1/manager/scoutreports/setflag/' + id + '?flag=' + !flagged, { method: 'POST' });
-      setPending(!flagged);
-      notice(flagged ? 'Flag removed' : 'Report flagged');
-    } catch (error) { notice(error instanceof Error ? error.message : 'Could not update flag.', true); }
-    finally { setSaving(false); }
-  }
-  return <Page title={'Scouting Report · ' + team} back={back} compact
-    action={flagged !== undefined ? <IconButton label={flagged ? 'Remove flag' : 'Flag report'} icon={flagged ? '⚑' : '⚐'} onPress={() => void toggle()} /> : undefined}>
-    {!!attribution && <Text style={styles.section}>{attribution}</Text>}
-    <Segmented items={['Overview', 'Timeline']} selected={reportTab} onSelect={setReportTab} />
-    <Message error={flag.error} retry={flag.reload} />
-    {reportTab === 'Overview' ? <>
-      <Message {...data} retry={data.reload} />
-      {metricsFrom(data.data).map(([key, value]) => <Row key={key} title={title(key)} detail={format(value)} card />)}
-      {Array.isArray(data.data?.robotRoles) && <Row title="Roles" detail={data.data.robotRoles.map((role: number) => ['Cycling', 'Scoring', 'Feeding', 'Defending', 'Immobile'][role] ?? 'Unspecified').join(', ')} card />}
-    </> : <>
-      <Message {...timeline} retry={timeline.reload} empty={timeline.data && !timeline.data.length ? 'No events' : undefined} />
-      {timeline.data?.map(([seconds, action, position, quantity], index) => <Row key={index} card
-        title={timelineActions[action] ?? 'Scouting event'}
-        subtitle={[fieldPositions[position], quantity > 0 ? quantity + ' fuel' : undefined].filter(Boolean).join(' · ')}
-        detail={Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0')} />)}
-    </>}
-
-  </Page>;
-}
+export { ScoutReportDetail as Report } from './ScoutReportDetail';
 
 type Stats = { rawLovatScore?: number; opr?: number; averageTotal?: number; averageAuto?: number; averageTeleop?: number };
 type Note = { uuid?: string; match: string; scouterName?: string; notes?: string; robotBrokeDescription?: string };
