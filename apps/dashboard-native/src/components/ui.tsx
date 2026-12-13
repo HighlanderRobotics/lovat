@@ -56,8 +56,8 @@ export function TabBar({ selected, onSelect }: { selected: Tab; onSelect: (tab: 
   </View>;
 }
 
-export function Page({ title, titleControl, back, action, large, children, footer, refresh, compact, sticky, wideActions, scrollProps, scrollHeader, scrollSticky, backdrop }: {
-  title: string; titleControl?: ReactNode; back?: () => void; action?: ReactNode; large?: boolean; children: ReactNode; backdrop?: ReactNode;
+export function Page({ title, titleControl, back, action, large, children, footer, refresh, compact, sticky, wideActions, scrollProps, scrollHeader, scrollSticky, backdrop, scroll = true }: {
+  scroll?: boolean; title: string; titleControl?: ReactNode; back?: () => void; action?: ReactNode; large?: boolean; children: ReactNode; backdrop?: ReactNode;
   footer?: ReactNode; scrollHeader?: ReactNode; scrollSticky?: ReactNode; wideActions?: boolean; scrollProps?: ComponentProps<typeof ScrollView>; sticky?: ReactNode; refresh?: React.ReactElement<import('react-native').RefreshControlProps>; compact?: boolean;
 }) {
   return <View style={styles.fill}>
@@ -69,7 +69,7 @@ export function Page({ title, titleControl, back, action, large, children, foote
     </View>
     {large && <Text style={styles.large}>{title}</Text>}
     {sticky && <View style={{ paddingHorizontal: compact ? 16 : 26, gap: 7, paddingBottom: 6 }}>{sticky}</View>}
-    <ScrollView automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} {...scrollProps} keyboardShouldPersistTaps="handled" refreshControl={refresh}
+    {scroll ? <ScrollView automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} {...scrollProps} keyboardShouldPersistTaps="handled" refreshControl={refresh}
       stickyHeaderIndices={scrollSticky ? [1] : undefined}
       contentContainerStyle={scrollSticky ? { paddingBottom: 24 } : [styles.body, compact && styles.compact]}>
       {scrollSticky ? <>
@@ -77,7 +77,7 @@ export function Page({ title, titleControl, back, action, large, children, foote
         <View style={{ backgroundColor: colors.bg, paddingHorizontal: compact ? 16 : 26, paddingVertical: 8, gap: 7 }}>{scrollSticky}</View>
         <View style={[styles.body, compact && styles.compact]}>{children}</View>
       </> : children}
-    </ScrollView>
+    </ScrollView> : children}
     {!!footer && <View style={styles.footer}>{footer}</View>}
   </View>;
 }

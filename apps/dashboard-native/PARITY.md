@@ -44,6 +44,9 @@ camera capture, writes, device gestures and exact visual parity are not covered.
 - Overlapping prediction screens share one in-flight read within the same
   account, team, role, event and source-rule generation. Cancel each subscriber
   independently and discard completed results; changing source rules cancels the old reads.
+- Match Schedule mounts a window of variable-height cards instead of building every
+  row at once. Search still covers the full schedule; search and level controls
+  stay fixed while scrolling. Schedule and Team Lookup share the team membership test.
 
 Tests count mounted scenes and verify tab state, scoped preview navigation,
 alliance parameter names and a no-data prediction. These are not device timings.

@@ -30,6 +30,7 @@ try {
   const savedOrders = [];
   const matchListPath = '/v1/manager/matches/' + previewEvent.key;
   let scheduleResponse = 'ok';
+  let longSchedule = false;
   let sharedPredictionReads = 0;
   let unblockPrediction;
   const predictionGate = new Promise(resolve => { unblockPrediction = resolve; });
@@ -196,7 +197,11 @@ try {
       '/v1/analysis/qualrankingprediction',
     ].includes(url.pathname)) {
       const response = fixtureRequest(url.pathname + url.search);
-      return route.fulfill({ status: response.status, headers: cors, json: response.value });
+      const rows = response.value;
+      const value = longSchedule && url.pathname === matchListPath
+        ? [...rows, ...Array.from({ length: 96 }, (_, index) => ({ ...rows[2], matchNumber: index + 15 }))]
+        : rows;
+      return route.fulfill({ status: response.status, headers: cors, json: value });
     }
     if (url.origin === api && url.pathname === '/v1/manager/profile') {
       calls.profile++;
@@ -295,6 +300,34 @@ try {
     scheduleResponse = 'ok';
     await refresh.click();
     await fresh.waitFor();
+
+    longSchedule = true;
+    await refresh.click();
+    const scheduleList = page.getByTestId('match-schedule-list');
+    const search = page.getByRole('textbox', { name: 'Search matches' });
+    const qualifiers = scheduleList.getByRole('button', { name: /Qualification \d+ (UPCOMING|SCOUTED)/ });
+    await scheduleList.getByRole('button', { name: 'Qualification 19 UPCOMING', exact: true }).waitFor();
+    const mountedQualifiers = await qualifiers.count();
+    assert.ok(mountedQualifiers < 30, 'the 100-qualifier schedule mounts only a bounded window');
+    console.log(`Long match schedule mounted ${mountedQualifiers}/100 qualifying cards on initial view.`);
+    assert.equal(await scheduleList.getByRole('button', { name: 'Qualification 110 UPCOMING', exact: true }).count(), 0);
+    await page.getByRole('tab', { name: 'Eliminations', exact: true }).click();
+    await scheduleList.getByRole('button', { name: 'Elimination 1 UPCOMING', exact: true }).waitFor();
+    assert.equal(await qualifiers.count(), 0);
+    await page.getByRole('tab', { name: 'Qualifiers', exact: true }).click();
+    await fresh.waitFor();
+    await scheduleList.hover();
+    await page.mouse.wheel(0, 1900);
+    await scheduleList.getByRole('button', { name: 'Qualification 26 UPCOMING', exact: true }).waitFor();
+    assert.equal(await search.isVisible(), true, 'search stays visible while the match list scrolls');
+    await search.fill('Qualification 110');
+    await scheduleList.getByRole('button', { name: 'Qualification 110 UPCOMING', exact: true }).click({ trial: true });
+    assert.equal(await qualifiers.count(), 1, 'search includes rows outside the mounted window');
+    await page.getByRole('button', { name: 'Clear search', exact: true }).click();
+    await fresh.waitFor();
+    longSchedule = false;
+    await refresh.click();
+    await scheduleList.getByRole('button', { name: 'Qualification 19 UPCOMING', exact: true }).waitFor({ state: 'detached' });
     await page.setViewportSize({ width: 1280, height: 900 });
   }
   const openManualList = async () => {

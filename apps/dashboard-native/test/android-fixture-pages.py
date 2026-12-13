@@ -22,6 +22,7 @@ CASES = (
     ("Home", (), "Preview Invitational"),
     ("Tournament picker", ("Choose tournament",), "Data Source"),
     ("Match schedule", ("Matches",), "Match Schedule"),
+    ("Match schedule elimination filter", ("Matches", "Eliminations"), "Elimination 1[ ,]+UPCOMING"),
     ("Pre-match", ("Matches", Q13), "SCHEDULED"),
     ("Post-match", ("Matches", Q12), "FINAL"),
     ("Raw report", ("Matches", Q12, "Fixture A scout[ ,]+9901"), "Scoring & Feeding"),

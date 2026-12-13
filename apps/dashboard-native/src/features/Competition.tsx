@@ -1,5 +1,5 @@
 import { useRef, useState, useLayoutEffect, useMemo, type ComponentRef } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import Svg, { Circle, G, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { Button, Dialog, IconButton, MatchCard, Message, Page, Row, Search, Segmented, TeamLogo, colors, styles } from '../components/ui';
@@ -20,6 +20,7 @@ import { useMatchPrediction } from './useMatchPrediction';
 import { qualificationRecord, qualificationScores, type QualificationRecordRow } from './qualification-scores';
 import { QualificationScoreChart } from './QualificationScoreChart';
 import { includesScheduleMatch, type ScheduleFilter } from './match-level';
+import { filterSchedule, matchHasTeam } from './schedule-filter';
 
 const format = (n: number | null | undefined) => n == null ? '—' : n.toLocaleString(undefined, { maximumFractionDigits: 1 });
 const title = (key: string) => key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]/g, ' ').replace(/^./, char => char.toUpperCase());
@@ -30,20 +31,36 @@ export function Schedule({ team }: { team?: number }) {
   const { matches, roster, scheduleState, go, back, event } = useDashboard();
   const [filter, setFilter] = useState<ScheduleFilter>('All');
   const [query, setQuery] = useState('');
-  const rows = matches.filter(match => (team == null || [...match.red, ...match.blue].some(slot => slot.number === team)) && includesScheduleMatch(filter, match.key) &&
-    (!query.trim() || match.label.toLowerCase().includes(query.trim().toLowerCase()) || [...match.red, ...match.blue].some(slot => String(slot.number).includes(query.trim()))));
-  return <Page title={team ? "Match Schedule · " + team : "Match Schedule"} back={back} compact
+  const list = useRef<FlatList<Match>>(null);
+  const rows = useMemo(() => filterSchedule(matches, filter, query, team), [matches, filter, query, team]);
+  return <Page title={team ? "Match Schedule · " + team : "Match Schedule"} back={back} compact scroll={false}
     action={event ? scheduleState.loading ? <ActivityIndicator accessibilityLabel="Refreshing match schedule" color={colors.accent} />
       : <IconButton label="Refresh match schedule" icon="↻" onPress={scheduleState.reload} /> : undefined}
-    refresh={<RefreshControl refreshing={scheduleState.loading && !!matches.length} onRefresh={scheduleState.reload} tintColor={colors.accent} />}
     sticky={<>
-      <Search value={query} onChange={setQuery} placeholder="Search matches" />
-      <Segmented items={['All', 'Qualifiers', 'Eliminations']} selected={filter} onSelect={value => setFilter(value as ScheduleFilter)} />
+      <Search value={query} onChange={value => {
+        list.current?.scrollToOffset({ offset: 0, animated: false });
+        setQuery(value);
+      }} placeholder="Search matches" />
+      <Segmented items={['All', 'Qualifiers', 'Eliminations']} selected={filter} onSelect={value => {
+        list.current?.scrollToOffset({ offset: 0, animated: false });
+        setFilter(value as ScheduleFilter);
+      }} />
     </>}>
-    <Message {...scheduleState} loading={scheduleState.loading && !matches.length} retry={scheduleState.reload} empty={!scheduleState.loading && !rows.length ? event ? 'No matching matches' : 'Choose a tournament' : undefined} />
-    {rows.map(match => <MatchCard key={match.key} coverage={!scheduleState.unconfirmed} match={match} names={roster} onPress={() => go({ name: 'match', key: match.key })} />)}
+    <FlatList ref={list} testID="match-schedule-list" style={{ flex: 1 }}
+      data={rows} keyExtractor={match => match.key} initialNumToRender={8} maxToRenderPerBatch={8} windowSize={5}
+      // Keep variable-height coverage rows measured; do not guess a fixed card height.
+      contentContainerStyle={[styles.body, styles.compact, { gap: 0 }]} keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+      refreshControl={<RefreshControl refreshing={scheduleState.loading && !!matches.length} onRefresh={scheduleState.reload} tintColor={colors.accent} />}
+      ListHeaderComponent={<Message {...scheduleState} loading={scheduleState.loading && !matches.length} retry={scheduleState.reload}
+        empty={!scheduleState.loading && !rows.length ? event ? 'No matching matches' : 'Choose a tournament' : undefined} />}
+      ItemSeparatorComponent={ScheduleSeparator}
+      renderItem={({ item }) => <MatchCard coverage={!scheduleState.unconfirmed} match={item} names={roster} onPress={() => go({ name: 'match', key: item.key })} />}
+    />
   </Page>;
 }
+
+function ScheduleSeparator() { return <View style={{ height: 10 }} />; }
 
 type Qualified = QualificationRecordRow & { rank: number | null };
 const rankingModes = ['Official Rank', 'Average Score', 'Record'];
@@ -96,7 +113,7 @@ export function MatchPage({ matchKey }: { matchKey: string }) {
   const reportKey = slot === -1 || pre ? null : matchKey + '_' + (alliance === 'red' ? slot : slot + 3);
   const reports = useLoad(reportKey, signal => request<ReportSummary[]>('/v1/analysis/scoutreports/match/' + reportKey, { signal }));
   const own = profile.team?.team.number;
-  const ownMatch = match && [...match.red, ...match.blue].some(team => team.number === own);
+  const ownMatch = match && own != null && matchHasTeam(match, own);
   const [outcome, setOutcome] = useState<'Win' | 'Tie' | 'Loss'>('Win');
   const outcomeParam = rankOutcome(alliance, outcome.toLowerCase() as 'win' | 'tie' | 'loss');
   const forecast = useLoad(match?.qualification && pre ? match.key + ':' + outcomeParam : null, signal =>
@@ -174,8 +191,7 @@ export function TeamPage({ number }: { number: number }) {
   const path = '/v1/analysis/';
   const supported = !event || event.key.startsWith('2026');
   const scope = scoped(supported ? event?.key : undefined);
-  const teamMatches = useMemo(() => matches.filter(match =>
-    match.blue.some(slot => slot.number === number) || match.red.some(slot => slot.number === number)), [matches, number]);
+  const teamMatches = useMemo(() => matches.filter(match => matchHasTeam(match, number)), [matches, number]);
   const chartScores = useMemo(() => qualificationScores(teamMatches, number), [teamMatches, number]);
   const eventKey = event?.key;
   const visibleForms = useMemo(() => (forms.data ?? []).map(({ value }) => ({ id: value.id, name: value.name, responses: value.responses.filter(response => {
