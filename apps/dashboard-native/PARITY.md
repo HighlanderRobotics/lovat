@@ -50,6 +50,9 @@ camera capture, writes, device gestures and exact visual parity are not covered.
 - Scouting coverage indexes the start/end of shifts once and reuses the grouped
   rows when the match details dialog opens. Unconfirmed schedules still hide
   the station grid; the grid itself is not yet virtualized.
+- The active tournament and data source pickers share a debounced catalog query.
+  Whitespace-only changes don't restart the request; new filters reset paging
+  and old results can't be selected as matches for a pending query.
 
 Tests count mounted scenes and verify tab state, scoped preview navigation,
 alliance parameter names and a no-data prediction. These are not device timings.

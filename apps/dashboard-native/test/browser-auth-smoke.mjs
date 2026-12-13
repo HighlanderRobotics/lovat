@@ -29,6 +29,9 @@ try {
   let manualOrder = [9902, 9903, 9904];
   const savedOrders = [];
   const matchListPath = '/v1/manager/matches/' + previewEvent.key;
+  const catalogReads = [];
+  let releaseOldCatalog;
+  const oldCatalogGate = new Promise(resolve => { releaseOldCatalog = resolve; });
   let scheduleResponse = 'ok';
   let longSchedule = false;
   let sharedPredictionReads = 0;
@@ -203,6 +206,15 @@ try {
         : rows;
       return route.fulfill({ status: response.status, headers: cors, json: value });
     }
+    if (url.origin === api && url.pathname === '/v1/manager/tournaments' && req.method() === 'GET') {
+      const filter = url.searchParams.get('filter') ?? '';
+      const skip = Number(url.searchParams.get('skip') ?? 0);
+      catalogReads.push([filter, skip]);
+      if (filter === 'old') await oldCatalogGate;
+      const row = filter === 'old' ? { ...previewEvent, name: 'Outdated catalog result' } :
+        skip ? { ...previewEvent, name: 'Catalog page two' } : previewEvent;
+      return route.fulfill({ status: 200, headers: cors, json: { tournaments: [row], count: filter ? 1 : 41 } });
+    }
     if (url.origin === api && url.pathname === '/v1/manager/profile') {
       calls.profile++;
       assert.equal(req.headers().authorization, 'Bearer fixture-access-token');
@@ -246,6 +258,28 @@ try {
   assert.equal(browserStorage.includes('fixture-access-token'), false);
   if (verified) {
     const home = page.getByTestId('dashboard-home');
+    await page.setViewportSize({ width: 393, height: 852 });
+    const startingReads = catalogReads.length;
+    await home.getByRole('button', { name: 'Choose tournament' }).click();
+    const tournamentSearch = page.getByRole('textbox', { name: 'Search tournaments' });
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await page.getByText('Catalog page two', { exact: true }).waitFor();
+    await tournamentSearch.pressSequentially('2026casnf', { delay: 20 });
+    await page.getByRole('button', { name: /Preview Invitational/ }).waitFor();
+    await tournamentSearch.fill(' 2026casnf ');
+    await page.getByRole('button', { name: /Preview Invitational/ }).waitFor();
+    const oldRequest = page.waitForRequest(req => new URL(req.url()).searchParams.get('filter') === 'old');
+    await tournamentSearch.fill('old');
+    await oldRequest;
+    assert.equal(await page.getByRole('button', { name: /Preview Invitational/ }).count(), 0);
+    await tournamentSearch.fill('2026casnf');
+    await page.getByRole('button', { name: /Preview Invitational/ }).waitFor();
+    releaseOldCatalog();
+    assert.deepEqual(catalogReads.slice(startingReads), [['', 0], ['', 40], ['2026casnf', 0], ['old', 0], ['2026casnf', 0]]);
+    await page.getByRole('button', { name: /Preview Invitational/ }).click();
+    await home.getByRole('button', { name: 'Choose tournament' }).waitFor();
+    assert.equal(await page.getByText('Outdated catalog result', { exact: true }).count(), 0);
+    await page.setViewportSize({ width: 1280, height: 900 });
     // Keep Home’s read pending while the same matchup opens in Match Detail.
     try {
       await home.getByRole('button', { name: /Qualification 13 NEXT SCHEDULED MATCH/ }).click();

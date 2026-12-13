@@ -5,6 +5,7 @@ import { Image } from 'expo-image';
 import { Button, MatchCard, Message, Page, Row, Search, TeamLogo, colors, styles } from '../components/ui';
 import { request, type Event, type Match } from '../lib/api';
 import { useLoad } from '../lib/load';
+import { useCatalogPage } from '../lib/useCatalogPage';
 import { teamSearch, useDashboard } from '../lib/navigation';
 import { AccountAvatar, LogoutDialog } from './AccountSettings';
 import { loadSourceRules } from './SourceSettings';
@@ -175,16 +176,18 @@ export function Settings({ current }: { current: boolean }) {
 
 export function Events() {
   const { back, pickEvent, event } = useDashboard();
-  const [query, setQuery] = useState('');
-  const [skip, setSkip] = useState(0);
-  const catalog = useLoad('tournaments:' + query + ':' + skip, signal => request<{ tournaments: Event[]; count: number }>(
-    '/v1/manager/tournaments?' + new URLSearchParams({ take: '40', skip: String(skip), filter: query.trim() }), { signal }));
+  const pageSize = 40;
+  const { query, setQuery, filter, offset, setOffset, filtering, key } = useCatalogPage();
+  const catalog = useLoad(key, signal => request<{ tournaments: Event[]; count: number }>(
+    '/v1/manager/tournaments?' + new URLSearchParams({ take: String(pageSize), skip: String(offset), filter }), { signal }));
+  const data = filtering ? undefined : catalog.data;
   return <Page title="Data Source" back={back} compact>
-    <Search value={query} onChange={value => { setQuery(value); setSkip(0); }} placeholder="Search tournaments" />
-    <Message {...catalog} retry={catalog.reload} empty={catalog.data && !catalog.data.tournaments.length ? 'No tournaments found' : undefined} />
-    {catalog.data?.tournaments.map(row => <Row key={row.key} card title={row.name} subtitle={row.location} detail={row.key === event?.key ? '✓' : undefined} onPress={() => pickEvent(row)} />)}
-    {skip > 0 && <Button label="Previous" secondary onPress={() => setSkip(skip - 40)} />}
-    {(catalog.data?.count ?? 0) > skip + 40 && <Button label="Next" secondary onPress={() => setSkip(skip + 40)} />}
+    <Search value={query} onChange={setQuery} placeholder="Search tournaments" />
+    <Message {...catalog} loading={filtering || catalog.loading} retry={catalog.reload}
+      empty={data && !data.tournaments.length ? 'No tournaments found' : undefined} />
+    {data?.tournaments.map(row => <Row key={row.key} card title={row.name} subtitle={row.location} detail={row.key === event?.key ? '✓' : undefined} onPress={() => pickEvent(row)} />)}
+    {!filtering && offset > 0 && <Button label="Previous" secondary onPress={() => setOffset(offset - pageSize)} />}
+    {(data?.count ?? 0) > offset + pageSize && <Button label="Next" secondary onPress={() => setOffset(offset + pageSize)} />}
   </Page>;
 }
 

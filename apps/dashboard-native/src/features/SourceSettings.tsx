@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { Button, IconButton, Message, Page, Row, Search, styles } from '../components/ui';
 import { request, type Event, type Team } from '../lib/api';
 import { useLoad } from '../lib/load';
+import { useCatalogPage } from '../lib/useCatalogPage';
 import { useDashboard } from '../lib/navigation';
 import { CheckboxRow } from './Settings';
 import { describeSources, includesSource, sameSources, toggleSource, type SourceRule, type SourceRules } from './source-rules';
@@ -32,9 +33,7 @@ function SourcePicker<T extends number | string>({
 }: SourcePickerProps<T>) {
   const { back, notice, scheduleState, invalidatePredictions } = useDashboard();
   const [search, setSearch] = useState(false);
-  const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState('');
-  const [offset, setOffset] = useState(0);
+  const { query, setQuery, filter, offset, setOffset, filtering, key } = useCatalogPage();
   const [loaded, setLoaded] = useState<{ filter: string; items: CatalogItem<T>[] }>();
   const [draft, setDraft] = useState<SourceRule<T>>();
   const [saving, setSaving] = useState(false);
@@ -43,17 +42,8 @@ function SourcePicker<T extends number | string>({
     visible.current = current;
     return () => { visible.current = false; };
   }, [current]);
-  useEffect(() => {
-    if (query.trim() === filter) return;
-    const timer = setTimeout(() => {
-      setFilter(query.trim());
-      setOffset(0);
-    }, 150);
-    return () => clearTimeout(timer);
-  }, [query, filter]);
-
   const rules = useLoad(settingsPath, loadSourceRules);
-  const page = useLoad(JSON.stringify([filter, offset]), signal => catalog(filter, offset, signal));
+  const page = useLoad(key, signal => catalog(filter, offset, signal));
   useEffect(() => {
     if (!page.data) return;
     const items = page.data.items;
@@ -69,7 +59,6 @@ function SourcePicker<T extends number | string>({
   const selected = draft ?? persisted;
   const dirty = !!persisted && !!selected && !sameSources(persisted, selected);
   const all = selected?.mode === 'EXCLUDE' && selected.items.length === 0;
-  const filtering = filter !== query.trim();
   const items = new Map<T, CatalogItem<T>>();
   if (!filtering) {
     if (!filter && own) items.set(own.value, own);
