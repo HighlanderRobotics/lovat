@@ -39,7 +39,16 @@ jobs:
         shell: bash
         run: |
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-          sdkmanager --install 'platforms;android-37.0' 'platforms;android-36' 'build-tools;37.0.0' 'ndk;27.2.12479018'
+          sdkmanager_bin="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f 2>/dev/null | sort -V | tail -1 || true)"
+          if [ -z "$sdkmanager_bin" ]; then
+            archive="$RUNNER_TEMP/android-commandline-tools.zip"
+            curl --fail --silent --show-error --location --retry 3 \
+              https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip -o "$archive"
+            printf '%s  %s\n' 004febf4fc1c08a429c3a8bb9811ce5b48c69652 "$archive" | sha1sum -c -
+            unzip -q "$archive" -d "$RUNNER_TEMP/android-commandline-tools"
+            sdkmanager_bin="$RUNNER_TEMP/android-commandline-tools/cmdline-tools/bin/sdkmanager"
+          fi
+          "$sdkmanager_bin" --sdk_root="$ANDROID_HOME" --install 'platforms;android-37.0' 'platforms;android-36' 'build-tools;37.0.0' 'ndk;27.2.12479018'
           echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
           rustup toolchain install stable --profile minimal
           rustup default stable
