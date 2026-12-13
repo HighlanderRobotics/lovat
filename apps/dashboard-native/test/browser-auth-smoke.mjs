@@ -328,6 +328,23 @@ try {
     longSchedule = false;
     await refresh.click();
     await scheduleList.getByRole('button', { name: 'Qualification 19 UPCOMING', exact: true }).waitFor({ state: 'detached' });
+
+    scheduleResponse = 'offline';
+    await refresh.click();
+    await staleWarning.waitFor();
+    await page.getByRole('button', { name: 'Back', exact: true }).last().click();
+    await page.getByRole('tab', { name: 'Scouting', exact: true }).click();
+    await page.getByText('Scouting coverage needs a fresh schedule.', { exact: true }).waitFor();
+    const coverageMatch = page.getByRole('button', { name: 'Qualification 12', exact: true });
+    assert.equal(await coverageMatch.count(), 0, 'stale schedules must not render coverage rows');
+    scheduleResponse = 'ok';
+    await page.getByRole('button', { name: 'Retry schedule', exact: true }).click();
+    await page.getByText('Quals 11–14', { exact: true }).waitFor();
+    await coverageMatch.click();
+    await page.getByRole('heading', { name: 'Qualification 12', exact: true }).waitFor();
+    await page.getByText('Sample Scout', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Dismiss dialog', exact: true }).click({ position: { x: 8, y: 8 } });
+    await page.getByRole('heading', { name: 'Qualification 12', exact: true }).waitFor({ state: 'hidden' });
     await page.setViewportSize({ width: 1280, height: 900 });
   }
   const openManualList = async () => {

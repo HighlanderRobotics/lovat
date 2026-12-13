@@ -47,6 +47,9 @@ camera capture, writes, device gestures and exact visual parity are not covered.
 - Match Schedule mounts a window of variable-height cards instead of building every
   row at once. Search still covers the full schedule; search and level controls
   stay fixed while scrolling. Schedule and Team Lookup share the team membership test.
+- Scouting coverage indexes the start/end of shifts once and reuses the grouped
+  rows when the match details dialog opens. Unconfirmed schedules still hide
+  the station grid; the grid itself is not yet virtualized.
 
 Tests count mounted scenes and verify tab state, scoped preview navigation,
 alliance parameter names and a no-data prediction. These are not device timings.

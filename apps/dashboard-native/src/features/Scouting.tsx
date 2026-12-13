@@ -1,11 +1,12 @@
 import { stationCoverage } from './coverage-markers';
-import { useRef, useState } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Button, Dialog, IconButton, Message, Page, Row, Search, Segmented, colors, styles } from '../components/ui';
 import { Field, DialogContents } from '../components/edit';
 import { request, type Match, type Scout } from '../lib/api';
 import { useDashboard } from '../lib/navigation';
 import { useLoad } from '../lib/load';
+import { coverageGroups, type ShiftRange } from './coverage-groups';
 import { archiveScouter, scouterDirectory, ScouterReports } from './ScouterReports';
 
 const tabs = ['Schedule', 'Scouters', 'Responses'];
@@ -127,35 +128,17 @@ function CoverageSchedule({ current }: { current: boolean }) {
   const [focusedKey, setFocused] = useState<string>();
   const focused = !scheduleState.unconfirmed ? matches.find(match => match.key === focusedKey) : undefined;
   const shifts = useLoad(current ? event?.key ?? null : null, signal => request<{
-    data: { startMatchOrdinalNumber: number; endMatchOrdinalNumber: number }[];
+    data: ShiftRange[];
   }>('/v1/manager/tournament/' + event!.key + '/scoutershifts', { signal }));
-  const groups: Match[][] = [];
-  for (const [index, match] of matches.entries()) {
-    const ordinal = index + 1;
-    const newGroup = index === 0 || match.qualification !== matches[index - 1].qualification ||
-      shifts.data?.data.some(shift => shift.startMatchOrdinalNumber === ordinal || shift.endMatchOrdinalNumber + 1 === ordinal);
-    if (newGroup) groups.push([]);
-    groups.at(-1)?.push(match);
-  }
+  const showCoverage = !scheduleState.unconfirmed && !shifts.loading;
+  const groups = useMemo(() => showCoverage ? coverageGroups(matches, shifts.data?.data) : null,
+    [showCoverage, matches, shifts.data]);
   return <>
     <Message {...scheduleState} retry={scheduleState.reload}
       empty={!event ? 'Choose a tournament' : !scheduleState.loading && !matches.length ? 'Schedule not available' : undefined} />
     <Message {...shifts} retry={shifts.reload} />
     {scheduleState.unconfirmed && <Message empty="Scouting coverage needs a fresh schedule." />}
-    {!scheduleState.unconfirmed && !shifts.loading && groups.map(group => <View key={group[0].key} style={[styles.card, { gap: 4 }]}>
-      <Text style={styles.text}>{group[0].qualification ? 'Quals' : 'Eliminations'} {group[0].number}–{group.at(-1)?.number}</Text>
-      {group.map(match => <Pressable accessibilityRole="button" key={match.key} accessibilityLabel={match.label}
-        onPress={() => setFocused(match.key)} onLongPress={() => setFocused(match.key)} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 22 }}>
-        <Text style={[styles.caption, { width: 41 }]}>{match.qualification ? 'Q' : 'E'}{match.number}</Text>
-        {[...match.red, ...match.blue].map((slot, index) => {
-          const coverage = stationCoverage(slot.scouters);
-          return <View key={index} style={{ flex: 1, minHeight: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 0.5,
-            borderColor: '#898989', backgroundColor: match.phase === 'Completed' ? index < 3 ? colors.red : colors.blue : colors.panel }}>
-            <Text style={styles.caption}>{coverage.shown.join(' ')}</Text>
-          </View>;
-        })}
-      </Pressable>)}
-    </View>)}
+    {groups && <CoverageGrid groups={groups} focus={setFocused} />}
     <Dialog open={!!focused} title={focused?.label ?? ''} close={() => setFocused(undefined)}>
       <DialogContents>{focused && (['red', 'blue'] as const).map(color => <View key={color} style={{ gap: 5 }}>
         <Text style={styles.caption}>{color === 'red' ? 'Red' : 'Blue'}</Text>
@@ -166,3 +149,23 @@ function CoverageSchedule({ current }: { current: boolean }) {
     </Dialog>
   </>;
 }
+
+// Selecting a match only updates the dialog, not every station in the grid.
+const CoverageGrid = memo(function CoverageGrid({ groups, focus }: {
+  groups: Match[][]; focus: (key: string) => void;
+}) {
+  return groups.map(group => <View key={group[0].key} style={[styles.card, { gap: 4 }]}>
+    <Text style={styles.text}>{group[0].qualification ? 'Quals' : 'Eliminations'} {group[0].number}–{group.at(-1)?.number}</Text>
+    {group.map(match => <Pressable accessibilityRole="button" key={match.key} accessibilityLabel={match.label}
+      onPress={() => focus(match.key)} onLongPress={() => focus(match.key)} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 22 }}>
+      <Text style={[styles.caption, { width: 41 }]}>{match.qualification ? 'Q' : 'E'}{match.number}</Text>
+      {[...match.red, ...match.blue].map((slot, index) => {
+        const coverage = stationCoverage(slot.scouters);
+        return <View key={index} style={{ flex: 1, minHeight: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 0.5,
+          borderColor: '#898989', backgroundColor: match.phase === 'Completed' ? index < 3 ? colors.red : colors.blue : colors.panel }}>
+          <Text style={styles.caption}>{coverage.shown.join(' ')}</Text>
+        </View>;
+      })}
+    </Pressable>)}
+  </View>);
+});
