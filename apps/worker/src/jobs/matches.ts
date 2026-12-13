@@ -3,7 +3,7 @@ import type { createTbaClient, TbaMatch } from "../providers/tba";
 import { lockTournament, saveTournamentGaps } from "./gaps";
 
 import { orderMatches } from "../match-order";
-import { flagReportsAboveAllianceScore } from "./report-reliability";
+import { screenTournamentReports } from "./report-reliability";
 
 type Dependencies = {
   db: PrismaClient;
@@ -101,7 +101,7 @@ export const importMatches = async (
     await db.$transaction(
       async (tx) => {
         await lockTournament(tx, eventKey);
-        await flagReportsAboveAllianceScore(tx, eventKey);
+        await screenTournamentReports(tx, eventKey);
         await saveTournamentGaps(tx, eventKey);
       },
       { timeout: 60_000 },
@@ -321,7 +321,7 @@ export const importMatches = async (
         }
       }
 
-      await flagReportsAboveAllianceScore(tx, eventKey);
+      await screenTournamentReports(tx, eventKey);
       await saveTournamentGaps(tx, eventKey);
 
       for (const [identity, response] of [

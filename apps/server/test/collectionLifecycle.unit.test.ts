@@ -317,6 +317,19 @@ describe("Collection submission", () => {
       data: { finalizedReportUuid: uuid },
     });
   });
+  it("screens a draft on finalization", async () => {
+    const events = [
+      [0, 2, 8],
+      [10, 0, 2],
+      [20, 1, 2, 801],
+    ];
+    expect(
+      (await invoke(submitReport, request({ ...report, events }))).statusCode,
+    ).toBe(200);
+    expect(db.scoutReport.create.mock.calls[0][0].data.reliability).toBe(
+      "FLAGGED_SYSTEM",
+    );
+  });
   it("preserves Collection's fractional event timestamps", async () => {
     const events = [
       [0, 2, 8],
