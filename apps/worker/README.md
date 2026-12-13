@@ -244,10 +244,13 @@ updated worker.
 
 ## Railway deployment
 
-Match refreshes flag unverified reports as `FLAGGED_SYSTEM` when their scored
+Match refreshes run [shared report screening](../../docs/report-screening.md)
+for completed competition matches, skipping training and practice. This includes
+clock checks and the season's configured limits. In 2026, unverified reports
+are also flagged as `FLAGGED_SYSTEM` when their scored
 ball total exceeds their own alliance's completed official score. The count
-sums `STOP_SCORING` quantities, falling back to event points for older events;
-feeding and climb points do not count. Cached match responses also check reports
+sums `STOP_SCORING` quantities, falling back to event points for older events.
+Feeding and climb points do not count. Cached match responses also check reports
 uploaded since the last import. Verified reports and existing user flags or bad
 reports are preserved. New flags invalidate registered analysis caches; apply
 the report reliability migration before running this worker version.
