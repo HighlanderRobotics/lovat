@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppState, Linking, Text, View } from 'react-native';
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import { Camera, CameraView, type PermissionResponse } from 'expo-camera';
 import { Button, Message, Page, styles } from '../components/ui';
 import { request } from '../lib/api';
 import { useDashboard } from '../lib/navigation';
@@ -9,7 +9,20 @@ import { scannerCanRead } from './scanner-lifecycle';
 
 export function ReportScanner({ current }: { current: boolean }) {
   const { back, notice, scheduleState } = useDashboard();
-  const [permission, requestPermission] = useCameraPermissions();
+  const [permission, setPermission] = useState<PermissionResponse>();
+  const [permissionError, setPermissionError] = useState(false);
+  const permissionRequest = useRef(0);
+  const checkPermission = useCallback(async (prompt = false) => {
+    const requestId = ++permissionRequest.current;
+    setPermissionError(false);
+    setPermission(undefined);
+    try {
+      const next = await (prompt ? Camera.requestCameraPermissionsAsync() : Camera.getCameraPermissionsAsync());
+      if (requestId === permissionRequest.current) setPermission(next);
+    } catch {
+      if (requestId === permissionRequest.current) setPermissionError(true);
+    }
+  }, []);
   const [chunks, setChunks] = useState<Chunk[]>([]);
   const latest = useRef<Chunk[]>([]);
   const previous = useRef('');
@@ -23,10 +36,17 @@ export function ReportScanner({ current }: { current: boolean }) {
   const canAcceptCameraEvent = useRef(false);
   useEffect(() => {
     if (!current) return;
-    const subscription = AppState.addEventListener('change', setAppState);
-    setAppState(AppState.currentState);
-    return () => subscription.remove();
-  }, [current]);
+    // The OS settings screen returns to this mounted route. Read the current
+    // grant before reopening the camera; do not reuse a previous session's grant.
+    const updateAppState = (next: typeof AppState.currentState) => {
+      setAppState(next);
+      if (next === 'active') void checkPermission();
+      else { ++permissionRequest.current; setPermission(undefined); }
+    };
+    const subscription = AppState.addEventListener('change', updateAppState);
+    updateAppState(AppState.currentState);
+    return () => { subscription.remove(); ++permissionRequest.current; };
+  }, [current, checkPermission]);
   useLayoutEffect(() => {
     canAcceptCameraEvent.current = cameraVisible;
     return () => { canAcceptCameraEvent.current = false; };
@@ -86,7 +106,9 @@ export function ReportScanner({ current }: { current: boolean }) {
     <View style={styles.flexText}><Button label="Clear" secondary disabled={!chunks.length || busy} onPress={clear} /></View>
     <View style={styles.flexText}><Button label="Upload Report" disabled={!report || busy || conflict.current} onPress={() => void upload()} /></View>
   </>}>
-    <Message loading={!permission} />
+    <Message loading={!permission && !permissionError}
+      error={permissionError ? 'Could not check camera access.' : undefined}
+      retry={() => void checkPermission()} />
     {permission?.granted ? <>
       {cameraVisible && <View style={{ aspectRatio: 1, borderRadius: 8, overflow: 'hidden' }}>
         <CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
@@ -94,7 +116,7 @@ export function ReportScanner({ current }: { current: boolean }) {
       </View>}
       <Text style={[styles.text, { textAlign: 'center' }]}>{status}</Text>
     </> : permission && (permission.canAskAgain
-      ? <Button label="Allow Camera Access" onPress={() => void requestPermission()} />
+      ? <Button label="Allow Camera Access" onPress={() => void checkPermission(true)} />
       : <Button label="Open Camera Settings" onPress={() => void Linking.openSettings().catch(() => setError('Could not open camera settings.'))} />)}
     <Message error={error} />
   </Page>;

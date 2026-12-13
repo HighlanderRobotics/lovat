@@ -78,7 +78,7 @@ jobs:
           cores: 2
           ram-size: 2048M
           disable-linux-hw-accel: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none -accel on
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back emulated -accel on
           # The emulator action starts a new shell for each input line.
           script: >-
             smoke=0;

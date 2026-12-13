@@ -10,7 +10,7 @@ from xml.etree import ElementTree
 PACKAGE = "com.frc8033.lovatdashboard.fixture"
 DUMP = "/sdcard/lovat-fixture-pages.xml"
 SERIAL = ""
-TOTAL_SECONDS = 450
+TOTAL_SECONDS = 495
 CASE_SECONDS = 20
 S = "Sample pit scouting(?:,? Created by Preview Lead · 0 responses)?"
 W = "Sample weighted ranking(?:,? Shared with team)?"
@@ -58,7 +58,7 @@ CASES = (
 )
 UNEXERCISED = (
     "Native login/session expiry; this build intentionally has no network",
-    "Camera permission change, camera scan and real report upload",
+    "Physical camera QR capture and real report upload",
     "Photo carousel with real attachments and share sheet",
     "Member/scouter report payloads absent from this applicable fixture",
     "Real writes: assignments, forms, picklists, strategy, API keys, and contact",
@@ -167,9 +167,44 @@ def self_test():
             re.compile(pattern)
 
 
+def verify_camera_settings(deadline):
+    """Verify the mounted scanner sees a grant made while its app is backgrounded."""
+    camera = "android.permission.CAMERA"
+    adb(deadline, "shell", "am", "force-stop", PACKAGE)
+    adb(deadline, "shell", "pm", "revoke", PACKAGE, camera)
+    adb(deadline, "shell", "pm", "set-permission-flags", PACKAGE, camera, "user-set", "user-fixed")
+    adb(deadline, "shell", "am", "start", "-W", "-n", PACKAGE + "/.MainActivity")
+    wait_for(deadline, "Preview Invitational")
+    # Expo remembers whether a request was blocked, so attempt the request
+    # after setting the OS flags; Android then denies it without a popup.
+    for label in ("Scouting", "Scan QR codes", "Allow Camera Access"):
+        x, y = wait_for(deadline, label, clicking=True)
+        adb(deadline, "shell", "input", "tap", str(x), str(y))
+    x, y = wait_for(deadline, "Open Camera Settings", clicking=True)
+    pid = adb(deadline, "shell", "pidof", PACKAGE).strip()
+    adb(deadline, "shell", "input", "tap", str(x), str(y))
+    for _ in range(8):
+        activity = adb(deadline, "shell", "dumpsys", "activity", "activities")
+        if any("ResumedActivity" in line and "com.android.settings/" in line for line in activity.splitlines()):
+            break
+        time.sleep(0.4)
+    else:
+        raise AssertionError("Camera Settings did not open the Android Settings app")
+
+    # Simulate the user granting the permission in Settings without depending on
+    # translated settings labels. Changing a grant this way should keep the app alive.
+    adb(deadline, "shell", "pm", "grant", PACKAGE, camera)
+    adb(deadline, "shell", "input", "keyevent", "KEYCODE_BACK")
+    wait_for(deadline, "Scan QR codes from Lovat Collection")
+    assert adb(deadline, "shell", "pidof", PACKAGE).strip() == pid, "Scanner process restarted"
+    adb(deadline, "shell", "input", "keyevent", "KEYCODE_BACK")
+    wait_for(deadline, "Quals 11–14")
+    print("Android camera permission recovery and scanner Back: passed", flush=True)
+
+
 def main():
     global SERIAL
-    deadline = time.monotonic() + TOTAL_SECONDS
+    deadline = time.monotonic() + TOTAL_SECONDS - 45
     SERIAL = emulator_serial(adb(deadline, "devices", serial=False))
     assert "package:" + PACKAGE in adb(deadline, "shell", "pm", "list", "packages", PACKAGE).splitlines()
     # If launch itself fails, don’t wait for dozens of downstream selectors.
@@ -214,6 +249,10 @@ def main():
         with Path(summary_path).open("a") as file:
             file.write("\n" + "\n".join(summary) + "\n")
     print("\n".join(summary))
+    verify_camera_settings(time.monotonic() + 45)
+    if summary_path:
+        with Path(summary_path).open("a") as file:
+            file.write("\nAndroid camera permission recovery and scanner Back: **passed**.\n")
     # The primary install and Home/Picklists smoke gates still fail loudly. This
     # broader audit reports selector misses separately from confirmed app errors.
 
