@@ -113,9 +113,13 @@ function HomeMessage({ loading, error, empty, retry }: { loading?: boolean; erro
 function HomeMatchCard({ match, label }: { match: Match; label: string }) {
   const { roster, go } = useDashboard();
   const result = useMatchPrediction(match);
+  const openMatch = () => go({ name: 'match', key: match.key });
   return <Card style={{ padding: 0, overflow: 'hidden' }}>
     <MatchCard match={match} names={roster} compact badge={label} showScores estimatedScores={result.data}
-      onPress={() => go({ name: 'match', key: match.key })} />
+      onPress={openMatch} onTeam={number => {
+        if (Number.isSafeInteger(number) && number > 0) go({ name: 'team', number });
+        else openMatch();
+      }} />
   </Card>;
 }
 

@@ -7,6 +7,7 @@ on:
       - '.github/workflows/dashboard-android-fixture.yml'
       - 'apps/dashboard-native/scripts/prepare-android-fixture.mjs'
       - 'apps/dashboard-native/test/android-fixture-smoke.py'
+      - 'apps/dashboard-native/test/android-fixture-pages.py'
   workflow_dispatch:
 
 permissions:
@@ -39,7 +40,9 @@ jobs:
           distribution: temurin
           java-version: 17
       - name: Test the UI selector without an emulator
-        run: python3 -B apps/dashboard-native/test/android-fixture-smoke.py --self-test
+        run: |
+          python3 -B apps/dashboard-native/test/android-fixture-smoke.py --self-test
+          python3 -B apps/dashboard-native/test/android-fixture-pages.py --self-test
       - name: Generate and build the exact-SHA fixture APK
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
@@ -76,4 +79,9 @@ jobs:
           ram-size: 2048M
           disable-linux-hw-accel: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none -accel on
-          script: python3 -B apps/dashboard-native/test/android-fixture-smoke.py "$DASHBOARD_FIXTURE_APK"
+          script: |
+            smoke=0
+            python3 -B apps/dashboard-native/test/android-fixture-smoke.py "$DASHBOARD_FIXTURE_APK" || smoke=$?
+            audit=0
+            python3 -B apps/dashboard-native/test/android-fixture-pages.py || audit=$?
+            test "$smoke" -eq 0 && test "$audit" -eq 0

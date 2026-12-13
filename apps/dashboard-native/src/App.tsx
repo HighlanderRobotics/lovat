@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, BackHandler, Easing, Keyboard, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Animated, BackHandler, Easing, Keyboard, Platform, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
@@ -77,7 +77,9 @@ function BrowserPreview() {
   if (!seed) return <Gate><Message empty="Browser sign-in is not available on this branch." /></Gate>;
   if (!show) return <Gate><Button label="Open browser preview" onPress={() => setShow(true)} /></Gate>;
   return <View style={styles.fill}>
-    <Text accessibilityRole="status" style={[styles.caption, { textAlign: 'center', padding: 5 }]}>
+    {/* "status" is an ARIA role, not a React Native Android accessibilityRole. */}
+    <Text role={Platform.OS === 'web' ? 'status' : undefined} accessibilityLiveRegion="polite"
+      style={[styles.caption, { textAlign: 'center', padding: 5 }]}>
       Browser preview · sample data only
     </Text>
     <Dashboard profile={seed.profile} updateProfile={() => {}} signOut={() => setShow(false)} previewEvent={seed.event} />

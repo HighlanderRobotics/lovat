@@ -23,7 +23,7 @@ try {
   desktop.on('request', request => { if (!request.url().startsWith(origin + '/') && !request.url().startsWith('data:')) external.push(request.url()); });
   desktop.on('pageerror', error => errors.push(error.message));
   await desktop.goto(origin);
-  await desktop.getByText('Browser preview · sample data only', { exact: true }).waitFor();
+  await desktop.getByRole('status').filter({ hasText: 'Browser preview · sample data only' }).waitFor();
   await desktop.getByRole('button', { name: 'Lovat home' }).waitFor();
   await desktop.getByText('Preview Invitational', { exact: true }).waitFor();
   const phoneHome = await browser.newPage({ viewport: { width: 393, height: 852 }, reducedMotion: 'reduce' });
@@ -33,6 +33,9 @@ try {
   await home.getByRole('button', { name: 'Choose tournament' }).waitFor();
   await home.getByRole('button', { name: 'Qualification 12 LAST MATCH' }).waitFor();
   await home.getByRole('button', { name: /Qualification 13 NEXT SCHEDULED MATCH/ }).waitFor();
+  await home.getByRole('button', { name: '9902, Demo Circuits', exact: true }).first().click();
+  await phoneHome.getByTestId('team-lookup-identity-9902').getByText('Demo Circuits', { exact: true }).waitFor();
+  await phoneHome.getByRole('button', { name: 'Back', exact: true }).last().click();
   await home.getByRole('button', { name: 'Search teams', exact: true }).click();
   await home.getByRole('textbox', { name: 'Search teams' }).fill('Circuits');
   await home.getByRole('button', { name: '9902 Demo Circuits', exact: true }).click();
