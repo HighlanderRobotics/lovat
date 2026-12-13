@@ -342,7 +342,7 @@ function Screen({ route, current }: { route: Route; current: boolean }) {
     case 'report': return <Report id={route.id} team={route.team} attribution={route.attribution} />;
     case 'team': return <TeamPage number={route.number} />;
     case 'metric': case 'breakdown': return <AnalysisDetail number={route.number} path={route.path} kind={route.name} groupLabel={route.groupLabel} siblings={route.siblings} />;
-    case 'report-scanner': return <ReportScanner />;
+    case 'report-scanner': return <ReportScanner current={current} />;
     case 'export-data': return <ExportData />;
     case 'shifts': return <Shifts current={current} />;
     case 'shift-edit': return <ShiftEditor id={route.id} />;

@@ -1,12 +1,13 @@
-import { useRef, useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AppState, Linking, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Button, Message, Page, styles } from '../components/ui';
 import { request } from '../lib/api';
 import { useDashboard } from '../lib/navigation';
 import { assembledReport, parseChunk, type Chunk } from './report-qr';
+import { scannerCanRead } from './scanner-lifecycle';
 
-export function ReportScanner() {
+export function ReportScanner({ current }: { current: boolean }) {
   const { back, notice, scheduleState } = useDashboard();
   const [permission, requestPermission] = useCameraPermissions();
   const [chunks, setChunks] = useState<Chunk[]>([]);
@@ -16,6 +17,20 @@ export function ReportScanner() {
   const conflict = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [appState, setAppState] = useState(AppState.currentState);
+  const cameraVisible = scannerCanRead(current, appState, permission?.granted === true) &&
+    !busy && !conflict.current && (!chunks.length || chunks.length < chunks[0].total);
+  const canAcceptCameraEvent = useRef(false);
+  useEffect(() => {
+    if (!current) return;
+    const subscription = AppState.addEventListener('change', setAppState);
+    setAppState(AppState.currentState);
+    return () => subscription.remove();
+  }, [current]);
+  useLayoutEffect(() => {
+    canAcceptCameraEvent.current = cameraVisible;
+    return () => { canAcceptCameraEvent.current = false; };
+  }, [cameraVisible]);
   let report: ReturnType<typeof assembledReport> = null;
   try { report = assembledReport(chunks); } catch { /* Show the unreadable status below. */ }
   const matchType = report?.matchType === 'ELIMINATION' ? 'Elimination' : report?.matchType === 'PRACTICE' ? 'Practice' : 'Qualification';
@@ -28,7 +43,7 @@ export function ReportScanner() {
     setError(undefined);
   }
   function detect(value: string) {
-    if (submitting.current || conflict.current || previous.current === value || (latest.current.length > 0 && latest.current.length >= latest.current[0].total)) return;
+    if (!canAcceptCameraEvent.current || AppState.currentState !== 'active' || submitting.current || conflict.current || previous.current === value || (latest.current.length > 0 && latest.current.length >= latest.current[0].total)) return;
     previous.current = value;
     let chunk: Chunk;
     try { chunk = parseChunk(value); }
@@ -73,7 +88,7 @@ export function ReportScanner() {
   </>}>
     <Message loading={!permission} />
     {permission?.granted ? <>
-      {!conflict.current && (!chunks.length || chunks.length < chunks[0].total) && <View style={{ aspectRatio: 1, borderRadius: 8, overflow: 'hidden' }}>
+      {cameraVisible && <View style={{ aspectRatio: 1, borderRadius: 8, overflow: 'hidden' }}>
         <CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
           onBarcodeScanned={event => detect(event.data)} />
       </View>}
