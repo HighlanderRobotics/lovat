@@ -3,6 +3,7 @@ import { browserMode, browserRequest } from './browser-preview';
 
 import { apiOrigin } from './api-origin';
 import { ApiError, NetworkError } from './request-error';
+import { readMatchSchedule } from './schedule-wire';
 export { ApiError } from './request-error';
 export type Team = { number: number; name: string; avatar?: string | null };
 export type Event = { key: string; name: string; location?: string; date?: string };
@@ -62,23 +63,9 @@ export async function request<T>(
   return data as T;
 }
 
-type WireMatch = {
-  matchNumber: number; matchType: number; finished: boolean; scouted: boolean;
-  team1: Slot; team2: Slot; team3: Slot; team4: Slot; team5: Slot; team6: Slot;
-  scores?: Match['scores'];
-};
-
 export async function schedule(event: string, signal?: AbortSignal): Promise<Match[]> {
-  const rows = await request<WireMatch[]>(`/v1/manager/matches/${encodeURIComponent(event)}`, { signal });
-  return rows.map(row => ({
-    key: `${event}_${row.matchType === 0 ? 'qm' : row.matchType === 1 ? 'em' : 'pm'}${row.matchNumber}`,
-    label: `${row.matchType === 0 ? 'Qualification' : row.matchType === 1 ? 'Elimination' : 'Practice'} ${row.matchNumber}`,
-    number: row.matchNumber, qualification: row.matchType === 0,
-    // The legacy schedule does not confirm when an unfinished match starts.
-    phase: row.finished ? 'Completed' : 'Upcoming',
-    scouted: row.scouted, red: [row.team1, row.team2, row.team3], blue: [row.team4, row.team5, row.team6],
-    scores: row.scores,
-  }));
+  const rows = await request<unknown>(`/v1/manager/matches/${encodeURIComponent(event)}`, { signal });
+  return readMatchSchedule(rows, event);
 }
 
 type WorkspaceKind = 'forms' | 'templates' | 'strategies';

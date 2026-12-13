@@ -59,7 +59,7 @@ export function fixtureRequest(path: string, method = 'GET') {
       team5: [], team6: [],
     }] });
     case eventPath + '/alliances': return respond({ alliances: [{ teams: [9901, 9902, 9903], backup: null }, { teams: [9904, 9905, 9906], backup: null }] });
-    case '/v1/manager/matches/' + previewEvent.key: return respond([match(11, true), match(12, true), match(13, false), match(14, false), match(1, false, 1)]);
+    case '/v1/manager/matches/' + previewEvent.key: return respond([match(11, true), match(12, true), match(13, false), match(14, false), null, match(1, false, 1)]);
     case '/v1/manager/workspace/forms': return respond({ items: [resource], nextSkip: null });
     case '/v1/manager/workspace/forms/' + form.id: return respond(resource);
     case '/v1/manager/workspace/templates':

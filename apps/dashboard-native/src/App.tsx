@@ -8,11 +8,13 @@ import { Button, DialogBackground, Message, TabBar, ToastContext, ToastNotice, s
 import { DashboardContext, type Route } from './lib/navigation';
 import { showWideNavigation, wideRailWidth } from './lib/wide-navigation';
 import { DashboardRail } from './components/DashboardRail';
+import { ScreenRecovery } from './components/ScreenRecovery';
 import { accessToken, observeSessionExpiry, signIn, signOut as clearAuth } from './lib/auth';
-import { ApiError, request, type Event, type Profile, type Ranking, type Team } from './lib/api';
+import { ApiError, request, type Event, type Profile } from './lib/api';
 import { useLoad } from './lib/load';
 import { Onboarding, Welcome } from './features/Onboarding';
 import { Events, Favorites, Home, Settings } from './features/Home';
+import { readDashboardPreferences, readTournamentRankings, readTournamentTeams, type DashboardPreferences } from './features/home-data';
 import { Alliances, AnalysisDetail, MatchPage, Rankings, Report, Schedule, TeamPage } from './features/Competition';
 import { ReportScanner } from './features/ReportScanner';
 import { ExportData } from './features/ExportData';
@@ -39,8 +41,7 @@ import { browserMode, browserSeed } from './lib/browser-preview';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
-type Preferences = { event: Event | null; favorites: number[] };
-const defaults: Preferences = { event: null, favorites: [] };
+const defaults: DashboardPreferences = { event: null, favorites: [] };
 const home: Route = { name: 'root', tab: 'Home' };
 const rootTabs: Route[] = tabs.map(tab => ({ name: 'root', tab }));
 const routeKey = (route: Route) => JSON.stringify(route);
@@ -63,9 +64,9 @@ export default function App() {
   return <SafeAreaProvider>
     <SafeAreaView style={styles.fill} onLayout={() => { void SplashScreen.hideAsync(); }} edges={['top', 'bottom', 'left', 'right']}>
       <StatusBar barStyle="light-content" />
-      <DialogBackground>
+      <DialogBackground><ScreenRecovery label="Dashboard">
         {browserMode === 'native' || browserMode === 'authenticated' ? <Session /> : <BrowserPreview />}
-      </DialogBackground>
+      </ScreenRecovery></DialogBackground>
     </SafeAreaView>
   </SafeAreaProvider>;
 }
@@ -152,10 +153,9 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent }: {
   const storage = 'lovat.dashboard.preferences:' + (profile.id ?? profile.email);
   const preferences = useLoad(storage, async () => {
     if (previewEvent) return { ...defaults, event: previewEvent };
-    const raw = await AsyncStorage.getItem(storage);
-    return raw ? JSON.parse(raw) as Preferences : defaults;
+    return readDashboardPreferences(await AsyncStorage.getItem(storage));
   });
-  const [override, setOverride] = useState<Preferences>();
+  const [override, setOverride] = useState<DashboardPreferences>();
   const routeStack = useRef<Route[]>([home]);
   const [routes, setRoutes] = useState<Route[]>(routeStack.current);
   const [move, setMove] = useState<SceneMove>();
@@ -170,8 +170,8 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent }: {
   const navigation = routes[routes.length - 1];
   const activeTab = routes[0].name === 'root' ? routes[0].tab : 'Home';
   const key = event?.key ?? null;
-  const rosterState = useLoad(key, signal => request<Team[]>('/v1/manager/tournament/' + key + '/teams', { signal }));
-  const rankingsState = useLoad(key, signal => request<Ranking[]>('/v1/manager/tournament/' + key + '/rankedTeams', { signal }));
+  const rosterState = useLoad(key, async signal => readTournamentTeams(await request<unknown>('/v1/manager/tournament/' + key + '/teams', { signal })));
+  const rankingsState = useLoad(key, async signal => readTournamentRankings(await request<unknown>('/v1/manager/tournament/' + key + '/rankedTeams', { signal })));
   const scheduleState = useScheduleRefresh(key, profile);
   const teamNumber = profile.team?.team.number;
   const target = useMemo(() => preferences.loading ? undefined : !scheduleState.denied && event && teamNumber != null ? {
@@ -195,7 +195,7 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent }: {
       Animated.timing(toastOpacity, { toValue: 0, duration: 180, useNativeDriver: true }).start(({ finished }) => { if (finished) setToast(undefined); });
     }, error ? 3500 : 1500);
   }
-  function persist(next: Preferences) {
+  function persist(next: DashboardPreferences) {
     setOverride(next);
     if (previewEvent) return;
     void AsyncStorage.setItem(storage, JSON.stringify(next)).catch(() => notice('Could not save your preferences.', true));
@@ -293,7 +293,9 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent }: {
             return <Animated.View key={key} pointerEvents={active ? 'auto' : 'none'} accessibilityElementsHidden={!active}
               importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
               style={[styles.fill, StyleSheet.absoluteFill, { display: active || departing ? 'flex' : 'none', zIndex: raised ? 1 : 0 }, transforms]}>
-              <Screen route={route} current={active} />
+              <ScreenRecovery label={route.name === 'root' ? route.tab : 'this screen'}>
+                <Screen route={route} current={active} />
+              </ScreenRecovery>
             </Animated.View>;
           })}
         </View>

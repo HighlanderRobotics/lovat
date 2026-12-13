@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Platform, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Button as MagnoliaButton, Card, Icon as MagnoliaIcon, IconButton as MagnoliaIconButton, MagnoliaProvider, SearchField, Text as MagnoliaText } from '@highlanderrobotics/magnolia-react-native/v2';
 import { Image } from 'expo-image';
-import { Button, Icon, IconButton, MatchCard, Message, Page, Row, Search, TeamLogo, colors, styles } from '../components/ui';
+import { Button, MatchCard, Message, Page, Row, Search, TeamLogo, colors, styles } from '../components/ui';
 import { request, type Event, type Match } from '../lib/api';
 import { useLoad } from '../lib/load';
 import { teamSearch, useDashboard } from '../lib/navigation';
@@ -18,83 +19,115 @@ export function TeamRow({ number, detail, onPress }: { number: number; detail?: 
 }
 
 export function Home() {
-  const { event, profile, roster, standings, matches, favorites, scheduleState, rosterState, go, matchTracker } = useDashboard();
+  const fontFamily = Platform.OS === 'ios' ? 'System' : Platform.OS === 'android' ? 'sans-serif' : 'system-ui';
+  return <MagnoliaProvider mode="dark" fontFamily={fontFamily}><HomeScreen /></MagnoliaProvider>;
+}
+
+function HomeScreen() {
+  const { event, profile, roster, standings, matches, favorites, scheduleState, rosterState, rankingsState, go, matchTracker } = useDashboard();
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState(false);
-  const teamNumber = profile.team?.team.number;
-  const shownMatches = homeMatchCards(matches, teamNumber);
-  const initials = (profile.username ?? profile.email).split(/[ @]+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join('').slice(0, 2);
+  const shownMatches = homeMatchCards(matches, profile.team?.team?.number);
+  const name = profile.username || profile.email || '';
+  const initials = name.trim().split(/[ @]+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join('');
   const top = [...new Set([...favorites, ...standings.map(row => row.number), ...roster.keys()])].slice(0, 4);
-  return <View style={styles.fill}>
-    <View style={styles.topbar}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => go({ name: 'settings' })}
-        style={{ width: 40, height: 40, marginLeft: 10, borderRadius: 20, borderWidth: 1, borderColor: colors.border,
-          backgroundColor: '#393939', alignItems: 'center', justifyContent: 'center' }}><Text style={styles.text}>{initials}</Text></Pressable>
-      <Text style={[styles.title, { color: colors.accent, fontSize: 30, fontWeight: '600' }]}>Lovat</Text>
-      <IconButton label={search ? 'Close search' : 'Search teams'} icon={search ? '×' : 'Search'} onPress={() => { setSearch(!search); setQuery(''); }} />
+  const searching = search && !!query.trim();
+  const results = searching ? teamSearch(roster.values(), query).slice(0, 8) : [];
+  const refreshTeams = () => { rosterState.reload(); rankingsState.reload(); };
+  const refresh = () => { scheduleState.reload(); refreshTeams(); };
+  const trackerLabel = matchTracker?.active ? 'Stop tracking' : 'Track next match';
+  return <View style={styles.fill} testID="dashboard-home">
+    <View style={[styles.topbar, { paddingHorizontal: 12 }]}>
+      <MagnoliaIconButton label="Settings" variant="tertiary" onPress={() => go({ name: 'settings' })}
+        icon={initials ? <MagnoliaText>{initials}</MagnoliaText> : <MagnoliaIcon name="user" />} />
+      <MagnoliaText style={[styles.title, { color: colors.accent, fontSize: 30, lineHeight: 38, fontWeight: '600' }]}>Lovat</MagnoliaText>
+      <MagnoliaIconButton label={search ? 'Close search' : 'Search teams'} variant="tertiary"
+        icon={<MagnoliaIcon name={search ? 'x' : 'search'} />}
+        onPress={() => { setSearch(!search); setQuery(''); }} />
     </View>
-    <HomeContent refreshing={scheduleState.loading && !!matches.length} refresh={() => { scheduleState.reload(); rosterState.reload(); }}>
-      {search && <Search placeholder="Search teams" autoFocus value={query} onChange={setQuery} />}
-      {search && !!query.trim() && <>
-        {teamSearch(roster.values(), query).slice(0, 8).map(team => <TeamRow key={team.number} number={team.number} />)}
-        <Message loading={rosterState.loading} empty={!rosterState.loading && !teamSearch(roster.values(), query).length ? 'No matching teams' : undefined} />
-      </>}
-      {(!search || !query.trim()) && <>
-        <Pressable accessibilityRole="button" accessibilityLabel="Choose tournament" onPress={() => go({ name: 'events' })} style={{ height: 182, borderRadius: 8, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: colors.panel }}>
-          {event?.key === '2026casnf' && <Image source={require('../../assets/event-san-francisco.jpg')} style={{ position: 'absolute', width: '100%', height: '100%' }} contentFit="cover" />}
-          <Text style={[styles.section, { padding: 11, backgroundColor: '#1818184a' }]} numberOfLines={1}>{event?.name ?? 'Choose tournament'}</Text>
+    <HomeContent refreshing={scheduleState.loading && !!matches.length} refresh={refresh}>
+      {search && <SearchField label="Search teams" placeholder="Search teams" autoFocus value={query} onChangeText={setQuery} />}
+      {searching ? <>
+        {results.map(team => <HomeTeamCard key={team.number} number={team.number} />)}
+        {!results.length && <HomeMessage {...rosterState} retry={rosterState.reload}
+          empty={event ? 'No matching teams' : 'Choose a tournament to search its teams'} />}
+      </> : <>
+        <Pressable accessibilityRole="button" accessibilityLabel="Choose tournament" onPress={() => go({ name: 'events' })}>
+          <Card style={{ height: 182, padding: 0, overflow: 'hidden', justifyContent: 'flex-end' }}>
+            {event?.key === '2026casnf' && <Image source={require('../../assets/event-san-francisco.jpg')}
+              accessible={false} style={{ position: 'absolute', width: '100%', height: '100%' }} contentFit="cover" />}
+            <View style={{ padding: 11, backgroundColor: '#1818184a', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <MagnoliaText style={[styles.section, styles.flexText]} numberOfLines={1}>{event?.name ?? 'Choose tournament'}</MagnoliaText>
+              <MagnoliaIcon name="chevron-right" />
+            </View>
+          </Card>
         </Pressable>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
           <Heading label="Matches" open={() => go({ name: 'schedule' })} />
           {matchTracker && (matchTracker.canStart || matchTracker.active) &&
-            <Pressable accessibilityRole="button" accessibilityState={{ selected: matchTracker.active, disabled: matchTracker.busy }}
-              disabled={matchTracker.busy} onPress={() => void matchTracker.toggle()}
-              style={[styles.card, { minHeight: 44, justifyContent: 'center' }]}>
-              <Text style={[styles.caption, matchTracker.active && styles.active]}>
-                {matchTracker.active ? 'Stop tracking' : 'Track next match'}
-              </Text>
-            </Pressable>}
+            <MagnoliaButton variant="secondary" size="medium" loading={matchTracker.busy} accessibilityLabel={trackerLabel}
+              accessibilityState={{ selected: matchTracker.active }} onPress={() => void matchTracker.toggle()}>{trackerLabel}</MagnoliaButton>}
         </View>
         {shownMatches.map(({ match, label }) => <HomeMatchCard key={match.key} match={match} label={label} />)}
-        {!shownMatches.length && <Message {...scheduleState} retry={scheduleState.reload} empty={event && !scheduleState.loading ? 'No scheduled matches' : undefined} />}
+        {!shownMatches.length && <HomeMessage {...scheduleState} retry={scheduleState.reload}
+          empty={event ? 'No scheduled matches' : 'Choose a tournament to see matches'} />}
         <Heading label="Teams" open={() => go({ name: 'rankings' })} />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          {top.map(number => {
-            const team = roster.get(number) ?? { number, name: '' };
-            const standing = standings.find(row => row.number === number);
-            return <Pressable key={number} accessibilityRole="button" onPress={() => go({ name: 'team', number })} style={[styles.card, { width: '48.9%', flexDirection: 'row', alignItems: 'center', gap: 7, padding: 6 }]}>
-              <TeamLogo team={team} />
-              <View style={styles.flexText}>
-                <Text style={styles.text}>{number}</Text>
-                <Text style={[styles.caption, { fontSize: 10 }]} numberOfLines={1}>
-                  {standing?.rankingPoints != null && standing.matchesPlayed != null ? standing.rankingPoints + ' RP / ' + standing.matchesPlayed + ' QM' : team.name}
-                </Text>
-              </View>
-              {standing?.rank != null && <Text style={styles.section}>{standing.rank}</Text>}
-            </Pressable>;
-          })}
-        </View>
+        {top.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {top.map(number => <HomeTeamCard key={number} number={number} compact rank />)}
+        </View> : <HomeMessage loading={rosterState.loading || rankingsState.loading}
+          error={rosterState.error ?? rankingsState.error} retry={refreshTeams}
+          empty={event ? 'No teams at this tournament' : 'Choose a tournament to see teams'} />}
       </>}
     </HomeContent>
   </View>;
 }
 
+function HomeTeamCard({ number, compact, rank }: { number: number; compact?: boolean; rank?: boolean }) {
+  const { standings, roster, go } = useDashboard();
+  const team = roster.get(number) ?? { number, name: '' };
+  const standing = rank ? standings.find(row => row.number === number) : undefined;
+  return <Pressable accessibilityRole="button" accessibilityLabel={[number, team.name].filter(Boolean).join(' ')}
+    onPress={() => go({ name: 'team', number })} style={compact ? { width: '48.9%' } : undefined}>
+    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 7, padding: 7 }}>
+      <TeamLogo team={team} />
+      <View style={styles.flexText}>
+        <MagnoliaText style={styles.text}>{number}</MagnoliaText>
+        <MagnoliaText style={[styles.caption, compact && { fontSize: 10 }]} numberOfLines={1}>
+          {standing?.rankingPoints != null && standing.matchesPlayed != null ? standing.rankingPoints + ' RP / ' + standing.matchesPlayed + ' QM' : team.name}
+        </MagnoliaText>
+      </View>
+      {standing?.rank != null && <MagnoliaText style={styles.section}>{standing.rank}</MagnoliaText>}
+    </Card>
+  </Pressable>;
+}
+
+function HomeMessage({ loading, error, empty, retry }: { loading?: boolean; error?: string; empty?: string; retry: () => void }) {
+  if (loading) return <Message loading />;
+  if (!error && !empty) return null;
+  return <Card style={{ alignItems: 'flex-start' }}>
+    <MagnoliaText accessibilityRole={error ? 'alert' : 'text'} style={styles.caption}>{error ?? empty}</MagnoliaText>
+    {!!error && <MagnoliaButton variant="secondary" size="medium" onPress={retry}>Retry</MagnoliaButton>}
+  </Card>;
+}
 
 function HomeMatchCard({ match, label }: { match: Match; label: string }) {
   const { roster, go } = useDashboard();
   const result = useMatchPrediction(match);
-  return <MatchCard match={match} names={roster} compact badge={label} showScores estimatedScores={result.data}
-    onPress={() => go({ name: 'match', key: match.key })} />;
+  return <Card style={{ padding: 0, overflow: 'hidden' }}>
+    <MatchCard match={match} names={roster} compact badge={label} showScores estimatedScores={result.data}
+      onPress={() => go({ name: 'match', key: match.key })} />
+  </Card>;
 }
 
 function HomeContent({ children, refreshing, refresh }: { children: ReactNode; refreshing: boolean; refresh: () => void }) {
-  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.body, { paddingTop: 4, gap: 6 }]}
+  return <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.body, { paddingTop: 4, gap: 6 }]}
     refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />}>{children}</ScrollView>;
 }
 
 function Heading({ label, open }: { label: string; open: () => void }) {
-  return <Pressable accessibilityRole="button" onPress={open} style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-    <Text style={styles.section}>{label}</Text><Icon name="Chevron" />
+  return <Pressable accessibilityRole="button" onPress={open}
+    style={{ minHeight: 44, flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+    <MagnoliaText style={styles.section}>{label}</MagnoliaText><MagnoliaIcon name="chevron-right" size={16} />
   </Pressable>;
 }
 

@@ -22,6 +22,7 @@
     "@auth0/auth0-spa-js": "2.31.0",
     "@expo/metro-runtime": "~58.0.19",
     "@expo/ui": "~58.1.2",
+    "@highlanderrobotics/magnolia-react-native": "2.0.0",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/slider": "5.2.1",
     "expo": "~58.1.1",

@@ -198,7 +198,8 @@ try {
   });
   const page = await context.newPage({ viewport: { width: 1280, height: 900 } });
   await page.addInitScript(({ origin, event }) => {
-    if (location.origin === origin) localStorage.setItem('lovat.dashboard.preferences:fixture-profile', JSON.stringify({ event, favorites: [] }));
+    // An older saved selection may not have initialized favorites yet.
+    if (location.origin === origin) localStorage.setItem('lovat.dashboard.preferences:fixture-profile', JSON.stringify({ event }));
   }, { origin, event: previewEvent });
   await page.goto(origin);
   await page.getByText('Sign in', { exact: true }).click();
@@ -207,6 +208,7 @@ try {
       console.error(JSON.stringify({ calls, screen: (await page.locator('body').innerText()).slice(0, 500) }));
       throw error;
     });
+  await page.getByTestId('dashboard-home').getByRole('button', { name: 'Qualification 12 LAST MATCH', exact: true }).waitFor();
   assert.equal(calls.authorize, 1);
   assert.equal(calls.token, 1);
   assert.ok(calls.profile > 0);
