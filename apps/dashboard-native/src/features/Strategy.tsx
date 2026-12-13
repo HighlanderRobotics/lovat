@@ -2,7 +2,6 @@ import { SavedWorkspaceEdit } from './SavedWorkspaceEdit';
 import { useAllianceNoteSave } from './usePublicationSaves';
 import type { NoteSnapshot } from './workspace-draft-scopes';
 import { predictionQuery, type Prediction } from './prediction-data';
-import { loadAllianceAnalysis, loadMatchPrediction } from './prediction-requests';
 import { useState } from 'react';
 import { Pressable, Text, View, type ViewStyle } from 'react-native';
 import { Button, Dialog, IconButton, Message, Page, Row, Search, Segmented, TeamLogo, colors, styles } from '../components/ui';
@@ -119,14 +118,14 @@ function StrategyTeamCard({ team, detail, subtitle, onPress, style }: {
 }
 
 export function Predictor({ allianceOnly }: { allianceOnly: boolean }) {
-  const { back, roster, go } = useDashboard();
+  const { back, roster, go, predictionRequests } = useDashboard();
   const [slots, setSlots] = useState<(number | null)[]>(Array(allianceOnly ? 3 : 6).fill(null));
   const [picker, setPicker] = useState<number>();
   const [query, setQuery] = useState('');
   const [side, setSide] = useState<Alliance>('blue');
   const params = predictionQuery(slots, allianceOnly);
-  const matchResult = useLoad(allianceOnly ? null : params, signal => loadMatchPrediction(params!, signal));
-  const allianceResult = useLoad(allianceOnly ? params : null, signal => loadAllianceAnalysis(params!, signal));
+  const matchResult = useLoad(predictionRequests.key(allianceOnly ? null : params), signal => predictionRequests.match(params!, signal));
+  const allianceResult = useLoad(predictionRequests.key(allianceOnly ? params : null), signal => predictionRequests.alliance(params!, signal));
   const data = allianceOnly ? allianceResult : matchResult;
   const predicted = matchResult.data;
   const analysis = allianceOnly ? allianceResult.data : side === 'red' ? predicted?.redAlliance : predicted?.blueAlliance;
@@ -175,7 +174,7 @@ export function Predictor({ allianceOnly }: { allianceOnly: boolean }) {
 }
 
 export function MatchStrategy({ matchKey, current }: { matchKey: string; current: boolean }) {
-  const { back, event, matches, notice, profile, roster, go } = useDashboard();
+  const { back, event, matches, notice, profile, roster, go, predictionRequests } = useDashboard();
   const match = matches.find(row => row.key === matchKey);
   const own = profile.team?.team.number;
   const ally = match?.blue.some(slot => slot.number === own) ? 'blue' : 'red';
@@ -183,7 +182,7 @@ export function MatchStrategy({ matchKey, current }: { matchKey: string; current
   const [tab, setTab] = useState('Overview');
   const [side, setSide] = useState<Alliance>(ally);
   const params = current && tab === 'Overview' && match ? predictionQuery([...match.red, ...match.blue].map(slot => slot.number), false) : null;
-  const prediction = useLoad(params, signal => loadMatchPrediction(params!, signal));
+  const prediction = useLoad(predictionRequests.key(params), signal => predictionRequests.match(params!, signal));
   const lineup = side === 'red' ? prediction.data?.redAlliance : prediction.data?.blueAlliance;
 
   const [editor, setEditor] = useState<{ team: number; body: string }>();

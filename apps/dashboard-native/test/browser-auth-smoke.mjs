@@ -30,6 +30,9 @@ try {
   const savedOrders = [];
   const matchListPath = '/v1/manager/matches/' + previewEvent.key;
   let scheduleResponse = 'ok';
+  let sharedPredictionReads = 0;
+  let unblockPrediction;
+  const predictionGate = new Promise(resolve => { unblockPrediction = resolve; });
   const lookupCounts = { category: 0, breakdown: 0, notes: 0 };
   const lookupPaths = new Set([
     ...Object.keys(lookupCounts).map(kind => '/v1/analysis/' + kind + '/team/9901'),
@@ -169,6 +172,11 @@ try {
       strategy = { ...strategy, value: body, revision: 'fixture-r' + boardSaves.length };
       return route.fulfill({ status: 200, headers: cors, json: strategy });
     }
+    if (verified && url.origin === api && req.method() === 'GET' && url.pathname === '/v1/analysis/matchprediction'
+      && url.searchParams.get('red1') === '9904' && url.searchParams.get('blue1') === '9901') {
+      sharedPredictionReads++;
+      await predictionGate;
+    }
     if (url.origin === api && req.method() === 'GET' && lookupPaths.has(url.pathname)) {
       const kind = url.pathname.split('/')[3];
       if (Object.hasOwn(lookupCounts, kind)) lookupCounts[kind]++;
@@ -185,6 +193,7 @@ try {
       '/v1/manager/matches/' + previewEvent.key,
       '/v1/manager/scoutershift/scouters',
       '/v1/analysis/matchprediction',
+      '/v1/analysis/qualrankingprediction',
     ].includes(url.pathname)) {
       const response = fixtureRequest(url.pathname + url.search);
       return route.fulfill({ status: response.status, headers: cors, json: response.value });
@@ -232,6 +241,15 @@ try {
   assert.equal(browserStorage.includes('fixture-access-token'), false);
   if (verified) {
     const home = page.getByTestId('dashboard-home');
+    // Keep Home’s read pending while the same matchup opens in Match Detail.
+    try {
+      await home.getByRole('button', { name: /Qualification 13 NEXT SCHEDULED MATCH/ }).click();
+      await page.getByText('SCHEDULED', { exact: true }).waitFor();
+      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    } finally { unblockPrediction(); }
+    await page.getByLabel('Red predicted score: 138', { exact: true }).waitFor();
+    assert.equal(sharedPredictionReads, 1, 'Home and Match Detail shared one pending forecast');
+    await page.getByRole('button', { name: 'Back', exact: true }).last().click();
     await home.getByRole('button', { name: '9901, Demo Highlanders', exact: true }).first().click();
     await page.getByRole('tab', { name: 'Data', exact: true }).click();
     await page.getByRole('button', { name: /20.*Total/ }).waitFor();

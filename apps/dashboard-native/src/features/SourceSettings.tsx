@@ -30,7 +30,7 @@ type SourcePickerProps<T extends number | string> = {
 function SourcePicker<T extends number | string>({
   current, title, placeholder, onlyLabel, own, getRule, setRule, catalog, summarize,
 }: SourcePickerProps<T>) {
-  const { back, notice, scheduleState } = useDashboard();
+  const { back, notice, scheduleState, invalidatePredictions } = useDashboard();
   const [search, setSearch] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('');
@@ -89,10 +89,12 @@ function SourcePicker<T extends number | string>({
       if (!sameSources(getRule(latest), persisted)) {
         setDraft(undefined);
         rules.reload();
+        invalidatePredictions();
         notice('Sources changed on another device. Your unsaved changes were cleared.', true);
         return;
       }
-      await request(settingsPath, { method: 'PUT', body: setRule(latest, draft) });
+      try { await request(settingsPath, { method: 'PUT', body: setRule(latest, draft) }); }
+      finally { invalidatePredictions(); }
       scheduleState.reload();
       notice('Data sources updated');
       if (visible.current) back();

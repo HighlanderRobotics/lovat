@@ -24,14 +24,12 @@ the equivalent behavior is verified.
 
 ## Installed Android evidence
 
-In [the Android 35 fixture run](https://github.com/HighlanderRobotics/lovat/actions/runs/49063991503),
-commit `cc3adcc` installed without network permission, opened Home, and displayed the
-expected weighted-picklist value. All 35 navigation targets opened, including
-Team Lookup from a Home match card, pre/post-match, a raw report, scouting shifts,
-forms, Strategy and Settings. The original run status is red because the runner
-evaluated the final shell assertion in a separate process after both scripts
-completed. This verifies sample navigation only: real login, camera capture,
-mutating flows, device gestures and exact visual parity are not covered.
+The [Android 35 fixture run](https://github.com/HighlanderRobotics/lovat/actions/runs/49066004030)
+on commit `648e3e7` passed the install and verified Home, the expected
+weighted-picklist value, and all 35 navigation targets. These include Team Lookup
+from a Home match card, pre/post-match, a raw report, scouting shifts, forms, Strategy
+and Settings. This is sample navigation without network permission; real login,
+camera capture, writes, device gestures and exact visual parity are not covered.
 
 ## React Native code audit
 
@@ -43,7 +41,9 @@ mutating flows, device gestures and exact visual parity are not covered.
   lineup. Alliance Viewer sends the three parameter names required by the API.
 - Team Lookup now fetches Metrics, Breakdowns, or Notes only when selected;
   custom forms bypass those requests. Memoize the team schedule and chart points.
-  Avoid caching predictions globally: the signed-in team's data-source rules can change.
+- Overlapping prediction screens share one in-flight read within the same
+  account, team, role, event and source-rule generation. Cancel each subscriber
+  independently and discard completed results; changing source rules cancels the old reads.
 
 Tests count mounted scenes and verify tab state, scoped preview navigation,
 alliance parameter names and a no-data prediction. These are not device timings.

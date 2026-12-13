@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { PredictionRequests } from '../features/prediction-requests';
 import type { LocalPicklist, PicklistKind, ScoredTeam } from '../features/picklist-model';
 import type { Tab } from '../components/ui';
 import type { Event, Match, Profile, Ranking, Team } from './api';
@@ -32,6 +33,8 @@ export type DashboardState = {
   matches: Match[];
   scheduleState: Load & { unconfirmed: boolean };
   matchTracker?: { active: boolean; busy: boolean; canStart: boolean; toggle: () => Promise<void> };
+  predictionRequests: PredictionRequests;
+  invalidatePredictions: () => void;
   rankingsState: Load;
   rosterState: Load;
   favorites: number[];
