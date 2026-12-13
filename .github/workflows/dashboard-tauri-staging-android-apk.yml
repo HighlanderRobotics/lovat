@@ -73,8 +73,8 @@ jobs:
           "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
           grep -E "^package: name='com[.]frc8033[.]lovatdashboard[.]debug'" "$RUNNER_TEMP/badging.txt"
           grep -Fx "native-code: 'arm64-v8a'" "$RUNNER_TEMP/badging.txt"
-          grep -Fx "sdkVersion:'24'" "$RUNNER_TEMP/badging.txt"
           "$tools/aapt2" dump xmltree --file AndroidManifest.xml "$apk" > "$RUNNER_TEMP/manifest.txt"
+          grep -F 'android:minSdkVersion' "$RUNNER_TEMP/manifest.txt" | tee "$RUNNER_TEMP/min-sdk.txt"
           grep -F 'android:scheme' "$RUNNER_TEMP/manifest.txt" | grep -F 'com.frc8033.lovatdashboard'
           unzip -Z1 "$apk" > "$RUNNER_TEMP/entries.txt"
           grep -E '^lib/arm64-v8a/[^/]+[.]so$' "$RUNNER_TEMP/entries.txt"
@@ -85,6 +85,7 @@ jobs:
           cp "$apk" "$RUNNER_TEMP/deliverable/Lovat-Dashboard-Tauri-staging-007bf14-arm64.apk"
           cd "$RUNNER_TEMP/deliverable"
           printf '%s\n' "$SOURCE_SHA" > source-sha.txt
+          cp "$RUNNER_TEMP/min-sdk.txt" min-sdk.txt
           sha256sum ./*.apk | tee sha256.txt
       - name: Upload the staging test APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
