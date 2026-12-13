@@ -1,7 +1,8 @@
 import { SavedWorkspaceEdit } from './SavedWorkspaceEdit';
 import { useAllianceNoteSave } from './usePublicationSaves';
 import type { NoteSnapshot } from './workspace-draft-scopes';
-import { predictionQuery } from './home-matches';
+import { predictionQuery, type Prediction } from './prediction-data';
+import { loadAllianceAnalysis, loadMatchPrediction } from './prediction-requests';
 import { useState } from 'react';
 import { Pressable, Text, View, type ViewStyle } from 'react-native';
 import { Button, Dialog, IconButton, Message, Page, Row, Search, Segmented, TeamLogo, colors, styles } from '../components/ui';
@@ -73,9 +74,6 @@ export function PredictedRankings() {
 }
 
 type Alliance = 'red' | 'blue';
-type AllianceTeam = { team: number; averagePoints?: number | null; fuelScored?: number | null; role?: number | null; defenseSeconds?: number | null };
-type AllianceAnalysis = { totalPoints?: number | null; totalFuelOutputted?: number | null; teams?: AllianceTeam[] };
-type Prediction = { redWinning: number | null; blueWinning: number | null; redAlliance: AllianceAnalysis; blueAlliance: AllianceAnalysis };
 const roles = ['Cycling', 'Scoring', 'Feeding', 'Defending', 'Immobile'];
 const allianceName = (side: Alliance) => side === 'red' ? 'Red' : 'Blue';
 
@@ -127,11 +125,11 @@ export function Predictor({ allianceOnly }: { allianceOnly: boolean }) {
   const [query, setQuery] = useState('');
   const [side, setSide] = useState<Alliance>('blue');
   const params = predictionQuery(slots, allianceOnly);
-  const data = useLoad<Prediction | AllianceAnalysis>(params, signal => request(
-    '/v1/analysis/' + (allianceOnly ? 'alliance' : 'matchprediction') + '?' + params, { signal }));
-  const predicted = data.data && 'redAlliance' in data.data ? data.data : undefined;
-  const solo = data.data && !('redAlliance' in data.data) ? data.data : undefined;
-  const analysis = allianceOnly ? solo : side === 'red' ? predicted?.redAlliance : predicted?.blueAlliance;
+  const matchResult = useLoad(allianceOnly ? null : params, signal => loadMatchPrediction(params!, signal));
+  const allianceResult = useLoad(allianceOnly ? params : null, signal => loadAllianceAnalysis(params!, signal));
+  const data = allianceOnly ? allianceResult : matchResult;
+  const predicted = matchResult.data;
+  const analysis = allianceOnly ? allianceResult.data : side === 'red' ? predicted?.redAlliance : predicted?.blueAlliance;
   const show = (offset: number) => <View style={{ flex: 1, gap: 5, flexDirection: allianceOnly ? 'row' : 'column' }}>
     {slots.slice(offset, offset + 3).map((number, index) => <StrategyTeamCard key={index}
       team={number == null ? undefined : roster.get(number) ?? { number, name: '' }}
@@ -147,7 +145,7 @@ export function Predictor({ allianceOnly }: { allianceOnly: boolean }) {
       <ScoreBar prediction={predicted} />
       <Segmented items={['Red', 'Blue']} selected={allianceName(side)} onSelect={value => setSide(value === 'Red' ? 'red' : 'blue')} />
     </>}
-    <Message {...data} retry={data.reload} />
+    <Message {...data} retry={data.reload} empty={params && !data.data && !data.loading ? 'Not enough scouting data for a prediction' : undefined} />
     {analysis && <>
       {allianceOnly && <>
         <Text style={styles.section}>Lineup</Text>
@@ -185,7 +183,7 @@ export function MatchStrategy({ matchKey, current }: { matchKey: string; current
   const [tab, setTab] = useState('Overview');
   const [side, setSide] = useState<Alliance>(ally);
   const params = current && tab === 'Overview' && match ? predictionQuery([...match.red, ...match.blue].map(slot => slot.number), false) : null;
-  const prediction = useLoad(params, signal => request<Prediction>('/v1/analysis/matchprediction?' + params, { signal }));
+  const prediction = useLoad(params, signal => loadMatchPrediction(params!, signal));
   const lineup = side === 'red' ? prediction.data?.redAlliance : prediction.data?.blueAlliance;
 
   const [editor, setEditor] = useState<{ team: number; body: string }>();
@@ -237,7 +235,7 @@ export function MatchStrategy({ matchKey, current }: { matchKey: string; current
       {tab === 'Overview' && <>
         <ScoreBar prediction={prediction.data} match={match} />
         <Segmented items={['Red', 'Blue']} selected={allianceName(side)} onSelect={value => setSide(value === 'Red' ? 'red' : 'blue')} />
-        <Message {...prediction} retry={prediction.reload} />
+        <Message {...prediction} retry={prediction.reload} empty={params && !prediction.data && !prediction.loading ? 'Not enough scouting data for a prediction' : undefined} />
         {lineup && <>
           <Text style={styles.section}>Predicted Fuel</Text>
           {lineup.teams?.map(team => <StrategyTeamCard key={team.team} team={roster.get(team.team) ?? { number: team.team, name: '' }}

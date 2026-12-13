@@ -6,6 +6,7 @@ import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
 import { Button, DialogBackground, Message, TabBar, ToastContext, ToastNotice, styles, tabs, type Tab } from './components/ui';
 import { DashboardContext, type Route } from './lib/navigation';
+import { mountedScenes, rememberRootTab, routeKey } from './lib/route-scenes';
 import { showWideNavigation, wideRailWidth } from './lib/wide-navigation';
 import { DashboardRail } from './components/DashboardRail';
 import { ScreenRecovery } from './components/ScreenRecovery';
@@ -43,8 +44,6 @@ void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const defaults: DashboardPreferences = { event: null, favorites: [] };
 const home: Route = { name: 'root', tab: 'Home' };
-const rootTabs: Route[] = tabs.map(tab => ({ name: 'root', tab }));
-const routeKey = (route: Route) => JSON.stringify(route);
 type SceneMove = { from: Route; mode: 'push' | 'pop' | 'tab'; axis: 'x' | 'y'; direction: 1 | -1 };
 const settingsMotion = (from: Route, to: Route) =>
   (from.name === 'root' && to.name === 'settings') || (from.name === 'settings' && to.name === 'root');
@@ -160,6 +159,7 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent }: {
   const [override, setOverride] = useState<DashboardPreferences>();
   const routeStack = useRef<Route[]>([home]);
   const [routes, setRoutes] = useState<Route[]>(routeStack.current);
+  const [visitedTabs, setVisitedTabs] = useState<readonly Tab[]>(['Home']);
   const [move, setMove] = useState<SceneMove>();
   const [reduceMotion, setReduceMotion] = useState(false);
   const { width, height } = useWindowDimensions();
@@ -181,12 +181,15 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent }: {
     content: scheduleState.data && !scheduleState.unconfirmed ? nextTrackerMatch(event, scheduleState.data, teamNumber) : undefined,
   } : null, [preferences.loading, event, profile.id, teamNumber, scheduleState.data, scheduleState.unconfirmed, scheduleState.denied]);
   const matchTracker = useMatchTracker(target, scheduleState.reload, notice);
-  const standings = [...(rankingsState.data ?? [])].sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity));
-  const roster = new Map((rosterState.data ?? []).map(team => [team.number, team]));
-  for (const row of standings) {
-    const known = roster.get(row.number);
-    roster.set(row.number, { ...known, ...row, name: row.name || known?.name || '', avatar: row.avatar ?? known?.avatar });
-  }
+  const standings = useMemo(() => [...(rankingsState.data ?? [])].sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity)), [rankingsState.data]);
+  const roster = useMemo(() => {
+    const index = new Map((rosterState.data ?? []).map(team => [team.number, team]));
+    for (const row of standings) {
+      const known = index.get(row.number);
+      index.set(row.number, { ...known, ...row, name: row.name || known?.name || '', avatar: row.avatar ?? known?.avatar });
+    }
+    return index;
+  }, [rosterState.data, standings]);
 
   useEffect(() => () => { if (toastTimeout.current) clearTimeout(toastTimeout.current); }, []);
   function notice(message: string, error = false) {
@@ -225,6 +228,7 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent }: {
     const to = next[next.length - 1];
     Keyboard.dismiss();
     routeStack.current = next;
+    setVisitedTabs(previous => rememberRootTab(previous, next[0]));
     setMove(reduceMotion ? undefined : { from, mode, axis: mode !== 'tab' && settingsMotion(from, to) ? 'y' : 'x', direction });
     setRoutes(next);
   }, [reduceMotion]);
@@ -266,7 +270,7 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent }: {
     const root: Route = { name: 'root', tab };
     changeRoutes(route.name === 'root' ? [root] : [root, route], 'tab', tabs.indexOf(tab) < tabs.indexOf(activeTab) ? -1 : 1);
   }
-  const scenes = new Map([...rootTabs, ...routes.slice(1), ...(move ? [move.from] : [])].map(route => [routeKey(route), route]));
+  const scenes = mountedScenes(visitedTabs, routes, move?.from);
   const activeKey = routeKey(navigation);
   const departingKey = move && routeKey(move.from);
   return <ToastContext.Provider value={toast ? { ...toast, opacity: toastOpacity } : undefined}><DashboardContext.Provider value={{
@@ -292,7 +296,8 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent }: {
               transforms = { transform: move.axis === 'x' ? [{ translateX: travel }] : [{ translateY: travel }] };
             }
             const raised = move?.mode === 'pop' ? departing : active;
-            return <Animated.View key={key} pointerEvents={active ? 'auto' : 'none'} accessibilityElementsHidden={!active}
+            return <Animated.View key={key} testID={route.name === 'root' ? 'dashboard-tab-scene-' + route.tab : undefined}
+              pointerEvents={active ? 'auto' : 'none'} accessibilityElementsHidden={!active}
               importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
               style={[styles.fill, StyleSheet.absoluteFill, { display: active || departing ? 'flex' : 'none', zIndex: raised ? 1 : 0 }, transforms]}>
               <ScreenRecovery label={route.name === 'root' ? route.tab : 'this screen'}>

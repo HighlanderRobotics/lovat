@@ -33,6 +33,21 @@ evaluated the final shell assertion in a separate process after both scripts
 completed. This verifies sample navigation only: real login, camera capture,
 mutating flows, device gestures and exact visual parity are not covered.
 
+## React Native code audit
+
+- Home was mounting all five tab trees at startup. Build only the active stack and
+  visited tabs, preserving tab state and the departing scene during transitions.
+  Rebuild the roster index only when the roster or rankings change.
+- Home, Match Detail and Strategy now share the prediction response contract.
+  A successful HTTP response with “not enough data” is an empty state, not a
+  lineup. Alliance Viewer sends the three parameter names required by the API.
+- Remaining performance target: fetch only the visible Team Lookup data section
+  instead of loading metrics, breakdowns and notes together. Avoid caching
+  predictions globally: results depend on the signed-in team's data-source rules.
+
+Tests count mounted scenes and verify tab state, scoped preview navigation,
+alliance parameter names and a no-data prediction. These are not device timings.
+
 ## Mobile replacement gates
 
 Desktop packaging and hosted web are not release gates for this mobile app.

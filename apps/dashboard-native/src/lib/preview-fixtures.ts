@@ -91,7 +91,17 @@ export function fixtureRequest(path: string, method = 'GET') {
     case '/v1/analysis/tournament/' + previewEvent.key + '/record':
       return respond(teams.map((team, index) => ({ teamNumber: team.number, rank: index + 1, value: 1,
         includedMatches: 2, record: { wins: 1, losses: 1, ties: 0 } })));
-    case '/v1/analysis/matchprediction': return respond({ redWinning: 0.58, blueWinning: 0.42,
+    case '/v1/analysis/alliance': {
+      const numbers = ['teamOne', 'teamTwo', 'teamThree'].map(key => Number(searchParams.get(key)));
+      if (new Set(numbers).size !== 3 || !numbers.every(number => teams.some(team => team.number === number))) {
+        return respond({ message: 'Choose three sample teams using the alliance query fields.' }, 400);
+      }
+      return respond({ totalPoints: 147, totalFuelOutputted: 92,
+        teams: numbers.map((team, index) => ({ team, averagePoints: 55 - index, role: 0 })) });
+    }
+    case '/v1/analysis/matchprediction':
+      if (searchParams.get('red1') === '9902' && searchParams.get('blue1') === '9905') return respond({ error: 'not enough data' });
+      return respond({ redWinning: 0.58, blueWinning: 0.42,
       redAlliance: { totalPoints: 138, teams: [{ team: 9904, role: 1, fuelScored: 33 }] },
       blueAlliance: { totalPoints: 126, teams: [{ team: 9901, role: 0, fuelScored: 47 }] } });
     case '/v1/analysis/qualrankingprediction': {

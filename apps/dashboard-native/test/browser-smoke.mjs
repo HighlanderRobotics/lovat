@@ -31,6 +31,8 @@ try {
   await phoneHome.goto(origin);
   const home = phoneHome.getByTestId('dashboard-home');
   await home.getByRole('button', { name: 'Choose tournament' }).waitFor();
+  const mountedTabs = phoneHome.getByTestId(/^dashboard-tab-scene-/);
+  assert.equal(await mountedTabs.count(), 1, 'only Home mounts at launch');
   await home.getByRole('button', { name: 'Qualification 12 LAST MATCH' }).waitFor();
   await home.getByRole('button', { name: /Qualification 13 NEXT SCHEDULED MATCH/ }).waitFor();
   await home.getByRole('button', { name: '9902, Demo Circuits', exact: true }).first().click();
@@ -47,6 +49,14 @@ try {
   await phoneHome.getByRole('button', { name: 'Back', exact: true }).last().click();
   await home.getByRole('button', { name: 'Settings', exact: true }).click();
   await phoneHome.getByText('At tournament', { exact: true }).waitFor();
+  await phoneHome.getByRole('button', { name: 'Back', exact: true }).last().click();
+  await home.getByRole('button', { name: 'Search teams', exact: true }).click();
+  await home.getByRole('textbox', { name: 'Search teams' }).fill('Circuits');
+  await phoneHome.getByRole('tab', { name: 'Scouting', exact: true }).click();
+  await phoneHome.getByRole('button', { name: 'Scan QR codes', exact: true }).waitFor();
+  assert.equal(await mountedTabs.count(), 2, 'the first visit mounts Scouting and retains Home');
+  await phoneHome.getByRole('tab', { name: 'Home', exact: true }).click();
+  assert.equal(await home.getByRole('textbox', { name: 'Search teams' }).inputValue(), 'Circuits');
   await phoneHome.close();
   await desktop.getByRole('button', { name: 'Match schedule', exact: true }).click();
   await desktop.getByRole('textbox', { name: 'Search matches' }).fill('Qualification 12');
@@ -252,6 +262,7 @@ try {
   assert.deepEqual(external, []);
 
   const phone = await browser.newPage({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
+  phone.on('pageerror', error => errors.push(error.message));
   await phone.goto(origin);
   await phone.getByRole('tab', { name: 'Home' }).waitFor();
   assert.equal(await phone.getByRole('button', { name: 'Lovat home' }).count(), 0);
@@ -262,6 +273,21 @@ try {
   await phone.getByRole('button', { name: 'Back', exact: true }).last().click();
   await phone.getByRole('tab', { name: 'Strategy' }).click();
   await phone.getByText('Match Predictor', { exact: true }).waitFor();
+  await phone.getByRole('button', { name: 'Alliance Viewer', exact: true }).click();
+  async function pickTeams(numbers) {
+    for (const number of numbers) {
+      await phone.getByRole('button', { name: 'Choose team', exact: true }).first().click();
+      await phone.getByRole('button', { name: 'Team ' + number, exact: true }).click();
+    }
+  }
+  await pickTeams([9901, 9902, 9903]);
+  await phone.getByText('147', { exact: true }).waitFor();
+  await phone.getByText('92', { exact: true }).waitFor();
+  await phone.getByRole('button', { name: 'Back', exact: true }).last().click();
+  await phone.getByRole('button', { name: 'Match Predictor', exact: true }).click();
+  await pickTeams([9902, 9901, 9903, 9905, 9904, 9906]);
+  await phone.getByText('Not enough scouting data for a prediction', { exact: true }).waitFor();
+  assert.deepEqual(errors, []);
   assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   console.log('Wide: sidebar, schedule search, Team Lookup score scrubber and metric rankings, form preview, picklist comparison, shift assignment, local CSV/JSON downloads, settings and tablet resizing; phone: dock, picklists, strategy and fit. No external requests.');
 } finally {
