@@ -22,6 +22,17 @@ sharing or a native extension. Use a test workspace to verify writes, then reloa
 confirm the stored state and that no duplicate write was created. Leave gaps open until
 the equivalent behavior is verified.
 
+## Installed Android evidence
+
+In [the Android 35 fixture run](https://github.com/HighlanderRobotics/lovat/actions/runs/49063991503),
+commit `cc3adcc` installed without network permission, opened Home, and displayed the
+expected weighted-picklist value. All 35 navigation targets opened, including
+Team Lookup from a Home match card, pre/post-match, a raw report, scouting shifts,
+forms, Strategy and Settings. The original run status is red because the runner
+evaluated the final shell assertion in a separate process after both scripts
+completed. This verifies sample navigation only: real login, camera capture,
+mutating flows, device gestures and exact visual parity are not covered.
+
 ## Mobile replacement gates
 
 Desktop packaging and hosted web are not release gates for this mobile app.
