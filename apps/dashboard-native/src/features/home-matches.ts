@@ -22,6 +22,13 @@ export function homeMatchCards(schedule: readonly Match[], team: number | undefi
   return [...unique.values()];
 }
 
+export function finishedTeamSchedule(schedule: readonly Match[], team: number | undefined) {
+  if (team == null) return false;
+  const own = schedule.filter(match => !/_pm\d+$/i.test(match.key) &&
+    [...match.red, ...match.blue].some(slot => slot.number === team));
+  return own.length > 0 && own.every(match => match.phase === 'Completed');
+}
+
 export function predictionQuery(slots: readonly (number | null)[], allianceOnly: boolean) {
   if (slots.length !== (allianceOnly ? 3 : 6) || !slots.every(number => number != null && Number.isSafeInteger(number) && number > 0)
     || new Set(slots).size !== slots.length) return null;

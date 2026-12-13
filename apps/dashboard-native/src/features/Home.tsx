@@ -9,7 +9,7 @@ import { teamSearch, useDashboard } from '../lib/navigation';
 import { AccountAvatar, LogoutDialog } from './AccountSettings';
 import { loadSourceRules } from './SourceSettings';
 import { describeSources } from './source-rules';
-import { homeMatchCards } from './home-matches';
+import { finishedTeamSchedule, homeMatchCards } from './home-matches';
 import { useMatchPrediction } from './useMatchPrediction';
 
 export function TeamRow({ number, detail, onPress }: { number: number; detail?: string; onPress?: () => void }) {
@@ -27,7 +27,9 @@ function HomeScreen() {
   const { event, profile, roster, standings, matches, favorites, scheduleState, rosterState, rankingsState, go, matchTracker } = useDashboard();
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState(false);
-  const shownMatches = homeMatchCards(matches, profile.team?.team?.number);
+  const teamNumber = profile.team?.team?.number;
+  const shownMatches = homeMatchCards(matches, teamNumber);
+  const teamDone = event && !scheduleState.loading && !scheduleState.error && !scheduleState.unconfirmed && finishedTeamSchedule(matches, teamNumber);
   const name = profile.username || profile.email || '';
   const initials = name.trim().split(/[ @]+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join('');
   const top = [...new Set([...favorites, ...standings.map(row => row.number), ...roster.keys()])].slice(0, 4);
@@ -71,6 +73,7 @@ function HomeScreen() {
         {shownMatches.map(({ match, label }) => <HomeMatchCard key={match.key} match={match} label={label} />)}
         {!shownMatches.length && <HomeMessage {...scheduleState} retry={scheduleState.reload}
           empty={event ? 'No scheduled matches' : 'Choose a tournament to see matches'} />}
+        {teamDone && <HomeMessage empty="No more upcoming matches for your team" retry={scheduleState.reload} />}
         <Heading label="Teams" open={() => go({ name: 'rankings' })} />
         {top.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {top.map(number => <HomeTeamCard key={number} number={number} compact rank />)}
