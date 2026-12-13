@@ -53,6 +53,8 @@ camera capture, writes, device gestures and exact visual parity are not covered.
 - The active tournament and data source pickers share a debounced catalog query.
   Whitespace-only changes don't restart the request; new filters reset paging
   and old results can't be selected as matches for a pending query.
+- Manual picklists ignore no-op moves and only offer Save for a changed order.
+  Phone rows retain original ranks during search without rescanning the order.
 
 Tests count mounted scenes and verify tab state, scoped preview navigation,
 alliance parameter names and a no-data prediction. These are not device timings.

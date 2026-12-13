@@ -14,7 +14,7 @@ import { shareCsv } from '../lib/shareCsv';
 import { TeamRow } from './Home';
 import { CheckboxRow } from './Settings';
 import {
-  hasWeights, moveTeam, picklistCsv, readWeights, snapshotPicklist, weightFields,
+  hasWeights, moveTeamDraft, picklistCsv, readWeights, sameTeamOrder, snapshotPicklist, visiblePicklistRows, weightFields,
   type LocalPicklist, type PicklistKind, type ScoredTeam, type Weights,
 } from './picklist-model';
 import { DesktopPicklistTable } from './DesktopPicklistTable';
@@ -217,20 +217,17 @@ export function Picklist({ id, kind, current }: { id: string; kind: PicklistKind
   const unlocked = kind === 'manual' || !!local?.manualOrder;
   const baseline = local?.manualOrder ?? remote?.teams ?? scores.map(row => row.team);
   const ordered = order ?? baseline;
-  const visible = ordered.filter(number => !filter?.trim() || (number + ' ' + (roster.get(number)?.name ?? '')).toLowerCase().includes(filter.trim().toLowerCase()));
+  const orderChanged = !sameTeamOrder(ordered, baseline);
+  const visible = visiblePicklistRows(ordered, filter, number => roster.get(number)?.name ?? '');
 
   const canReorder = admin && unlocked && !filter?.trim();
   const canAddTeam = admin && unlocked;
   const openTeam = (number: number) => go({ name: 'picklist-team', title: data?.name ?? 'Picklist', number, score: scored.get(number) });
   const desktopTable = DesktopPicklistTable.available && ordered.length > 0 && showWideNavigation(width, { name: 'picklist', id, kind })
-    ? <DesktopPicklistTable visible={visible} ordered={ordered} roster={roster} scores={scored} flags={flagFields}
+    ? <DesktopPicklistTable visible={visible.map(row => row.number)} ordered={ordered} roster={roster} scores={scored} flags={flagFields}
       openTeam={openTeam} manual={unlocked} edit={admin && unlocked ? {
         move: canReorder && !busy ? (source, target) =>
-          setOrder(previous => {
-            const current = previous ?? baseline;
-            const next = moveTeam(current, source, current.indexOf(target));
-            return next === current ? previous : next;
-          }) : undefined,
+          setOrder(previous => moveTeamDraft(previous, baseline, source, (previous ?? baseline).indexOf(target))) : undefined,
         remove: canReorder && !busy ? setRemove : undefined,
       } : undefined} /> : null;
 
@@ -248,6 +245,7 @@ export function Picklist({ id, kind, current }: { id: string; kind: PicklistKind
     finally { setBusy(false); }
   }
   async function saveOrder() {
+    if (!admin || !unlocked || !orderChanged) return;
     await perform(async () => {
       if (kind === 'manual') {
         await request(endpoint('manual') + '/' + encodeURIComponent(id), { method: 'PUT', body: { name: data!.name, teams: ordered } });
@@ -288,7 +286,7 @@ export function Picklist({ id, kind, current }: { id: string; kind: PicklistKind
     if (state && y >= 0) { state.index = approximate; state.y = y; }
     const scrollRows = state ? (offset.current - state.scrollOrigin) / rowHeight : 0;
     const target = Math.max(0, Math.min(ordered.length - 1, Math.round(approximate + scrollRows)));
-    setOrder(previous => moveTeam(previous ?? baseline, number, target));
+    setOrder(previous => moveTeamDraft(previous, baseline, number, target));
   }
   function start(number: number, y: number) {
     setDragging(number);
@@ -335,7 +333,7 @@ export function Picklist({ id, kind, current }: { id: string; kind: PicklistKind
       onScroll: event => { offset.current = event.nativeEvent.contentOffset.y; } }}
     footer={admin && unlocked && data ? <>
       {canAddTeam && <View style={styles.flexText}><Button secondary label="Add team" onPress={() => { setTeamQuery(''); setPicking(true); }} /></View>}
-      <View style={styles.flexText}><Button label="Save order" disabled={busy || !order || data === undefined} onPress={() => void saveOrder()} /></View>
+      <View style={styles.flexText}><Button label="Save order" disabled={busy || !orderChanged} onPress={() => void saveOrder()} /></View>
     </> : undefined}>
     <Message {...result} retry={result.reload} />
     {data && <>
@@ -349,8 +347,7 @@ export function Picklist({ id, kind, current }: { id: string; kind: PicklistKind
       </View>}
       {!unlocked && <Message {...rankings} loading={rankings.loading && !scores.length} retry={rankings.reload}
         empty={!key ? 'Choose a tournament' : !rankings.loading && !ordered.length ? 'No team data' : undefined} />}
-      {desktopTable ?? visible.map(number => {
-        const index = ordered.indexOf(number);
+      {desktopTable ?? visible.map(({ number, index }) => {
         const team = roster.get(number) ?? { number, name: '' };
         const score = scored.get(number);
         return <View key={number} style={{ flexDirection: 'row', alignItems: 'center', height: 52 }}>

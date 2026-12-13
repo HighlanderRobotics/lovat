@@ -60,6 +60,26 @@ export function moveTeam(order: number[], source: number, position: number) {
   return next;
 }
 
+export function sameTeamOrder(first: readonly number[], second: readonly number[]) {
+  return first === second || (first.length === second.length && first.every((number, index) => number === second[index]));
+}
+
+export function moveTeamDraft(draft: number[] | undefined, baseline: number[], source: number, position: number) {
+  const current = draft ?? baseline;
+  const next = moveTeam(current, source, position);
+  if (next === current) return draft;
+  return sameTeamOrder(next, baseline) ? undefined : next;
+}
+
+export function visiblePicklistRows(order: readonly number[], filter: string | undefined, teamName: (number: number) => string) {
+  const query = filter?.trim().toLowerCase();
+  const rows: { number: number; index: number }[] = [];
+  order.forEach((number, index) => {
+    if (!query || (number + ' ' + teamName(number)).toLowerCase().includes(query)) rows.push({ number, index });
+  });
+  return rows;
+}
+
 export function snapshotPicklist(list: LocalPicklist, scores: ScoredTeam[], order?: number[]) {
   const byTeam = new Map(scores.map(row => [row.team, row]));
   return { ...list, updatedAt: new Date().toISOString(),

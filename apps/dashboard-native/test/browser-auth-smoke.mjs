@@ -393,6 +393,28 @@ try {
   assert.deepEqual(await numbers(), [9902, 9903, 9904]);
   const saveOrder = page.getByRole('button', { name: 'Save order', exact: true });
   if (verified) {
+    await page.setViewportSize({ width: 393, height: 852 });
+    const dragHandle = page.getByLabel('Reorder team 9902', { exact: true });
+    await dragHandle.waitFor();
+    const touch = await context.newCDPSession(page);
+    const gesture = async (delta) => {
+      const box = await dragHandle.boundingBox();
+      const x = Math.round(box.x + box.width / 2);
+      const y = Math.round(box.y + box.height / 2);
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+      if (delta) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + delta }] });
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    await gesture(0);
+    assert.equal(await saveOrder.isDisabled(), true, 'holding a reorder handle is not an edit');
+    await gesture(62);
+    assert.equal(await saveOrder.isEnabled(), true, 'a phone-width touch drag changes the order');
+    await gesture(-62);
+    assert.equal(await saveOrder.isDisabled(), true, 'reversing the touch drag restores the saved order');
+    await touch.detach();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await table.waitFor();
     const up = number => table.getByRole('button', { name: 'Move ' + number + ' up', exact: true });
     const down = number => table.getByRole('button', { name: 'Move ' + number + ' down', exact: true });
     assert.equal(await up(9902).isDisabled(), true);
@@ -416,6 +438,8 @@ try {
     assert.deepEqual(await numbers(), [9902, 9904, 9903]);
     await down(9904).click();
     assert.deepEqual(await numbers(), [9902, 9903, 9904]);
+    assert.equal(await saveOrder.isDisabled(), true, 'returning to the saved order disables Save');
+    assert.deepEqual(savedOrders, []);
     await table.getByTitle('Drag team 9904 to reorder').dragTo(table.getByRole('row', { name: /9902/ }), {
       targetPosition: { x: 10, y: 10 },
     });
