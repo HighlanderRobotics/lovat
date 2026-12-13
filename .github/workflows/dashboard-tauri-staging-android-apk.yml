@@ -1,0 +1,87 @@
+name: Staging Tauri Dashboard Android APK
+
+on:
+  push:
+    branches:
+      - jackshim/tauri-staging-android-007bf14
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tauri-staging-android-007bf14
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SOURCE_SHA: 007bf14f53a8b268c54666fd66b70da2bf1af0d3
+      LOVAT_API_BASE: https://lovat-server-staging.up.railway.app
+      LOVAT_WEBSITE_URL: https://lovat-website-staging.up.railway.app
+      LOVAT_SANDBOX_APP_V2: '1'
+      CI: 'true'
+      CARGO_BUILD_JOBS: '4'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 007bf14f53a8b268c54666fd66b70da2bf1af0d3
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: apps/dashboard-tauri/.nvmrc
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Android and Rust toolchains
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          sdkmanager --install 'platforms;android-37.0' 'platforms;android-36' 'build-tools;37.0.0' 'ndk;27.2.12479018'
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add aarch64-linux-android
+      - name: Build standalone staging APK
+        shell: bash
+        working-directory: apps/dashboard-tauri
+        run: |
+          npm ci --no-audit --no-fund
+          npx --no-install tauri android build --debug --apk --target aarch64
+      - name: Verify signer, ABI, package, and staging configuration
+        shell: bash
+        working-directory: apps/dashboard-tauri
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          mapfile -t apks < <(find src-tauri/gen/android/app/build/outputs/apk -type f -name '*.apk')
+          test "${#apks[@]}" -eq 1
+          apk="${apks[0]}"
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          "$tools/apksigner" verify --verbose "$apk"
+          "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          grep -E "^package: name='com[.]frc8033[.]lovatdashboard[.]debug'" "$RUNNER_TEMP/badging.txt"
+          grep -Fx "native-code: 'arm64-v8a'" "$RUNNER_TEMP/badging.txt"
+          grep -Fx "sdkVersion:'24'" "$RUNNER_TEMP/badging.txt"
+          "$tools/aapt2" dump xmltree --file AndroidManifest.xml "$apk" > "$RUNNER_TEMP/manifest.txt"
+          grep -F 'android:scheme' "$RUNNER_TEMP/manifest.txt" | grep -F 'com.frc8033.lovatdashboard'
+          unzip -Z1 "$apk" > "$RUNNER_TEMP/entries.txt"
+          grep -E '^lib/arm64-v8a/[^/]+[.]so$' "$RUNNER_TEMP/entries.txt"
+          unzip -tq "$apk"
+          grep -rlF --include='*.js' "$LOVAT_API_BASE" build > "$RUNNER_TEMP/staging-assets.txt"
+          test -s "$RUNNER_TEMP/staging-assets.txt"
+          mkdir "$RUNNER_TEMP/deliverable"
+          cp "$apk" "$RUNNER_TEMP/deliverable/Lovat-Dashboard-Tauri-staging-007bf14-arm64.apk"
+          cd "$RUNNER_TEMP/deliverable"
+          printf '%s\n' "$SOURCE_SHA" > source-sha.txt
+          sha256sum ./*.apk | tee sha256.txt
+      - name: Upload the staging test APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Lovat-Dashboard-Tauri-staging-007bf14-arm64
+          path: ${{ runner.temp }}/deliverable/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
