@@ -41,9 +41,9 @@ mutating flows, device gestures and exact visual parity are not covered.
 - Home, Match Detail and Strategy now share the prediction response contract.
   A successful HTTP response with “not enough data” is an empty state, not a
   lineup. Alliance Viewer sends the three parameter names required by the API.
-- Remaining performance target: fetch only the visible Team Lookup data section
-  instead of loading metrics, breakdowns and notes together. Avoid caching
-  predictions globally: results depend on the signed-in team's data-source rules.
+- Team Lookup now fetches Metrics, Breakdowns, or Notes only when selected;
+  custom forms bypass those requests. Memoize the team schedule and chart points.
+  Avoid caching predictions globally: the signed-in team's data-source rules can change.
 
 Tests count mounted scenes and verify tab state, scoped preview navigation,
 alliance parameter names and a no-data prediction. These are not device timings.

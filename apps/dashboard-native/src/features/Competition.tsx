@@ -1,4 +1,4 @@
-import { useRef, useState, useLayoutEffect, type ComponentRef } from 'react';
+import { useRef, useState, useLayoutEffect, useMemo, type ComponentRef } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import Svg, { Circle, G, Line, Polyline, Text as SvgText } from 'react-native-svg';
@@ -174,14 +174,26 @@ export function TeamPage({ number }: { number: number }) {
   const path = '/v1/analysis/';
   const supported = !event || event.key.startsWith('2026');
   const scope = scoped(supported ? event?.key : undefined);
-  const readData = supported && tab === 'Data';
+  const teamMatches = useMemo(() => matches.filter(match =>
+    match.blue.some(slot => slot.number === number) || match.red.some(slot => slot.number === number)), [matches, number]);
+  const chartScores = useMemo(() => qualificationScores(teamMatches, number), [teamMatches, number]);
+  const eventKey = event?.key;
+  const visibleForms = useMemo(() => (forms.data ?? []).map(({ value }) => ({ id: value.id, name: value.name, responses: value.responses.filter(response => {
+    if (response.voided) return false;
+    if (response.match && eventKey && !response.match.startsWith(eventKey + '_')) return false;
+    if (response.team === number) return true;
+    return response.alliance && teamMatches.some(match => match.key === response.match && match[response.alliance!].some(slot => slot.number === number));
+  }) })), [forms.data, eventKey, number, teamMatches]);
+  const selectedForm = visibleForms.find(form => form.id === formId);
+  const waitingForForm = !!formId && forms.loading;
+  const readData = supported && tab === 'Data' && !selectedForm && !waitingForForm;
   const stats = useLoad(event && supported ? number + scope : null, signal => request<Stats>(path + 'overview/team/' + number + scope, { signal }));
-  const categories = useLoad(readData ? number + scope : null, signal => request<unknown>(path + 'category/team/' + number + scope, { signal }));
-  const breakdown = useLoad(readData ? number + scope : null, signal => request<Record<string, Record<string, number | null>> | string>(path + 'breakdown/team/' + number + scope, { signal }));
-  const notes = useLoad(readData ? number + scope : null, signal => request<Note[]>(path + 'notes/team/' + number + scope, { signal }));
-  const metricIds = lookupMetricGroups(categories.data, '2026', number).flatMap(group => group.items.map(item => item.id));
+  const categories = useLoad(readData && dataTab === 'Metrics' ? number + scope : null, signal => request<unknown>(path + 'category/team/' + number + scope, { signal }));
+  const breakdown = useLoad(readData && dataTab === 'Breakdowns' ? number + scope : null, signal => request<Record<string, Record<string, number | null>> | string>(path + 'breakdown/team/' + number + scope, { signal }));
+  const notes = useLoad(readData && dataTab === 'Notes' ? number + scope : null, signal => request<Note[]>(path + 'notes/team/' + number + scope, { signal }));
+  const metricIds = useMemo(() => lookupMetricGroups(categories.data, '2026', number).flatMap(group => group.items.map(item => item.id)), [categories.data, number]);
   const metricRanks = useMetricRanks(event?.key, metricIds);
-  const metricGroups = lookupMetricGroups(categories.data, '2026', number, metricRanks.data);
+  const metricGroups = useMemo(() => lookupMetricGroups(categories.data, '2026', number, metricRanks.data), [categories.data, number, metricRanks.data]);
   const record = useLoad(event ? event.key + ':' + number : null, async signal => {
     const rows = await request<Qualified[]>('/v1/analysis/tournament/' + encodeURIComponent(event!.key) + '/record', { signal });
     return qualificationRecord(rows.find(row => row.teamNumber === number));
@@ -190,14 +202,6 @@ export function TeamPage({ number }: { number: number }) {
   const photo = brokenPhoto !== photoKey ? robotPhoto(event?.key, number) : undefined;
   const team = roster.get(number) ?? { number, name: '' };
   const rank = standings.find(row => row.number === number)?.rank;
-  const teamMatches = matches.filter(match => [...match.blue, ...match.red].some(slot => slot.number === number));
-  const visibleForms = (forms.data ?? []).map(({ value }) => ({ id: value.id, name: value.name, responses: value.responses.filter(response => {
-    if (response.voided) return false;
-    if (response.match && event && !response.match.startsWith(event.key + '_')) return false;
-    if (response.team === number) return true;
-    return response.alliance && teamMatches.some(match => match.key === response.match && match[response.alliance!].some(slot => slot.number === number));
-  }) }));
-  const selectedForm = visibleForms.find(form => form.id === formId);
   const noteList = notes.data?.filter(row => row.notes || row.robotBrokeDescription) ?? [];
   const note = noteList[noteIndex];
   return <Page title="Team Lookup" back={back}
@@ -224,7 +228,7 @@ export function TeamPage({ number }: { number: number }) {
     {tab === 'Data' && <>
       <Row card title={selectedForm ? selectedForm.name + ' (' + selectedForm.responses.length + ' ' + (selectedForm.responses.length === 1 ? 'report' : 'reports') + ')' : 'Lovat Match Scouting'}
         onPress={() => setSourceOpen(true)} />
-      {!selectedForm && <Segmented items={detailTabs} selected={dataTab} onSelect={setDataTab} />}
+      {!selectedForm && !waitingForForm && <Segmented items={detailTabs} selected={dataTab} onSelect={setDataTab} />}
     </>}
   </>}>
     <View style={{ display: tab === 'Overview' ? 'flex' : 'none', gap: 8 }}>
@@ -240,14 +244,14 @@ export function TeamPage({ number }: { number: number }) {
           <StatTile label="Average Tele" value={stats.data.averageTeleop} />
         </View>
       </>}
-      <QualificationScoreChart key={number + scope} scores={qualificationScores(teamMatches, number)} />
+      <QualificationScoreChart key={number + scope} scores={chartScores} />
       {supported ? <>
         <Text style={styles.section}>Scouted Match Scores</Text>
         <ScoreHistory number={number} scope={scope} />
       </> : <Message empty="Analysis is unavailable for this season" />}
     </View>
     <View style={{ display: tab === 'Data' ? 'flex' : 'none', gap: 8 }}>
-      {selectedForm ? <TeamFormResponses key={selectedForm.id} responses={selectedForm.responses} /> : !supported ? <Message empty="Analysis is unavailable for this season" /> : <>
+      {waitingForForm ? <Message loading /> : selectedForm ? <TeamFormResponses key={selectedForm.id} responses={selectedForm.responses} /> : !supported ? <Message empty="Analysis is unavailable for this season" /> : <>
       {dataTab === 'Metrics' && <>
         <Message {...categories} loading={categories.loading || metricRanks.loading} retry={categories.reload}
           empty={!categories.loading && !metricRanks.loading && !metricGroups.length ? 'No metrics available' : undefined} />

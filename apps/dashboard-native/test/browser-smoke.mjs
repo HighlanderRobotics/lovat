@@ -215,16 +215,17 @@ try {
   await desktop.getByRole('button', { name: 'Shifts', exact: true }).click();
   await desktop.getByRole('button', { name: /Matches 11–14/ }).click();
   const blue1 = desktop.getByTestId('shift-station-3');
-  const red1 = desktop.getByTestId('shift-station-0');
   const blue2 = desktop.getByTestId('shift-station-4');
   const sampleScout = blue1.getByRole('button', { name: 'Move Sample Scout', exact: true });
   await sampleScout.waitFor();
   const longName = blue1.getByText('Demo ExtremelyLongScoutSurnameThatMustNotWrap', { exact: true });
-  const paired = async () => {
-    const [blue, red] = await Promise.all([blue1.boundingBox(), red1.boundingBox()]);
-    assert.ok(blue.x + blue.width <= red.x + 1, 'blue is left of red');
-    assert.ok(Math.abs(blue.y - red.y) < 1, 'paired stations share a row');
-  };
+  // Read both boxes in the same animation frame; sequential protocol reads
+  // can compare the departing and settled positions of the animated scene.
+  const paired = () => desktop.waitForFunction(() => {
+    const blue = document.querySelector('[data-testid="shift-station-3"]')?.getBoundingClientRect();
+    const red = document.querySelector('[data-testid="shift-station-0"]')?.getBoundingClientRect();
+    return !!blue?.width && !!red?.width && blue.right <= red.left + 1 && Math.abs(blue.top - red.top) < 1;
+  }, undefined, { timeout: 4000 });
   await paired();
   assert.equal(await blue2.getByRole('button').count(), 0);
   await desktop.setViewportSize({ width: 393, height: 852 });

@@ -30,6 +30,15 @@ try {
   const savedOrders = [];
   const matchListPath = '/v1/manager/matches/' + previewEvent.key;
   let scheduleResponse = 'ok';
+  const lookupCounts = { category: 0, breakdown: 0, notes: 0 };
+  const lookupPaths = new Set([
+    ...Object.keys(lookupCounts).map(kind => '/v1/analysis/' + kind + '/team/9901'),
+    '/v1/analysis/overview/team/9901',
+    ...['totalPoints', 'teleopPoints', 'autoPoints'].map(metric => '/v1/analysis/metric/' + metric + '/team/9901'),
+    '/v1/analysis/tournament/' + previewEvent.key + '/record',
+    '/v1/analysis/tournament/' + previewEvent.key + '/metric-rankings',
+    '/v1/manager/workspace/forms',
+  ]);
   const manualPath = '/v1/manager/mutablepicklists';
   const manualId = 'fixture-manual-picklist';
   const fixtureMatch = previewEvent.key + '_qm12';
@@ -160,6 +169,12 @@ try {
       strategy = { ...strategy, value: body, revision: 'fixture-r' + boardSaves.length };
       return route.fulfill({ status: 200, headers: cors, json: strategy });
     }
+    if (url.origin === api && req.method() === 'GET' && lookupPaths.has(url.pathname)) {
+      const kind = url.pathname.split('/')[3];
+      if (Object.hasOwn(lookupCounts, kind)) lookupCounts[kind]++;
+      const response = kind === 'breakdown' ? { status: 200, value: {} } : fixtureRequest(url.pathname + url.search);
+      return route.fulfill({ status: response.status, headers: cors, json: response.value });
+    }
     if (url.origin === api && url.pathname === matchListPath && req.method() === 'GET' && scheduleResponse !== 'ok') {
       if (scheduleResponse === 'offline') return route.abort('internetdisconnected');
       return route.fulfill({ status: 403, headers: cors, json: { message: 'Fixture schedule access denied.' } });
@@ -216,6 +231,24 @@ try {
   const browserStorage = await page.evaluate(() => [...Object.values(localStorage), ...Object.values(sessionStorage)].join(' '));
   assert.equal(browserStorage.includes('fixture-access-token'), false);
   if (verified) {
+    const home = page.getByTestId('dashboard-home');
+    await home.getByRole('button', { name: '9901, Demo Highlanders', exact: true }).first().click();
+    await page.getByRole('tab', { name: 'Data', exact: true }).click();
+    await page.getByRole('button', { name: /20.*Total/ }).waitFor();
+    assert.deepEqual(lookupCounts, { category: 1, breakdown: 0, notes: 0 });
+    await page.getByRole('tab', { name: 'Breakdowns' }).click();
+    await page.getByText('No breakdowns available', { exact: true }).waitFor();
+    assert.deepEqual(lookupCounts, { category: 1, breakdown: 1, notes: 0 });
+    await page.getByRole('tab', { name: 'Notes' }).click();
+    await page.getByText('Fixture red alliance note', { exact: true }).waitFor();
+    assert.deepEqual(lookupCounts, { category: 1, breakdown: 1, notes: 1 });
+    await page.getByRole('button', { name: 'Lovat Match Scouting', exact: true }).click();
+    await page.getByRole('button', { name: /Sample pit scouting/ }).click();
+    await page.getByRole('tab', { name: 'Overview', exact: true }).click();
+    await page.getByRole('tab', { name: 'Data', exact: true }).click();
+    await page.getByRole('button', { name: 'Sample pit scouting (0 reports)', exact: true }).waitFor();
+    assert.deepEqual(lookupCounts, { category: 1, breakdown: 1, notes: 1 });
+    await page.getByRole('button', { name: 'Back', exact: true }).last().click();
     const scheduleLink = page.getByRole('button', { name: 'Match schedule', exact: true });
     if (!await scheduleLink.isVisible()) await page.getByRole('button', { name: /^Home/ }).first().click();
     await scheduleLink.click();
