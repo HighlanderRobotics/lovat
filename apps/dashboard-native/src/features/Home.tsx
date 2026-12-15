@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { Platform, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
-import { Button as MagnoliaButton, Card, Icon as MagnoliaIcon, IconButton as MagnoliaIconButton, MagnoliaProvider, Text as MagnoliaText } from '@highlanderrobotics/magnolia-react-native/v2';
+import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Button as MagnoliaButton, Card, Icon as MagnoliaIcon, IconButton as MagnoliaIconButton, Text as MagnoliaText } from '@highlanderrobotics/magnolia-react-native/v2';
 import { Image } from 'expo-image';
 import { Button, IconButton, MatchCard, Message, Page, Row, Search, TeamLogo, colors, styles } from '../components/ui';
 import { request, type Event, type Match } from '../lib/api';
@@ -11,7 +11,6 @@ import { AccountAvatar, LogoutDialog } from './AccountSettings';
 import { loadSourceRules } from './SourceSettings';
 import { describeSources } from './source-rules';
 import { homeMatchCards } from './home-matches';
-import { useMatchPrediction } from './useMatchPrediction';
 
 export function TeamRow({ number, detail, onPress }: { number: number; detail?: string; onPress?: () => void }) {
   const { roster, go } = useDashboard();
@@ -20,11 +19,6 @@ export function TeamRow({ number, detail, onPress }: { number: number; detail?: 
 }
 
 export function Home() {
-  const fontFamily = Platform.OS === 'ios' ? 'System' : Platform.OS === 'android' ? 'sans-serif' : 'system-ui';
-  return <MagnoliaProvider mode="dark" fontFamily={fontFamily}><HomeScreen /></MagnoliaProvider>;
-}
-
-function HomeScreen() {
   const { event, profile, roster, standings, matches, favorites, scheduleState, rosterState, rankingsState, go, matchTracker } = useDashboard();
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState(false);
@@ -122,9 +116,8 @@ function HomeMessage({ loading, error, empty, retry }: { loading?: boolean; erro
 
 function HomeMatchCard({ match, label }: { match: Match; label: string }) {
   const { roster, go } = useDashboard();
-  const result = useMatchPrediction(match);
   const openMatch = () => go({ name: 'match', key: match.key });
-  return <MatchCard match={match} names={roster} compact badge={label} showScores estimatedScores={result.data}
+  return <MatchCard match={match} names={roster} compact badge={label}
       onPress={openMatch} onTeam={number => {
         if (Number.isSafeInteger(number) && number > 0) go({ name: 'team', number });
         else openMatch();

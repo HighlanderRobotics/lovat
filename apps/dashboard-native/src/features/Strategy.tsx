@@ -3,6 +3,7 @@ import { useAllianceNoteSave } from './usePublicationSaves';
 import type { NoteSnapshot } from './workspace-draft-scopes';
 import { predictionQuery, type Prediction } from './prediction-data';
 import { useState } from 'react';
+import { Card, Text as MagnoliaText } from '@highlanderrobotics/magnolia-react-native/v2';
 import { Pressable, Text, View, type ViewStyle } from 'react-native';
 import { Button, Dialog, IconButton, Message, Page, Row, Search, Segmented, TeamLogo, colors, styles } from '../components/ui';
 import { DialogContents, Field } from '../components/edit';
@@ -99,21 +100,26 @@ function ScoreBar({ prediction, match }: { prediction?: Prediction; match?: Matc
   </View>;
 }
 
-function StrategyTeamCard({ team, detail, subtitle, onPress, style }: {
-  team?: Team; detail?: string; subtitle?: string; onPress: () => void; style?: ViewStyle;
+function StrategyTeamCard({ team, detail, subtitle, onPress, style, compact = false, own = false }: {
+  team?: Team; detail?: string; subtitle?: string; onPress: () => void; style?: ViewStyle; compact?: boolean; own?: boolean;
 }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={team ? 'Team ' + team.number : 'Choose team'}
-    onPress={onPress} style={[styles.card, { minHeight: 54, flexDirection: 'row', alignItems: 'center',
-      gap: 6, paddingVertical: 5, paddingHorizontal: 6 }, style]}>
-    {team ? <>
-      <TeamTint number={team.number} />
-      <TeamLogo team={team} />
-      <View style={styles.flexText}>
-        <Text style={styles.text}>{team.number}</Text>
-        <Text numberOfLines={1} style={[styles.caption, { fontSize: 11, lineHeight: 14 }]}>{subtitle ?? team.name}</Text>
-      </View>
-      {!!detail && <Text style={[styles.section, { fontSize: 20 }]}>{detail}</Text>}
-    </> : <Text style={[styles.text, { textAlign: 'center', flex: 1 }]}>Choose Team</Text>}
+    accessibilityHint={team?.name} onPress={onPress} style={style} testID={compact ? 'strategy-lineup-team' : undefined}>
+    <Card style={{ minHeight: compact ? 52 : 48, flexDirection: 'row', alignItems: 'center', gap: compact ? 6 : 8,
+      paddingVertical: 6, paddingHorizontal: 6, borderRadius: 7, borderColor: own ? colors.accent : colors.border,
+      backgroundColor: colors.panel, overflow: 'hidden' }}>
+      {team ? <>
+        <TeamTint number={team.number} />
+        <TeamLogo team={team} size={compact ? 32 : 34} />
+        <View style={styles.flexText}>
+          <MagnoliaText style={{ color: colors.text, fontSize: 16, lineHeight: 19, fontWeight: '500' }}>{team.number}</MagnoliaText>
+          {!!(subtitle ?? team.name) && <MagnoliaText numberOfLines={1} style={{ color: colors.text, fontSize: 10, lineHeight: 14 }}>
+            {subtitle ?? team.name}
+          </MagnoliaText>}
+        </View>
+        {!!detail && <MagnoliaText style={{ color: colors.text, fontSize: 18, lineHeight: 22 }}>{detail}</MagnoliaText>}
+      </> : <MagnoliaText numberOfLines={1} style={[styles.caption, { textAlign: 'center', flex: 1 }]}>Choose Team</MagnoliaText>}
+    </Card>
   </Pressable>;
 }
 
@@ -132,7 +138,7 @@ export function Predictor({ allianceOnly }: { allianceOnly: boolean }) {
   const show = (offset: number) => <View style={{ flex: 1, gap: 5, flexDirection: allianceOnly ? 'row' : 'column' }}>
     {slots.slice(offset, offset + 3).map((number, index) => <StrategyTeamCard key={index}
       team={number == null ? undefined : roster.get(number) ?? { number, name: '' }}
-      style={allianceOnly ? { flex: 1, flexDirection: 'column' } : undefined}
+      compact style={allianceOnly ? { flex: 1, minWidth: 0 } : undefined}
       onPress={() => { setQuery(''); setPicker(offset + index); }} />)}
   </View>;
   return <Page title={allianceOnly ? 'Alliance Viewer' : 'Match Predictor'} back={back}>
@@ -218,16 +224,10 @@ export function MatchStrategy({ matchKey, current }: { matchKey: string; current
       {([ally, opponent] as const).map((side, index) => <View key={side} style={{ gap: 6 }}>
         {index === 1 && <Text style={[styles.caption, { alignSelf: 'center' }]}>vs</Text>}
         <View style={{ flexDirection: 'row', gap: 6 }}>
-          {match[side].map(slot => {
-            const team = roster.get(slot.number) ?? { number: slot.number, name: '' };
-            return <Pressable key={slot.number} accessibilityRole="button" style={[styles.card, { flex: 1,
-              minHeight: 85, paddingHorizontal: 3, gap: 3, borderColor: index === 0 && slot.number === own ? colors.accent : colors.border, alignItems: 'center' }]}
-              onPress={() => go({ name: 'team', number: slot.number })}>
-              <TeamLogo team={team} />
-              <Text style={styles.text}>{slot.number}</Text>
-              <Text numberOfLines={1} style={styles.caption}>{team.name}</Text>
-            </Pressable>;
-          })}
+          {match[side].map(slot => <StrategyTeamCard key={slot.number} compact
+            team={roster.get(slot.number) ?? { number: slot.number, name: '' }}
+            own={index === 0 && slot.number === own} style={{ flex: 1, minWidth: 0 }}
+            onPress={() => go({ name: 'team', number: slot.number })} />)}
         </View>
       </View>)}
       <Segmented items={['Overview', 'Whiteboards', 'Notes']} selected={tab} onSelect={setTab} />

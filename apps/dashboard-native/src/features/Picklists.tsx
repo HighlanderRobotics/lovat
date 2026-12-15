@@ -3,7 +3,7 @@ import { Modal, PanResponder, Pressable, ScrollView, Text, View, useWindowDimens
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { randomUUID } from 'expo-crypto';
-import Slider from '@react-native-community/slider';
+import { Slider } from '@highlanderrobotics/magnolia-react-native/v2';
 import { Button, Dialog, DialogBackdrop, Icon, IconButton, Message, Page, Row, Search, TeamLogo, ToastNotice, colors, styles } from '../components/ui';
 import { TeamTint } from '../components/TeamTint';
 import { Field, DialogContents } from '../components/edit';
@@ -65,10 +65,16 @@ export function PicklistEditor({ draft }: { draft?: LocalPicklist }) {
   const [busy, setBusy] = useState(false);
   const key = draft?.tournamentKey ?? event?.key;
   const query = key && hasWeights(weights) ? scoreQuery(key, weights, draft?.flags ?? []) : null;
-  const rankings = useLoad(query, signal => scorePicklist(query!, signal));
+  const [previewQuery, setPreviewQuery] = useState(query);
+  useEffect(() => {
+    const timer = setTimeout(() => setPreviewQuery(query), 240);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const refreshingPreview = previewQuery !== query;
+  const rankings = useLoad(refreshingPreview ? null : previewQuery, signal => scorePicklist(previewQuery!, signal));
   if (profile.role !== 'SCOUTING_LEAD') return <Page title="Picklist" back={back}><Message empty="Read-only access" /></Page>;
   async function save() {
-    if (!name.trim() || !key || !rankings.data || busy) return;
+    if (!name.trim() || !key || !rankings.data || refreshingPreview || busy) return;
     setBusy(true);
     const uuid = draft?.uuid ?? randomUUID();
     try {
@@ -83,12 +89,12 @@ export function PicklistEditor({ draft }: { draft?: LocalPicklist }) {
   }
   return <Page title={draft ? 'Edit Picklist' : 'Create Picklist'} back={back}
     footer={<View style={styles.flexText}><Button label={draft ? 'Save changes' : 'Create Picklist'} onPress={() => void save()}
-      disabled={!name.trim() || !rankings.data || busy} /></View>}>
+      disabled={!name.trim() || !rankings.data || refreshingPreview || busy} /></View>}>
     <Field label="Name" placeholder="Name" value={name} onChangeText={setName} />
     {(Object.entries(weightFields) as [keyof Weights, string][]).map(([metric, label]) => <WeightSlider key={metric} label={label}
       weight={weights[metric]} set={value => setWeights(values => ({ ...values, [metric]: value }))} />)}
     <Text style={styles.section}>Weighted ranking preview</Text>
-    <Message {...rankings} retry={rankings.reload}
+    <Message {...rankings} loading={refreshingPreview || rankings.loading} retry={rankings.reload}
       empty={!key ? 'Choose a tournament' : !hasWeights(weights) ? 'Set at least one weight above zero' :
         rankings.data && !rankings.data.length ? 'No team data to rank' : undefined} />
     {rankings.data?.map((item, index) => <Row key={item.team} title={String(item.team)} detail={scoreLabel(item.result)}
@@ -97,15 +103,7 @@ export function PicklistEditor({ draft }: { draft?: LocalPicklist }) {
 }
 
 function WeightSlider({ label, weight, set }: { label: string; weight: number; set: (weight: number) => void }) {
-  const [display, show] = useState(weight);
-  return <View style={{ minHeight: 52, gap: 3 }}>
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-      <Text style={styles.caption}>{label}</Text><Text style={[styles.caption, { color: colors.accent }]}>{display}x</Text>
-    </View>
-    <Slider accessibilityLabel={label} minimumValue={0} maximumValue={10} step={1} minimumTrackTintColor={colors.accent}
-      maximumTrackTintColor="#424242" thumbTintColor={colors.text} value={weight} onValueChange={show}
-      onSlidingComplete={value => { show(value); set(value); }} />
-  </View>;
+  return <Slider label={label} value={weight} min={0} max={10} step={1} formatValue={value => value + 'x'} onValueChange={set} />;
 }
 
 const sheetIcons = {

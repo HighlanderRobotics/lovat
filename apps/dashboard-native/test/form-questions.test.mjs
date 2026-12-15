@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { removeQuestionDefinitions, saveQuestionDefinition, setQuestionType, validateQuestion } from '../src/features/form-questions.ts';
+import { ratingBounds, removeQuestionDefinitions, saveQuestionDefinition, setQuestionType, setRatingBound, validateQuestion } from '../src/features/form-questions.ts';
 
 const rating = { id: 'question', kind: 'Rating', title: 'Drive', hint: '', required: false, minimum: 0, maximum: 10, maxPhotos: 1, options: [] };
 const response = { formId: 'draft', version: 4, answers: { question: 4 }, questions: [rating] };
@@ -24,6 +24,17 @@ test('question validation covers format restrictions and selection limits before
   assert.match(validateQuestion({ ...rating, kind: 'Multiple Select', options: [
     { id: 'a', label: 'Robot' }, { id: 'b', label: 'robot ' },
   ] }), /different label/);
+});
+
+test('rating stepper ranges never produce a negative minimum or maximum', () => {
+  assert.deepEqual(ratingBounds(-5, -1), { min: 0, max: 1 });
+  assert.equal(setRatingBound(rating, 'minimum', -1).minimum, 0);
+  assert.equal(setRatingBound(rating, 'maximum', -1).maximum, 1);
+  assert.equal(setRatingBound(rating, 'minimum', 10).minimum, 9);
+  assert.equal(setRatingBound(rating, 'maximum', 120).maximum, 100);
+  assert.deepEqual(setRatingBound({ ...rating, minimum: -7, maximum: -2 }, 'maximum', 2),
+    { ...rating, minimum: 0, maximum: 2 });
+  assert.match(validateQuestion({ ...rating, minimum: -1 }), /zero or higher/);
 });
 
 test('deleting selected questions leaves captured responses intact and retains one published question', () => {

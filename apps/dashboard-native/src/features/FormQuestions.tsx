@@ -1,14 +1,14 @@
 import { useState } from 'react';
-import { Modal, Pressable, Switch, Text, View } from 'react-native';
+import { Modal, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { launchImageLibraryAsync } from 'expo-image-picker';
-import Slider from '@react-native-community/slider';
+import { Checkbox, Radio, Slider, Stepper, Switch } from '@highlanderrobotics/magnolia-react-native/v2';
 import { randomUUID } from 'expo-crypto';
 import { Button, Dialog, IconButton, Message, Page, Row, Segmented, colors, styles } from '../components/ui';
 import { DialogContents, Field } from '../components/edit';
 import { types, type Question } from './form-model';
-import { setQuestionType, validateQuestion } from './form-questions';
+import { ratingBounds, setQuestionType, setRatingBound, validateQuestion } from './form-questions';
 
 const questionIcons = {
   Rating: require('../../assets/question-rating.svg'),
@@ -58,12 +58,8 @@ export function QuestionPreview({ question }: { question: Question }) {
     </View>
     {!!question.hint && <Text style={styles.caption}>{question.hint}</Text>}
     {question.kind === 'Rating' && <View style={{ gap: 4 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Slider style={styles.flexText} accessibilityLabel="Rating" minimumValue={min} maximumValue={max} step={1}
-          minimumTrackTintColor={colors.accent} maximumTrackTintColor={colors.border}
-          value={answer ?? Math.floor((min + max) / 2)} onValueChange={setAnswer} />
-        <Text style={styles.caption}>{answer ?? '—'}</Text>
-      </View>
+      <Slider label="Rating" min={min} max={max} step={1} value={answer ?? Math.floor((min + max) / 2)}
+        formatValue={String} onValueChange={setAnswer} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <Text style={styles.caption}>{min}</Text><Text style={styles.caption}>{max}</Text>
       </View>
@@ -83,38 +79,29 @@ export function QuestionPreview({ question }: { question: Question }) {
       {question.options.map(option => {
         const checked = chosen.includes(option.id);
         const disabled = multiple && !checked && chosen.length >= selections;
-        return <Pressable key={option.id} accessibilityRole={multiple ? 'checkbox' : 'radio'}
-          accessibilityState={{ checked, disabled }} disabled={disabled}
-          onPress={() => select(multiple ? checked ? chosen.filter(id => id !== option.id) : [...chosen, option.id] : [option.id])}
-          style={{ minHeight: 35, flexDirection: 'row', gap: 9, alignItems: 'center', opacity: disabled ? 0.45 : 1 }}>
-          <View style={{ width: 19, height: 19, borderRadius: multiple ? 4 : 10, borderWidth: checked && !multiple ? 5 : 1,
-            borderColor: checked ? colors.accent : colors.secondary, backgroundColor: multiple && checked ? colors.accent : 'transparent',
-            alignItems: 'center', justifyContent: 'center' }}>
-            {multiple && checked && <Text style={{ color: '#211631', fontSize: 12 }}>✓</Text>}
-          </View>
-          <View style={styles.flexText}><Text style={styles.text}>{option.label.trim() || 'Option label'}</Text>
-            {!!option.hint && <Text style={styles.caption}>{option.hint}</Text>}</View>
-        </Pressable>;
+        const label = option.label.trim() || 'Option label';
+        return <View key={option.id}>
+          {multiple ? <Checkbox label={label} checked={checked} disabled={disabled}
+            onCheckedChange={next => select(current => next
+              ? current.includes(option.id) || current.length >= selections ? current : [...current, option.id]
+              : current.filter(id => id !== option.id))} />
+            : <Radio label={label} value={option.id} checked={checked} onValueChange={id => select([id])} />}
+          {!!option.hint && <Text style={[styles.caption, { marginLeft: 36 }]}>{option.hint}</Text>}
+        </View>;
       })}
     </>}
   </View>;
 }
 
-function Stepper({ label, value, step, min, max }: { label: string; value: number; step: (value: number) => void; min: number; max: number }) {
-  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 44 }}>
+function NumberOption({ label, value, min, max, onValueChange }: {
+  label: string; value: number; min: number; max: number; onValueChange: (value: number) => void;
+}) {
+  const lower = Math.max(0, min);
+  const upper = Math.max(lower, max);
+  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
     <Text style={[styles.caption, styles.flexText]}>{label}</Text>
-    {([-1, 1] as const).map(direction => {
-      const leaving = value + direction;
-      const disabled = leaving < min || leaving > max;
-      return <View key={direction} style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
-        {direction === 1 && <Text style={[styles.section, { width: 42, textAlign: 'center' }]}>{value}</Text>}
-        <Pressable accessibilityRole="button" accessibilityLabel={(direction === -1 ? 'Decrease ' : 'Increase ') + label.toLowerCase()}
-          disabled={disabled} onPress={() => step(leaving)} style={{ width: 44, height: 44, borderRadius: 8,
-            backgroundColor: colors.border, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.45 : 1 }}>
-          <Text style={[styles.text, { fontSize: 23, lineHeight: 28 }]}>{direction === -1 ? '−' : '+'}</Text>
-        </Pressable>
-      </View>;
-    })}
+    <Stepper label={label.toLowerCase()} value={value} min={lower} max={upper}
+      onValueChange={next => onValueChange(Math.max(lower, Math.min(upper, next)))} />
   </View>;
 }
 
@@ -128,6 +115,7 @@ export function QuestionEditor({ initial, form, save, close, busy }: {
   const [error, setError] = useState<string>();
   const [remove, setRemove] = useState<string>();
   const multiple = draft.kind === 'Multiple Select';
+  const rating = ratingBounds(draft.minimum, draft.maximum);
   const select = draft.kind === 'Single select' || multiple;
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const back = () => { if (!busy) close(); };
@@ -159,26 +147,24 @@ export function QuestionEditor({ initial, form, save, close, busy }: {
             <QuestionIcon kind={kind} selected={draft.kind === kind} /><Text style={styles.text}>{kind}</Text>
           </Pressable>) : <>
           <Field label="Title" placeholder="Question title" value={draft.title} onChangeText={title => { setError(undefined); setDraft({ ...draft, title }); }} />
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 44 }}>
-            <Switch accessibilityLabel="Required" value={draft.required} trackColor={{ true: colors.accent }}
-              onValueChange={required => setDraft({ ...draft, required })} />
-            <Text style={styles.text}>Required</Text>
-          </View>
+          <Switch label="Required" checked={draft.required}
+            onCheckedChange={required => setDraft(current => ({ ...current, required }))} />
           <Field label="Hint" placeholder="Hint" value={draft.hint} onChangeText={hint => setDraft({ ...draft, hint })} />
           {draft.kind === 'Rating' && <>
-            <Stepper label="Minimum value" value={draft.minimum} min={Math.max(-1000, draft.maximum - 100)} max={draft.maximum - 1}
-              step={minimum => setDraft({ ...draft, minimum })} />
-            <Stepper label="Maximum value" value={draft.maximum} min={draft.minimum + 1} max={Math.min(1000, draft.minimum + 100)}
-              step={maximum => setDraft({ ...draft, maximum })} />
+            {draft.minimum < 0 && <Text style={styles.caption}>Adjust the old range before saving. Existing responses stay unchanged.</Text>}
+            <NumberOption label="Minimum value" value={rating.min} min={Math.max(0, rating.max - 100)} max={rating.max - 1}
+              onValueChange={value => setDraft(current => setRatingBound(current, 'minimum', value))} />
+            <NumberOption label="Maximum value" value={rating.max} min={rating.min + 1} max={Math.min(1000, rating.min + 100)}
+              onValueChange={value => setDraft(current => setRatingBound(current, 'maximum', value))} />
           </>}
-          {draft.kind === 'Photo' && <Stepper label="Maximum photos" value={draft.maxPhotos} min={1} max={10}
-            step={maxPhotos => setDraft({ ...draft, maxPhotos })} />}
+          {draft.kind === 'Photo' && <NumberOption label="Maximum photos" value={draft.maxPhotos} min={1} max={10}
+            onValueChange={maxPhotos => setDraft({ ...draft, maxPhotos })} />}
           {multiple && <>
             <Text style={styles.caption}>Selection limits</Text>
-            <Stepper label="Minimum selections" value={draft.minimum} min={0} max={Math.min(draft.maximum, draft.options.length)}
-              step={minimum => setDraft({ ...draft, minimum })} />
-            <Stepper label="Maximum selections" value={draft.maximum} min={Math.max(1, draft.minimum)} max={Math.max(2, draft.options.length)}
-              step={maximum => setDraft({ ...draft, maximum })} />
+            <NumberOption label="Minimum selections" value={draft.minimum} min={0} max={Math.min(draft.maximum, draft.options.length)}
+              onValueChange={minimum => setDraft({ ...draft, minimum })} />
+            <NumberOption label="Maximum selections" value={draft.maximum} min={Math.max(1, draft.minimum)} max={Math.max(2, draft.options.length)}
+              onValueChange={maximum => setDraft({ ...draft, maximum })} />
           </>}
           {select && <>
             <Text style={styles.caption}>Options</Text>

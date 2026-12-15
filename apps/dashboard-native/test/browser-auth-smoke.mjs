@@ -280,14 +280,14 @@ try {
     await home.getByRole('button', { name: 'Choose tournament' }).waitFor();
     assert.equal(await page.getByText('Outdated catalog result', { exact: true }).count(), 0);
     await page.setViewportSize({ width: 1280, height: 900 });
-    // Keep Home’s read pending while the same matchup opens in Match Detail.
+    // Compact Home cards do not request scores. Match Detail owns the forecast.
     try {
       await home.getByRole('button', { name: /Qualification 13 NEXT SCHEDULED MATCH/ }).click();
       await page.getByText('SCHEDULED', { exact: true }).waitFor();
       await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
     } finally { unblockPrediction(); }
     await page.getByLabel('Red predicted score: 138', { exact: true }).waitFor();
-    assert.equal(sharedPredictionReads, 1, 'Home and Match Detail shared one pending forecast');
+    assert.equal(sharedPredictionReads, 1, 'Only Match Detail requests the forecast');
     await page.getByRole('button', { name: 'Back', exact: true }).last().click();
     await home.getByRole('button', { name: '9901, Demo Highlanders', exact: true }).first().click();
     await page.getByRole('tab', { name: 'Data', exact: true }).click();

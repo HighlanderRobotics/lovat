@@ -1,13 +1,27 @@
 import type { Form, Question } from './form-model';
 
+export function ratingBounds(minimum: number, maximum: number) {
+  const min = Math.max(0, Math.min(999, Number.isFinite(minimum) ? Math.trunc(minimum) : 0));
+  const max = Math.max(min + 1, Math.min(1000, min + 100, Number.isFinite(maximum) ? Math.trunc(maximum) : min + 10));
+  return { min, max };
+}
+
+export function setRatingBound(question: Question, bound: 'minimum' | 'maximum', value: number): Question {
+  const { min, max } = ratingBounds(question.minimum, question.maximum);
+  const proposed = Number.isFinite(value) ? Math.trunc(value) : bound === 'minimum' ? min : max;
+  return bound === 'minimum'
+    ? { ...question, minimum: Math.max(0, max - 100, Math.min(max - 1, proposed)), maximum: max }
+    : { ...question, minimum: min, maximum: Math.max(min + 1, Math.min(1000, min + 100, proposed)) };
+}
+
 export function validateQuestion(question: Question) {
   if (!question.kind) return 'Choose a question type.';
   if (!question.title.trim()) return 'Enter a question title.';
   if (question.kind === 'Rating' && (
     !Number.isInteger(question.minimum) || !Number.isInteger(question.maximum) ||
-    question.minimum < -1000 || question.maximum > 1000 || question.maximum <= question.minimum ||
+    question.minimum < 0 || question.maximum > 1000 || question.maximum <= question.minimum ||
     question.maximum - question.minimum > 100
-  )) return 'Enter a rating range with a maximum above the minimum and at most 100 steps.';
+  )) return 'Enter a rating range starting at zero or higher, with a higher maximum and at most 100 steps.';
   if (question.kind === 'Photo' && (!Number.isInteger(question.maxPhotos) || question.maxPhotos < 1 || question.maxPhotos > 10)) {
     return 'Choose between 1 and 10 photos.';
   }
@@ -29,7 +43,7 @@ export function setQuestionType(question: Question, kind: NonNullable<Question['
   if (kind === question.kind) return question;
   return kind === 'Multiple Select'
     ? { ...question, kind, minimum: 0, maximum: Math.max(2, question.options.length) }
-    : kind === 'Rating' && (question.kind === 'Multiple Select' || question.minimum >= question.maximum)
+    : kind === 'Rating' && (question.kind === 'Multiple Select' || question.minimum < 0 || question.minimum >= question.maximum)
       ? { ...question, kind, minimum: 0, maximum: 10 }
       : { ...question, kind };
 }

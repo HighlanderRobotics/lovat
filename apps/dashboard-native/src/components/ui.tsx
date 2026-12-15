@@ -1,10 +1,9 @@
 import { stationCoverage } from '../features/coverage-markers';
-import { displayMatchScores, type MatchScores } from '../features/home-matches';
 import type { ComponentProps, ComponentRef, ReactNode, RefObject } from 'react';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
-import { Icon as MagnoliaIcon } from '@highlanderrobotics/magnolia-react-native/v2';
+import { Card as MagnoliaCard, Icon as MagnoliaIcon, Text as MagnoliaText } from '@highlanderrobotics/magnolia-react-native/v2';
 import { BlurTargetView, BlurView } from 'expo-blur';
 import type { Match, Team } from '../lib/api';
 
@@ -24,6 +23,8 @@ const lovatIcons = {
   QuestionPreview: require('../../assets/form-preview.svg'),
   Flagged: require('../../assets/scouter-flagged.svg'),
   Scan: require('../../assets/qr-scanner.svg'),
+  MatchPrediction: require('../../assets/match-schedule-chart.svg'),
+  MatchChevron: require('../../assets/match-chevron.svg'),
 };
 export type Tab = 'Home' | 'Scouting' | 'Forms' | 'Picklists' | 'Strategy';
 export const tabs: Tab[] = ['Home', 'Scouting', 'Forms', 'Picklists', 'Strategy'];
@@ -204,36 +205,32 @@ export function Dialog({ open, title, close, children, cardOnly = false }: { ope
   </Modal>;
 }
 
-export function TeamLogo({ team }: { team: Team }) {
+export function TeamLogo({ team, size = 38 }: { team: Team; size?: number }) {
   const url = team.avatar
     ? /^(https?:|data:)/.test(team.avatar) ? team.avatar : 'data:image/png;base64,' + team.avatar
     : 'https://avatars.frc.sh/teams/' + team.number + '.png';
   const [failed, setFailed] = useState<string>();
-  return <View style={styles.logo}>
+  return <View style={[styles.logo, { width: size, height: size }]}>
     <Text style={styles.logoText}>{team.number}</Text>
     {failed !== url && <Image recyclingKey={url} source={{ uri: url }} onError={() => setFailed(url)}
       style={[StyleSheet.absoluteFill, { backgroundColor: '#505050' }]} contentFit="contain" />}
   </View>;
 }
 
-export function MatchCard({ match, names, onPress, badge, onTeam, compact = false, showScores = !compact, estimatedScores, coverage = false, focus = false }: {
-  match: Match; names: Map<number, Team>; onPress: () => void; badge?: string; onTeam?: (number: number) => void; compact?: boolean; showScores?: boolean; estimatedScores?: MatchScores; coverage?: boolean; focus?: boolean;
+export function MatchCard({ match, names, onPress, badge, onTeam, compact = false, coverage = false, focus = false }: {
+  match: Match; names: Map<number, Team>; onPress: () => void; badge?: string; onTeam?: (number: number) => void;
+  compact?: boolean; coverage?: boolean; focus?: boolean;
 }) {
-  const scores = displayMatchScores(match, estimatedScores);
   const allianceOrder = ['blue', 'red'] as const;
-  return <View style={styles.match} testID={focus ? 'scouting-focus-match-card' : undefined}>
-    <Pressable onPress={onPress} accessibilityRole="button" style={styles.matchHeading}>
-      <Text accessibilityRole={focus ? "header" : undefined} style={styles.matchName} numberOfLines={1}>{match.label}</Text>
-      <Text style={styles.badge} numberOfLines={1}>{(badge ?? (match.scouted ? 'Scouted' : match.phase)).toUpperCase()}</Text>
+  return <View testID={focus ? 'scouting-focus-match-card' : 'dashboard-match-card'}>
+    <MagnoliaCard style={styles.match}>
+    <Pressable onPress={onPress} accessibilityRole="button" style={[styles.matchHeading, compact && styles.compactMatchHeading]}>
+      <MagnoliaText accessibilityRole={focus ? 'header' : undefined} style={styles.matchName} numberOfLines={1}>{match.label}</MagnoliaText>
+      <MagnoliaText style={styles.badge} numberOfLines={1}>{(badge ?? (match.scouted ? 'Scouted' : match.phase)).toUpperCase()}</MagnoliaText>
       <View style={styles.flexText} />
-      <Icon name="Chevron" size={20} />
+      <Icon name={!compact && match.phase === 'Upcoming' && !focus ? 'MatchPrediction' : 'MatchChevron'} size={24} />
     </Pressable>
-    {showScores && (scores.blue != null || scores.red != null) && <View style={styles.matchScores}>
-      <MatchScore color="blue" scores={scores} />
-      <Text style={styles.matchScoreLabel}>{scores.predicted ? 'Predicted' : '–'}</Text>
-      <MatchScore color="red" scores={scores} />
-    </View>}
-    {allianceOrder.map(color => <View key={color} style={[styles.alliance, { backgroundColor: colors[color] }, coverage && (focus || match[color].some(slot => slot.scouters.length || slot.externalReports > 0)) && styles.allianceCoverage]}>
+    {allianceOrder.map(color => <View key={color} style={[styles.alliance, { backgroundColor: colors[color] }, compact ? styles.compactAlliance : coverage && styles.allianceCoverage]}>
       {match[color].map((slot, index) => {
         const teamName = names.get(slot.number)?.name;
         const markers = coverage ? stationCoverage(slot.scouters, slot.externalReports) : undefined;
@@ -244,7 +241,7 @@ export function MatchCard({ match, names, onPress, badge, onTeam, compact = fals
         return <Pressable key={index} onPress={() => onTeam ? onTeam(slot.number) : onPress()} accessibilityRole="button"
           accessibilityLabel={[slot.number, teamName, markers?.label].filter(Boolean).join(', ')}
           style={[styles.slot, { alignItems: align }]}>
-          <Text style={styles.matchTeamNumber}>{slot.number}</Text>
+          <MagnoliaText style={[styles.matchTeamNumber, compact && styles.compactTeamNumber]}>{slot.number}</MagnoliaText>
           {coverage ? <>
             {visibleScouts.map((scout, i) => <View key={i} style={styles.matchScout}>
               {scout.scouted && <Image source={matchSubmitted[color]} style={styles.matchCheck} accessible={false} contentFit="contain" />}
@@ -257,16 +254,11 @@ export function MatchCard({ match, names, onPress, badge, onTeam, compact = fals
         </Pressable>;
       })}
     </View>)}
+    </MagnoliaCard>
   </View>;
 }
 
-function MatchScore({ color, scores }: { color: 'blue' | 'red'; scores: ReturnType<typeof displayMatchScores> }) {
-  const score = scores[color];
-  return <Text style={[styles.matchScoreText, { color: matchMetaColors[color] }]} accessibilityLabel={score == null
-    ? color + ' score unavailable' : (scores.predicted ? 'Predicted ' : '') + color + ' score ' + score}>{score ?? '—'}</Text>;
-}
-
-const matchMetaColors = { blue: '#aab5ef', red: '#edb1ae' } as const;
+const matchMetaColors = { blue: '#9ba6e5', red: '#e4a29f' } as const;
 const matchSubmitted = {
   blue: require('../../assets/match-submitted-blue.svg'),
   red: require('../../assets/match-submitted-red.svg'),
@@ -315,20 +307,20 @@ export const styles = StyleSheet.create({
   dialog: { width: '100%', maxWidth: 400, minHeight: 100, backgroundColor: '#262626', borderColor: colors.border, borderWidth: 1, padding: 24, borderRadius: 16, gap: 12 },
   cardDialog: { maxWidth: 341, padding: 0, borderWidth: 0, backgroundColor: 'transparent' },
   dialogTitle: { color: colors.text, fontSize: 20, fontWeight: '500', lineHeight: 28 },
-  match: { borderRadius: 7, backgroundColor: colors.panel, overflow: 'hidden' },
+  match: { borderRadius: 7, borderWidth: 0, padding: 0, gap: 0, backgroundColor: colors.panel, overflow: 'hidden' },
   matchHeading: { minHeight: 44, flexDirection: 'row', gap: 7, alignItems: 'center', paddingHorizontal: 10 },
   matchName: { color: colors.text, fontSize: 14, fontWeight: '500', lineHeight: 20, flexShrink: 1 },
   matchTeamNumber: { color: colors.text, fontSize: 18, lineHeight: 22, fontVariant: ['tabular-nums'] },
-  matchScores: { minHeight: 28, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-  matchScoreText: { minWidth: 32, textAlign: 'center', fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  matchScoreLabel: { color: colors.secondary, fontSize: 11 },
+  compactMatchHeading: { minHeight: 41 },
+  compactTeamNumber: { fontSize: 16, lineHeight: 22 },
   matchScout: { flexDirection: 'row', alignItems: 'center', gap: 3, maxWidth: '100%' },
   matchCheck: { width: 18, height: 18 },
-  badge: { color: colors.text, backgroundColor: colors.border, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 3, fontSize: 10 },
+  badge: { color: colors.text, backgroundColor: colors.border, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 3, fontSize: 10, lineHeight: 13, fontWeight: '500', letterSpacing: 0.4, flexShrink: 1 },
   alliance: { paddingHorizontal: 10, paddingVertical: 8, minHeight: 38, flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
-  allianceCoverage: { minHeight: 56, paddingVertical: 9 },
+  allianceCoverage: { minHeight: 72, paddingVertical: 9 },
+  compactAlliance: { minHeight: 38, gap: 0, paddingVertical: 8 },
   slot: { flex: 1, minWidth: 0, gap: 1 },
-  matchSmall: { fontSize: 11, lineHeight: 15 },
+  matchSmall: { fontSize: 12, lineHeight: 15 },
   centerText: { textAlign: 'center' },
   endText: { textAlign: 'right' },
   logo: { width: 38, height: 38, justifyContent: 'center', alignItems: 'center', backgroundColor: '#505050', borderRadius: 4, overflow: 'hidden' },

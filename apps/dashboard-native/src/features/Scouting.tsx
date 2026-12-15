@@ -161,7 +161,7 @@ function CoverageSchedule({ current }: { current: boolean }) {
       </DialogContents>
     </Dialog>
     <Dialog open={!!focused} title={focused?.label ?? ''} close={() => setFocused(undefined)} cardOnly>
-      {focused && <MatchCard match={focused} names={roster} coverage focus showScores={false} onPress={() => {
+      {focused && <MatchCard match={focused} names={roster} coverage focus onPress={() => {
         setFocused(undefined);
         go({ name: 'match', key: focused.key });
       }} />}

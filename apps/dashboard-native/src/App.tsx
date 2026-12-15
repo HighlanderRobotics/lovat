@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, BackHandler, Easing, Keyboard, Platform, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { MagnoliaProvider } from '@highlanderrobotics/magnolia-react-native/v2';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
@@ -61,14 +62,15 @@ function Gate({ children }: { children?: ReactNode }) {
 }
 
 export default function App() {
-  return <SafeAreaProvider>
+  const fontFamily = Platform.OS === 'ios' ? 'System' : Platform.OS === 'android' ? 'sans-serif' : 'system-ui';
+  return <MagnoliaProvider mode="dark" fontFamily={fontFamily}><SafeAreaProvider>
     <SafeAreaView style={styles.fill} onLayout={() => { void SplashScreen.hideAsync(); }} edges={['top', 'bottom', 'left', 'right']}>
       <StatusBar barStyle="light-content" />
       <DialogBackground><ScreenRecovery label="Dashboard">
         {browserMode === 'native' || browserMode === 'authenticated' ? <Session /> : <BrowserPreview />}
       </ScreenRecovery></DialogBackground>
     </SafeAreaView>
-  </SafeAreaProvider>;
+  </SafeAreaProvider></MagnoliaProvider>;
 }
 
 function BrowserPreview() {

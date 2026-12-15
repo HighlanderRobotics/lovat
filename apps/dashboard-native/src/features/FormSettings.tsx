@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Switch } from '@highlanderrobotics/magnolia-react-native/v2';
 import { randomUUID } from 'expo-crypto';
 import { Button, Dialog, Message, Page, Row, colors, styles } from '../components/ui';
 import { Field } from '../components/edit';
@@ -135,11 +136,8 @@ export function FormSettings({ id, current }: { id: string; current: boolean }) 
       <Field label="Name" value={value.name} editable={admin} onChangeText={name => setDraft({ ...value, name })} />
       <Field label="Description" value={value.description} editable={admin} onChangeText={description => setDraft({ ...value, description })} multiline />
       <Row title="Target" detail={targets[form.target].label} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
-        <Switch accessibilityLabel="Accept responses" value={value.acceptResponses} disabled={busy || !admin || !form.questions.length}
-          trackColor={{ true: colors.accent }} onValueChange={acceptResponses => setDraft({ ...value, acceptResponses })} />
-        <Text style={styles.text}>Accept responses</Text>
-      </View>
+      <Switch label="Accept responses" checked={value.acceptResponses} disabled={busy || !admin || !form.questions.length}
+        onCheckedChange={acceptResponses => setDraft({ ...value, acceptResponses })} />
       {admin && <>
         <Button secondary label="Duplicate form" disabled={busy || creation.locked} onPress={() => void duplicate()} />
         <Button secondary label="Publish as template" disabled={busy || publication.locked || !form.questions.length} onPress={() => setConfirm('publish')} />
