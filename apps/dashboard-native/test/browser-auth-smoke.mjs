@@ -369,16 +369,39 @@ try {
     await page.getByRole('button', { name: 'Back', exact: true }).last().click();
     await page.getByRole('tab', { name: 'Scouting', exact: true }).click();
     await page.getByText('Scouting coverage needs a fresh schedule.', { exact: true }).waitFor();
-    const coverageMatch = page.getByRole('button', { name: 'Qualification 12', exact: true });
+    const coverage = page.getByTestId('scouting-coverage-list');
+    const coverageMatch = coverage.getByRole('button', { name: 'Qualification 12', exact: true });
     assert.equal(await coverageMatch.count(), 0, 'stale schedules must not render coverage rows');
     scheduleResponse = 'ok';
+    longSchedule = true;
     await page.getByRole('button', { name: 'Retry schedule', exact: true }).click();
-    await page.getByText('Quals 11–14', { exact: true }).waitFor();
+    await coverageMatch.waitFor();
+    const last = coverage.getByRole('button', { name: 'Qualification 110', exact: true });
+    assert.equal(await last.count(), 0, 'the last match is not mounted at the top');
+    const mountedStations = await coverage.getByTestId(/-[RB][1-3]$/).count();
+    assert.ok(mountedStations > 0 && mountedStations < 300, 'only a bounded window of 600 qualifying stations mounts');
+    console.log(`Long scouting matrix mounted ${mountedStations}/600 qualifying station cells on initial view.`);
     await coverageMatch.click();
     await page.getByRole('heading', { name: 'Qualification 12', exact: true }).waitFor();
     await page.getByText('Sample Scout', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Dismiss dialog', exact: true }).click({ position: { x: 8, y: 8 } });
     await page.getByRole('heading', { name: 'Qualification 12', exact: true }).waitFor({ state: 'hidden' });
+    await coverage.hover();
+    // Native virtualized lists extend the measured canvas as more rows mount.
+    for (let step = 0; step < 18 && !await last.count(); step++) {
+      const prior = await coverage.evaluate(el => ({ top: el.scrollTop, height: el.scrollHeight }));
+      await page.mouse.wheel(0, 400);
+      await page.waitForFunction(previous => {
+        const list = document.querySelector('[data-testid="scouting-coverage-list"]');
+        return list && (list.scrollTop > previous.top || list.scrollHeight > previous.height ||
+          list.querySelector('[aria-label="Qualification 110"]'));
+      }, prior, { timeout: 5000 });
+    }
+    await last.click();
+    await page.getByRole('heading', { name: 'Qualification 110', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Dismiss dialog', exact: true }).click({ position: { x: 8, y: 8 } });
+    await page.getByRole('heading', { name: 'Qualification 110', exact: true }).waitFor({ state: 'hidden' });
+    longSchedule = false;
     await page.setViewportSize({ width: 1280, height: 900 });
   }
   const openManualList = async () => {

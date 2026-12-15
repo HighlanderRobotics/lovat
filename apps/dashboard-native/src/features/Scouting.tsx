@@ -1,13 +1,13 @@
 import { stationCoverage } from './coverage-markers';
-import { memo, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, View, type ListRenderItem } from 'react-native';
 import { Image } from 'expo-image';
 import { Button, Dialog, IconButton, Message, Page, Row, Search, Segmented, colors, styles } from '../components/ui';
 import { Field, DialogContents } from '../components/edit';
 import { request, type Match, type Scout, type Slot } from '../lib/api';
 import { useDashboard } from '../lib/navigation';
 import { useLoad } from '../lib/load';
-import { coverageGroups, type ShiftRange } from './coverage-groups';
+import { coverageItems, type CoverageItem, type ShiftRange } from './coverage-groups';
 import { archiveScouter, scouterDirectory, ScouterReports } from './ScouterReports';
 
 const tabs = ['Schedule', 'Scouters', 'Responses'];
@@ -20,7 +20,7 @@ export function Scouting({ current }: { current: boolean }) {
   const [dialog, setDialog] = useState<DirectoryMode>();
   const [generation, setGeneration] = useState(0);
   const admin = profile.role === 'SCOUTING_LEAD';
-  return <Page title="Scouting" large wideActions
+  return <Page title="Scouting" large wideActions scroll={false}
     action={<View style={{ flexDirection: 'row' }}>
       {tab === 'Scouters' && <IconButton label="Archived scouters" icon="Archive" onPress={() => go({ name: 'scouters', archived: true })} />}
       <IconButton label="Scan QR codes" icon="Scan" onPress={() => go({ name: 'report-scanner' })} />
@@ -30,12 +30,14 @@ export function Scouting({ current }: { current: boolean }) {
       <Button label={tab === 'Schedule' ? 'Manage assignments' : 'Add scouter'}
         onPress={() => tab === 'Schedule' ? go({ name: 'shifts' }) : setDialog({ kind: 'add' })} />
     </View> : undefined}>
-    <View style={{ display: tab === 'Schedule' ? 'flex' : 'none', gap: 8 }}><CoverageSchedule current={current && tab === 'Schedule'} /></View>
-    <View style={{ display: tab === 'Scouters' ? 'flex' : 'none', gap: 8 }}>
+    <View style={[styles.flexText, tab !== 'Schedule' && matrix.hidden]}><CoverageSchedule current={current && tab === 'Schedule'} /></View>
+    <ScrollView style={[styles.flexText, tab !== 'Scouters' && matrix.hidden]} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
       <Directory archived={false} current={current && tab === 'Scouters'} revision={generation}
         onArchive={admin ? person => setDialog({ kind: 'archive', person }) : undefined} />
-    </View>
-    <View style={{ display: tab === 'Responses' ? 'flex' : 'none', gap: 8 }}><ScouterReports current={current && tab === 'Responses'} /></View>
+    </ScrollView>
+    <ScrollView style={[styles.flexText, tab !== 'Responses' && matrix.hidden]} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+      <ScouterReports current={current && tab === 'Responses'} />
+    </ScrollView>
     {!!dialog && <DirectoryDialog mode={dialog} archived={false} close={() => setDialog(undefined)} saved={() => {
       setDialog(undefined); setGeneration(value => value + 1);
     }} />}
@@ -128,20 +130,27 @@ function CoverageSchedule({ current }: { current: boolean }) {
   const { event, matches, scheduleState } = useDashboard();
   const [focusedKey, setFocused] = useState<string>();
   const [showLegend, setShowLegend] = useState(false);
-  const openLegend = useMemo(() => () => setShowLegend(true), []);
+  const openLegend = useCallback(() => setShowLegend(true), []);
   const focused = !scheduleState.unconfirmed ? matches.find(match => match.key === focusedKey) : undefined;
   const shifts = useLoad(current ? event?.key ?? null : null, signal => request<{
     data: ShiftRange[];
   }>('/v1/manager/tournament/' + event!.key + '/scoutershifts', { signal }));
   const showCoverage = !scheduleState.unconfirmed && !shifts.loading;
-  const groups = useMemo(() => showCoverage ? coverageGroups(matches, shifts.data?.data) : null,
+  const entries = useMemo(() => showCoverage ? coverageItems(matches, shifts.data?.data) : [],
     [showCoverage, matches, shifts.data]);
+  const renderItem = useCallback<ListRenderItem<CoverageItem>>(({ item }) => item.kind === 'heading'
+    ? <CoverageHeading title={item.title} openLegend={openLegend} />
+    : <CoverageRow match={item.match} first={item.first} last={item.last} focus={setFocused} />, [openLegend]);
   return <>
-    <Message {...scheduleState} retry={scheduleState.reload}
-      empty={!event ? 'Choose a tournament' : !scheduleState.loading && !matches.length ? 'Schedule not available' : undefined} />
-    <Message {...shifts} retry={shifts.reload} />
-    {scheduleState.unconfirmed && <Message empty="Scouting coverage needs a fresh schedule." />}
-    {groups && <CoverageGrid groups={groups} focus={setFocused} openLegend={openLegend} />}
+    <FlatList testID="scouting-coverage-list" style={styles.flexText} contentContainerStyle={matrix.list}
+      data={entries} keyExtractor={coverageKey} renderItem={renderItem}
+      initialNumToRender={16} maxToRenderPerBatch={12} windowSize={3}
+      ListHeaderComponent={<>
+        <Message {...scheduleState} retry={scheduleState.reload}
+          empty={!event ? 'Choose a tournament' : !scheduleState.loading && !matches.length ? 'Schedule not available' : undefined} />
+        <Message {...shifts} retry={shifts.reload} />
+        {scheduleState.unconfirmed && <Message empty="Scouting coverage needs a fresh schedule." />}
+      </>} />
     <Dialog open={showLegend} title="How to read this table" close={() => setShowLegend(false)}>
       <DialogContents>
         <LegendRow label="No one assigned" scouters={[]} />
@@ -186,48 +195,53 @@ function LegendRow({ label, scouters, complete }: { label: string; scouters: Slo
   </View>;
 }
 
-// Match the existing mobile matrix: neutral until every assigned scout submits, not when a match ends.
-const CoverageGrid = memo(function CoverageGrid({ groups, focus, openLegend }: {
-  groups: Match[][]; focus: (key: string) => void; openLegend: () => void;
+const coverageKey = (item: CoverageItem) => item.key;
+
+const CoverageHeading = memo(function CoverageHeading({ title, openLegend }: { title: string; openLegend: () => void }) {
+  return <View style={[matrix.sheet, matrix.heading]}>
+    <Text style={styles.text}>{title}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel="Coverage legend" onPress={openLegend} style={matrix.help}>
+      <Image source={markerAssets.help} accessible={false} style={matrix.helpIcon} contentFit="contain" />
+    </Pressable>
+  </View>;
+});
+
+// Window individual matches rather than entire shifts. Dialogs remain outside the recycled rows.
+const CoverageRow = memo(function CoverageRow({ match, first, last, focus }: {
+  match: Match; first: boolean; last: boolean; focus: (key: string) => void;
 }) {
-  return groups.map(group => <View key={group[0].key} style={[styles.card, matrix.card]}>
-    <View style={matrix.heading}>
-      <Text style={styles.text}>{group[0].qualification ? 'Quals' : 'Eliminations'} {group[0].number}–{group.at(-1)?.number}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Coverage legend" onPress={openLegend} style={matrix.help}>
-        <Image source={markerAssets.help} accessible={false} style={matrix.helpIcon} contentFit="contain" />
-      </Pressable>
-    </View>
-    {group.map((match, row) => {
-      const matchLabel = (match.qualification ? 'Q' : 'E') + match.number;
-      return <View key={match.key} style={matrix.row}>
-        <Pressable accessibilityRole="button" accessibilityLabel={match.label}
-          onPress={() => focus(match.key)} style={matrix.matchNumber}>
-          <Text numberOfLines={1} style={matrix.label}>{matchLabel}</Text>
-        </Pressable>
-        {stations.map((station, i) => {
-          const slot = i < 3 ? match.red[i] : match.blue[i - 3];
-          const scouters = slot?.scouters ?? [];
-          const state = stationCoverage(scouters, slot?.externalReports);
-          const complete = scouters.length > 0 && scouters.every(scout => scout.scouted);
-          const alliance = i < 3 ? colors.red : colors.blue;
-          return <Pressable key={station} accessibilityRole="button" testID={match.key + '-' + station}
-            accessibilityLabel={matchLabel + ', ' + station + (slot?.number ? ', team ' + slot.number : '') + ': ' + state.label}
-            onPress={() => focus(match.key)} style={[matrix.cell, i === 0 && matrix.left, row === 0 && matrix.top,
-              complete && { backgroundColor: alliance },
-              i === 0 && row === 0 && matrix.topLeft, i === 5 && row === 0 && matrix.topRight,
-              i === 0 && row === group.length - 1 && matrix.bottomLeft, i === 5 && row === group.length - 1 && matrix.bottomRight]}>
-            <CoverageDots scouters={scouters} alliance={alliance} />
-          </Pressable>;
-        })}
-      </View>;
+  const matchLabel = (match.qualification ? 'Q' : 'E') + match.number;
+  return <View style={[matrix.sheet, matrix.row, last && matrix.end]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={match.label}
+      onPress={() => focus(match.key)} style={matrix.matchNumber}>
+      <Text numberOfLines={1} style={matrix.label}>{matchLabel}</Text>
+    </Pressable>
+    {stations.map((station, i) => {
+      const slot = i < 3 ? match.red[i] : match.blue[i - 3];
+      const scouters = slot?.scouters ?? [];
+      const state = stationCoverage(scouters, slot?.externalReports);
+      const complete = scouters.length > 0 && scouters.every(scout => scout.scouted);
+      const alliance = i < 3 ? colors.red : colors.blue;
+      return <Pressable key={station} accessibilityRole="button" testID={match.key + '-' + station}
+        accessibilityLabel={matchLabel + ', ' + station + (slot?.number ? ', team ' + slot.number : '') + ': ' + state.label}
+        onPress={() => focus(match.key)} style={[matrix.cell, i === 0 && matrix.left, first && matrix.top,
+          complete && { backgroundColor: alliance },
+          i === 0 && first && matrix.topLeft, i === 5 && first && matrix.topRight,
+          i === 0 && last && matrix.bottomLeft, i === 5 && last && matrix.bottomRight]}>
+        <CoverageDots scouters={scouters} alliance={alliance} />
+      </Pressable>;
     })}
-  </View>);
+  </View>;
 });
 
 const line = '#d9d9d9';
 const matrix = StyleSheet.create({
-  card: { paddingTop: 2, paddingBottom: 12, paddingHorizontal: 12 },
-  heading: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  hidden: { display: 'none' },
+  list: { paddingHorizontal: 26, paddingTop: 10, paddingBottom: 24 },
+  sheet: { backgroundColor: colors.panel, borderColor: colors.border, borderLeftWidth: 1, borderRightWidth: 1, paddingHorizontal: 12 },
+  heading: { paddingTop: 2, minHeight: 40, borderTopWidth: 1, borderTopLeftRadius: 7, borderTopRightRadius: 7,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  end: { paddingBottom: 12, marginBottom: 10, borderBottomWidth: 1, borderBottomLeftRadius: 7, borderBottomRightRadius: 7 },
   help: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
   helpIcon: { width: 18, height: 18 },
   row: { flexDirection: 'row', alignItems: 'stretch' },

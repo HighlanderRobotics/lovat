@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { coverageGroups } from '../src/features/coverage-groups.ts';
+import { coverageGroups, coverageItems } from '../src/features/coverage-groups.ts';
 
 const match = (number, qualification = true) => ({ key: (qualification ? 'Q' : 'E') + number, number, qualification });
 const shift = (startMatchOrdinalNumber, endMatchOrdinalNumber) => ({ startMatchOrdinalNumber, endMatchOrdinalNumber });
@@ -31,4 +31,16 @@ test('preserves prior groups and row references on a 100-match schedule', () => 
   assert.deepEqual(actual, expected);
   assert.equal(actual.flat()[80], matches[80]);
   assert.equal(coverageGroups(matches, [shift(1, 100)]).flat().length, 100);
+});
+
+test('one window item per match plus stable headings and section boundaries', () => {
+  const rows = [match(11), match(12), match(13), match(1, false)];
+  const entries = coverageItems(rows, [shift(2, 3)]);
+  assert.deepEqual(entries.filter(item => item.kind === 'heading').map(item => [item.key, item.title]),
+    [['heading:Q11', 'Quals 11–11'], ['heading:Q12', 'Quals 12–13'], ['heading:E1', 'Eliminations 1–1']]);
+  const matches = entries.filter(item => item.kind === 'match');
+  assert.deepEqual(matches.map(item => [item.key, item.first, item.last]), [
+    ['Q11', true, true], ['Q12', true, false], ['Q13', false, true], ['E1', true, true],
+  ]);
+  assert.equal(matches[2].match, rows[2]);
 });
