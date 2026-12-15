@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
-import { Button, Dialog, Message, Row, Search, Segmented, colors, styles } from '../components/ui';
+import { Button, Dialog, Icon, Message, Row, Search, Segmented, colors, styles } from '../components/ui';
 import { DialogContents, Field } from '../components/edit';
 import type { Match, Scout } from '../lib/api';
 import type { Form, FormShift } from './form-model';
@@ -14,7 +14,7 @@ type ScheduleRow = ReturnType<typeof formSchedule>[number];
 function Heading({ title, open, onPress }: { title: string; open: boolean; onPress: () => void }) {
   return <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={onPress}
     style={{ flexDirection: 'row', minHeight: 36, justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 12 }}>
-    <Text style={styles.text}>{title}</Text><Text style={styles.caption}>{open ? '⌄' : '›'}</Text>
+    <Text style={styles.text}>{title}</Text><Icon name={open ? 'Expand' : 'Next'} size={16} color={colors.secondary} />
   </Pressable>;
 }
 

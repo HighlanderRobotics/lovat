@@ -23,7 +23,7 @@ export function Forms({ current }: { current: boolean }) {
   const [query, setQuery] = useState('');
   const result = useLoad(current ? 'forms' : null, signal => workspace<Form>('forms', signal));
   const rows = result.data?.filter(row => row.value.name.toLowerCase().includes(query.trim().toLowerCase())) ?? [];
-  return <Page title="Forms" large compact action={profile.role === 'SCOUTING_LEAD' ? <IconButton label="Create form" icon="+" onPress={() => go({ name: 'create-form' })} /> : undefined}>
+  return <Page title="Forms" large compact action={profile.role === 'SCOUTING_LEAD' ? <IconButton label="Create form" icon="Add" onPress={() => go({ name: 'create-form' })} /> : undefined}>
     <Search value={query} onChange={setQuery} placeholder="Search forms" />
     <Message {...result} retry={result.reload} empty={result.data && !rows.length ? 'No forms found' : undefined} />
     {rows.map(({ value: form, id }) => <Row key={id} title={form.name} subtitle={['Created by ' + (form.owner || 'Unknown'), form.responses.length + ' responses'].join(' · ')} onPress={() => go({ name: 'form', id })} />)}
@@ -154,7 +154,7 @@ export function FormPage({ id, current }: { id: string; current: boolean }) {
     wideActions={!!form && canEdit && tab === 'Questions'}
     action={form ? <View style={{ flexDirection: 'row' }}>
       {tab === 'Questions' && <IconButton label="Preview form" icon="QuestionPreview" onPress={() => setPreview(form.questions)} />}
-      {canEdit && <IconButton label="Form settings" icon="⚙" onPress={() => go({ name: 'form-settings', id: form.id })} />}
+      {canEdit && <IconButton label="Form settings" icon="Settings" onPress={() => go({ name: 'form-settings', id: form.id })} />}
     </View> : undefined}
     footer={form && canEdit && tab === 'Questions' ? selected.length ? <>
       {selectedQuestion && <>

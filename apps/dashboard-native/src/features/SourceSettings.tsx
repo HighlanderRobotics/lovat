@@ -93,7 +93,7 @@ function SourcePicker<T extends number | string>({
 
   return <Page title={title} back={saving ? undefined : back} compact
     titleControl={search && <Search header placeholder={placeholder} value={query} onChange={setQuery} autoFocus />}
-    action={<IconButton label={search ? 'Close search' : placeholder} icon={search ? '×' : 'Search'} onPress={() => {
+    action={<IconButton label={search ? 'Close search' : placeholder} icon={search ? 'Close' : 'Search'} onPress={() => {
       setSearch(!search);
       if (search) setQuery('');
     }} />}

@@ -53,7 +53,14 @@ try {
   await home.getByRole('button', { name: 'Search teams', exact: true }).click();
   await home.getByRole('textbox', { name: 'Search teams' }).fill('Circuits');
   await phoneHome.getByRole('tab', { name: 'Scouting', exact: true }).click();
-  await phoneHome.getByRole('button', { name: 'Scan QR codes', exact: true }).waitFor();
+  const scanner = phoneHome.getByRole('button', { name: 'Scan QR codes', exact: true });
+  await scanner.waitFor();
+  const scannerBounds = await scanner.boundingBox();
+  assert.ok(scannerBounds.width >= 44 && scannerBounds.height >= 44, 'scanner has a full mobile tap target');
+  const scannerImage = scanner.locator('img');
+  await scannerImage.waitFor({ state: 'attached' });
+  assert.ok(await scannerImage.evaluate(image => image.decode().then(() => image.naturalWidth >= 20)),
+    'scanner loads the Magnolia icon instead of a platform-dependent glyph');
   assert.equal(await mountedTabs.count(), 2, 'the first visit mounts Scouting and retains Home');
   await phoneHome.getByRole('tab', { name: 'Home', exact: true }).click();
   assert.equal(await home.getByRole('textbox', { name: 'Search teams' }).inputValue(), 'Circuits');

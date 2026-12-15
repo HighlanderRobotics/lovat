@@ -54,7 +54,7 @@ function Setup({ title, back, centered, art, children, footer, error }: {
   return <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.fill}>
     <ScrollView contentContainerStyle={{ paddingHorizontal: 26, paddingTop: 20, paddingBottom: 14, gap: 11 }}
       keyboardShouldPersistTaps="handled">
-      {back && <View style={{ marginLeft: -12 }}><IconButton label="Back" icon="‹" onPress={back} /></View>}
+      {back && <View style={{ marginLeft: -12 }}><IconButton label="Back" icon="Back" onPress={back} /></View>}
       {art}
       <Text accessibilityRole="header" style={{ color: colors.text, fontSize: 30, lineHeight: 40, fontWeight: '500',
         textAlign: centered ? 'center' : 'left' }}>{title}</Text>

@@ -138,7 +138,7 @@ export function ShiftEditor({ id }: { id?: string }) {
   </View>;
   if (!canEdit) return <Page title="Scouting assignments" back={back}><Message empty="Read-only access" /></Page>;
   return <Page title={id ? 'Edit Shift' : 'Add Shift'} back={back} compact
-    action={id && original ? <IconButton label="Delete shift" icon="×" onPress={() => setDeleting(true)} /> : undefined}
+    action={id && original ? <IconButton label="Delete shift" icon="Delete" tone="danger" onPress={() => setDeleting(true)} /> : undefined}
     footer={showEditor ? <View style={styles.flexText}><Button label="Save Shift" disabled={saving || !valid} onPress={() => void submit()} /></View> : undefined}>
     <Message {...result} retry={result.reload} empty={result.data && id && !original ? 'Shift unavailable' : undefined} />
     {showEditor && <>

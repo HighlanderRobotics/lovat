@@ -52,7 +52,7 @@ export function DashboardRail({ activeTab, route, profile, open, openAccount }: 
           style={[rail.group, selected === tab && rail.selected]} onPress={() => setOverride({ route: routeId, group: expanded === tab ? null : tab })}>
           <Icon name={tab} color={selected === tab ? colors.accent : colors.secondary} />
           <Text style={[styles.text, styles.flexText]}>{tab}</Text>
-          <Text style={styles.caption}>{expanded === tab ? '⌄' : '›'}</Text>
+          <Icon name={expanded === tab ? 'Expand' : 'Next'} size={16} color={colors.secondary} />
         </Pressable>
         {expanded === tab && pages.filter(page => !page.leadsOnly || profile.role === 'SCOUTING_LEAD').map(page => {
           const isSelected = selected === tab && (page.route.name === 'root' ? route.name === 'root' : route.name === page.route.name);

@@ -4,6 +4,7 @@ import type { ComponentProps, ComponentRef, ReactNode, RefObject } from 'react';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
+import { Icon as MagnoliaIcon } from '@highlanderrobotics/magnolia-react-native/v2';
 import { BlurTargetView, BlurView } from 'expo-blur';
 import type { Match, Team } from '../lib/api';
 
@@ -12,7 +13,7 @@ export const colors = {
   text: '#e6e6e6', secondary: '#b7b7b7', accent: '#b59aff',
   red: '#793f3e', blue: '#364077',
 } as const;
-export const icons = {
+const lovatIcons = {
   Home: require('../../assets/home.svg'), Scouting: require('../../assets/scouting.svg'),
   Forms: require('../../assets/forms.svg'), Picklists: require('../../assets/picklists.svg'),
   Strategy: require('../../assets/strategy.svg'), Search: require('../../assets/search.svg'),
@@ -21,19 +22,44 @@ export const icons = {
   Archive: require('../../assets/scouter-archive.svg'),
   PicklistSettings: require('../../assets/picklist-settings.svg'),
   QuestionPreview: require('../../assets/form-preview.svg'),
+  Flagged: require('../../assets/scouter-flagged.svg'),
 };
 export type Tab = 'Home' | 'Scouting' | 'Forms' | 'Picklists' | 'Strategy';
 export const tabs: Tab[] = ['Home', 'Scouting', 'Forms', 'Picklists', 'Strategy'];
 
-export function Icon({ name, color = colors.text }: { name: keyof typeof icons; color?: string }) {
-  const width = name === 'Chevron' ? 8 : name === 'Search' ? 22 : 24;
-  return <Image source={icons[name]} contentFit="contain" style={{ width, height: 24 }} tintColor={color} />;
+// Keep Lovat’s branded assets and use the Magnolia set for standard controls.
+const actionIcons = {
+  Back: 'chevron-left', Next: 'chevron-right', Expand: 'chevron-down',
+  Close: 'x', Add: 'plus', Refresh: 'refresh-cw', Settings: 'settings',
+  Favorite: 'star', Restore: 'undo-2', Scan: 'scan-qr-code', Flag: 'flag',
+  Delete: 'trash',
+} as const satisfies Record<string, ComponentProps<typeof MagnoliaIcon>['name']>;
+export type DashboardIcon = keyof typeof lovatIcons | keyof typeof actionIcons;
+type IconSize = 14 | 16 | 20 | 24;
+export const flaggedColor = '#ff8a8a';
+
+export function Icon({ name, color = colors.text, size = 24, label }: {
+  name: DashboardIcon; color?: string; size?: IconSize; label?: string;
+}) {
+  if (name in actionIcons) {
+    return <MagnoliaIcon name={actionIcons[name as keyof typeof actionIcons]} size={size} color={color} label={label} />;
+  }
+  const width = name === 'Chevron' ? 8 : name === 'Search' && size === 24 ? 22 : size;
+  return <Image source={lovatIcons[name as keyof typeof lovatIcons]} contentFit="contain"
+    accessible={!!label} accessibilityRole={label ? 'image' : undefined} accessibilityLabel={label}
+    style={{ width, height: size, flexShrink: 0 }} tintColor={color} />;
 }
 
-export function IconButton({ label, icon, onPress, disabled }: { label: string; icon: keyof typeof icons | string; onPress: () => void; disabled?: boolean }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }}
-    onPress={onPress} disabled={disabled} style={[styles.iconButton, disabled && { opacity: 0.5 }]}>
-    {icon in icons ? <Icon name={icon as keyof typeof icons} /> : <Text style={styles.glyph}>{icon}</Text>}
+export function IconButton({ label, icon, onPress, disabled, selected, tone, size = 20 }: {
+  label: string; icon: DashboardIcon; onPress: () => void; disabled?: boolean; selected?: boolean;
+  tone?: 'danger'; size?: IconSize;
+}) {
+  const color = tone === 'danger' ? flaggedColor : selected ? colors.accent : colors.text;
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled, selected }}
+    onPress={onPress} disabled={disabled} style={({ pressed }) => [
+      styles.iconButton, selected && styles.iconSelected, pressed && styles.iconPressed, disabled && styles.disabled,
+    ]}>
+    <Icon name={icon} color={color} size={size} />
   </Pressable>;
 }
 
@@ -63,7 +89,7 @@ export function Page({ title, titleControl, back, action, large, children, foote
   return <View style={styles.fill}>
     {backdrop}
     <View style={styles.topbar}>
-      <View style={[styles.side, wideActions && { width: 88 }]}>{back && <IconButton label="Back" icon="‹" onPress={back} />}</View>
+      <View style={[styles.side, wideActions && { width: 88 }]}>{back && <IconButton label="Back" icon="Back" onPress={back} />}</View>
       {!large && (titleControl || <Text style={styles.title} numberOfLines={1}>{title}</Text>)}
       <View style={[styles.side, styles.right, wideActions && { width: 88 }]}>{action}</View>
     </View>
@@ -100,7 +126,7 @@ export function Search({ value, onChange, placeholder, autoFocus, header }: { va
   return <View style={[styles.search, header && { flex: 1, borderColor: colors.accent }]}>
     {!header && <Icon name="Search" color={colors.secondary} />}
     <TextInput accessibilityLabel={placeholder} autoFocus={autoFocus} autoCorrect={false} value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={colors.secondary} style={[styles.text, styles.flexText, !!value && { color: '#fff' }]} />
-    {!header && !!value && <IconButton label="Clear search" icon="×" onPress={() => onChange('')} />}
+    {!header && !!value && <IconButton label="Clear search" icon="Close" onPress={() => onChange('')} />}
   </View>;
 }
 
@@ -250,8 +276,9 @@ export const styles = StyleSheet.create({
   body: { paddingHorizontal: 26, paddingTop: 10, paddingBottom: 24, gap: 10, flexGrow: 1 },
   compact: { paddingHorizontal: 16, paddingTop: 0 },
   footer: { flexDirection: 'row', paddingHorizontal: 16, paddingTop: 8, gap: 8 },
-  glyph: { color: colors.text, fontSize: 28, lineHeight: 30 },
-  iconButton: { width: 44, height: 42, alignItems: 'center', justifyContent: 'center' },
+  iconButton: { width: 44, height: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  iconSelected: { backgroundColor: '#b59aff19' },
+  iconPressed: { backgroundColor: '#b59aff28' },
   tabBar: { position: 'relative', flexDirection: 'row', minHeight: 60, borderTopColor: colors.border, borderTopWidth: 1 },
   tab: { flex: 1, gap: 1, alignItems: 'center', justifyContent: 'center' },
   indicator: { position: 'absolute', top: 0, bottom: 0, backgroundColor: '#b59aff08' },

@@ -2,7 +2,7 @@ import { useRef, useState, useLayoutEffect, useMemo, type ComponentRef } from 'r
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import Svg, { Circle, G, Line, Polyline, Text as SvgText } from 'react-native-svg';
-import { Button, Dialog, IconButton, MatchCard, Message, Page, Row, Search, Segmented, TeamLogo, colors, styles } from '../components/ui';
+import { Button, Dialog, Icon, IconButton, MatchCard, Message, Page, Row, Search, Segmented, TeamLogo, colors, styles } from '../components/ui';
 import { request, workspace, type Match } from '../lib/api';
 import { useLoad } from '../lib/load';
 import { teamSearch, useDashboard } from '../lib/navigation';
@@ -35,7 +35,7 @@ export function Schedule({ team }: { team?: number }) {
   const rows = useMemo(() => filterSchedule(matches, filter, query, team), [matches, filter, query, team]);
   return <Page title={team ? "Match Schedule · " + team : "Match Schedule"} back={back} compact scroll={false}
     action={event ? scheduleState.loading ? <ActivityIndicator accessibilityLabel="Refreshing match schedule" color={colors.accent} />
-      : <IconButton label="Refresh match schedule" icon="↻" onPress={scheduleState.reload} /> : undefined}
+      : <IconButton label="Refresh match schedule" icon="Refresh" onPress={scheduleState.reload} /> : undefined}
     sticky={<>
       <Search value={query} onChange={value => {
         list.current?.scrollToOffset({ offset: 0, animated: false });
@@ -78,7 +78,7 @@ export function Rankings() {
   const state = official ? rankingsState : extras;
   const filtered = list.filter(row => !query.trim() || allowed.has(row.number) || String(row.number).includes(query.trim()));
   return <Page title="Teams" back={back}
-    action={<IconButton label={searching ? 'Close team search' : 'Search teams'} icon={searching ? '×' : 'Search'}
+    action={<IconButton label={searching ? 'Close team search' : 'Search teams'} icon={searching ? 'Close' : 'Search'}
       onPress={() => { setSearching(!searching); setQuery(''); }} />}>
     <Segmented items={rankingModes} selected={mode} onSelect={setMode} />
     {searching && <Search value={query} onChange={setQuery} placeholder="Search teams" autoFocus />}
@@ -231,7 +231,7 @@ export function TeamPage({ number }: { number: number }) {
         <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
           <Text style={[styles.section, { fontSize: 23 }]}>{number}</Text>
           <IconButton label={favorites.includes(number) ? 'Remove favorite' : 'Favorite team'}
-            icon={favorites.includes(number) ? '★' : '☆'} onPress={() => toggleFavorite(number)} />
+            icon="Favorite" selected={favorites.includes(number)} onPress={() => toggleFavorite(number)} />
         </View>
         <Text style={styles.caption} numberOfLines={1}>{team.name}</Text>
       </View>
@@ -288,7 +288,7 @@ export function TeamPage({ number }: { number: number }) {
           return <Pressable key={key} accessibilityRole="button" style={[styles.card, { paddingHorizontal: 0, paddingVertical: 0, overflow: 'hidden' }]}
             onPress={() => go({ name: 'breakdown', path: key, number })}>
             <View style={{ minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10 }}>
-              <Text style={styles.text}>{breakdownName(key)}</Text><Text style={styles.caption}>›</Text>
+              <Text style={styles.text}>{breakdownName(key)}</Text><Icon name="Chevron" color={colors.secondary} />
             </View>
             <BreakdownBar segments={segments} />
           </Pressable>;
@@ -298,9 +298,9 @@ export function TeamPage({ number }: { number: number }) {
         <Message {...notes} retry={notes.reload} empty={notes.data && !noteList.length ? 'No notes' : undefined} />
         {note && <>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <IconButton label="Previous note" icon="‹" onPress={() => setNoteIndex(Math.max(0, noteIndex - 1))} />
+            <IconButton label="Previous note" icon="Back" onPress={() => setNoteIndex(Math.max(0, noteIndex - 1))} />
             <Text style={styles.caption}>{noteIndex + 1} / {noteList.length}</Text>
-            <IconButton label="Next note" icon="›" onPress={() => setNoteIndex(Math.min(noteList.length - 1, noteIndex + 1))} />
+            <IconButton label="Next note" icon="Next" onPress={() => setNoteIndex(Math.min(noteList.length - 1, noteIndex + 1))} />
           </View>
           <View style={styles.card}><Text style={styles.text}>{note.notes}</Text>{!!note.robotBrokeDescription && <Text style={styles.text}>{note.robotBrokeDescription}</Text>}
             <Text style={styles.caption}>{[note.scouterName, matchLabel(note.match)].filter(Boolean).join(' · ')}</Text></View>
@@ -571,7 +571,7 @@ export function Alliances() {
   };
   return <Page title="Alliances" back={back} compact
     action={event ? refreshing ? <ActivityIndicator accessibilityLabel="Refreshing alliances" color={colors.accent} />
-      : <IconButton label="Refresh alliances" icon="↻" onPress={refresh} /> : undefined}>
+      : <IconButton label="Refresh alliances" icon="Refresh" onPress={refresh} /> : undefined}>
     {!event ? <>
       <Message empty="Select an event" />
       <Button secondary label="Choose tournament" onPress={() => go({ name: 'events' })} />

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
-import { Image } from 'expo-image';
-import { Button, Dialog, IconButton, Message, Page, Row, Search, styles } from '../components/ui';
+import { Button, Dialog, Icon, IconButton, Message, Page, Row, Search, flaggedColor, styles } from '../components/ui';
 import { DialogContents, Field } from '../components/edit';
 import { request, type Scout } from '../lib/api';
 import { useLoad } from '../lib/load';
@@ -54,8 +53,7 @@ export function ScouterReports({ current, scouter, name }: { current: boolean; s
         formatted && (scouter ? formatted : 'Uploaded ' + formatted)].filter(Boolean).join(' · ');
       const flagged = report.flagged || report.reliability?.startsWith('FLAGGED');
       return <Row key={report.uuid} title={reportHeading(report)} subtitle={subtitle}
-        trailing={flagged ? <Image source={require('../../assets/scouter-flagged.svg')} contentFit="contain"
-          accessibilityLabel="Flagged" style={{ width: 16, height: 16 }} /> : undefined}
+        trailing={flagged ? <Icon name="Flagged" color={flaggedColor} size={16} label="Flagged" /> : undefined}
         onPress={() => go({ name: 'report', id: report.uuid, team: report.teamMatchData.teamNumber, attribution: report.scouter?.name ?? name })} />;
     })}
   </>;
@@ -97,7 +95,7 @@ export function ScouterProfile({ id, archiveOrigin, current }: { id: string; arc
   return <Page title={item ? item.scout.name + (item.archived ? ' · Archived' : '') : 'Scouter profile'} back={back} wideActions={canEdit}
     action={item && canEdit ? <View style={{ flexDirection: 'row' }}>
       <IconButton label="Rename scouter" icon="Rename" onPress={() => { setDraft(item.scout.name); setModal('rename'); }} />
-      <IconButton label={item.archived ? 'Restore scouter' : 'Archive scouter'} icon={item.archived ? '↶' : 'Archive'} onPress={() => setModal('archive')} />
+      <IconButton label={item.archived ? 'Restore scouter' : 'Archive scouter'} icon={item.archived ? 'Restore' : 'Archive'} onPress={() => setModal('archive')} />
     </View> : undefined}>
     <Message {...directory} retry={directory.reload} />
     {item && <ScouterReports scouter={id} name={item.scout.name} current={current} />}

@@ -46,7 +46,7 @@ function ReportBody({ id, team, attribution }: { id: string; team: number; attri
 
   return <Page title={'Scouting Report · ' + team} back={back} compact
     action={flagged !== undefined && report ? <IconButton disabled={saving} label={flagged ? 'Remove flag' : 'Flag report'}
-      icon={flagged ? '⚑' : '⚐'} onPress={() => void toggle()} /> : undefined}
+      icon={flagged ? 'Flagged' : 'Flag'} selected={flagged} tone={flagged ? 'danger' : undefined} onPress={() => void toggle()} /> : undefined}
     sticky={<Segmented items={['Overview', 'Timeline']} selected={reportTab} onSelect={setReportTab} />}>
     {!!attribution && <Text style={styles.section}>{attribution}</Text>}
     <Message error={flag.error} retry={flag.reload} />

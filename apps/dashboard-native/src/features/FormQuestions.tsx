@@ -188,7 +188,7 @@ export function QuestionEditor({ initial, form, save, close, busy }: {
                 {!!option.hint && <Text style={styles.caption}>{option.hint}</Text>}
               </Pressable>
               <IconButton icon="Rename" label={'Edit ' + option.label} onPress={() => setEditing({ ...option })} />
-              <IconButton icon="×" label={'Remove ' + option.label} onPress={() => setRemove(option.id)} />
+              <IconButton icon="Close" label={'Remove ' + option.label} onPress={() => setRemove(option.id)} />
             </View>)}
             <Button secondary label="Add option" onPress={() => setEditing({ id: randomUUID(), label: '', hint: '' })} />
           </>}

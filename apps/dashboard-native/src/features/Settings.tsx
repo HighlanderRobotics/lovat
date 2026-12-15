@@ -26,7 +26,7 @@ export function Members({ current }: { current: boolean }) {
   const [query, setQuery] = useState('');
   const result = useLoad(current ? 'members' : null, signal => request<Person[]>(manager + 'users', { signal }));
   return <Page title="Members" back={back}
-    action={<IconButton label="Search members" icon={search ? '×' : 'Search'} onPress={() => { setSearch(!search); setQuery(''); }} />}
+    action={<IconButton label="Search members" icon={search ? 'Close' : 'Search'} onPress={() => { setSearch(!search); setQuery(''); }} />}
     footer={profile.role === 'SCOUTING_LEAD' ? <View style={styles.flexText}><Button label="Promote Analysts" onPress={() => go({ name: 'promote' })} /></View> : undefined}>
     {search && <Search placeholder="Search members" autoFocus value={query} onChange={setQuery} />}
     <Message {...result} retry={result.reload} empty={result.data && !result.data.length ? 'No members' : undefined} />

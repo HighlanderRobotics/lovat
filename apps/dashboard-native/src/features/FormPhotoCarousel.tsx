@@ -28,23 +28,23 @@ export function FormPhotoCarousel({ answer, event, label, previewOnly = false }:
       {photo}
     </Pressable>
     {photos.length > 1 && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
-      <IconButton label="Previous photo" icon="‹" onPress={() => step(-1)} />
+      <IconButton label="Previous photo" icon="Back" onPress={() => step(-1)} />
       <Text accessibilityLiveRegion="polite" style={styles.caption}>{position}</Text>
-      <IconButton label="Next photo" icon="›" onPress={() => step(1)} />
+      <IconButton label="Next photo" icon="Next" onPress={() => step(1)} />
     </View>}
     {expanded && <Modal animationType="fade" onRequestClose={() => setExpanded(false)}>
       <SafeAreaView style={styles.fill} accessibilityViewIsModal>
         <View style={styles.topbar}>
-          <IconButton label="Back to response" icon="‹" onPress={() => setExpanded(false)} />
+          <IconButton label="Back to response" icon="Back" onPress={() => setExpanded(false)} />
           <Text numberOfLines={1} accessibilityRole="header" style={styles.title}>{label}</Text>
           <View style={styles.side} />
         </View>
         <Image accessibilityLabel={label + ', ' + position} source={photos[active]} contentFit="contain"
           style={{ flex: 1, width: '100%' }} />
         {photos.length > 1 && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
-          <IconButton label="Previous photo" icon="‹" onPress={() => step(-1)} />
+          <IconButton label="Previous photo" icon="Back" onPress={() => step(-1)} />
           <Text accessibilityLiveRegion="polite" style={styles.caption}>{position}</Text>
-          <IconButton label="Next photo" icon="›" onPress={() => step(1)} />
+          <IconButton label="Next photo" icon="Next" onPress={() => step(1)} />
         </View>}
       </SafeAreaView>
     </Modal>}

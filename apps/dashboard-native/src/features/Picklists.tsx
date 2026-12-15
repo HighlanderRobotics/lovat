@@ -48,7 +48,7 @@ export function Picklists({ current }: { current: boolean }) {
       ? 'Some shared picklists could not be loaded.' : undefined };
   });
   const items = result.data?.rows.filter(item => item.name.toLowerCase().includes(query.trim().toLowerCase())) ?? [];
-  return <Page title="Picklists" large compact action={canEdit ? <IconButton label="Create picklist" icon="+" onPress={() => go({ name: 'picklist-edit' })} /> : undefined}>
+  return <Page title="Picklists" large compact action={canEdit ? <IconButton label="Create picklist" icon="Add" onPress={() => go({ name: 'picklist-edit' })} /> : undefined}>
     <Search value={query} onChange={setQuery} placeholder="Search picklists" />
     <Message {...result} retry={result.reload} error={result.error ?? result.data?.error}
       empty={result.data && !items.length ? query.trim() ? 'No matching picklists' : 'No picklists yet' : undefined} />
@@ -370,7 +370,7 @@ export function Picklist({ id, kind, current }: { id: string; kind: PicklistKind
             </Pressable>
             {canReorder && <Pressable accessibilityRole="button" accessibilityLabel={'Remove team ' + number} hitSlop={7}
               onPress={() => setRemove(number)}
-              style={{ paddingHorizontal: 5, justifyContent: 'center' }}><Text style={styles.caption}>×</Text></Pressable>}
+              style={{ paddingHorizontal: 5, justifyContent: 'center' }}><Icon name="Close" size={16} color={colors.secondary} /></Pressable>}
           </View>
         </View>;
       })}
