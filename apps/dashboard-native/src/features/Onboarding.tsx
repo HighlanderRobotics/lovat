@@ -74,8 +74,8 @@ function SetupInput({ label, value, change, keyboardType, uppercase }: {
   return <TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={colors.secondary} value={value}
     onChangeText={change} autoFocus keyboardAppearance="dark" keyboardType={keyboardType}
     autoCapitalize={uppercase ? 'characters' : keyboardType ? 'none' : 'words'} autoCorrect={false}
-    style={{ minHeight: 44, borderWidth: 1, borderColor: '#777', borderRadius: 7, paddingHorizontal: 12,
-      backgroundColor: '#262626', color: colors.text, fontSize: 16 }} />;
+    style={[styles.inputText, { minHeight: 44, borderWidth: 1, borderColor: '#777', borderRadius: 7, paddingHorizontal: 12,
+      backgroundColor: '#262626', fontSize: 16 }]} />;
 }
 
 const help = { color: colors.secondary, fontSize: 16, lineHeight: 24 };

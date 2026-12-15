@@ -2,10 +2,10 @@ import { ScrollView, Text, TextInput, View, type TextInputProps } from 'react-na
 import type { ReactNode } from 'react';
 import { colors, styles } from './ui';
 
-export function Field({ label, ...props }: TextInputProps & { label: string }) {
+export function Field({ label, style, ...props }: TextInputProps & { label: string }) {
   return <View style={{ gap: 4 }}>
     <Text style={styles.caption}>{label}</Text>
-    <TextInput accessibilityLabel={label} placeholderTextColor={colors.secondary} style={[styles.card, styles.text, { minHeight: props.multiline ? 80 : 44 }]} {...props} />
+    <TextInput accessibilityLabel={label} placeholderTextColor={colors.secondary} {...props} style={[styles.card, styles.inputText, { minHeight: 44 }, props.multiline && { minHeight: 80, paddingVertical: 10, textAlignVertical: 'top' }, style]} />
   </View>;
 }
 

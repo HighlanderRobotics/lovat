@@ -1,9 +1,10 @@
 import { stationCoverage } from './coverage-markers';
 import { memo, useMemo, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import { Button, Dialog, IconButton, Message, Page, Row, Search, Segmented, colors, styles } from '../components/ui';
 import { Field, DialogContents } from '../components/edit';
-import { request, type Match, type Scout } from '../lib/api';
+import { request, type Match, type Scout, type Slot } from '../lib/api';
 import { useDashboard } from '../lib/navigation';
 import { useLoad } from '../lib/load';
 import { coverageGroups, type ShiftRange } from './coverage-groups';
@@ -126,6 +127,8 @@ function DirectoryDialog({ mode, archived, close, saved }: {
 function CoverageSchedule({ current }: { current: boolean }) {
   const { event, matches, scheduleState } = useDashboard();
   const [focusedKey, setFocused] = useState<string>();
+  const [showLegend, setShowLegend] = useState(false);
+  const openLegend = useMemo(() => () => setShowLegend(true), []);
   const focused = !scheduleState.unconfirmed ? matches.find(match => match.key === focusedKey) : undefined;
   const shifts = useLoad(current ? event?.key ?? null : null, signal => request<{
     data: ShiftRange[];
@@ -138,7 +141,16 @@ function CoverageSchedule({ current }: { current: boolean }) {
       empty={!event ? 'Choose a tournament' : !scheduleState.loading && !matches.length ? 'Schedule not available' : undefined} />
     <Message {...shifts} retry={shifts.reload} />
     {scheduleState.unconfirmed && <Message empty="Scouting coverage needs a fresh schedule." />}
-    {groups && <CoverageGrid groups={groups} focus={setFocused} />}
+    {groups && <CoverageGrid groups={groups} focus={setFocused} openLegend={openLegend} />}
+    <Dialog open={showLegend} title="How to read this table" close={() => setShowLegend(false)}>
+      <DialogContents>
+        <LegendRow label="No one assigned" scouters={[]} />
+        <LegendRow label="Assigned, not submitted" scouters={[{ name: '', scouted: false }]} />
+        <LegendRow label="One of two submitted" scouters={[{ name: '', scouted: true }, { name: '', scouted: false }]} />
+        <LegendRow label="All assigned scouters submitted" scouters={[{ name: '', scouted: true }]} complete />
+        <Button secondary label="Done" onPress={() => setShowLegend(false)} />
+      </DialogContents>
+    </Dialog>
     <Dialog open={!!focused} title={focused?.label ?? ''} close={() => setFocused(undefined)}>
       <DialogContents>{focused && (['red', 'blue'] as const).map(color => <View key={color} style={{ gap: 5 }}>
         <Text style={styles.caption}>{color === 'red' ? 'Red' : 'Blue'}</Text>
@@ -150,22 +162,88 @@ function CoverageSchedule({ current }: { current: boolean }) {
   </>;
 }
 
-// Selecting a match only updates the dialog, not every station in the grid.
-const CoverageGrid = memo(function CoverageGrid({ groups, focus }: {
-  groups: Match[][]; focus: (key: string) => void;
+const stations = ['R1', 'R2', 'R3', 'B1', 'B2', 'B3'] as const;
+const markerAssets = {
+  assigned: require('../../assets/coverage-assigned.svg'),
+  unassigned: require('../../assets/coverage-unassigned.svg'),
+  help: require('../../assets/coverage-help.svg'),
+};
+
+function CoverageDots({ scouters, alliance }: { scouters: Slot['scouters']; alliance: string }) {
+  const shown = scouters.slice(0, scouters.length > 2 ? 1 : 2);
+  return <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={matrix.dots}>
+    {!shown.length && <Image accessible={false} source={markerAssets.unassigned} style={matrix.dot} contentFit="contain" />}
+    {shown.map((scout, i) => <Image key={i} accessible={false} source={markerAssets.assigned}
+      style={[matrix.dot, scout.scouted && { backgroundColor: alliance }]} contentFit="contain" />)}
+    {scouters.length > 2 && <Text numberOfLines={1} style={matrix.more}>+{scouters.length - 1}</Text>}
+  </View>;
+}
+
+function LegendRow({ label, scouters, complete }: { label: string; scouters: Slot['scouters']; complete?: boolean }) {
+  return <View style={matrix.legendRow}>
+    <View style={[matrix.legendSample, complete && { backgroundColor: colors.red }]}><CoverageDots scouters={scouters} alliance={colors.red} /></View>
+    <Text style={[styles.text, styles.flexText]}>{label}</Text>
+  </View>;
+}
+
+// Match the existing mobile matrix: neutral until every assigned scout submits, not when a match ends.
+const CoverageGrid = memo(function CoverageGrid({ groups, focus, openLegend }: {
+  groups: Match[][]; focus: (key: string) => void; openLegend: () => void;
 }) {
-  return groups.map(group => <View key={group[0].key} style={[styles.card, { gap: 4 }]}>
-    <Text style={styles.text}>{group[0].qualification ? 'Quals' : 'Eliminations'} {group[0].number}–{group.at(-1)?.number}</Text>
-    {group.map(match => <Pressable accessibilityRole="button" key={match.key} accessibilityLabel={match.label}
-      onPress={() => focus(match.key)} onLongPress={() => focus(match.key)} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 22 }}>
-      <Text style={[styles.caption, { width: 41 }]}>{match.qualification ? 'Q' : 'E'}{match.number}</Text>
-      {[...match.red, ...match.blue].map((slot, index) => {
-        const coverage = stationCoverage(slot.scouters);
-        return <View key={index} style={{ flex: 1, minHeight: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 0.5,
-          borderColor: '#898989', backgroundColor: match.phase === 'Completed' ? index < 3 ? colors.red : colors.blue : colors.panel }}>
-          <Text style={styles.caption}>{coverage.shown.join(' ')}</Text>
-        </View>;
-      })}
-    </Pressable>)}
+  return groups.map(group => <View key={group[0].key} style={[styles.card, matrix.card]}>
+    <View style={matrix.heading}>
+      <Text style={styles.text}>{group[0].qualification ? 'Quals' : 'Eliminations'} {group[0].number}–{group.at(-1)?.number}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Coverage legend" onPress={openLegend} style={matrix.help}>
+        <Image source={markerAssets.help} accessible={false} style={matrix.helpIcon} contentFit="contain" />
+      </Pressable>
+    </View>
+    {group.map((match, row) => {
+      const matchLabel = (match.qualification ? 'Q' : 'E') + match.number;
+      return <View key={match.key} style={matrix.row}>
+        <Pressable accessibilityRole="button" accessibilityLabel={match.label}
+          onPress={() => focus(match.key)} style={matrix.matchNumber}>
+          <Text numberOfLines={1} style={matrix.label}>{matchLabel}</Text>
+        </Pressable>
+        {stations.map((station, i) => {
+          const slot = i < 3 ? match.red[i] : match.blue[i - 3];
+          const scouters = slot?.scouters ?? [];
+          const state = stationCoverage(scouters, slot?.externalReports);
+          const complete = scouters.length > 0 && scouters.every(scout => scout.scouted);
+          const alliance = i < 3 ? colors.red : colors.blue;
+          return <Pressable key={station} accessibilityRole="button" testID={match.key + '-' + station}
+            accessibilityLabel={matchLabel + ', ' + station + (slot?.number ? ', team ' + slot.number : '') + ': ' + state.label}
+            onPress={() => focus(match.key)} style={[matrix.cell, i === 0 && matrix.left, row === 0 && matrix.top,
+              complete && { backgroundColor: alliance },
+              i === 0 && row === 0 && matrix.topLeft, i === 5 && row === 0 && matrix.topRight,
+              i === 0 && row === group.length - 1 && matrix.bottomLeft, i === 5 && row === group.length - 1 && matrix.bottomRight]}>
+            <CoverageDots scouters={scouters} alliance={alliance} />
+          </Pressable>;
+        })}
+      </View>;
+    })}
   </View>);
+});
+
+const line = '#d9d9d9';
+const matrix = StyleSheet.create({
+  card: { paddingTop: 2, paddingBottom: 12, paddingHorizontal: 12 },
+  heading: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  help: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
+  helpIcon: { width: 18, height: 18 },
+  row: { flexDirection: 'row', alignItems: 'stretch' },
+  matchNumber: { width: 42, alignItems: 'center', justifyContent: 'center', paddingRight: 4 },
+  label: { fontSize: 12, color: colors.text },
+  cell: { flex: 1, minWidth: 0, minHeight: 28, alignItems: 'center', justifyContent: 'center',
+    borderRightWidth: 1, borderBottomWidth: 1, borderColor: line, backgroundColor: colors.panel, overflow: 'hidden' },
+  left: { borderLeftWidth: 1 },
+  top: { borderTopWidth: 1 },
+  topLeft: { borderTopLeftRadius: 7 },
+  topRight: { borderTopRightRadius: 7 },
+  bottomLeft: { borderBottomLeftRadius: 7 },
+  bottomRight: { borderBottomRightRadius: 7 },
+  dots: { flexDirection: 'row', gap: 1, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 12, height: 12, borderRadius: 6 },
+  more: { color: colors.text, fontSize: 9, lineHeight: 12 },
+  legendRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  legendSample: { width: 38, height: 28, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: line, borderRadius: 4 },
 });

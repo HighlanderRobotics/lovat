@@ -64,20 +64,11 @@ export function IconButton({ label, icon, onPress, disabled, selected, tone, siz
 }
 
 export function TabBar({ selected, onSelect }: { selected: Tab; onSelect: (tab: Tab) => void }) {
-  const focus = useRef(new Animated.Value(tabs.indexOf(selected))).current;
-  const width = useRef(0);
-  const indicator = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.timing(focus, { toValue: tabs.indexOf(selected), duration: 150, useNativeDriver: false }).start();
-  }, [focus, selected]);
-  return <View style={styles.tabBar} onLayout={({ nativeEvent }) => {
-    width.current = nativeEvent.layout.width / tabs.length;
-    indicator.setValue(width.current);
-  }}>
-    <Animated.View pointerEvents="none" style={[styles.indicator, { width: indicator, left: Animated.multiply(focus, indicator) }]} />
-    {tabs.map(tab => <Pressable key={tab} accessibilityRole="tab" accessibilityState={{ selected: selected === tab }} onPress={() => onSelect(tab)} style={styles.tab}>
+  return <View style={styles.tabBar}>
+    {tabs.map(tab => <Pressable key={tab} accessibilityRole="tab" accessibilityState={{ selected: selected === tab }}
+      onPress={() => onSelect(tab)} style={[styles.tab, selected === tab && styles.tabTint]}>
       <Icon name={tab} color={selected === tab ? colors.accent : colors.secondary} />
-      <Text style={[styles.caption, selected === tab && styles.active]}>{tab}</Text>
+      <Text numberOfLines={1} style={[styles.tabLabel, selected === tab && styles.active]}>{tab}</Text>
     </Pressable>)}
   </View>;
 }
@@ -125,7 +116,7 @@ export function Row({ title, subtitle, detail, onPress, card, leading, trailing 
 export function Search({ value, onChange, placeholder, autoFocus, header }: { value: string; onChange: (s: string) => void; placeholder: string; autoFocus?: boolean; header?: boolean }) {
   return <View style={[styles.search, header && { flex: 1, borderColor: colors.accent }]}>
     {!header && <Icon name="Search" color={colors.secondary} />}
-    <TextInput accessibilityLabel={placeholder} autoFocus={autoFocus} autoCorrect={false} value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={colors.secondary} style={[styles.text, styles.flexText, !!value && { color: '#fff' }]} />
+    <TextInput accessibilityLabel={placeholder} autoFocus={autoFocus} autoCorrect={false} value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={colors.secondary} style={[styles.inputText, styles.flexText]} />
     {!header && !!value && <IconButton label="Clear search" icon="Close" onPress={() => onChange('')} />}
   </View>;
 }
@@ -139,7 +130,7 @@ export function Button({ label, onPress, secondary, danger, disabled }: { label:
 export function Segmented({ items, selected, onSelect }: { items: readonly string[]; selected: string; onSelect: (value: string) => void }) {
   return <View style={styles.segmented}>{items.map(item =>
     <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: selected === item }} style={[styles.segment, item === selected && styles.selected]} onPress={() => onSelect(item)}>
-      <Text style={item === selected ? styles.text : styles.caption}>{item}</Text>
+      <Text style={[styles.segmentLabel, item === selected && styles.segmentLabelSelected]}>{item}</Text>
     </Pressable>)}</View>;
 }
 
@@ -267,6 +258,7 @@ export const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.bg },
   text: { color: colors.text, fontSize: 15, lineHeight: 22 },
   caption: { color: colors.secondary, fontSize: 13, lineHeight: 19 },
+  inputText: { color: colors.text, fontSize: 15, minHeight: 42, paddingVertical: 0, includeFontPadding: false, textAlignVertical: 'center' },
   title: { color: colors.text, fontSize: 17, fontWeight: '500', textAlign: 'center', flexShrink: 1 },
   large: { color: colors.text, fontSize: 28, fontWeight: '500', lineHeight: 36, marginHorizontal: 16, marginBottom: 12 },
   section: { color: colors.text, fontSize: 20, fontWeight: '500', lineHeight: 28 },
@@ -279,9 +271,10 @@ export const styles = StyleSheet.create({
   iconButton: { width: 44, height: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   iconSelected: { backgroundColor: '#b59aff19' },
   iconPressed: { backgroundColor: '#b59aff28' },
-  tabBar: { position: 'relative', flexDirection: 'row', minHeight: 60, borderTopColor: colors.border, borderTopWidth: 1 },
-  tab: { flex: 1, gap: 1, alignItems: 'center', justifyContent: 'center' },
-  indicator: { position: 'absolute', top: 0, bottom: 0, backgroundColor: '#b59aff08' },
+  tabBar: { flexDirection: 'row', minHeight: 60, borderTopColor: colors.border, borderTopWidth: 1 },
+  tab: { flex: 1, minWidth: 0, gap: 2, alignItems: 'center', justifyContent: 'center' },
+  tabLabel: { color: colors.secondary, fontSize: 12, lineHeight: 16, fontWeight: '500' },
+  tabTint: { backgroundColor: '#b59aff12' },
   active: { color: colors.accent },
   flexText: { flex: 1, minWidth: 0 },
   row: { minHeight: 52, gap: 10, flexDirection: 'row', alignItems: 'center' },
@@ -294,6 +287,8 @@ export const styles = StyleSheet.create({
   segmented: { flexDirection: 'row', gap: 4 },
   segment: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 38, borderRadius: 8, paddingHorizontal: 5 },
   selected: { backgroundColor: colors.border },
+  segmentLabel: { color: colors.secondary, fontSize: 14, lineHeight: 20, textAlign: 'center', fontWeight: '500' },
+  segmentLabelSelected: { color: colors.text },
   empty: { minHeight: 100, alignItems: 'center', justifyContent: 'center', gap: 10 },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: '#0005' },
   dialogCenter: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 16 },

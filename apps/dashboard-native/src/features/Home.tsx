@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { Platform, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
-import { Button as MagnoliaButton, Card, Icon as MagnoliaIcon, IconButton as MagnoliaIconButton, MagnoliaProvider, SearchField, Text as MagnoliaText } from '@highlanderrobotics/magnolia-react-native/v2';
+import { Button as MagnoliaButton, Card, Icon as MagnoliaIcon, IconButton as MagnoliaIconButton, MagnoliaProvider, Text as MagnoliaText } from '@highlanderrobotics/magnolia-react-native/v2';
 import { Image } from 'expo-image';
-import { Button, MatchCard, Message, Page, Row, Search, TeamLogo, colors, styles } from '../components/ui';
+import { Button, IconButton, MatchCard, Message, Page, Row, Search, TeamLogo, colors, styles } from '../components/ui';
 import { request, type Event, type Match } from '../lib/api';
 import { useLoad } from '../lib/load';
 import { useCatalogPage } from '../lib/useCatalogPage';
@@ -10,7 +10,7 @@ import { teamSearch, useDashboard } from '../lib/navigation';
 import { AccountAvatar, LogoutDialog } from './AccountSettings';
 import { loadSourceRules } from './SourceSettings';
 import { describeSources } from './source-rules';
-import { finishedTeamSchedule, homeMatchCards } from './home-matches';
+import { homeMatchCards } from './home-matches';
 import { useMatchPrediction } from './useMatchPrediction';
 
 export function TeamRow({ number, detail, onPress }: { number: number; detail?: string; onPress?: () => void }) {
@@ -30,7 +30,6 @@ function HomeScreen() {
   const [search, setSearch] = useState(false);
   const teamNumber = profile.team?.team?.number;
   const shownMatches = homeMatchCards(matches, teamNumber);
-  const teamDone = event && !scheduleState.loading && !scheduleState.error && !scheduleState.unconfirmed && finishedTeamSchedule(matches, teamNumber);
   const name = profile.username || profile.email || '';
   const initials = name.trim().split(/[ @]+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join('');
   const top = [...new Set([...favorites, ...standings.map(row => row.number), ...roster.keys()])].slice(0, 4);
@@ -40,16 +39,24 @@ function HomeScreen() {
   const refresh = () => { scheduleState.reload(); refreshTeams(); };
   const trackerLabel = matchTracker?.active ? 'Stop tracking' : 'Track next match';
   return <View style={styles.fill} testID="dashboard-home">
-    <View style={[styles.topbar, { paddingHorizontal: 12 }]}>
-      <MagnoliaIconButton label="Settings" variant="tertiary" onPress={() => go({ name: 'settings' })}
-        icon={initials ? <MagnoliaText>{initials}</MagnoliaText> : <MagnoliaIcon name="user" />} />
-      <MagnoliaText style={[styles.title, { color: colors.accent, fontSize: 30, lineHeight: 38, fontWeight: '600' }]}>Lovat</MagnoliaText>
-      <MagnoliaIconButton label={search ? 'Close search' : 'Search teams'} variant="tertiary"
-        icon={<MagnoliaIcon name={search ? 'x' : 'search'} />}
-        onPress={() => { setSearch(!search); setQuery(''); }} />
+    <View style={[styles.topbar, { paddingHorizontal: 16, gap: 8 }]}>
+      {search ? <>
+        <Search header autoFocus value={query} onChange={setQuery} placeholder="Search teams" />
+        <IconButton label="Close search" icon="Close" onPress={() => { setSearch(false); setQuery(''); }} />
+      </> : <>
+        <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => go({ name: 'settings' })}
+          style={({ pressed }) => ({ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.72 : 1 })}>
+          <View testID="home-account-avatar" style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 1,
+            borderColor: '#858189', backgroundColor: colors.panel, alignItems: 'center', justifyContent: 'center' }}>
+            {initials ? <MagnoliaText style={{ fontSize: 13, fontWeight: '600' }}>{initials}</MagnoliaText> : <MagnoliaIcon name="user" size={20} />}
+          </View>
+        </Pressable>
+        <MagnoliaText style={[styles.title, { color: colors.accent, fontSize: 30, lineHeight: 38, fontWeight: '600' }]}>Lovat</MagnoliaText>
+        <MagnoliaIconButton label="Search teams" variant="tertiary"
+          icon={<MagnoliaIcon name="search" />} onPress={() => setSearch(true)} />
+      </>}
     </View>
     <HomeContent refreshing={scheduleState.loading && !!matches.length} refresh={refresh}>
-      {search && <SearchField label="Search teams" placeholder="Search teams" autoFocus value={query} onChangeText={setQuery} />}
       {searching ? <>
         {results.map(team => <HomeTeamCard key={team.number} number={team.number} />)}
         {!results.length && <HomeMessage {...rosterState} retry={rosterState.reload}
@@ -60,7 +67,7 @@ function HomeScreen() {
             {event?.key === '2026casnf' && <Image source={require('../../assets/event-san-francisco.jpg')}
               accessible={false} style={{ position: 'absolute', width: '100%', height: '100%' }} contentFit="cover" />}
             <View style={{ padding: 11, backgroundColor: '#1818184a', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <MagnoliaText style={[styles.section, styles.flexText]} numberOfLines={1}>{event?.name ?? 'Choose tournament'}</MagnoliaText>
+              <MagnoliaText testID="home-tournament-name" style={[styles.text, styles.flexText, { fontSize: 16, lineHeight: 21, fontWeight: '600' }]}>{event?.name ?? 'Choose tournament'}</MagnoliaText>
               <MagnoliaIcon name="chevron-right" />
             </View>
           </Card>
@@ -74,7 +81,6 @@ function HomeScreen() {
         {shownMatches.map(({ match, label }) => <HomeMatchCard key={match.key} match={match} label={label} />)}
         {!shownMatches.length && <HomeMessage {...scheduleState} retry={scheduleState.reload}
           empty={event ? 'No scheduled matches' : 'Choose a tournament to see matches'} />}
-        {teamDone && <HomeMessage empty="No more upcoming matches for your team" retry={scheduleState.reload} />}
         <Heading label="Teams" open={() => go({ name: 'rankings' })} />
         {top.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {top.map(number => <HomeTeamCard key={number} number={number} compact rank />)}
