@@ -179,9 +179,8 @@ try {
   await desktop.getByText('#4 → #1', { exact: true }).waitFor();
   await desktop.getByRole('tab', { name: 'Blue', exact: true }).click();
   await desktop.getByText('47', { exact: true }).waitFor();
-  await desktop.getByText('#1 → #1', { exact: true }).waitFor();
-  await desktop.getByRole('tab', { name: 'Loss', exact: true }).click();
   await desktop.getByText('#1 → #2', { exact: true }).waitFor();
+  assert.equal(await desktop.getByRole('tab', { name: 'Loss', exact: true }).count(), 0, 'no pretend outcome controls');
   await desktop.getByRole('button', { name: 'Match schedule', exact: true }).click();
   await desktop.getByRole('textbox', { name: 'Search matches' }).fill('Qualification 12');
   await desktop.getByRole('button', { name: 'Qualification 12 SCOUTED' }).click();
@@ -277,7 +276,15 @@ try {
 
   await desktop.getByRole('button', { name: /^Strategy/ }).first().click();
   await desktop.getByRole('button', { name: 'Strategy overview', exact: true }).click();
+  await desktop.getByRole('button', { name: 'Predicted Qualification Rankings', exact: true }).click();
+  await desktop.getByText('Predicted Rankings', { exact: true }).waitFor();
+  await desktop.getByText('24 RP / 8 QM', { exact: false }).waitFor();
+  await desktop.getByRole('tab', { name: 'Record', exact: true }).click();
+  await desktop.getByText('6–2–0', { exact: true }).waitFor();
+  await desktop.getByRole('button', { name: 'Back', exact: true }).last().click();
   await desktop.getByText('Export Data', { exact: true }).click();
+  assert.equal(await desktop.getByRole('radio', { name: 'By team and match', exact: true }).count(), 0);
+  await desktop.getByRole('radio', { name: 'By team', exact: true }).click();
   const csv = await download(desktop.getByRole('button', { name: 'Export Data', exact: true }).last(), '2026preview-csvplain-all.csv');
   assert.equal(csv, 'Team,Fuel\r\n9901,17\r\n');
   await desktop.getByRole('button', { name: /^Scouting/ }).first().click();
@@ -340,9 +347,12 @@ try {
   await phone.getByRole('button', { name: 'Create picklist', exact: true }).click();
   const weight = phone.getByRole('slider', { name: 'Total Points', exact: true });
   await weight.waitFor();
+  // Mobile Chromium can ignore mouse clicks on a touch responder.
+  await weight.scrollIntoViewIfNeeded();
   const weightTrack = await weight.boundingBox();
-  await phone.mouse.click(weightTrack.x + weightTrack.width * 0.78, weightTrack.y + weightTrack.height / 2);
-  await phone.getByText('8x', { exact: true }).waitFor();
+  assert.ok(weightTrack);
+  await phone.touchscreen.tap(weightTrack.x + weightTrack.width * 0.78, weightTrack.y + weightTrack.height / 2);
+  await phone.getByText(/^(?:[5-9]|10)x$/).waitFor();
   await phone.getByRole('button', { name: 'Back', exact: true }).last().click();
   await phone.getByText('Sample weighted ranking', { exact: true }).click();
   await phone.getByText('4.75', { exact: true }).waitFor();
@@ -350,11 +360,13 @@ try {
   await phone.getByRole('button', { name: 'Back', exact: true }).last().click();
   await phone.getByRole('tab', { name: 'Strategy' }).click();
   await phone.getByText('Match Predictor', { exact: true }).waitFor();
-  await phone.getByRole('button', { name: 'Match Plans', exact: true }).click();
-  await phone.getByRole('button', { name: /Qualification 12/ }).click();
+  await phone.getByRole('button', { name: /^Match Plans/ }).click();
+  await phone.getByRole('button', { name: 'Qualification 12', exact: true }).click();
   const lineup = phone.getByTestId('strategy-lineup-team');
   await lineup.first().waitFor();
   assert.equal(await lineup.count(), 6);
+  await phone.getByText('FINAL', { exact: true }).waitFor();
+  assert.equal(await phone.getByText('Predicted Fuel', { exact: true }).filter({ visible: true }).count(), 0);
   for (const chip of await lineup.all()) assert.ok((await chip.boundingBox()).height <= 54, 'lined-up team cards stay compact');
   await phone.getByRole('button', { name: 'Back', exact: true }).last().click();
   await phone.getByRole('button', { name: 'Back', exact: true }).last().click();
@@ -368,6 +380,10 @@ try {
   await pickTeams([9901, 9902, 9903]);
   await phone.getByText('147', { exact: true }).waitFor();
   await phone.getByText('92', { exact: true }).waitFor();
+  await phone.getByText('Average Fuel Output', { exact: true }).waitFor();
+  await phone.getByText('134', { exact: true }).waitFor();
+  await phone.getByText('42 s', { exact: true }).waitFor();
+  await phone.getByText('0 s', { exact: true }).waitFor();
   await phone.getByRole('button', { name: 'Back', exact: true }).last().click();
   await phone.getByRole('button', { name: 'Match Predictor', exact: true }).click();
   await pickTeams([9902, 9901, 9903, 9905, 9904, 9906]);

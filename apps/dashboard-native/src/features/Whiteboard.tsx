@@ -3,6 +3,7 @@ import { BackHandler, Pressable, StyleSheet, Text, View, useWindowDimensions, ty
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
+import { Button as MagnoliaButton, Icon as MagnoliaIcon, IconButton as MagnoliaIconButton } from '@highlanderrobotics/magnolia-react-native/v2';
 import { randomUUID } from 'expo-crypto';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 import { Button, Dialog, Message, TeamLogo, colors, styles } from '../components/ui';
@@ -20,6 +21,7 @@ const additionalColors = ['#ffffff', '#bdbdbd', '#757575', '#000000', '#ff3b40',
   '#22c45b', '#00bfa5', '#00bcd4', '#008cff', '#3747dc', '#7c4dff', '#b842d1', '#ff4081'];
 const undoIcon = require('../../assets/whiteboard-undo.svg');
 const redoIcon = require('../../assets/whiteboard-redo.svg');
+const eraserIcon = require('../../assets/whiteboard-eraser.svg');
 
 import { apiOrigin } from '../lib/api-origin';
 import { acknowledgeBoardSave, boardStorageKey, prepareBoardSave, queueBoard, readBoardQueue, rejectBoardSave, migrateWhiteboardDraft,
@@ -104,7 +106,7 @@ export function Whiteboard({ matchKey, initialPhase, current }: { matchKey?: str
   const savedRevision = useRef('new');
   const localWrites = useRef<Promise<unknown>>(Promise.resolve());
   const leaving = useRef(false);
-  const width = Math.max(0, Math.min(size.width - 26, fieldWidth, (size.height - safe.top - safe.bottom - 94) * fieldWidth / fieldHeight));
+  const width = Math.max(0, Math.min(size.width - 26, fieldWidth, (size.height - safe.top - safe.bottom - 105) * fieldWidth / fieldHeight));
   const height = width * fieldHeight / fieldWidth;
   const board = (canEdit ? draft : undefined) ?? readBoard(record?.value, phase, red, blue);
 
@@ -277,12 +279,11 @@ export function Whiteboard({ matchKey, initialPhase, current }: { matchKey?: str
     change({ ...board, markers: board.markers.map(item => item.team === marker.team ? { ...item, x, y } : item) });
   }
 
-  const tool = (label: string, symbol: string, action: () => void, selected = false) =>
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} onPress={action}
-      style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center',
-        borderWidth: selected ? 2 : 0, borderColor: colors.accent, backgroundColor: '#313131' }}>
-      <Text style={[styles.text, { fontSize: 22, lineHeight: 26 }]}>{symbol}</Text>
-    </Pressable>;
+  const tool = (label: string, icon: ReactNode, action: () => void, selected = false) =>
+    <MagnoliaIconButton label={label} icon={icon} variant={selected ? 'primary' : 'secondary'} size="medium"
+      accessibilityState={{ selected }} onPress={action} />;
+  const exit = () => tool('Exit whiteboard', <MagnoliaIcon name="x" />, leave);
+
   const showBoard = !resource.loading && !resource.error && (!matchKey || !!match);
   return <View style={[styles.fill, { alignItems: 'center', justifyContent: 'center', gap: 4 }]}>
     {showBoard ? <View testID="whiteboard-drawing-area" onStartShouldSetResponder={() => enabled} onResponderGrant={begin} onResponderMove={move} onResponderRelease={finish}
@@ -305,20 +306,22 @@ export function Whiteboard({ matchKey, initialPhase, current }: { matchKey?: str
     </View>}
     {enabled && <View style={{ width: '100%', paddingHorizontal: 10, gap: 2 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        {(['past', 'future'] as const).map(direction => <Pressable key={direction} accessibilityRole="button" disabled={!history[direction].length}
-          onPress={() => undo(direction)} style={{ flexDirection: 'row', gap: 4, alignItems: 'center', opacity: history[direction].length ? 1 : 0.42 }}>
-          <Image source={direction === 'past' ? undoIcon : redoIcon} style={{ width: 24, height: 24 }} contentFit="contain" />
-          <Text style={styles.text}>{direction === 'past' ? 'Undo' : 'Redo'}</Text>
-        </Pressable>)}
+        {(['past', 'future'] as const).map(direction => <MagnoliaButton key={direction} variant="tertiary" size="medium"
+          disabled={!history[direction].length} onPress={() => undo(direction)}
+          icon={<Image source={direction === 'past' ? undoIcon : redoIcon} style={{ width: 24, height: 24 }} contentFit="contain" />}>
+          {direction === 'past' ? 'Undo' : 'Redo'}
+        </MagnoliaButton>)}
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        {selectedColors.map(color => <Swatch key={color} color={color} selected={!eraser && ink === color} choose={() => { setInk(color); setEraser(false); }} />)}
-        {tool('More colors', '⋯', () => setPalette(true))}
-        {tool('Eraser', '◇', () => setEraser(!eraser), eraser)}
-        {tool('Exit whiteboard', '×', leave)}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
+        {selectedColors.map(color => <Swatch key={color} color={color} size={Math.min(40, Math.max(26, Math.floor((size.width - 166) / 5)))}
+          selected={!eraser && ink === color} choose={() => { setInk(color); setEraser(false); }} />)}
+        {tool('More colors', <MagnoliaIcon name="ellipsis" />, () => setPalette(true))}
+        {tool('Eraser', <Image source={eraserIcon} tintColor={eraser ? colors.bg : colors.text}
+          style={{ width: 24, height: 24 }} contentFit="contain" />, () => setEraser(!eraser), eraser)}
+        {exit()}
       </View>
     </View>}
-    {exitAfterSave ? <Text style={styles.caption}>Saving whiteboard…</Text> : !enabled && tool('Exit whiteboard', '×', leave)}
+    {exitAfterSave ? <Text style={styles.caption}>Saving whiteboard…</Text> : !enabled && exit()}
     {canEdit && !!failure && <View style={{ position: 'absolute', bottom: 86, left: 12, right: 12 }}>
       <Message error={failure} retry={() => {
         void persist(queueRef.current).then(() => setFailure(undefined), () => {});
@@ -349,8 +352,8 @@ export function Whiteboard({ matchKey, initialPhase, current }: { matchKey?: str
   </View>;
 }
 
-function Swatch({ color, selected, choose }: { color: string; selected: boolean; choose: () => void }) {
+function Swatch({ color, selected, choose, size = 38 }: { color: string; selected: boolean; choose: () => void; size?: number }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={'Ink ' + color} accessibilityState={{ selected }} onPress={choose}
-    style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: color, borderWidth: selected ? 2 : 1,
+    hitSlop={4} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, borderWidth: selected ? 2 : 1,
       borderColor: selected ? colors.accent : '#ffffff45' }} />;
 }

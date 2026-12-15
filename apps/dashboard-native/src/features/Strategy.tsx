@@ -7,10 +7,14 @@ import { Card, Text as MagnoliaText } from '@highlanderrobotics/magnolia-react-n
 import { Pressable, Text, View, type ViewStyle } from 'react-native';
 import { Button, Dialog, IconButton, Message, Page, Row, Search, Segmented, TeamLogo, colors, styles } from '../components/ui';
 import { DialogContents, Field } from '../components/edit';
-import { request, workspace, type Team, type Match } from '../lib/api';
+import { ApiError, request, workspace, type Team, type Match } from '../lib/api';
 import { useLoad } from '../lib/load';
 import { teamSearch, useDashboard } from '../lib/navigation';
-import { TeamRow } from './Home';
+import { matchHasTeam } from './schedule-filter';
+import { useQualificationForecast } from './useQualificationForecast';
+import { MatchAllianceWash } from './MatchDetailScoreboard';
+import { knownOfficialScore, officialScoreboard, rankingBonusNames } from './match-detail-scoreboard';
+import { useMetricRanks } from './useMetricRanks';
 
 import { TeamTint } from '../components/TeamTint';
 import { FieldBoard } from './Whiteboard';
@@ -18,58 +22,95 @@ import { phases, readBoard, type Phase, type Plan } from './strategy-board';
 
 const pretty = (value?: number | null) => value == null ? '—' : value.toLocaleString(undefined, { maximumFractionDigits: 1 });
 
+function teamMatches(matches: readonly Match[], own?: number) {
+  return own == null ? [] : matches.filter(match => !/_pm\d+$/i.test(match.key) && matchHasTeam(match, own));
+}
+
+async function sharedPlans(signal: AbortSignal) {
+  try { return await workspace<Plan>('strategies', signal); }
+  catch (error) {
+    if (error instanceof ApiError && [404, 405, 501].includes(error.status)) return null;
+    throw error;
+  }
+}
+
 export function Strategy() {
-  const { go, profile } = useDashboard();
-  return <Page title="Strategy" large>
-    <Text style={styles.section}>Match Strategy</Text>
-    <Row title="Match Plans" card onPress={() => go({ name: 'strategy-plan' })} />
-    {profile.role === 'SCOUTING_LEAD' && <Row title="Quick Whiteboard" card onPress={() => go({ name: 'quick-board' })} />}
-    <Text style={styles.section}>Analysis</Text>
+  const { go, profile, event, matches, scheduleState } = useDashboard();
+  const own = profile.team?.team.number;
+  const ownMatches = teamMatches(scheduleState.unconfirmed ? [] : matches, own);
+  const next = ownMatches.find(match => match.phase === 'Upcoming');
+  const open = (key: string) => go({ name: 'match-strategy', key });
+  return <Page title="Strategy" large backdrop={<MatchAllianceWash side="blue" />}>
+    <Text style={styles.caption}>Match Strategy</Text>
+    <View style={next ? { borderColor: colors.accent, borderWidth: 1, borderRadius: 8 } : undefined}>
+      <Row title={own == null ? 'Next match' : own + '’s next match'} subtitle={next?.label ??
+        (!event ? 'Choose a tournament' : scheduleState.unconfirmed ? 'Schedule needs a refresh' : 'No upcoming match')}
+        card onPress={next ? () => open(next.key) : !event ? () => go({ name: 'events' }) : undefined} />
+    </View>
+    <Row title="Match Plans" subtitle={ownMatches.slice(0, 6).map(match => match.label).join(', ') || undefined}
+      card onPress={() => go({ name: 'strategy-plan' })} />
+    <Text style={styles.caption}>Tools</Text>
     <Row title="Predicted Qualification Rankings" card onPress={() => go({ name: 'predicted-rankings' })} />
     <Row title="Match Predictor" card onPress={() => go({ name: 'predictor' })} />
     <Row title="Alliance Viewer" card onPress={() => go({ name: 'alliance-viewer' })} />
+    {profile.role === 'SCOUTING_LEAD' && <Row title="Quick Whiteboard" card onPress={() => go({ name: 'quick-board' })} />}
     <Row title="Alliance Selections" card onPress={() => go({ name: 'alliances' })} />
-    <Row title="Export Data" card onPress={() => go({ name: 'export-data' })} />
+    {profile.team && <Row title="Export Data" card onPress={() => go({ name: 'export-data' })} />}
   </Page>;
 }
 
 export function MatchPlans() {
-  const { profile, matches, roster, back, go } = useDashboard();
+  const { profile, event, matches, scheduleState, back, go } = useDashboard();
   const [query, setQuery] = useState('');
   const own = profile.team?.team.number;
-  const rows = matches.filter(match => [...match.red, ...match.blue].some(slot => slot.number === own))
-    .filter(match => match.label.toLowerCase().includes(query.trim().toLowerCase()));
+  const saved = useLoad(event?.key ?? null, sharedPlans);
+  const scheduled = teamMatches(scheduleState.unconfirmed ? [] : matches, own);
+  const byKey = new Map(matches.map(match => [match.key, match]));
+  const scheduledKeys = new Set(scheduled.map(match => match.key));
+  const seen = new Set<string>();
+  const extra = (saved.data ?? []).flatMap(({ value }) => {
+    const key = value.matchKey;
+    if (value.private || value.eventId !== event?.key || !key || seen.has(key) || scheduledKeys.has(key)) return [];
+    seen.add(key);
+    return [{ key, label: value.label, match: byKey.get(key) }];
+  });
+  const filtered = (label: string) => label.toLowerCase().includes(query.trim().toLowerCase());
+  const ownRows = scheduled.filter(match => filtered(match.label));
+  const savedRows = extra.filter(item => filtered(item.label));
   return <Page title="Match Plans" back={back} compact>
     <Search placeholder="Search match plans" value={query} onChange={setQuery} />
-    {rows.map(match => <Row key={match.key} title={match.label} subtitle={[...match.red, ...match.blue].map(slot => roster.get(slot.number)?.number ?? slot.number).join(', ')}
-      card onPress={() => go({ name: 'match-strategy', key: match.key })} />)}
-    {!rows.length && <Message empty="No match plans" />}
+    <Message error={scheduleState.unconfirmed ? 'Refresh the schedule to open match plans.' : undefined} retry={scheduleState.reload} />
+    {ownRows.map(match => <Row key={match.key} card title={match.label}
+      onPress={() => go({ name: 'match-strategy', key: match.key })} />)}
+    {!!savedRows.length && <Text style={styles.caption}>Saved plans</Text>}
+    {savedRows.map(item => <Row key={item.key} card title={item.label} subtitle={item.match ? undefined : 'Not in the current schedule'}
+      onPress={item.match && !scheduleState.unconfirmed ? () => go({ name: 'match-strategy', key: item.key }) : undefined} />)}
+    <Message {...saved} retry={saved.reload} />
+    {!saved.loading && !ownRows.length && !savedRows.length && !scheduleState.unconfirmed &&
+      <Message empty={!event ? 'Choose a tournament' : query.trim() ? 'No matching plans' : 'No match plans'} />}
   </Page>;
 }
 
-type Forecast = { teamNumber: number; rankingPoints: number | null; matchesPlayed: number; wins: number; losses: number; ties: number };
 export function PredictedRankings() {
-  const { event, back, roster } = useDashboard();
+  const { event, back, roster, go } = useDashboard();
   const [ranking, setRanking] = useState('Rankings');
   const [query, setQuery] = useState('');
-  const result = useLoad(event?.key ?? null, signal => request<Forecast[]>(
-    '/v1/analysis/qualrankingprediction?' + new URLSearchParams({ tournamentKey: event!.key }), { signal }));
+  const [search, setSearch] = useState(false);
+  const result = useQualificationForecast(event?.key);
   const numbers = new Set(teamSearch(roster.values(), query).map(team => team.number));
-  const ordered = [...(result.data ?? [])].sort((a, b) => (b.rankingPoints ?? -Infinity) - (a.rankingPoints ?? -Infinity) || b.wins - a.wins || a.teamNumber - b.teamNumber);
-  let rank = 0;
-  const rows = ordered.map((team, index) => {
-    if (index === 0 || team.rankingPoints !== ordered[index - 1].rankingPoints) rank = index + 1;
-    return { ...team, rank };
-  })
-    .filter(row => !query.trim() || numbers.has(row.teamNumber) || String(row.teamNumber).includes(query.trim()));
-  return <Page title="Predicted Qual Rankings" back={back} compact>
+  const rows = (result.data ?? []).filter(row => !query.trim() || numbers.has(row.teamNumber) || String(row.teamNumber).includes(query.trim()));
+  return <Page title="Predicted Rankings" back={back}
+    action={<IconButton label={search ? 'Close rankings search' : 'Search rankings'} icon={search ? 'Close' : 'Search'}
+      onPress={() => { setSearch(!search); setQuery(''); }} />}>
     <Segmented items={['Rankings', 'RPs', 'Record']} selected={ranking} onSelect={setRanking} />
-    <Search placeholder="Search teams" value={query} onChange={setQuery} />
-    <Message {...result} retry={result.reload} empty={result.data && !rows.length ? 'No rankings available' : undefined} />
-    {rows.map(row => <View key={row.teamNumber} style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <View style={styles.flexText}><TeamRow number={row.teamNumber} detail={ranking === 'Rankings' ? String(row.rank) :
-        ranking === 'RPs' ? pretty(row.rankingPoints) : [row.wins, row.losses, row.ties].join('–')} /></View>
-    </View>)}
+    {search && <Search placeholder="Search teams" value={query} onChange={setQuery} autoFocus />}
+    <Message {...result} retry={result.reload} empty={!event ? 'Choose a tournament' :
+      result.data && !rows.length ? query.trim() ? 'No matching teams' : 'No ranking forecast available' : undefined} />
+    {rows.map(row => <StrategyTeamCard key={row.teamNumber} team={roster.get(row.teamNumber) ?? { number: row.teamNumber, name: '' }}
+      subtitle={[roster.get(row.teamNumber)?.name, pretty(row.rankingPoints) + ' RP / ' + pretty(row.matchesPlayed) + ' QM'].filter(Boolean).join(' · ')}
+      detail={ranking === 'Rankings' ? String(row.rank) : ranking === 'RPs' ? pretty(row.rankingPoints) :
+        [row.wins, row.losses, row.ties].every(value => value !== null) ? [row.wins, row.losses, row.ties].join('–') : '—'}
+      onPress={() => go({ name: 'team', number: row.teamNumber })} />)}
   </Page>;
 }
 
@@ -78,33 +119,36 @@ const roles = ['Cycling', 'Scoring', 'Feeding', 'Defending', 'Immobile'];
 const allianceName = (side: Alliance) => side === 'red' ? 'Red' : 'Blue';
 
 function ScoreBar({ prediction, match }: { prediction?: Prediction; match?: Match }) {
-  const complete = match?.phase === 'Completed' && match.scores;
-  const red = complete ? match.scores?.red.score : prediction?.redAlliance.totalPoints;
-  const blue = complete ? match.scores?.blue.score : prediction?.blueAlliance.totalPoints;
-  const redChance = prediction?.redWinning;
-  const blueChance = prediction?.blueWinning;
+  const official = match ? officialScoreboard(match) : undefined;
+  const hasOfficial = official?.red.score != null || official?.blue.score != null;
+  const showForecast = match?.phase !== 'Completed' && !hasOfficial;
+  const red = showForecast ? prediction?.redAlliance.totalPoints : official?.red.score;
+  const blue = showForecast ? prediction?.blueAlliance.totalPoints : official?.blue.score;
+  const redChance = showForecast ? prediction?.redWinning : null;
+  const blueChance = showForecast ? prediction?.blueWinning : null;
   const split = redChance != null && Number.isFinite(redChance)
     ? Math.max(0.18, Math.min(0.82, redChance)) : 0.5;
   return <View style={{ borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: colors.border,
     minHeight: 44, flexDirection: 'row', alignItems: 'stretch' }}>
     <View style={{ flex: split, backgroundColor: colors.red, justifyContent: 'center', paddingLeft: 12 }}>
-      {!complete && redChance != null && <Text style={styles.text}>{Math.round(redChance * 100)}%</Text>}
+      {redChance != null && <Text style={styles.text}>{Math.round(redChance * 100)}%</Text>}
     </View>
     <View style={{ flex: 1 - split, backgroundColor: colors.blue, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 12 }}>
-      {!complete && blueChance != null && <Text style={styles.text}>{Math.round(blueChance * 100)}%</Text>}
+      {blueChance != null && <Text style={styles.text}>{Math.round(blueChance * 100)}%</Text>}
     </View>
     <View pointerEvents="none" style={{ position: 'absolute', inset: 0, justifyContent: 'center', alignItems: 'center' }}>
       <Text style={[styles.text, { fontSize: 20 }]}>{pretty(red)} - {pretty(blue)}</Text>
-      {!complete && <Text style={[styles.caption, { fontSize: 10, lineHeight: 12 }]}>Predicted</Text>}
+      {(match?.phase === 'Completed' || showForecast && prediction) && <Text style={[styles.caption, { fontSize: 10, lineHeight: 12 }]}>
+        {match?.phase === 'Completed' ? 'FINAL' : 'Predicted'}</Text>}
     </View>
   </View>;
 }
 
-function StrategyTeamCard({ team, detail, subtitle, onPress, style, compact = false, own = false }: {
-  team?: Team; detail?: string; subtitle?: string; onPress: () => void; style?: ViewStyle; compact?: boolean; own?: boolean;
+function StrategyTeamCard({ team, detail, subtitle, onPress, style, compact = false, own = false, station }: {
+  team?: Team; detail?: string; subtitle?: string; onPress: () => void; style?: ViewStyle; compact?: boolean; own?: boolean; station?: string;
 }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={team ? 'Team ' + team.number : 'Choose team'}
-    accessibilityHint={team?.name} onPress={onPress} style={style} testID={compact ? 'strategy-lineup-team' : undefined}>
+    accessibilityHint={[station, team?.name].filter(Boolean).join(' · ') || undefined} onPress={onPress} style={style} testID={compact ? 'strategy-lineup-team' : undefined}>
     <Card style={{ minHeight: compact ? 52 : 48, flexDirection: 'row', alignItems: 'center', gap: compact ? 6 : 8,
       paddingVertical: 6, paddingHorizontal: 6, borderRadius: 7, borderColor: own ? colors.accent : colors.border,
       backgroundColor: colors.panel, overflow: 'hidden' }}>
@@ -118,13 +162,13 @@ function StrategyTeamCard({ team, detail, subtitle, onPress, style, compact = fa
           </MagnoliaText>}
         </View>
         {!!detail && <MagnoliaText style={{ color: colors.text, fontSize: 18, lineHeight: 22 }}>{detail}</MagnoliaText>}
-      </> : <MagnoliaText numberOfLines={1} style={[styles.caption, { textAlign: 'center', flex: 1 }]}>Choose Team</MagnoliaText>}
+      </> : <MagnoliaText numberOfLines={1} style={[styles.caption, { textAlign: 'center', flex: 1 }]}>{station ?? 'Choose team'}</MagnoliaText>}
     </Card>
   </Pressable>;
 }
 
 export function Predictor({ allianceOnly }: { allianceOnly: boolean }) {
-  const { back, roster, go, predictionRequests } = useDashboard();
+  const { back, event, roster, go, predictionRequests } = useDashboard();
   const [slots, setSlots] = useState<(number | null)[]>(Array(allianceOnly ? 3 : 6).fill(null));
   const [picker, setPicker] = useState<number>();
   const [query, setQuery] = useState('');
@@ -134,20 +178,28 @@ export function Predictor({ allianceOnly }: { allianceOnly: boolean }) {
   const allianceResult = useLoad(predictionRequests.key(allianceOnly ? params : null), signal => predictionRequests.alliance(params!, signal));
   const data = allianceOnly ? allianceResult : matchResult;
   const predicted = matchResult.data;
+  const viewerMetrics = useMetricRanks(allianceOnly && params ? event?.key : undefined, ['totalDefenseTime', 'totalFuelOutputted']);
+  const offered = teamSearch(roster.values(), query).filter(team => !slots.includes(team.number)).slice(0, 30);
+  const selectedAlliance = slots.slice(allianceOnly || side === 'red' ? 0 : 3, allianceOnly || side === 'red' ? 3 : 6);
+  const teamFor = (number: number) => roster.get(number) ?? { number, name: '' };
+  const metric = (key: string, number: number) => viewerMetrics.data?.[key]?.find(row => row.team === number)?.value;
+  const teamRows = selectedAlliance.filter((number): number is number => number != null);
   const analysis = allianceOnly ? allianceResult.data : side === 'red' ? predicted?.redAlliance : predicted?.blueAlliance;
   const show = (offset: number) => <View style={{ flex: 1, gap: 5, flexDirection: allianceOnly ? 'row' : 'column' }}>
     {slots.slice(offset, offset + 3).map((number, index) => <StrategyTeamCard key={index}
       team={number == null ? undefined : roster.get(number) ?? { number, name: '' }}
+      station={(allianceOnly ? 'Team' : offset === 0 ? 'Red' : 'Blue') + ' ' + (index + 1)}
       compact style={allianceOnly ? { flex: 1, minWidth: 0 } : undefined}
       onPress={() => { setQuery(''); setPicker(offset + index); }} />)}
   </View>;
-  return <Page title={allianceOnly ? 'Alliance Viewer' : 'Match Predictor'} back={back}>
+  return <Page title={allianceOnly ? 'Alliance Viewer' : 'Match Predictor'} back={back}
+    backdrop={!allianceOnly ? <MatchAllianceWash side={side} /> : undefined}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
       {show(0)}
       {!allianceOnly && <><Text style={styles.caption}>vs</Text>{show(3)}</>}
     </View>
-    {!allianceOnly && <>
-      <ScoreBar prediction={predicted} />
+    {!allianceOnly && params && <>
+      {predicted && <ScoreBar prediction={predicted} />}
       <Segmented items={['Red', 'Blue']} selected={allianceName(side)} onSelect={value => setSide(value === 'Red' ? 'red' : 'blue')} />
     </>}
     <Message {...data} retry={data.reload} empty={params && !data.data && !data.loading ? 'Not enough scouting data for a prediction' : undefined} />
@@ -160,15 +212,32 @@ export function Predictor({ allianceOnly }: { allianceOnly: boolean }) {
         </View>
       </>}
       <Text style={styles.section}>{allianceOnly ? 'Average Points' : 'Predicted Fuel'}</Text>
-      {analysis.teams?.map(team => <StrategyTeamCard key={team.team} team={roster.get(team.team) ?? { number: team.team, name: '' }}
-        detail={pretty(allianceOnly ? team.averagePoints : team.fuelScored)}
-        subtitle={roles[team.role ?? -1] ? [roster.get(team.team)?.name, roles[team.role!]].filter(Boolean).join(' · ') : undefined}
-        onPress={() => go({ name: 'team', number: team.team })} />)}
+      {teamRows.map(number => {
+        const team = analysis.teams.find(entry => entry.team === number);
+        return <StrategyTeamCard key={number} team={teamFor(number)}
+          detail={pretty(allianceOnly ? team?.averagePoints : team?.fuelScored)}
+          subtitle={[roster.get(number)?.name, roles[team?.role ?? -1]].filter(Boolean).join(' · ')}
+          onPress={() => go({ name: 'team', number })} />;
+      })}
+      {allianceOnly && <>
+        <Message {...viewerMetrics} retry={viewerMetrics.reload} />
+        {!viewerMetrics.loading && !viewerMetrics.error &&
+          [['Average Fuel Output', 'totalFuelOutputted', ''], ['Defense Time', 'totalDefenseTime', ' s']].map(([heading, key, unit]) =>
+            <View key={key} style={{ gap: 8 }}>
+              <Text style={styles.section}>{heading}</Text>
+              {teamRows.map(number => {
+                const value = metric(key, number);
+                return <StrategyTeamCard key={number} team={teamFor(number)} detail={value == null ? '—' : pretty(value) + unit}
+                  onPress={() => go({ name: 'team', number })} />;
+              })}
+            </View>)}
+      </>}
     </>}
     <Dialog open={picker !== undefined} close={() => setPicker(undefined)} title="Select Team">
       <Search placeholder="Search teams" value={query} onChange={setQuery} />
       <DialogContents>
-        {teamSearch(roster.values(), query).filter(team => !slots.includes(team.number)).slice(0, 30).map(team => <StrategyTeamCard key={team.number} team={team} onPress={() => {
+        {!offered.length && <Message empty={query.trim() ? 'No matching teams' : 'No eligible teams'} />}
+        {offered.map(team => <StrategyTeamCard key={team.number} team={team} onPress={() => {
           setSlots(slots.map((value, index) => index === picker ? team.number : value)); setPicker(undefined);
         }} />)}
         {picker !== undefined && slots[picker] != null && <Button label="Remove Team" secondary onPress={() => {
@@ -184,18 +253,36 @@ export function MatchStrategy({ matchKey, current }: { matchKey: string; current
   const match = matches.find(row => row.key === matchKey);
   const own = profile.team?.team.number;
   const ally = match?.blue.some(slot => slot.number === own) ? 'blue' : 'red';
+  const ownMatch = own != null && !!match && matchHasTeam(match, own);
+  const official = match ? officialScoreboard(match) : undefined;
+  const showForecast = !!match && match.phase !== 'Completed' &&
+    knownOfficialScore(official?.red.score) == null && knownOfficialScore(official?.blue.score) == null;
   const opponent = ally === 'red' ? 'blue' : 'red';
   const [tab, setTab] = useState('Overview');
   const [side, setSide] = useState<Alliance>(ally);
-  const params = current && tab === 'Overview' && match ? predictionQuery([...match.red, ...match.blue].map(slot => slot.number), false) : null;
+  const params = current && tab === 'Overview' && showForecast && match ? predictionQuery([...match.red, ...match.blue].map(slot => slot.number), false) : null;
   const prediction = useLoad(predictionRequests.key(params), signal => predictionRequests.match(params!, signal));
   const lineup = side === 'red' ? prediction.data?.redAlliance : prediction.data?.blueAlliance;
+  const metricRanks = useMetricRanks(current && tab === 'Overview' && match ? event?.key : undefined,
+    showForecast ? ['fuelPerSecond'] : []);
+  const scheduledTeams = match?.[side] ?? [];
 
   const [editor, setEditor] = useState<{ team: number; body: string }>();
-  const journal = useAllianceNoteSave(matchKey, current && tab === 'Notes');
+  const journal = useAllianceNoteSave(matchKey, current && tab === 'Notes' && ownMatch);
   const path = '/v1/manager/alliance-notes/' + encodeURIComponent(matchKey);
-  const notes = useLoad(current && tab === 'Notes' ? path : null, signal => request<NoteSnapshot>(path, { signal }));
-  const plans = useLoad(current && tab === 'Whiteboards' ? matchKey : null, signal => workspace<Plan>('strategies', signal));
+  const notes = useLoad(current && tab === 'Notes' && ownMatch ? path : null, async signal => {
+    try {
+      const payload = await request<NoteSnapshot>(path, { signal });
+      if (!payload || !Array.isArray(payload.teams) || typeof payload.notes !== 'object' || !payload.notes || Array.isArray(payload.notes) ||
+        typeof payload.revision !== 'string') throw new Error('Alliance notes are unavailable. Try again.');
+      const teams = payload.teams.filter(team => match?.[ally].some(slot => slot.number === team));
+      return { ...payload, teams };
+    } catch (error) {
+      if (error instanceof ApiError && [404, 405, 501].includes(error.status)) return null;
+      throw error;
+    }
+  });
+  const plans = useLoad(current && tab === 'Whiteboards' ? matchKey : null, sharedPlans);
   const plan = plans.data?.find(row => row.value.matchKey === matchKey)?.value;
   const actual = notes.data;
   async function save() {
@@ -233,24 +320,37 @@ export function MatchStrategy({ matchKey, current }: { matchKey: string; current
       <Segmented items={['Overview', 'Whiteboards', 'Notes']} selected={tab} onSelect={setTab} />
       {tab === 'Overview' && <>
         <ScoreBar prediction={prediction.data} match={match} />
-        <Segmented items={['Red', 'Blue']} selected={allianceName(side)} onSelect={value => setSide(value === 'Red' ? 'red' : 'blue')} />
-        <Message {...prediction} retry={prediction.reload} empty={params && !prediction.data && !prediction.loading ? 'Not enough scouting data for a prediction' : undefined} />
-        {lineup && <>
-          <Text style={styles.section}>Predicted Fuel</Text>
-          {lineup.teams?.map(team => <StrategyTeamCard key={team.team} team={roster.get(team.team) ?? { number: team.team, name: '' }}
-            detail={pretty(team.fuelScored)} subtitle={roles[team.role ?? -1] ? [roster.get(team.team)?.name, roles[team.role!]].filter(Boolean).join(' · ') : undefined}
-            onPress={() => go({ name: 'team', number: team.team })} />)}
+        {showForecast && <>
+          <Segmented items={['Red', 'Blue']} selected={allianceName(side)} onSelect={value => setSide(value === 'Red' ? 'red' : 'blue')} />
+          <Message {...prediction} retry={prediction.reload} empty={params && !prediction.data && !prediction.loading
+            ? 'Not enough scouting data for a prediction' : undefined} />
+          {lineup && <>
+            <Row card title={allianceName(side) + ' alliance fuel'} detail={pretty(lineup.totalFuelOutputted)} />
+            <Text style={styles.section}>Predicted Fuel</Text>
+            <Message {...metricRanks} retry={metricRanks.reload} />
+            {scheduledTeams.map(({ number }) => {
+              const team = lineup.teams.find(row => row.team === number);
+              const rate = metricRanks.data?.fuelPerSecond?.find(row => row.team === number)?.value;
+              return <StrategyTeamCard key={number} team={roster.get(number) ?? { number, name: '' }}
+                detail={pretty(team?.fuelScored)} subtitle={[
+                  'Avg. points ' + pretty(team?.averagePoints), rate == null ? undefined : pretty(rate) + ' bps',
+                ].filter(Boolean).join(' · ')} onPress={() => go({ name: 'team', number })} />;
+            })}
+          </>}
         </>}
-        {match.qualification && match.phase === 'Completed' && !!match.scores?.[side].rankingBonuses?.length && <>
+        {match.qualification && match.phase === 'Completed' && !!official && <>
           <Text style={styles.section}>Qualification bonuses</Text>
-          {match.scores[side].rankingBonuses?.map((earned, index) => <Row key={index} card title={['Energized', 'Supercharged', 'Traversal'][index] ?? 'Ranking point'}
-            detail={earned ? 'Earned' : 'Not earned'} />)}
+          {rankingBonusNames.map((name, index) => {
+            const status = (alliance: Alliance) => official[alliance].bonuses?.[index] == null ? '—'
+              : official[alliance].bonuses?.[index] ? 'Earned' : 'Not earned';
+            return <Row key={name} card title={name} subtitle={'Red: ' + status('red') + ' · Blue: ' + status('blue')} />;
+          })}
         </>}
         <Button secondary label="Match Reports" onPress={() => go({ name: 'match', key: match.key })} />
       </>}
       {tab === 'Whiteboards' && <>
-        <Message {...plans} retry={plans.reload} />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <Message {...plans} retry={plans.reload} empty={plans.data === null ? 'Shared whiteboards are unavailable. Quick Whiteboard still works locally.' : undefined} />
+        {plans.data && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {(Object.keys(phases) as Phase[]).map(phase => {
             const board = readBoard(plan, phase, match.red.map(slot => slot.number), match.blue.map(slot => slot.number));
             const last = phase === 'endgame';
@@ -267,7 +367,7 @@ export function MatchStrategy({ matchKey, current }: { matchKey: string; current
               <Text style={styles.text}>{phases[phase]}</Text>
             </Pressable>;
           })}
-        </View>
+        </View>}
       </>}
       {tab === 'Notes' && <>
         <SavedWorkspaceEdit admin={journal.admin} pending={journal.pending} busy={journal.busy} label="alliance note"
@@ -277,7 +377,8 @@ export function MatchStrategy({ matchKey, current }: { matchKey: string; current
             <Text selectable style={styles.text}>{draft.body || 'Clear this note'}</Text>
           </>}
         </SavedWorkspaceEdit>
-        <Message {...notes} retry={notes.reload} />
+        <Message {...notes} retry={notes.reload} empty={!ownMatch ? 'Alliance notes are only available for your team’s matches' :
+          notes.data === null ? 'Shared alliance notes are unavailable' : actual && !actual.teams.length ? 'No alliance notes available' : undefined} />
         {actual?.teams.map(team => <View key={team} style={[styles.card, { gap: 6 }]}>
           <Row title={String(team)} subtitle={roster.get(team)?.name}
             onPress={journal.admin && !journal.locked ? () => setEditor({ team, body: actual.notes[String(team)] ?? '' }) : undefined} />

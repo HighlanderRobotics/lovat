@@ -42,6 +42,7 @@ export function fixtureRequest(path: string, method = 'GET') {
   switch (pathname) {
     case '/v1/analysis/csvplain': return searchParams.get('tournamentKey') === previewEvent.key
       ? respond('Team,Fuel\r\n9901,17\r\n') : respond({ message: 'Choose the sample event first.' }, 400);
+    case '/v1/analysis/reportcsv': return respond('Team,Report,Fuel\r\n9901,1,17\r\n');
     case '/v1/manager/profile': return respond(previewProfile);
     case '/v1/manager/tournaments': return respond({ tournaments: [previewEvent], count: 1 });
     case '/v1/manager/teams': {
@@ -104,11 +105,10 @@ export function fixtureRequest(path: string, method = 'GET') {
       return respond({ redWinning: 0.58, blueWinning: 0.42,
       redAlliance: { totalPoints: 138, teams: [{ team: 9904, role: 1, fuelScored: 33 }] },
       blueAlliance: { totalPoints: 126, teams: [{ team: 9901, role: 0, fuelScored: 47 }] } });
-    case '/v1/analysis/qualrankingprediction': {
-      const order = searchParams.get('outcome') === 'red' ? [9904, 9901, 9902, 9903, 9905, 9906]
-        : searchParams.get('outcome') === 'blue' ? [9901, 9904, 9902, 9903, 9905, 9906] : teams.map(team => team.number);
-      return respond(order.map(teamNumber => ({ teamNumber })));
-    }
+    case '/v1/analysis/qualrankingprediction':
+      return respond({ tournamentKey: previewEvent.key, rankings: [9904, 9901, 9902, 9903, 9905, 9906].map((teamNumber, index) => ({
+        teamNumber, rankingPoints: 24 - index, matchesPlayed: 8, wins: 6 - index, losses: index + 2, ties: 0,
+      })) });
   }
   if (pathname === '/v1/analysis/notes/team/9901') return respond([
     { match: previewEvent.key + '_qm12_0', tournamentName: 'Preview Invitational', notes: 'Fixture red alliance note', sourceTeam: 9901, scouterName: 'Fixture scout' },
@@ -122,10 +122,15 @@ export function fixtureRequest(path: string, method = 'GET') {
   if (pathname === '/v1/analysis/breakdown/team/9901') return respond({ robotRoles: { offense: .91, defense: .06, feeder: .03 } });
   if (pathname === '/v1/analysis/tournament/' + previewEvent.key + '/metric-rankings') {
     const metrics = searchParams.get('metrics')?.split(',') ?? [];
-    return respond({ metrics: Object.fromEntries(metrics.flatMap(metric => metric === 'totalPoints'
-      ? [[metric, [{ team: 9901, rank: 1, value: 20, name: teams[0].name },
-        { team: 9902, rank: 1, value: 20, name: teams[1].name }, { team: 9903, rank: 3, value: 0 },
-        { team: 9904, rank: 4, value: null }]]] : [])) });
+    return respond({ metrics: Object.fromEntries(metrics.flatMap(metric => {
+      if (metric === 'totalPoints') return [[metric, [
+        { team: 9901, rank: 1, value: 20, name: teams[0].name }, { team: 9902, rank: 1, value: 20, name: teams[1].name },
+        { team: 9903, rank: 3, value: 0 }, { team: 9904, rank: 4, value: null },
+      ]]];
+      if (metric === 'totalDefenseTime') return [[metric, [{ team: 9901, rank: 1, value: 42 }, { team: 9902, rank: 2, value: 0 }]]];
+      if (metric === 'totalFuelOutputted') return [[metric, [{ team: 9901, rank: 1, value: 134 }]]];
+      return [];
+    })) });
   }
   if (pathname.startsWith('/v1/analysis/category/team/') && searchParams.get('tournamentKey') === previewEvent.key) {
     return respond({ totalPoints: 20 });

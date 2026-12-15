@@ -8,6 +8,7 @@ import { useLoad } from '../lib/load';
 import { teamSearch, useDashboard } from '../lib/navigation';
 import { TeamRow } from './Home';
 import { DialogContents } from '../components/edit';
+import { TeamTint } from '../components/TeamTint';
 import { TeamFormResponses } from './TeamForms';
 import type { Form } from './form-model';
 import { breakdownName, breakdownSegments, lookupMetricGroups, segmentName, type MetricValue } from './lookup-metrics';
@@ -15,8 +16,9 @@ import { useMetricRanks } from './useMetricRanks';
 import { robotPhoto } from './robot-photos';
 import { PostMatchReview } from './PostMatchReview';
 import { MatchAllianceWash, MatchDetailScoreboard } from './MatchDetailScoreboard';
-import { knownOfficialScore, rankOutcome } from './match-detail-scoreboard';
+import { knownOfficialScore } from './match-detail-scoreboard';
 import { useMatchPrediction } from './useMatchPrediction';
+import { useQualificationForecast } from './useQualificationForecast';
 import { qualificationRecord, qualificationScores, type QualificationRecordRow } from './qualification-scores';
 import { QualificationScoreChart } from './QualificationScoreChart';
 import { includesScheduleMatch, type ScheduleFilter } from './match-level';
@@ -117,12 +119,7 @@ export function MatchPage({ matchKey }: { matchKey: string }) {
   const reports = useLoad(reportKey, signal => request<ReportSummary[]>('/v1/analysis/scoutreports/match/' + reportKey, { signal }));
   const own = profile.team?.team.number;
   const ownMatch = match && own != null && matchHasTeam(match, own);
-  const [outcome, setOutcome] = useState<'Win' | 'Tie' | 'Loss'>('Win');
-  const outcomeParam = rankOutcome(alliance, outcome.toLowerCase() as 'win' | 'tie' | 'loss');
-  const forecast = useLoad(match?.qualification && pre ? match.key + ':' + outcomeParam : null, signal =>
-    request<{ teamNumber: number }[]>('/v1/analysis/qualrankingprediction?' + new URLSearchParams({
-      tournamentKey: matchKey.split('_')[0], match: matchKey, outcome: outcomeParam,
-    }), { signal }));
+  const forecast = useQualificationForecast(match?.qualification && pre ? match.key.split('_')[0] : undefined);
   return <Page title={match?.label ?? matchLabel(matchKey)} back={back} compact backdrop={<MatchAllianceWash side={alliance} />}
     sticky={match ? <>
       <MatchDetailScoreboard match={match} estimate={prediction.data} loading={prediction.loading} retry={!!prediction.error} />
@@ -139,14 +136,13 @@ export function MatchPage({ matchKey }: { matchKey: string }) {
             detail={format(value?.fuelScored)} onPress={() => go({ name: 'team', number: team.number })} />;
         })}
         {match.qualification && <>
-          <Text style={styles.section}>Predicted Ranking Change</Text>
-          <Segmented items={['Win', 'Tie', 'Loss']} selected={outcome} onSelect={value => setOutcome(value as typeof outcome)} />
+          <Text style={styles.section}>Tournament forecast</Text>
           <Message {...forecast} retry={forecast.reload} empty={forecast.data && !forecast.data.length ? 'No ranking forecast available' : undefined} />
           {slots.map(team => {
             const before = standings.find(row => row.number === team.number)?.rank;
-            const after = forecast.data?.findIndex(row => row.teamNumber === team.number) ?? -1;
+            const after = forecast.data?.find(row => row.teamNumber === team.number)?.rank;
             return <Row key={team.number} card title={String(team.number)} subtitle={roster.get(team.number)?.name}
-              detail={(before == null ? '—' : '#' + before) + ' → ' + (after < 0 ? '—' : '#' + (after + 1))}
+              detail={(before == null ? '—' : '#' + before) + ' → ' + (after == null ? '—' : '#' + after)}
               onPress={() => go({ name: 'team', number: team.number })} />;
           })}
         </>}
@@ -602,9 +598,13 @@ function MetricSeries({ label, points, open }: {
 
 export function Alliances() {
   const { event, back, go, roster, matches, scheduleState } = useDashboard();
-  const data = useLoad(event?.key ?? null, signal => request<{ alliances: { teams: number[]; backup: { in: number; out: number } | null }[] }>(
-    '/v1/manager/tournament/' + encodeURIComponent(event!.key) + '/alliances', { signal }));
-  const playoff = matches.filter(match => includesScheduleMatch('Eliminations', match.key));
+  const data = useLoad(event?.key ?? null, signal => request<{
+    selectionTime?: string;
+    alliances: { teams: number[]; backup: { in: number; out: number } | null; status?: 'winner' | 'finalist'; eliminatedIn?: string }[];
+  }>('/v1/manager/tournament/' + encodeURIComponent(event!.key) + '/alliances', { signal }));
+  const playoff = scheduleState.unconfirmed ? [] : matches.filter(match => includesScheduleMatch('Eliminations', match.key));
+  const selectionTime = data.data?.selectionTime ? new Date(data.data.selectionTime) : undefined;
+  const hasSelectionTime = selectionTime && Number.isFinite(selectionTime.getTime()) && selectionTime.getTime() > Date.now();
   const refreshing = data.loading || scheduleState.loading;
   const refresh = () => {
     if (!event || refreshing) return;
@@ -618,25 +618,42 @@ export function Alliances() {
       <Message empty="Select an event" />
       <Button secondary label="Choose tournament" onPress={() => go({ name: 'events' })} />
     </> : <>
-      <Message {...data} retry={data.reload}
-        empty={data.data && !data.data.alliances.length ? 'Alliance selections haven’t been posted' : undefined} />
-      {data.data?.alliances.map((alliance, index) => <View key={index} style={{ gap: 5 }}>
-        <Text accessibilityRole="header" style={styles.section}>Alliance {index + 1}</Text>
+      <Message {...data} retry={data.reload} />
+      {data.data && !data.data.alliances.length && <View style={{ gap: 10, alignItems: 'center', paddingTop: 32 }}>
+        <Image source={require('../../assets/no-alliances.png')} accessible={false} contentFit="contain"
+          style={{ width: '100%', maxWidth: 341, aspectRatio: 1098 / 402 }} />
+        <Text accessibilityRole="header" style={[styles.section, { fontSize: 28, lineHeight: 36 }]}>No alliances yet</Text>
+        <Text style={[styles.text, { textAlign: 'center' }]}>{hasSelectionTime
+          ? 'Check back after ' + selectionTime.toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })
+          : 'Alliance selections haven’t been posted'}</Text>
+      </View>}
+      {data.data?.alliances.map((alliance, index) => <View key={index} style={[styles.card, { gap: 9, overflow: 'hidden' }]}>
+        {alliance.teams[0] != null && <TeamTint number={alliance.teams[0]} />}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text accessibilityRole="header" style={styles.text}>Alliance {index + 1}</Text>
+          {(alliance.status || alliance.eliminatedIn) && <Text style={styles.caption}>{alliance.status === 'winner' ? 'Winner' :
+            alliance.status === 'finalist' ? 'Finalist' : 'Eliminated in ' + alliance.eliminatedIn}</Text>}
+        </View>
         <View style={{ flexDirection: 'row', gap: 6 }}>
-          {alliance.teams.map(number => {
+          {alliance.teams.map((number, pick) => {
             const team = roster.get(number) ?? { number, name: '' };
             return <Pressable key={number} accessibilityRole="button" accessibilityLabel={[number, team.name].filter(Boolean).join(' ')}
-              style={[styles.card, styles.flexText, { paddingHorizontal: 6, minHeight: 52 }]}
+              style={[styles.flexText, { flexDirection: 'row', gap: 4, alignItems: 'center', minHeight: 44 }]}
+              accessibilityHint={['Captain', '1st Pick', '2nd Pick'][pick] ?? 'Additional pick'}
               onPress={() => go({ name: 'team', number })}>
-              <Text style={styles.text}>{number}</Text>
-              {!!team.name && <Text numberOfLines={1} style={styles.caption}>{team.name}</Text>}
+              <TeamLogo team={team} size={28} />
+              <View style={styles.flexText}><Text style={styles.text} numberOfLines={1}>{number}</Text>
+                <Text style={[styles.caption, { fontSize: 10 }]} numberOfLines={1}>
+                  {['Captain', '1st Pick', '2nd Pick'][pick] ?? 'Additional pick'}
+                </Text></View>
             </Pressable>;
           })}
         </View>
         {alliance.backup && <Text style={styles.caption}>Backup {alliance.backup.in} replaces {alliance.backup.out}</Text>}
       </View>)}
       {!!playoff.length && <Text accessibilityRole="header" style={styles.section}>Playoff Matches</Text>}
-      <Message {...scheduleState} loading={scheduleState.loading && !data.loading} retry={scheduleState.reload} />
+      <Message {...scheduleState} loading={scheduleState.loading && !data.loading}
+        error={scheduleState.unconfirmed ? 'Refresh the schedule to see playoff matches' : scheduleState.error} retry={scheduleState.reload} />
       {playoff.map(match => <MatchCard key={match.key} match={match} names={roster}
         onPress={() => go({ name: 'match', key: match.key })} />)}
     </>}

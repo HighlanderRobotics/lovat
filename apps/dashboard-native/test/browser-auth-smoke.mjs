@@ -49,6 +49,8 @@ try {
   const manualPath = '/v1/manager/mutablepicklists';
   const manualId = 'fixture-manual-picklist';
   const fixtureMatch = previewEvent.key + '_qm12';
+  const notesPath = '/v1/manager/alliance-notes/' + fixtureMatch;
+  let sharedNotes = { teams: [9901, 9902, 9903], notes: { '9901': 'Existing fixture strategy note' }, revision: 'note-r0' };
   const strategyPath = '/v1/manager/workspace/strategies';
   const fixturePlan = {
     id: 'match:' + fixtureMatch, eventId: previewEvent.key, matchKey: fixtureMatch, label: 'Qualification 12',
@@ -161,6 +163,15 @@ try {
     }
     if (url.origin === api && url.pathname === strategyPath && req.method() === 'GET') {
       return route.fulfill({ status: 200, headers: cors, json: { items: [strategy], nextSkip: null } });
+    }
+    if (url.origin === api && url.pathname === notesPath) {
+      if (req.method() === 'PUT') {
+        assert.equal(verified, true, 'analysts must not write notes');
+        assert.equal(req.headers()['if-match'], JSON.stringify(sharedNotes.revision));
+        assert.deepEqual(req.postDataJSON(), { team: 9901, body: 'Synthetic updated strategy note' });
+        sharedNotes = { ...sharedNotes, revision: 'note-r1', notes: { '9901': 'Synthetic updated strategy note' } };
+      }
+      return route.fulfill({ status: 200, headers: cors, json: sharedNotes });
     }
     if (url.origin === api && url.pathname === boardWritePath && req.method() === 'PUT') {
       assert.equal(verified, true, 'read-only marker controls must not send any board writes');
@@ -489,6 +500,22 @@ try {
   await page.getByRole('button', { name: /^Strategy/ }).first().click();
   await page.getByRole('button', { name: 'Match plans', exact: true }).last().click();
   await page.getByRole('button', { name: /^Qualification 12/ }).click();
+  await page.getByRole('tab', { name: 'Notes', exact: true }).click();
+  await page.getByText('Existing fixture strategy note', { exact: true }).waitFor();
+  const editNote = page.getByRole('button', { name: /^9901 Demo Highlanders/ }).last();
+  if (verified) {
+    await editNote.click();
+    await page.getByRole('textbox', { name: 'Notes', exact: true }).fill('Synthetic updated strategy note');
+    const noteWrite = page.waitForResponse(response =>
+      new URL(response.url()).pathname === notesPath && response.request().method() === 'PUT');
+    await page.getByRole('button', { name: 'Save Note', exact: true }).click();
+    assert.equal((await noteWrite).status(), 200);
+    await page.getByText('Note saved', { exact: true }).waitFor();
+    await page.getByText('Synthetic updated strategy note', { exact: true }).waitFor();
+    assert.equal(sharedNotes.revision, 'note-r1');
+  } else {
+    assert.equal(await editNote.count(), 0);
+  }
   await page.getByRole('tab', { name: 'Whiteboards', exact: true }).click();
   await page.getByRole('button', { name: 'Auto whiteboard', exact: true }).click();
   if (verified) {
