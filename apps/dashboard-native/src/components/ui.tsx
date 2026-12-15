@@ -76,9 +76,9 @@ export function TabBar({ selected, onSelect }: { selected: Tab; onSelect: (tab: 
   </View>;
 }
 
-export function Page({ title, titleControl, back, action, large, children, footer, refresh, compact, sticky, wideActions, scrollProps, scrollHeader, scrollSticky, backdrop, horizontalInset, scroll = true }: {
+export function Page({ title, titleControl, back, action, large, children, footer, footerStyle, refresh, compact, sticky, wideActions, scrollProps, scrollHeader, scrollSticky, backdrop, horizontalInset, scroll = true }: {
   scroll?: boolean; horizontalInset?: number; title: string; titleControl?: ReactNode; back?: () => void; action?: ReactNode; large?: boolean; children: ReactNode; backdrop?: ReactNode;
-  footer?: ReactNode; scrollHeader?: ReactNode; scrollSticky?: ReactNode; wideActions?: boolean; scrollProps?: ComponentProps<typeof ScrollView>; sticky?: ReactNode; refresh?: React.ReactElement<import('react-native').RefreshControlProps>; compact?: boolean;
+  footer?: ReactNode; footerStyle?: ViewStyle; scrollHeader?: ReactNode; scrollSticky?: ReactNode; wideActions?: boolean; scrollProps?: ComponentProps<typeof ScrollView>; sticky?: ReactNode; refresh?: React.ReactElement<import('react-native').RefreshControlProps>; compact?: boolean;
 }) {
   return <View style={styles.fill}>
     {backdrop}
@@ -100,7 +100,7 @@ export function Page({ title, titleControl, back, action, large, children, foote
         <View style={[styles.body, compact && styles.compact]}>{children}</View>
       </> : children}
     </ScrollView> : children}
-    {!!footer && <View style={styles.footer}>{footer}</View>}
+    {!!footer && <View style={[styles.footer, footerStyle]}>{footer}</View>}
   </View>;
 }
 
@@ -287,6 +287,7 @@ export const styles = StyleSheet.create({
   body: { paddingHorizontal: 26, paddingTop: 10, paddingBottom: 24, gap: 10, flexGrow: 1 },
   compact: { paddingHorizontal: 16, paddingTop: 0 },
   footer: { flexDirection: 'row', paddingHorizontal: 16, paddingTop: 8, gap: 8 },
+  assignmentFooter: { paddingHorizontal: 26, paddingBottom: 10 },
   iconButton: { width: 44, height: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   iconSelected: { backgroundColor: '#393939' },
   iconHover: { backgroundColor: '#383838' },

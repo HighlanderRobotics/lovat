@@ -65,6 +65,12 @@ try {
   const shiftWritePath = '/v1/manager/scoutershifts/fixture-shift';
   const initialShift = fixtureRequest(shiftListPath).value.data[0];
   let savedShift = initialShift;
+  let shiftRangesGate;
+  let releaseShiftRanges;
+  const formPageReads = [];
+  let pagedForms = false;
+  let releaseNextForms;
+  const nextFormsGate = new Promise(resolve => { releaseNextForms = resolve; });
   const shiftWrites = [];
   const cors = { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'Authorization, Content-Type, Auth0-Client, X-Lovat-Session, Idempotency-Key, If-Match',
     'access-control-allow-methods': 'GET,POST,PUT,OPTIONS' };
@@ -151,6 +157,7 @@ try {
       return route.fulfill({ status: 200, headers: cors, json: { ...entry, teams: manualOrder } });
     }
     if (url.origin === api && url.pathname === shiftListPath && req.method() === 'GET') {
+      if (shiftRangesGate) await shiftRangesGate;
       return route.fulfill({ status: 200, headers: cors, json: { hash: 'fixture', data: [savedShift] } });
     }
     if (url.origin === api && url.pathname === shiftWritePath && req.method() === 'POST') {
@@ -216,6 +223,17 @@ try {
         flagWrites.push(flagged);
         return route.fulfill({ status: 200, headers: cors, json: { flagged } });
       }
+    }
+    if (pagedForms && url.origin === api && req.method() === 'GET' && url.pathname === '/v1/manager/workspace/forms') {
+      const skip = Number(url.searchParams.get('skip'));
+      formPageReads.push(skip);
+      const first = fixtureRequest(url.pathname).value.items[0];
+      const row = i => ({ ...first, id: 'paged-form-' + i, value: { ...first.value, name: 'Paged fixture form ' + i } });
+      if (skip === 0) return route.fulfill({ status: 200, headers: cors,
+        json: { items: Array.from({ length: 40 }, (_, i) => row(i + 1)), nextSkip: 40 } });
+      assert.equal(skip, 40);
+      await nextFormsGate;
+      return route.fulfill({ status: 200, headers: cors, json: { items: [row(40), row(41)], nextSkip: null } });
     }
     if (url.origin === api && req.method() === 'GET' && lookupPaths.has(url.pathname)) {
       const kind = url.pathname.split('/')[3];
@@ -410,8 +428,20 @@ try {
     assert.equal(await coverageMatch.count(), 0, 'stale schedules must not render coverage rows');
     scheduleResponse = 'ok';
     longSchedule = true;
-    await page.getByRole('button', { name: 'Retry schedule', exact: true }).click();
-    await coverageMatch.waitFor();
+    shiftRangesGate = new Promise(resolve => { releaseShiftRanges = resolve; });
+    try {
+      await page.getByRole('button', { name: 'Retry schedule', exact: true }).click();
+      await coverageMatch.waitFor({ timeout: 8000 });
+      const manage = page.getByRole('button', { name: 'Manage assignments', exact: true });
+      await manage.waitFor();
+      assert.equal(await manage.textContent(), 'Manage assignments', 'keep the original text button');
+      const button = await manage.boundingBox();
+      const grid = await coverage.getByText(/^Quals /).first().boundingBox();
+      const dock = await page.getByRole('tab', { name: 'Scouting', exact: true }).boundingBox();
+      assert.ok(button && grid && dock);
+      assert.ok(Math.abs(grid.x - button.x - 12) <= 2, 'footer aligns with the coverage card');
+      assert.ok(dock.y - (button.y + button.height) >= 8, 'leave a gap above the tab bar');
+    } finally { releaseShiftRanges(); shiftRangesGate = undefined; }
     const last = coverage.getByRole('button', { name: 'Qualification 110', exact: true });
     assert.equal(await last.count(), 0, 'the last match is not mounted at the top');
     const mountedStations = await coverage.getByTestId(/-[RB][1-3]$/).count();
@@ -439,6 +469,30 @@ try {
     await page.getByRole('heading', { name: 'Qualification 110', exact: true }).waitFor({ state: 'hidden' });
     longSchedule = false;
     await page.setViewportSize({ width: 1280, height: 900 });
+    pagedForms = true;
+    try {
+      const formsLibrary = page.getByRole('button', { name: 'Forms library', exact: true });
+      if (!await formsLibrary.isVisible()) await page.getByRole('button', { name: /^Forms/ }).first().click();
+      await formsLibrary.click();
+      const list = page.getByTestId('forms-library-list');
+      await list.getByRole('button', { name: /^Paged fixture form 1 Created by/ }).waitFor();
+      assert.deepEqual(formPageReads, [0], 'first screen renders without fetching later pages');
+      const next = page.waitForRequest(req => new URL(req.url()).pathname === '/v1/manager/workspace/forms' &&
+        new URL(req.url()).searchParams.get('skip') === '40');
+      for (let i = 0; i < 10 && formPageReads.length < 2; i++) {
+        await list.evaluate(element => new Promise(done => {
+          element.scrollTo(0, element.scrollHeight);
+          requestAnimationFrame(() => requestAnimationFrame(done));
+        }));
+      }
+      // Verify the accessible fallback if the browser didn't deliver a native end-of-list event.
+      if (formPageReads.length < 2) await list.getByRole('button', { name: 'Load more forms', exact: true }).click();
+      await next;
+      releaseNextForms();
+      await list.getByRole('button', { name: /^Paged fixture form 41 Created by/ }).scrollIntoViewIfNeeded();
+      assert.deepEqual(formPageReads, [0, 40], 'only one next-page request');
+      assert.equal(await list.getByRole('button', { name: /^Paged fixture form 40 Created by/ }).count(), 1);
+    } finally { releaseNextForms(); pagedForms = false; }
   }
   const openManualList = async () => {
     await page.getByRole('button', { name: /^Picklists/ }).first().click();

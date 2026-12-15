@@ -26,11 +26,12 @@ export function Scouting({ current }: { current: boolean }) {
       <IconButton label="Scan QR codes" icon="Scan" onPress={() => go({ name: 'report-scanner' })} />
     </View>}
     sticky={<Segmented items={tabs} selected={tab} onSelect={setTab} />}
+    footerStyle={tab === 'Schedule' ? styles.assignmentFooter : undefined}
     footer={admin && tab !== 'Responses' ? <View style={styles.flexText}>
       <Button label={tab === 'Schedule' ? 'Manage assignments' : 'Add scouter'}
         onPress={() => tab === 'Schedule' ? go({ name: 'shifts' }) : setDialog({ kind: 'add' })} />
     </View> : undefined}>
-    <View style={[styles.flexText, tab !== 'Schedule' && matrix.hidden]}><CoverageSchedule current={current && tab === 'Schedule'} /></View>
+    <View style={[styles.flexText, tab !== 'Schedule' && matrix.hidden]}><CoverageSchedule current={current && tab === 'Schedule'} hasFooter={admin} /></View>
     <ScrollView style={[styles.flexText, tab !== 'Scouters' && matrix.hidden]} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
       <Directory archived={false} current={current && tab === 'Scouters'} revision={generation}
         onArchive={admin ? person => setDialog({ kind: 'archive', person }) : undefined} />
@@ -126,29 +127,30 @@ function DirectoryDialog({ mode, archived, close, saved }: {
   </Dialog>;
 }
 
-function CoverageSchedule({ current }: { current: boolean }) {
+function CoverageSchedule({ current, hasFooter }: { current: boolean; hasFooter: boolean }) {
   const { event, matches, roster, scheduleState, go } = useDashboard();
   const [focusedKey, setFocused] = useState<string>();
   const [showLegend, setShowLegend] = useState(false);
   const openLegend = useCallback(() => setShowLegend(true), []);
   const focused = !scheduleState.unconfirmed ? matches.find(match => match.key === focusedKey) : undefined;
-  const shifts = useLoad(current ? event?.key ?? null : null, signal => request<{
+  // Match rows contain the actual coverage. Shift ranges only decorate the group boundaries.
+  const shifts = useLoad(current && !scheduleState.unconfirmed && matches.length ? event?.key ?? null : null, signal => request<{
     data: ShiftRange[];
   }>('/v1/manager/tournament/' + event!.key + '/scoutershifts', { signal }));
-  const showCoverage = !scheduleState.unconfirmed && !shifts.loading;
+  const showCoverage = !scheduleState.unconfirmed;
   const entries = useMemo(() => showCoverage ? coverageItems(matches, shifts.data?.data) : [],
     [showCoverage, matches, shifts.data]);
   const renderItem = useCallback<ListRenderItem<CoverageItem>>(({ item }) => item.kind === 'heading'
     ? <CoverageHeading title={item.title} openLegend={openLegend} />
     : <CoverageRow match={item.match} first={item.first} last={item.last} focus={setFocused} />, [openLegend]);
   return <>
-    <FlatList testID="scouting-coverage-list" style={styles.flexText} contentContainerStyle={matrix.list}
+    <FlatList testID="scouting-coverage-list" style={styles.flexText} contentContainerStyle={[matrix.list, hasFooter && matrix.listAboveFooter]}
       data={entries} keyExtractor={coverageKey} renderItem={renderItem}
       initialNumToRender={16} maxToRenderPerBatch={12} windowSize={3}
       ListHeaderComponent={<>
         <Message {...scheduleState} retry={scheduleState.reload}
           empty={!event ? 'Choose a tournament' : !scheduleState.loading && !matches.length ? 'Schedule not available' : undefined} />
-        <Message {...shifts} retry={shifts.reload} />
+        {shifts.error && <Message error={shifts.error} retry={shifts.reload} />}
         {scheduleState.unconfirmed && <Message empty="Scouting coverage needs a fresh schedule." />}
       </>} />
     <Dialog open={showLegend} title="How to read this table" close={() => setShowLegend(false)}>
@@ -236,6 +238,7 @@ const line = '#d9d9d9';
 const matrix = StyleSheet.create({
   hidden: { display: 'none' },
   list: { paddingHorizontal: 26, paddingTop: 10, paddingBottom: 24 },
+  listAboveFooter: { paddingBottom: 10 },
   sheet: { backgroundColor: colors.panel, borderColor: colors.border, borderLeftWidth: 1, borderRightWidth: 1, paddingHorizontal: 12 },
   heading: { paddingTop: 2, minHeight: 40, borderTopWidth: 1, borderTopLeftRadius: 7, borderTopRightRadius: 7,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

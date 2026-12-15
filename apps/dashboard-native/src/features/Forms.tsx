@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { FlatList, Text, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import { Button, Dialog, IconButton, Message, Page, Row, Search, Segmented, colors, styles } from '../components/ui';
 import { Field, DialogContents } from '../components/edit';
-import { request, resourcePath, workspace, type Resource } from '../lib/api';
+import { request, resourcePath, workspacePage, type Resource } from '../lib/api';
 import { useLoad } from '../lib/load';
+import { usePagedRows } from '../lib/usePagedRows';
 import { useDashboard } from '../lib/navigation';
 import { targets, type Form, type FormTarget, type Question, type Template } from './form-model';
 import { CheckboxRow } from './Settings';
@@ -21,14 +22,41 @@ import { QuestionCard, RadioCard, TemplatePicker } from './FormTemplates';
 export function Forms({ current }: { current: boolean }) {
   const { go, profile } = useDashboard();
   const [query, setQuery] = useState('');
-  const result = useLoad(current ? 'forms' : null, signal => workspace<Form>('forms', signal));
-  const rows = result.data?.filter(row => row.value.name.toLowerCase().includes(query.trim().toLowerCase())) ?? [];
-  return <Page title="Forms" large compact action={profile.role === 'SCOUTING_LEAD' ? <IconButton label="Create form" icon="Add" onPress={() => go({ name: 'create-form' })} /> : undefined}>
-    <Search value={query} onChange={setQuery} placeholder="Search forms" />
-    <Message {...result} retry={result.reload} empty={result.data && !rows.length ? 'No forms found' : undefined} />
-    {rows.map(({ value: form, id }) => <Row key={id} title={form.name} subtitle={['Created by ' + (form.owner || 'Unknown'), form.responses.length + ' responses'].join(' · ')} onPress={() => go({ name: 'form', id })} />)}
+  const search = query.trim().toLowerCase();
+  const result = usePagedRows(current ? JSON.stringify([profile.id, profile.team?.team.number, profile.role]) : null,
+    (skip, signal) => workspacePage<Form>('forms', skip, signal));
+  const rows = result.rows.filter(row => row.value.name.toLowerCase().includes(search));
+  // Search is over the whole catalog, not just pages already scrolled past.
+  const { loadMore, next, loading, error } = result;
+  const hasMore = next !== null;
+  useEffect(() => {
+    if ((search || result.rows.length === 0) && next !== null && !loading && !error) loadMore();
+  }, [search, result.rows.length, next, loading, error, loadMore]);
+  return <Page title="Forms" large compact scroll={false}
+    action={profile.role === 'SCOUTING_LEAD' ? <IconButton label="Create form" icon="Add" onPress={() => go({ name: 'create-form' })} /> : undefined}
+    sticky={<Search value={query} onChange={setQuery} placeholder="Search forms" />}>
+    <FlatList data={rows} style={styles.flexText} contentContainerStyle={[styles.body, styles.compact, { gap: 0 }]}
+      testID="forms-library-list" keyExtractor={row => row.id} initialNumToRender={12} maxToRenderPerBatch={8}
+      onEndReached={() => { if (!error) loadMore(); }} onEndReachedThreshold={0.4}
+      onScroll={({ nativeEvent: { contentSize, layoutMeasurement, contentOffset } }) => {
+        // RN web may not fire onEndReached when it remeasures variable-height rows.
+        if (!error && layoutMeasurement.height > 0 &&
+            contentSize.height - layoutMeasurement.height - contentOffset.y <= layoutMeasurement.height * 0.4) loadMore();
+      }} scrollEventThrottle={48}
+      ItemSeparatorComponent={FormListSeparator}
+      keyboardShouldPersistTaps="handled"
+      ListFooterComponent={<>
+        <Message loading={loading} error={error} retry={loadMore}
+          empty={!loading && !hasMore && !error && !rows.length ? 'No forms found' : undefined} />
+        {!loading && !error && hasMore && <Button label="Load more forms" secondary onPress={loadMore} />}
+      </>}
+      renderItem={({ item: { value: form, id } }) =>
+        <Row title={form.name} subtitle={['Created by ' + (form.owner || 'Unknown'), form.responses.length + ' responses'].join(' · ')}
+          onPress={() => go({ name: 'form', id })} />} />
   </Page>;
 }
+
+function FormListSeparator() { return <View style={{ height: 10 }} />; }
 
 export function CreateForm({ current }: { current: boolean }) {
   const { profile, back, go, notice } = useDashboard();
@@ -156,6 +184,7 @@ export function FormPage({ id, current }: { id: string; current: boolean }) {
       {tab === 'Questions' && <IconButton label="Preview form" icon="QuestionPreview" onPress={() => setPreview(form.questions)} />}
       {canEdit && <IconButton label="Form settings" icon="Settings" onPress={() => go({ name: 'form-settings', id: form.id })} />}
     </View> : undefined}
+    footerStyle={tab === 'Assignments' ? styles.assignmentFooter : undefined}
     footer={form && canEdit && tab === 'Questions' ? selected.length ? <>
       {selectedQuestion && <>
         <View style={styles.flexText}><Button secondary label="Edit" onPress={() => setQuestion(selectedQuestion)} /></View>
