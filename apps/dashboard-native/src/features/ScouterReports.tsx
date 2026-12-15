@@ -1,6 +1,8 @@
+import { ReportFlagGlyph } from './ScoutReportDetail';
+import { reportMatchLabel } from './report-match-label';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
-import { Button, Dialog, Icon, IconButton, Message, Page, Row, Search, flaggedColor, styles } from '../components/ui';
+import { Button, Dialog, IconButton, Message, Page, Row, Search, styles } from '../components/ui';
 import { DialogContents, Field } from '../components/edit';
 import { request, type Scout } from '../lib/api';
 import { useLoad } from '../lib/load';
@@ -53,8 +55,8 @@ export function ScouterReports({ current, scouter, name }: { current: boolean; s
         formatted && (scouter ? formatted : 'Uploaded ' + formatted)].filter(Boolean).join(' · ');
       const flagged = report.flagged || report.reliability?.startsWith('FLAGGED');
       return <Row key={report.uuid} title={reportHeading(report)} subtitle={subtitle}
-        trailing={flagged ? <Icon name="Flagged" color={flaggedColor} size={16} label="Flagged" /> : undefined}
-        onPress={() => go({ name: 'report', id: report.uuid, team: report.teamMatchData.teamNumber, attribution: report.scouter?.name ?? name })} />;
+        trailing={flagged ? <ReportFlagGlyph flagged label="Flagged" /> : undefined}
+        onPress={() => go({ name: 'report', id: report.uuid, team: report.teamMatchData.teamNumber, attribution: report.scouter?.name ?? name, matchLabel: reportMatchLabel(report.teamMatchData.key) })} />;
     })}
   </>;
 }

@@ -10,7 +10,7 @@ export type Route =
   | { name: 'member'; id: string }
   | { name: 'match' | 'match-strategy'; key: string }
   | { name: 'match-board'; key: string; phase?: string }
-  | { name: 'report'; id: string; team: number; attribution?: string }
+  | { name: 'report'; id: string; team: number; attribution?: string; matchLabel?: string }
   | { name: 'team'; number: number }
   | { name: 'metric' | 'breakdown'; number: number; path: string; groupLabel?: string; siblings?: { id: string; label: string }[] }
   | { name: 'scouters'; archived: boolean }

@@ -79,7 +79,9 @@ function SetupInput({ label, value, change, keyboardType, uppercase }: {
 }
 
 const help = { color: colors.secondary, fontSize: 16, lineHeight: 24 };
-export function Onboarding({ profile, ready, signOut }: { profile: Profile; ready: (profile: Profile) => void; signOut: () => void }) {
+export function Onboarding({ profile, ready, signOut, loadingView, reveal }: {
+  profile: Profile; ready: (profile: Profile) => void; signOut: () => void; loadingView?: ReactNode; reveal?: () => void;
+}) {
   const completion = 'lovat.dashboard.onboarding:' + profile.id;
   const [current, setCurrent] = useState(profile);
   const [decision, setDecision] = useState<{ phase: SetupPhase; email?: string }>();
@@ -107,6 +109,7 @@ export function Onboarding({ profile, ready, signOut }: { profile: Profile; read
   });
   const state = decision ?? initial.data;
   const phase = state?.phase;
+  useEffect(() => { if (initial.error || (phase && phase !== 'ready')) reveal?.(); }, [initial.error, phase, reveal]);
   const team = selected ?? current.team?.team;
   useEffect(() => {
     const debounce = setTimeout(() => {
@@ -155,7 +158,7 @@ export function Onboarding({ profile, ready, signOut }: { profile: Profile; read
     {primary('Retry', initial.reload)}
     <TextButton label="Back to sign in" action={signOut} />
   </>} error={initial.error} />;
-  if (!phase || phase === 'ready') return <Setup title=""><Message loading /></Setup>;
+  if (!phase || phase === 'ready') return <>{loadingView ?? <Setup title=""><Message loading /></Setup>}</>;
   if (phase === 'name') return <Setup title="Add your name" centered
     art={<Image source={require('../../assets/onboarding-name.svg')} accessible={false}
       style={{ width: 222, height: 75, alignSelf: 'center', marginVertical: 12 }} contentFit="contain" />}

@@ -280,7 +280,7 @@ export function Whiteboard({ matchKey, initialPhase, current }: { matchKey?: str
   }
 
   const tool = (label: string, icon: ReactNode, action: () => void, selected = false) =>
-    <MagnoliaIconButton label={label} icon={icon} variant={selected ? 'primary' : 'secondary'} size="medium"
+    <MagnoliaIconButton label={label} icon={icon} variant="secondary" style={selected ? { borderWidth: 1, borderColor: colors.accent } : undefined} size="medium"
       accessibilityState={{ selected }} onPress={action} />;
   const exit = () => tool('Exit whiteboard', <MagnoliaIcon name="x" />, leave);
 
@@ -316,7 +316,7 @@ export function Whiteboard({ matchKey, initialPhase, current }: { matchKey?: str
         {selectedColors.map(color => <Swatch key={color} color={color} size={Math.min(40, Math.max(26, Math.floor((size.width - 166) / 5)))}
           selected={!eraser && ink === color} choose={() => { setInk(color); setEraser(false); }} />)}
         {tool('More colors', <MagnoliaIcon name="ellipsis" />, () => setPalette(true))}
-        {tool('Eraser', <Image source={eraserIcon} tintColor={eraser ? colors.bg : colors.text}
+        {tool('Eraser', <Image source={eraserIcon} tintColor={colors.text}
           style={{ width: 24, height: 24 }} contentFit="contain" />, () => setEraser(!eraser), eraser)}
         {exit()}
       </View>

@@ -59,6 +59,7 @@ try {
   };
   let strategy = { id: fixturePlan.id, value: fixturePlan, revision: 'fixture-r0', deleted: false };
   const boardSaves = [];
+  const flagWrites = [];
   const boardWritePath = strategyPath + '/' + encodeURIComponent(fixturePlan.id);
   const shiftListPath = '/v1/manager/tournament/' + previewEvent.key + '/scoutershifts';
   const shiftWritePath = '/v1/manager/scoutershifts/fixture-shift';
@@ -192,6 +193,30 @@ try {
       sharedPredictionReads++;
       await predictionGate;
     }
+    if (verified && url.origin === api) {
+      if (req.method() === "GET" && /^\/v1\/analysis\/notes\/team\/990[23]$/.test(url.pathname)) {
+        return route.fulfill({ status: 200, headers: cors, json: [] });
+      }
+      const path = url.pathname;
+      if (path === '/v1/analysis/scoutreports/match/' + fixtureMatch + '_0') {
+        return route.fulfill({ status: 200, headers: cors, json: [{ uuid: 'fixture-report-flag', scouter: { name: 'Fixture Scout' } }] });
+      }
+      if (path === '/v1/analysis/metrics/scoutreport/fixture-report-flag') {
+        return route.fulfill({ status: 200, headers: cors, json: { totalPoints: 1, hubShots: 1, totalFuelOutputted: 1 } });
+      }
+      if (path === '/v1/manager/scoutreports/fixture-report-flag/flag') {
+        return route.fulfill({ status: 404, headers: cors, json: { message: 'Optional flag read not installed' } });
+      }
+      if (path === '/v1/manager/scoutreports/fixture-report-flag') {
+        return route.fulfill({ status: 200, headers: cors, json: {} });
+      }
+      if (path === '/v1/manager/scoutreports/setflag/fixture-report-flag') {
+        assert.equal(req.method(), 'POST');
+        const flagged = url.searchParams.get('flag') === 'true';
+        flagWrites.push(flagged);
+        return route.fulfill({ status: 200, headers: cors, json: { flagged } });
+      }
+    }
     if (url.origin === api && req.method() === 'GET' && lookupPaths.has(url.pathname)) {
       const kind = url.pathname.split('/')[3];
       if (Object.hasOwn(lookupCounts, kind)) lookupCounts[kind]++;
@@ -294,7 +319,7 @@ try {
     // Compact Home cards do not request scores. Match Detail owns the forecast.
     try {
       await home.getByRole('button', { name: /Qualification 13 NEXT SCHEDULED MATCH/ }).click();
-      await page.getByText('SCHEDULED', { exact: true }).waitFor();
+      await page.getByTestId('match-scorebug-scheduled').waitFor();
       await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
     } finally { unblockPrediction(); }
     await page.getByLabel('Red predicted score: 138', { exact: true }).waitFor();
@@ -510,7 +535,9 @@ try {
       new URL(response.url()).pathname === notesPath && response.request().method() === 'PUT');
     await page.getByRole('button', { name: 'Save Note', exact: true }).click();
     assert.equal((await noteWrite).status(), 200);
-    await page.getByText('Note saved', { exact: true }).waitFor();
+    const toast = page.getByTestId('dashboard-toast').filter({ visible: true });
+    await toast.getByText('Note saved', { exact: true }).waitFor();
+    assert.ok((await toast.getByText('Note saved', { exact: true }).evaluate(el => el.parentElement.getBoundingClientRect().width)) <= 360);
     await page.getByText('Synthetic updated strategy note', { exact: true }).waitFor();
     assert.equal(sharedNotes.revision, 'note-r1');
   } else {
@@ -585,6 +612,19 @@ try {
   } else {
     assert.equal(await shiftsLink.count(), 0);
     assert.deepEqual(shiftWrites, []);
+  }
+  if (verified) {
+    const scheduleLink = page.getByRole('button', { name: 'Match schedule', exact: true });
+    if (!await scheduleLink.isVisible()) await page.getByRole('button', { name: /^Home/ }).first().click();
+    await scheduleLink.click();
+    await page.getByRole('textbox', { name: 'Search matches' }).fill('Qualification 12');
+    await page.getByRole('button', { name: 'Qualification 12 SCOUTED', exact: true }).click();
+    await page.getByRole('button', { name: 'Fixture Scout', exact: true }).click();
+    await page.getByRole('button', { name: 'Flag report', exact: true }).click();
+    await page.getByTestId('dashboard-toast').getByText('Report flagged', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Remove flag', exact: true }).click();
+    await page.getByTestId('dashboard-toast').getByText('Flag removed', { exact: true }).waitFor();
+    assert.deepEqual(flagWrites, [true, false], 'legacy flag writes confirm both directions without a GET endpoint');
   }
   await page.getByRole('button', { name: 'Account settings' }).click();
   if (verified) {

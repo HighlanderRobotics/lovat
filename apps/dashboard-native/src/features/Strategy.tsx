@@ -12,7 +12,7 @@ import { useLoad } from '../lib/load';
 import { teamSearch, useDashboard } from '../lib/navigation';
 import { matchHasTeam } from './schedule-filter';
 import { useQualificationForecast } from './useQualificationForecast';
-import { MatchAllianceWash } from './MatchDetailScoreboard';
+import { MatchScorebug } from './MatchDetailScoreboard';
 import { knownOfficialScore, officialScoreboard, rankingBonusNames } from './match-detail-scoreboard';
 import { useMetricRanks } from './useMetricRanks';
 
@@ -40,7 +40,7 @@ export function Strategy() {
   const ownMatches = teamMatches(scheduleState.unconfirmed ? [] : matches, own);
   const next = ownMatches.find(match => match.phase === 'Upcoming');
   const open = (key: string) => go({ name: 'match-strategy', key });
-  return <Page title="Strategy" large backdrop={<MatchAllianceWash side="blue" />}>
+  return <Page title="Strategy" large>
     <Text style={styles.caption}>Match Strategy</Text>
     <View style={next ? { borderColor: colors.accent, borderWidth: 1, borderRadius: 8 } : undefined}>
       <Row title={own == null ? 'Next match' : own + '’s next match'} subtitle={next?.label ??
@@ -118,30 +118,15 @@ type Alliance = 'red' | 'blue';
 const roles = ['Cycling', 'Scoring', 'Feeding', 'Defending', 'Immobile'];
 const allianceName = (side: Alliance) => side === 'red' ? 'Red' : 'Blue';
 
-function ScoreBar({ prediction, match }: { prediction?: Prediction; match?: Match }) {
+function ScoreBar({ prediction, match, loading }: { prediction?: Prediction; match?: Match; loading?: boolean }) {
   const official = match ? officialScoreboard(match) : undefined;
-  const hasOfficial = official?.red.score != null || official?.blue.score != null;
-  const showForecast = match?.phase !== 'Completed' && !hasOfficial;
-  const red = showForecast ? prediction?.redAlliance.totalPoints : official?.red.score;
-  const blue = showForecast ? prediction?.blueAlliance.totalPoints : official?.blue.score;
-  const redChance = showForecast ? prediction?.redWinning : null;
-  const blueChance = showForecast ? prediction?.blueWinning : null;
-  const split = redChance != null && Number.isFinite(redChance)
-    ? Math.max(0.18, Math.min(0.82, redChance)) : 0.5;
-  return <View style={{ borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: colors.border,
-    minHeight: 44, flexDirection: 'row', alignItems: 'stretch' }}>
-    <View style={{ flex: split, backgroundColor: colors.red, justifyContent: 'center', paddingLeft: 12 }}>
-      {redChance != null && <Text style={styles.text}>{Math.round(redChance * 100)}%</Text>}
-    </View>
-    <View style={{ flex: 1 - split, backgroundColor: colors.blue, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 12 }}>
-      {blueChance != null && <Text style={styles.text}>{Math.round(blueChance * 100)}%</Text>}
-    </View>
-    <View pointerEvents="none" style={{ position: 'absolute', inset: 0, justifyContent: 'center', alignItems: 'center' }}>
-      <Text style={[styles.text, { fontSize: 20 }]}>{pretty(red)} - {pretty(blue)}</Text>
-      {(match?.phase === 'Completed' || showForecast && prediction) && <Text style={[styles.caption, { fontSize: 10, lineHeight: 12 }]}>
-        {match?.phase === 'Completed' ? 'FINAL' : 'Predicted'}</Text>}
-    </View>
-  </View>;
+  const state = match?.phase === 'Completed' ? 'final' : match?.phase === 'In progress' ? 'live' : match ? 'scheduled' : undefined;
+  const projected = state !== 'final' && official?.red.score == null && official?.blue.score == null;
+  return <MatchScorebug state={state} projected={projected} loading={projected && loading}
+    red={projected ? prediction?.redAlliance.totalPoints : official?.red.score}
+    blue={projected ? prediction?.blueAlliance.totalPoints : official?.blue.score}
+    redChance={prediction?.redWinning} blueChance={prediction?.blueWinning}
+    rankingBonuses={official?.showBonuses ? { red: official.red.bonuses, blue: official.blue.bonuses } : undefined} />;
 }
 
 function StrategyTeamCard({ team, detail, subtitle, onPress, style, compact = false, own = false, station }: {
@@ -153,7 +138,7 @@ function StrategyTeamCard({ team, detail, subtitle, onPress, style, compact = fa
       paddingVertical: 6, paddingHorizontal: 6, borderRadius: 7, borderColor: own ? colors.accent : colors.border,
       backgroundColor: colors.panel, overflow: 'hidden' }}>
       {team ? <>
-        <TeamTint number={team.number} />
+        <TeamTint number={team.number} flat />
         <TeamLogo team={team} size={compact ? 32 : 34} />
         <View style={styles.flexText}>
           <MagnoliaText style={{ color: colors.text, fontSize: 16, lineHeight: 19, fontWeight: '500' }}>{team.number}</MagnoliaText>
@@ -192,8 +177,7 @@ export function Predictor({ allianceOnly }: { allianceOnly: boolean }) {
       compact style={allianceOnly ? { flex: 1, minWidth: 0 } : undefined}
       onPress={() => { setQuery(''); setPicker(offset + index); }} />)}
   </View>;
-  return <Page title={allianceOnly ? 'Alliance Viewer' : 'Match Predictor'} back={back}
-    backdrop={!allianceOnly ? <MatchAllianceWash side={side} /> : undefined}>
+  return <Page title={allianceOnly ? 'Alliance Viewer' : 'Match Predictor'} back={back}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
       {show(0)}
       {!allianceOnly && <><Text style={styles.caption}>vs</Text>{show(3)}</>}
@@ -319,7 +303,7 @@ export function MatchStrategy({ matchKey, current }: { matchKey: string; current
       </View>)}
       <Segmented items={['Overview', 'Whiteboards', 'Notes']} selected={tab} onSelect={setTab} />
       {tab === 'Overview' && <>
-        <ScoreBar prediction={prediction.data} match={match} />
+        <ScoreBar prediction={prediction.data} match={match} loading={prediction.loading} />
         {showForecast && <>
           <Segmented items={['Red', 'Blue']} selected={allianceName(side)} onSelect={value => setSide(value === 'Red' ? 'red' : 'blue')} />
           <Message {...prediction} retry={prediction.reload} empty={params && !prediction.data && !prediction.loading

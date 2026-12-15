@@ -3,6 +3,7 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Tex
 import { Image } from 'expo-image';
 import Svg, { Circle, G, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { Button, Dialog, Icon, IconButton, MatchCard, Message, Page, Row, Search, Segmented, TeamLogo, colors, styles } from '../components/ui';
+import { reportMatchLabel } from './report-match-label';
 import { request, workspace, type Match } from '../lib/api';
 import { useLoad } from '../lib/load';
 import { teamSearch, useDashboard } from '../lib/navigation';
@@ -15,7 +16,7 @@ import { breakdownName, breakdownSegments, lookupMetricGroups, segmentName, type
 import { useMetricRanks } from './useMetricRanks';
 import { robotPhoto } from './robot-photos';
 import { PostMatchReview } from './PostMatchReview';
-import { MatchAllianceWash, MatchDetailScoreboard } from './MatchDetailScoreboard';
+import { MatchDetailScoreboard } from './MatchDetailScoreboard';
 import { knownOfficialScore } from './match-detail-scoreboard';
 import { useMatchPrediction } from './useMatchPrediction';
 import { useQualificationForecast } from './useQualificationForecast';
@@ -120,9 +121,9 @@ export function MatchPage({ matchKey }: { matchKey: string }) {
   const own = profile.team?.team.number;
   const ownMatch = match && own != null && matchHasTeam(match, own);
   const forecast = useQualificationForecast(match?.qualification && pre ? match.key.split('_')[0] : undefined);
-  return <Page title={match?.label ?? matchLabel(matchKey)} back={back} compact backdrop={<MatchAllianceWash side={alliance} />}
+  return <Page title={match?.label ?? matchLabel(matchKey)} back={back} horizontalInset={26}
     sticky={match ? <>
-      <MatchDetailScoreboard match={match} estimate={prediction.data} loading={prediction.loading} retry={!!prediction.error} />
+      <MatchDetailScoreboard match={match} estimate={prediction.data} loading={prediction.loading} />
       <Segmented items={['Red', 'Blue']} selected={color} onSelect={value => setColor(value === 'Red' ? 'Red' : 'Blue')} />
     </> : undefined}>
     {match && <>
@@ -154,7 +155,7 @@ export function MatchPage({ matchKey }: { matchKey: string }) {
         {reports.data?.map(report => <Row key={report.uuid} card title={report.scouter?.name ?? 'Scouting Report'}
           subtitle={report.scouter?.sourceTeamNumber ? String(report.scouter.sourceTeamNumber) : undefined}
           detail={report.fuelScored == null ? undefined : format(report.fuelScored)}
-          onPress={() => go({ name: 'report', id: report.uuid, team: selected!, attribution: report.scouter?.name })} />)}
+          onPress={() => go({ name: 'report', id: report.uuid, team: selected!, attribution: report.scouter?.name, matchLabel: reportMatchLabel(matchKey) })} />)}
         {match.phase === 'Completed' && <PostMatchReview key={match.key + ':' + alliance} match={match} side={alliance} roster={roster} viewerTeam={own} />}
       </>}
       {ownMatch && <Button label="Match Strategy" secondary onPress={() => go({ name: 'match-strategy', key: matchKey })} />}
@@ -332,7 +333,7 @@ export function TeamPage({ number }: { number: number }) {
               </View>;
               const card = [styles.card, { minHeight: 64, padding: 12, flexDirection: 'row' as const, alignItems: 'center' as const }];
               return note.uuid ? <Pressable key={note.uuid} style={card} accessibilityRole="button"
-                onPress={() => go({ name: 'report', id: note.uuid!, team: number, attribution: note.scouterName })}>
+                onPress={() => go({ name: 'report', id: note.uuid!, team: number, attribution: note.scouterName, matchLabel: reportMatchLabel(note.match) })}>
                 {body}<Icon name="Next" size={16} color={colors.secondary} />
               </Pressable> : <View key={note.match + ':' + index} style={card}>{body}</View>;
             })}
@@ -496,7 +497,7 @@ export function AnalysisDetail({ number, path, kind, groupLabel, siblings }: {
     return counts;
   }, {});
   function openMatch(key: string, reportId?: string) {
-    if (reportId) { go({ name: 'report', id: reportId, team: number }); return; }
+    if (reportId) { go({ name: 'report', id: reportId, team: number, matchLabel: reportMatchLabel(key) }); return; }
     if (/_\d+$/.test(key)) { setReportMatch(key); return; }
     const match = matches.find(row => row.key === key);
     const slot = match ? [...match.red, ...match.blue].findIndex(item => item.number === number) : -1;
@@ -552,7 +553,7 @@ export function AnalysisDetail({ number, path, kind, groupLabel, siblings }: {
         <Message {...reports} retry={reports.reload} empty={reports.data && !reports.data.length ? 'No scouting reports' : undefined} />
         {reports.data?.map(report => <Row key={report.uuid} title={report.scouter?.name ?? 'Scouting Report'} card onPress={() => {
           setReportMatch(undefined);
-          go({ name: 'report', id: report.uuid, team: number, attribution: report.scouter?.name });
+          go({ name: 'report', id: report.uuid, team: number, attribution: report.scouter?.name, matchLabel: reportMatch && reportMatchLabel(reportMatch) });
         }} />)}
       </DialogContents>
     </Dialog>

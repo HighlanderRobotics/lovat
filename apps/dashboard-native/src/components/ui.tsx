@@ -3,7 +3,7 @@ import type { ComponentProps, ComponentRef, ReactNode, RefObject } from 'react';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
-import { Card as MagnoliaCard, Icon as MagnoliaIcon, Text as MagnoliaText } from '@highlanderrobotics/magnolia-react-native/v2';
+import { Card as MagnoliaCard, Icon as MagnoliaIcon, Text as MagnoliaText, Toast as MagnoliaToast } from '@highlanderrobotics/magnolia-react-native/v2';
 import { BlurTargetView, BlurView } from 'expo-blur';
 import type { Match, Team } from '../lib/api';
 
@@ -57,9 +57,10 @@ export function IconButton({ label, icon, onPress, disabled, selected, tone, siz
   tone?: 'danger'; size?: IconSize;
 }) {
   const color = tone === 'danger' ? flaggedColor : selected ? colors.accent : colors.text;
+  const [hovered, setHovered] = useState(false);
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled, selected }}
-    onPress={onPress} disabled={disabled} style={({ pressed }) => [
-      styles.iconButton, selected && styles.iconSelected, pressed && styles.iconPressed, disabled && styles.disabled,
+    onPress={onPress} disabled={disabled} onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)} style={({ pressed }) => [
+      styles.iconButton, selected && styles.iconSelected, !disabled && hovered && styles.iconHover, pressed && styles.iconPressed, disabled && styles.disabled,
     ]}>
     <Icon name={icon} color={color} size={size} />
   </Pressable>;
@@ -88,7 +89,9 @@ export function Page({ title, titleControl, back, action, large, children, foote
     </View>
     {large && <Text style={styles.large}>{title}</Text>}
     {sticky && <View style={{ paddingHorizontal: horizontalInset ?? (compact ? 16 : 26), gap: horizontalInset == null ? 7 : 10, paddingBottom: horizontalInset == null ? 6 : 10 }}>{sticky}</View>}
-    {scroll ? <ScrollView automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} {...scrollProps} keyboardShouldPersistTaps="handled" refreshControl={refresh}
+    {scroll ? <ScrollView automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} automaticallyAdjustContentInsets={false}
+      contentInsetAdjustmentBehavior="never" {...scrollProps} style={[styles.scroll, scrollProps?.style]}
+      keyboardShouldPersistTaps="handled" refreshControl={refresh}
       stickyHeaderIndices={scrollSticky ? [1] : undefined}
       contentContainerStyle={scrollSticky ? { paddingBottom: 24 } : [styles.body, compact && styles.compact]}>
       {scrollSticky ? <>
@@ -124,8 +127,12 @@ export function Search({ value, onChange, placeholder, autoFocus, header }: { va
 }
 
 export function Button({ label, onPress, secondary, danger, disabled }: { label: string; onPress: () => void; secondary?: boolean; danger?: boolean; disabled?: boolean }) {
-  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.button, secondary && styles.secondary, danger && { backgroundColor: "#a82d2a" }, disabled && styles.disabled]}>
-    <Text style={[styles.buttonText, (secondary || danger) && styles.text]}>{label}</Text>
+  const [hovered, setHovered] = useState(false);
+  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress}
+    onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)}
+    style={({ pressed }) => [styles.button, secondary && styles.secondary, danger && styles.dangerButton,
+      !disabled && (hovered || pressed) && (pressed ? styles.buttonDown : styles.buttonHover), disabled && styles.disabled]}>
+    {({ pressed }) => <Text style={[styles.buttonText, (secondary || danger || (!disabled && (hovered || pressed))) && styles.buttonLightText]}>{label}</Text>}
   </Pressable>;
 }
 
@@ -160,16 +167,17 @@ export function Message({ loading, error, empty, retry }: { loading?: boolean; e
   </View>;
 }
 
-type Toast = { message: string; error: boolean; opacity: Animated.Value };
+type Toast = { message: string; error: boolean; key: number; opacity: Animated.Value; dismiss: () => void };
 export const ToastContext = createContext<Toast | undefined>(undefined);
 
 export function ToastNotice({ bottom = 12 }: { bottom?: number }) {
   const toast = useContext(ToastContext);
   if (!toast) return null;
-  return <Animated.View pointerEvents="none" style={[styles.card, {
-    position: 'absolute', left: 16, right: 16, bottom, opacity: toast.opacity, borderColor: toast.error ? colors.red : colors.border,
-  }]}>
-    <Text accessibilityLiveRegion="polite" style={styles.text}>{toast.message}</Text>
+  return <Animated.View testID="dashboard-toast" pointerEvents="box-none" style={{
+    position: 'absolute', left: 16, right: 16, bottom, alignItems: 'center', zIndex: 100, opacity: toast.opacity,
+  }}>
+    <MagnoliaToast key={toast.key} open message={toast.message} tone={toast.error ? 'danger' : 'neutral'} duration={0}
+      onOpenChange={open => { if (!open) toast.dismiss(); }} />
   </Animated.View>;
 }
 
@@ -266,6 +274,7 @@ const matchSubmitted = {
 
 export const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.bg },
+  scroll: { flex: 1 },
   text: { color: colors.text, fontSize: 15, lineHeight: 22 },
   caption: { color: colors.secondary, fontSize: 13, lineHeight: 19 },
   inputText: { color: colors.text, fontSize: 15, minHeight: 42, paddingVertical: 0, includeFontPadding: false, textAlignVertical: 'center' },
@@ -279,8 +288,9 @@ export const styles = StyleSheet.create({
   compact: { paddingHorizontal: 16, paddingTop: 0 },
   footer: { flexDirection: 'row', paddingHorizontal: 16, paddingTop: 8, gap: 8 },
   iconButton: { width: 44, height: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  iconSelected: { backgroundColor: '#b59aff19' },
-  iconPressed: { backgroundColor: '#b59aff28' },
+  iconSelected: { backgroundColor: '#393939' },
+  iconHover: { backgroundColor: '#383838' },
+  iconPressed: { backgroundColor: '#484848' },
   tabBar: { flexDirection: 'row', minHeight: 60, borderTopColor: colors.border, borderTopWidth: 1 },
   tab: { flex: 1, minWidth: 0, gap: 2, alignItems: 'center', justifyContent: 'center' },
   tabLabel: { color: colors.secondary, fontSize: 12, lineHeight: 16, fontWeight: '500' },
@@ -295,6 +305,10 @@ export const styles = StyleSheet.create({
   button: { minHeight: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, backgroundColor: colors.accent, flexShrink: 0 },
   secondary: { backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.border },
   buttonText: { color: '#211631', fontSize: 15, fontWeight: '600' },
+  buttonLightText: { color: colors.text },
+  buttonHover: { backgroundColor: '#424242' },
+  buttonDown: { backgroundColor: '#4c4c4c' },
+  dangerButton: { backgroundColor: '#a82d2a' },
   disabled: { opacity: 0.42 },
   segmented: { flexDirection: 'row', gap: 4 },
   segment: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 38, borderRadius: 8, paddingHorizontal: 5 },

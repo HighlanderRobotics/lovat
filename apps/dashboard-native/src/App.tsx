@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, BackHandler, Easing, Keyboard, Platform, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { AccessibilityInfo, Animated, BackHandler, Easing, Keyboard, Platform, StatusBar, StyleSheet, Text, View, useWindowDimensions, type ViewStyle } from 'react-native';
+import { initialWindowMetrics, SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MagnoliaProvider } from '@highlanderrobotics/magnolia-react-native/v2';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
@@ -40,9 +40,16 @@ import { nextTrackerMatch } from './features/match-tracker-state';
 import { reconcileMatchTracker } from './features/match-tracker-native';
 import { useMatchTracker } from './features/useMatchTracker';
 import { apiOrigin } from './lib/api-origin';
+import { launchLogoOffset, splashWordmark } from './lib/startup-layout';
 import { browserMode, browserSeed } from './lib/browser-preview';
 
-void SplashScreen.preventAutoHideAsync().catch(() => {});
+if (Platform.OS !== 'web') void SplashScreen.preventAutoHideAsync().catch(() => {});
+let didHideSplash = false;
+function revealReactSurface() {
+  if (didHideSplash || Platform.OS === 'web') return;
+  didHideSplash = true;
+  void SplashScreen.hideAsync().catch(() => { didHideSplash = false; });
+}
 
 const defaults: DashboardPreferences = { event: null, favorites: [] };
 const home: Route = { name: 'root', tab: 'Home' };
@@ -50,21 +57,31 @@ type SceneMove = { from: Route; mode: 'push' | 'pop' | 'tab'; axis: 'x' | 'y'; d
 const settingsMotion = (from: Route, to: Route) =>
   (from.name === 'root' && to.name === 'settings') || (from.name === 'settings' && to.name === 'root');
 
-function Brand() {
-  return <Image source={require('../assets/splash.png')} style={{ width: '100%', maxWidth: 248, aspectRatio: 617 / 200 }} contentFit="contain" accessibilityLabel="Lovat" />;
-}
-
 function Gate({ children }: { children?: ReactNode }) {
-  return <View style={[styles.fill, { justifyContent: 'center', alignItems: 'center', paddingHorizontal: 26, gap: 12 }]}>
-    <Brand />
+  const { x, y } = launchLogoOffset(useSafeAreaInsets());
+  if (children) return <View style={[styles.fill, { justifyContent: 'center', alignItems: 'center', paddingHorizontal: 26, gap: 12 }]}
+    onLayout={revealReactSurface}>
+    <Image source={require('../assets/splash.png')} style={{ ...splashWordmark, maxWidth: '100%' }} contentFit="contain" accessibilityLabel="Lovat" />
     {children}
+  </View>;
+  return <View style={[styles.fill, { alignItems: 'center', justifyContent: 'center' }]} testID="dashboard-loading-splash">
+    {/* Native launch centers in the full window. Undo the safe-area shift only
+        for the logo so the UIKit/Android-to-React handoff stays in one place. */}
+    <Image source={require('../assets/splash.png')} accessibilityLabel="Lovat" onDisplay={revealReactSurface} onError={revealReactSurface}
+      style={{ ...splashWordmark, maxWidth: '100%',
+        transform: [{ translateY: y }, { translateX: x }] }} contentFit="contain" />
   </View>;
 }
 
 export default function App() {
   const fontFamily = Platform.OS === 'ios' ? 'System' : Platform.OS === 'android' ? 'sans-serif' : 'system-ui';
-  return <MagnoliaProvider mode="dark" fontFamily={fontFamily}><SafeAreaProvider>
-    <SafeAreaView style={styles.fill} onLayout={() => { void SplashScreen.hideAsync(); }} edges={['top', 'bottom', 'left', 'right']}>
+  useEffect(() => {
+    // Best-effort fallback if the native image never sends a display event.
+    const timer = setTimeout(revealReactSurface, 1600);
+    return () => clearTimeout(timer);
+  }, []);
+  return <MagnoliaProvider mode="dark" fontFamily={fontFamily}><SafeAreaProvider initialMetrics={initialWindowMetrics}>
+    <SafeAreaView style={styles.fill} edges={['top', 'bottom', 'left', 'right']}>
       <StatusBar barStyle="light-content" />
       <DialogBackground><ScreenRecovery label="Dashboard">
         {browserMode === 'native' || browserMode === 'authenticated' ? <Session /> : <BrowserPreview />}
@@ -141,14 +158,14 @@ function Session() {
   }
   if (profile && authenticated) {
     return onboarded ? <Dashboard key={profile.id} profile={profile} updateProfile={setProfile} signOut={signOut} />
-      : <Onboarding key={profile.id} profile={profile} ready={ready} signOut={signOut} />;
+      : <Onboarding key={profile.id} profile={profile} ready={ready} signOut={signOut} loadingView={<Gate />} reveal={revealReactSurface} />;
   }
   if (error && authenticated !== false) return <Gate>
     <Message error={error} retry={() => void verify()} />
     <Button secondary label="Sign Out" onPress={signOut} />
   </Gate>;
   if (authenticated === undefined || authenticated === true) return <Gate />;
-  return <Welcome login={create => void login(create)} busy={busy} error={error} />;
+  return <View style={styles.fill} onLayout={revealReactSurface}><Welcome login={create => void login(create)} busy={busy} error={error} /></View>;
 }
 
 function Dashboard({ profile, signOut, updateProfile, previewEvent }: {
@@ -166,7 +183,8 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent }: {
   const [move, setMove] = useState<SceneMove>();
   const [reduceMotion, setReduceMotion] = useState(false);
   const { width, height } = useWindowDimensions();
-  const [toast, setToast] = useState<{ message: string; error: boolean }>();
+  const [toast, setToast] = useState<{ message: string; error: boolean; key: number }>();
+  const toastSequence = useRef(0);
   const transition = useRef(new Animated.Value(1)).current;
   const toastOpacity = useRef(new Animated.Value(0)).current;
   const toastTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -205,10 +223,14 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent }: {
   useEffect(() => () => { if (toastTimeout.current) clearTimeout(toastTimeout.current); }, []);
   function notice(message: string, error = false) {
     if (toastTimeout.current) clearTimeout(toastTimeout.current);
-    setToast({ message, error });
+    toastOpacity.stopAnimation();
+    const key = ++toastSequence.current;
+    setToast({ message, error, key });
     toastOpacity.setValue(1);
     toastTimeout.current = setTimeout(() => {
-      Animated.timing(toastOpacity, { toValue: 0, duration: 180, useNativeDriver: true }).start(({ finished }) => { if (finished) setToast(undefined); });
+      Animated.timing(toastOpacity, { toValue: 0, duration: reduceMotion ? 0 : 180, useNativeDriver: true }).start(({ finished }) => {
+        if (finished) setToast(current => current?.key === key ? undefined : current);
+      });
     }, error ? 3500 : 1500);
   }
   function persist(next: DashboardPreferences) {
@@ -284,12 +306,16 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent }: {
   const scenes = mountedScenes(visitedTabs, routes, move?.from);
   const activeKey = routeKey(navigation);
   const departingKey = move && routeKey(move.from);
-  return <ToastContext.Provider value={toast ? { ...toast, opacity: toastOpacity } : undefined}><DashboardContext.Provider value={{
+  return <ToastContext.Provider value={toast ? { ...toast, opacity: toastOpacity, dismiss: () => {
+    if (toastSequence.current !== toast.key) return;
+    if (toastTimeout.current) clearTimeout(toastTimeout.current);
+    setToast(undefined);
+  } } : undefined}><DashboardContext.Provider value={{
     profile, updateProfile, event, roster, standings, rosterState, rankingsState, scheduleState, matches: scheduleState.data ?? [],
     favorites: prefs.favorites, notice, pickEvent, signOut, go, back, matchTracker, predictionRequests, invalidatePredictions,
     toggleFavorite: number => persist({ ...prefs, favorites: prefs.favorites.includes(number) ? prefs.favorites.filter(item => item !== number) : [...prefs.favorites, number] }),
   }}>
-    <View style={[styles.fill, { overflow: 'hidden', flexDirection: 'row' }]}>
+    <View style={[styles.fill, { overflow: 'hidden', flexDirection: 'row' }]} onLayout={revealReactSurface}>
       {wide && <DashboardRail activeTab={activeTab} route={navigation} profile={profile} open={openFromRail}
         openAccount={() => go({ name: 'settings' })} />}
       <View style={[styles.fill, { minWidth: 0, overflow: 'hidden' }]}>
@@ -308,9 +334,10 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent }: {
             }
             const raised = move?.mode === 'pop' ? departing : active;
             return <Animated.View key={key} testID={route.name === 'root' ? 'dashboard-tab-scene-' + route.tab : undefined}
-              pointerEvents={active ? 'auto' : 'none'} accessibilityElementsHidden={!active}
+              pointerEvents={active ? 'auto' : 'none'} accessibilityElementsHidden={!active} aria-hidden={!active}
               importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
-              style={[styles.fill, StyleSheet.absoluteFill, { display: active || departing ? 'flex' : 'none', zIndex: raised ? 1 : 0 }, transforms]}>
+              style={[styles.fill, StyleSheet.absoluteFill, { zIndex: raised ? 1 : 0 },
+                !active && !departing && (Platform.OS === 'web' ? ({ visibility: 'hidden' } as unknown as ViewStyle) : { opacity: 0 }), transforms]}>
               <ScreenRecovery label={route.name === 'root' ? route.tab : 'this screen'}>
                 <Screen route={route} current={active} />
               </ScreenRecovery>
@@ -322,7 +349,7 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent }: {
           <Button secondary label="Retry schedule" disabled={scheduleState.loading} onPress={scheduleState.reload} />
         </View>}
         {docked && <TabBar selected={activeTab} onSelect={selectTab} />}
-        <ToastNotice bottom={docked ? 67 : 12} />
+        <ToastNotice bottom={docked ? 72 : 12} />
       </View>
     </View>
   </DashboardContext.Provider></ToastContext.Provider>;
@@ -355,7 +382,7 @@ function Screen({ route, current }: { route: Route; current: boolean }) {
     case 'rankings': return <Rankings />;
     case 'alliances': return <Alliances />;
     case 'match': return <MatchPage matchKey={route.key} />;
-    case 'report': return <Report id={route.id} team={route.team} attribution={route.attribution} />;
+    case 'report': return <Report id={route.id} team={route.team} attribution={route.attribution} matchLabel={route.matchLabel} />;
     case 'team': return <TeamPage number={route.number} />;
     case 'metric': case 'breakdown': return <AnalysisDetail number={route.number} path={route.path} kind={route.name} groupLabel={route.groupLabel} siblings={route.siblings} />;
     case 'report-scanner': return <ReportScanner current={current} />;
