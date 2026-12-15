@@ -12,3 +12,23 @@ test('startup wordmark uses the Expo launch width and restores the full-window c
     assert.equal((852 - insets.top - insets.bottom) / 2 + insets.top + y, 852 / 2);
   }
 });
+
+test('native cover is held across the first layout frame and cancels on unmount', async () => {
+  const { afterLaunchPaint } = await import('../src/lib/startup-layout.ts');
+  const frames = new Map();
+  let seq = 0;
+  const frame = callback => { frames.set(++seq, callback); return seq; };
+  const clear = id => frames.delete(id);
+  const flush = () => { const batch = [...frames.values()]; frames.clear(); batch.forEach(callback => callback()); };
+  let reveals = 0;
+  const cancel = afterLaunchPaint(() => reveals++, frame, clear);
+  flush();
+  assert.equal(reveals, 0);
+  cancel();
+  flush();
+  assert.equal(reveals, 0);
+  afterLaunchPaint(() => reveals++, frame, clear);
+  flush();
+  flush();
+  assert.equal(reveals, 1);
+});

@@ -6,6 +6,7 @@ import { Image } from 'expo-image';
 import { Card as MagnoliaCard, Icon as MagnoliaIcon, Text as MagnoliaText, Toast as MagnoliaToast } from '@highlanderrobotics/magnolia-react-native/v2';
 import { BlurTargetView, BlurView } from 'expo-blur';
 import type { Match, Team } from '../lib/api';
+import { teamArtworkSize, teamLogoTile } from './team-logo-style';
 
 export const colors = {
   bg: '#1f1f1f', panel: '#292929', field: '#171717', border: '#424242',
@@ -217,11 +218,18 @@ export function TeamLogo({ team, size = 38 }: { team: Team; size?: number }) {
   const url = team.avatar
     ? /^(https?:|data:)/.test(team.avatar) ? team.avatar : 'data:image/png;base64,' + team.avatar
     : 'https://avatars.frc.sh/teams/' + team.number + '.png';
-  const [failed, setFailed] = useState<string>();
-  return <View style={[styles.logo, { width: size, height: size }]}>
-    <Text style={styles.logoText}>{team.number}</Text>
-    {failed !== url && <Image recyclingKey={url} source={{ uri: url }} onError={() => setFailed(url)}
-      style={[StyleSheet.absoluteFill, { backgroundColor: '#505050' }]} contentFit="contain" />}
+  return <TeamLogoTile key={url} url={url} number={team.number} size={size} />;
+}
+
+function TeamLogoTile({ url, number, size }: { url: string; number: number; size: number }) {
+  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const { backgroundColor, numberColor } = teamLogoTile(number, status !== 'failed');
+  const artworkSize = teamArtworkSize(size);
+  return <View testID={'team-logo-' + number} style={[styles.logo, { width: size, height: size, backgroundColor }]}>
+    {status === 'failed' && <Text numberOfLines={1} style={[styles.logoText, { color: numberColor }]}>{number}</Text>}
+    {status !== 'failed' && <Image recyclingKey={url} source={{ uri: url }} onDisplay={() => setStatus('ready')}
+      onError={() => setStatus('failed')} style={{ position: 'absolute', width: artworkSize, height: artworkSize }}
+      contentFit="contain" />}
   </View>;
 }
 
@@ -338,6 +346,6 @@ export const styles = StyleSheet.create({
   matchSmall: { fontSize: 12, lineHeight: 15 },
   centerText: { textAlign: 'center' },
   endText: { textAlign: 'right' },
-  logo: { width: 38, height: 38, justifyContent: 'center', alignItems: 'center', backgroundColor: '#505050', borderRadius: 4, overflow: 'hidden' },
+  logo: { width: 38, height: 38, justifyContent: 'center', alignItems: 'center', borderRadius: 4, overflow: 'hidden' },
   logoText: { color: '#f0f0f0', fontSize: 11, fontWeight: '700' },
 }) satisfies Record<string, ViewStyle | object>;

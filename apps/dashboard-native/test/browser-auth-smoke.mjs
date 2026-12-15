@@ -32,6 +32,9 @@ try {
   const catalogReads = [];
   let releaseOldCatalog;
   const oldCatalogGate = new Promise(resolve => { releaseOldCatalog = resolve; });
+  let resumeProfile, resumeRegistration;
+  const profileGate = new Promise(resolve => { resumeProfile = resolve; });
+  const registrationGate = new Promise(resolve => { resumeRegistration = resolve; });
   let scheduleResponse = 'ok';
   let longSchedule = false;
   let sharedPredictionReads = 0;
@@ -271,12 +274,14 @@ try {
     }
     if (url.origin === api && url.pathname === '/v1/manager/profile') {
       calls.profile++;
+      await profileGate;
       assert.equal(req.headers().authorization, 'Bearer fixture-access-token');
       assert.equal(req.headers()['x-lovat-error-format'], undefined);
       return route.fulfill({ status: 200, headers: cors, json: { id: 'fixture-profile', username: 'Browser Tester',
         email: 'fixture@example.invalid', role: verified ? 'SCOUTING_LEAD' : 'ANALYST', team: { team: { number: 9901, name: 'Sample Team' } } } });
     }
     if (url.origin === api && url.pathname === '/v1/manager/registeredteams/9901/registrationstatus') {
+      await registrationGate;
       return route.fulfill({ status: 200, headers: cors, json: { status: 'REGISTERED_ON_TEAM' } });
     }
     if (url.origin === api && url.pathname === '/v1/manager/settings/sources') {
@@ -297,7 +302,26 @@ try {
     if (location.origin === origin) localStorage.setItem('lovat.dashboard.preferences:fixture-profile', JSON.stringify({ event }));
   }, { origin, event: previewEvent });
   await page.goto(origin);
-  await page.getByText('Sign in', { exact: true }).click();
+  const profileRequest = page.waitForRequest(req => req.url() === api + '/v1/manager/profile');
+  const cover = page.getByTestId('dashboard-cold-launch');
+  try {
+    await page.getByText('Sign in', { exact: true }).click();
+    await profileRequest;
+    const mountedCover = await cover.elementHandle();
+    const logo = cover.getByTestId('dashboard-cold-wordmark');
+    await logo.waitFor();
+    const center = await logo.boundingBox();
+    const viewport = await page.evaluate(() => ({ x: 0, y: 0, width: window.innerWidth, height: window.innerHeight }));
+    assert.deepEqual(await cover.boundingBox(), viewport, 'the cover fills the window, not the safe area');
+    assert.ok(center && Math.abs(center.x + center.width / 2 - viewport.width / 2) < 1 &&
+      Math.abs(center.y + center.height / 2 - viewport.height / 2) < 1, 'the logo is centered in the full window');
+    const registrationRequest = page.waitForRequest(req => req.url() === api + '/v1/manager/registeredteams/9901/registrationstatus');
+    resumeProfile();
+    await registrationRequest;
+    assert.equal(await cover.evaluate((el, old) => el === old, mountedCover), true, 'the same cover survives the profile-to-onboarding transition');
+    assert.deepEqual(await logo.boundingBox(), center);
+  } finally { resumeProfile(); resumeRegistration(); }
+  await cover.waitFor({ state: 'detached' });
   await page.waitForFunction(() => !window.location.search);
   await page.getByRole('button', { name: 'Lovat home' }).waitFor({ timeout: 8000 }).catch(async error => {
       console.error(JSON.stringify({ calls, screen: (await page.locator('body').innerText()).slice(0, 500) }));

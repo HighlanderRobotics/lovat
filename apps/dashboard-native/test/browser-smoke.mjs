@@ -42,6 +42,17 @@ try {
   const hero = await home.getByRole('button', { name: 'Choose tournament' }).boundingBox();
   assert.ok(photo && hero && Math.abs(hero.y - photo.y - hero.height * 0.065) < 2, 'use the Figma top-anchored bridge crop');
   assert.equal(await home.getByTestId('home-account-avatar').evaluate(el => getComputedStyle(el).borderTopWidth), '1px');
+  const logoTile = home.getByTestId('team-logo-9901').first();
+  const logoArtwork = logoTile.locator('img');
+  await logoArtwork.waitFor();
+  await phoneHome.waitForFunction(() => {
+    const tile = document.querySelector('[data-testid="team-logo-9901"]');
+    const art = tile?.querySelector('img');
+    return art?.complete && art.naturalWidth > 0 && !tile.textContent;
+  });
+  assert.equal(await logoTile.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
+  assert.equal((await logoTile.boundingBox()).width, 38);
+  assert.equal((await logoArtwork.boundingBox()).width, 24);
   const mountedTabs = phoneHome.getByTestId(/^dashboard-tab-scene-/);
   assert.equal(await mountedTabs.count(), 1, 'only Home mounts at launch');
   await home.getByRole('button', { name: 'Qualification 12 LAST MATCH' }).waitFor();

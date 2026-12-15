@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, BackHandler, Easing, Keyboard, Platform, StatusBar, StyleSheet, Text, View, useWindowDimensions, type ViewStyle } from 'react-native';
 import { initialWindowMetrics, SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MagnoliaProvider } from '@highlanderrobotics/magnolia-react-native/v2';
@@ -40,16 +40,23 @@ import { nextTrackerMatch } from './features/match-tracker-state';
 import { reconcileMatchTracker } from './features/match-tracker-native';
 import { useMatchTracker } from './features/useMatchTracker';
 import { apiOrigin } from './lib/api-origin';
-import { launchLogoOffset, splashWordmark } from './lib/startup-layout';
+import { afterLaunchPaint, launchLogoOffset, splashWordmark } from './lib/startup-layout';
 import { browserMode, browserSeed } from './lib/browser-preview';
 
-if (Platform.OS !== 'web') void SplashScreen.preventAutoHideAsync().catch(() => {});
+if (Platform.OS !== 'web') {
+  void SplashScreen.preventAutoHideAsync().catch(() => {});
+  SplashScreen.setOptions({ fade: false });
+}
 let didHideSplash = false;
-function revealReactSurface() {
+function hideNativeSplash() {
   if (didHideSplash || Platform.OS === 'web') return;
   didHideSplash = true;
   void SplashScreen.hideAsync().catch(() => { didHideSplash = false; });
 }
+
+const ColdLaunchContext = createContext(false);
+const splashSource = require('../assets/splash.png');
+const noop = () => {};
 
 const defaults: DashboardPreferences = { event: null, favorites: [] };
 const home: Route = { name: 'root', tab: 'Home' };
@@ -57,17 +64,19 @@ type SceneMove = { from: Route; mode: 'push' | 'pop' | 'tab'; axis: 'x' | 'y'; d
 const settingsMotion = (from: Route, to: Route) =>
   (from.name === 'root' && to.name === 'settings') || (from.name === 'settings' && to.name === 'root');
 
-function Gate({ children }: { children?: ReactNode }) {
+function Gate({ children, ready }: { children?: ReactNode; ready?: () => void }) {
+  const cold = useContext(ColdLaunchContext);
   const { x, y } = launchLogoOffset(useSafeAreaInsets());
   if (children) return <View style={[styles.fill, { justifyContent: 'center', alignItems: 'center', paddingHorizontal: 26, gap: 12 }]}
-    onLayout={revealReactSurface}>
-    <Image source={require('../assets/splash.png')} style={{ ...splashWordmark, maxWidth: '100%' }} contentFit="contain" accessibilityLabel="Lovat" />
+    onLayout={ready}>
+    <Image source={splashSource} style={{ ...splashWordmark, maxWidth: '100%' }} contentFit="contain" accessibilityLabel="Lovat" />
     {children}
   </View>;
+  if (cold) return <View style={styles.fill} />;
   return <View style={[styles.fill, { alignItems: 'center', justifyContent: 'center' }]} testID="dashboard-loading-splash">
     {/* Native launch centers in the full window. Undo the safe-area shift only
         for the logo so the UIKit/Android-to-React handoff stays in one place. */}
-    <Image source={require('../assets/splash.png')} accessibilityLabel="Lovat" onDisplay={revealReactSurface} onError={revealReactSurface}
+    <Image source={splashSource} accessibilityLabel="Lovat"
       style={{ ...splashWordmark, maxWidth: '100%',
         transform: [{ translateY: y }, { translateX: x }] }} contentFit="contain" />
   </View>;
@@ -75,18 +84,41 @@ function Gate({ children }: { children?: ReactNode }) {
 
 export default function App() {
   const fontFamily = Platform.OS === 'ios' ? 'System' : Platform.OS === 'android' ? 'sans-serif' : 'system-ui';
-  useEffect(() => {
-    // Best-effort fallback if the native image never sends a display event.
-    const timer = setTimeout(revealReactSurface, 1600);
-    return () => clearTimeout(timer);
+  const [starting, setStarting] = useState(browserMode === 'native' || browserMode === 'authenticated');
+  const ready = useCallback(() => setStarting(false), []);
+  const artDrawn = useRef(false);
+  const graceElapsed = useRef(false);
+  const artDisplayed = useCallback(() => {
+    artDrawn.current = true;
+    if (graceElapsed.current) hideNativeSplash();
   }, []);
+  useEffect(() => {
+    if (!starting) return afterLaunchPaint(hideNativeSplash, requestAnimationFrame, cancelAnimationFrame);
+    if (Platform.OS === 'web') return;
+    // If the network is slow, reveal the single full-window React cover only
+    // after that exact wordmark has drawn. It stays mounted throughout boot.
+    const timer = setTimeout(() => {
+      graceElapsed.current = true;
+      if (artDrawn.current) hideNativeSplash();
+    }, 8000);
+    return () => clearTimeout(timer);
+  }, [starting]);
   return <MagnoliaProvider mode="dark" fontFamily={fontFamily}><SafeAreaProvider initialMetrics={initialWindowMetrics}>
-    <SafeAreaView style={styles.fill} edges={['top', 'bottom', 'left', 'right']}>
-      <StatusBar barStyle="light-content" />
-      <DialogBackground><ScreenRecovery label="Dashboard">
-        {browserMode === 'native' || browserMode === 'authenticated' ? <Session /> : <BrowserPreview />}
-      </ScreenRecovery></DialogBackground>
-    </SafeAreaView>
+    <ColdLaunchContext.Provider value={starting}>
+      <SafeAreaView style={styles.fill} edges={['top', 'bottom', 'left', 'right']}
+        pointerEvents={starting ? 'none' : 'auto'} accessibilityElementsHidden={starting}
+        importantForAccessibility={starting ? 'no-hide-descendants' : 'auto'} aria-hidden={starting}>
+        <StatusBar barStyle="light-content" />
+        <DialogBackground><ScreenRecovery label="Dashboard" onFailureLayout={ready}>
+          {browserMode === 'native' || browserMode === 'authenticated' ? <Session reveal={ready} /> : <BrowserPreview />}
+        </ScreenRecovery></DialogBackground>
+      </SafeAreaView>
+      {starting && <View style={[StyleSheet.absoluteFill, { backgroundColor: '#1f1f1f', alignItems: 'center', justifyContent: 'center' }]}
+        testID="dashboard-cold-launch">
+        <Image source={splashSource} testID="dashboard-cold-wordmark" accessibilityLabel="Lovat" onDisplay={artDisplayed} onError={artDisplayed}
+          style={{ ...splashWordmark, maxWidth: '100%' }} contentFit="contain" />
+      </View>}
+    </ColdLaunchContext.Provider>
   </SafeAreaProvider></MagnoliaProvider>;
 }
 
@@ -105,7 +137,7 @@ function BrowserPreview() {
   </View>;
 }
 
-function Session() {
+function Session({ reveal }: { reveal: () => void }) {
   const [authenticated, setAuthenticated] = useState<boolean>();
   const [profile, setProfile] = useState<Profile>();
   const [onboarded, setOnboarded] = useState(false);
@@ -157,19 +189,19 @@ function Session() {
     void clearAuth().catch(() => setError('Could not clear the saved sign-in.')).finally(() => setBusy(false));
   }
   if (profile && authenticated) {
-    return onboarded ? <Dashboard key={profile.id} profile={profile} updateProfile={setProfile} signOut={signOut} />
-      : <Onboarding key={profile.id} profile={profile} ready={ready} signOut={signOut} loadingView={<Gate />} reveal={revealReactSurface} />;
+    return onboarded ? <Dashboard key={profile.id} profile={profile} updateProfile={setProfile} signOut={signOut} reveal={reveal} />
+      : <Onboarding key={profile.id} profile={profile} ready={ready} signOut={signOut} loadingView={<Gate />} reveal={reveal} />;
   }
-  if (error && authenticated !== false) return <Gate>
+  if (error && authenticated !== false) return <Gate ready={reveal}>
     <Message error={error} retry={() => void verify()} />
     <Button secondary label="Sign Out" onPress={signOut} />
   </Gate>;
   if (authenticated === undefined || authenticated === true) return <Gate />;
-  return <View style={styles.fill} onLayout={revealReactSurface}><Welcome login={create => void login(create)} busy={busy} error={error} /></View>;
+  return <View style={styles.fill} onLayout={reveal}><Welcome login={create => void login(create)} busy={busy} error={error} /></View>;
 }
 
-function Dashboard({ profile, signOut, updateProfile, previewEvent }: {
-  profile: Profile; signOut: () => void; updateProfile: (profile: Profile) => void; previewEvent?: Event;
+function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noop }: {
+  profile: Profile; signOut: () => void; updateProfile: (profile: Profile) => void; previewEvent?: Event; reveal?: () => void;
 }) {
   const storage = 'lovat.dashboard.preferences:' + (profile.id ?? profile.email);
   const preferences = useLoad(storage, async () => {
@@ -315,7 +347,7 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent }: {
     favorites: prefs.favorites, notice, pickEvent, signOut, go, back, matchTracker, predictionRequests, invalidatePredictions,
     toggleFavorite: number => persist({ ...prefs, favorites: prefs.favorites.includes(number) ? prefs.favorites.filter(item => item !== number) : [...prefs.favorites, number] }),
   }}>
-    <View style={[styles.fill, { overflow: 'hidden', flexDirection: 'row' }]} onLayout={revealReactSurface}>
+    <View style={[styles.fill, { overflow: 'hidden', flexDirection: 'row' }]} onLayout={reveal}>
       {wide && <DashboardRail activeTab={activeTab} route={navigation} profile={profile} open={openFromRail}
         openAccount={() => go({ name: 'settings' })} />}
       <View style={[styles.fill, { minWidth: 0, overflow: 'hidden' }]}>
