@@ -111,13 +111,15 @@ export function fixtureRequest(path: string, method = 'GET') {
     }
   }
   if (pathname === '/v1/analysis/notes/team/9901') return respond([
-    { match: previewEvent.key + '_qm12_0', notes: 'Fixture red alliance note', sourceTeam: 9901, scouterName: 'Fixture scout' },
-    { match: previewEvent.key + '_qm120_0', notes: 'Do not show this other match note', sourceTeam: 9901, scouterName: 'Fixture scout' },
+    { match: previewEvent.key + '_qm12_0', tournamentName: 'Preview Invitational', notes: 'Fixture red alliance note', sourceTeam: 9901, scouterName: 'Fixture scout' },
+    { match: previewEvent.key + '_qm120_0', tournamentName: 'Preview Invitational', notes: 'Do not show this other match note', sourceTeam: 9901, scouterName: 'Fixture scout' },
+    { match: '2026preview2_qm20_0', tournamentName: 'Another Preview Event', notes: 'Another event note', sourceTeam: 9902 },
   ]);
   if (pathname === '/v1/analysis/notes/team/9904') return respond([
     { match: previewEvent.key + '_qm12_3', robotBrokeDescription: 'Fixture blue robot issue', sourceTeam: 9904, scouterName: 'Unauthorized fixture author' },
   ]);
   if (pathname.startsWith('/v1/analysis/notes/team/')) return respond([]);
+  if (pathname === '/v1/analysis/breakdown/team/9901') return respond({ robotRoles: { offense: .91, defense: .06, feeder: .03 } });
   if (pathname === '/v1/analysis/tournament/' + previewEvent.key + '/metric-rankings') {
     const metrics = searchParams.get('metrics')?.split(',') ?? [];
     return respond({ metrics: Object.fromEntries(metrics.flatMap(metric => metric === 'totalPoints'

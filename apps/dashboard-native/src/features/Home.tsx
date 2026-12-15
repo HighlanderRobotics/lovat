@@ -67,7 +67,7 @@ function HomeScreen() {
             {event?.key === '2026casnf' && <Image source={require('../../assets/event-san-francisco.jpg')}
               accessible={false} style={{ position: 'absolute', width: '100%', height: '100%' }} contentFit="cover" />}
             <View style={{ padding: 11, backgroundColor: '#1818184a', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <MagnoliaText testID="home-tournament-name" style={[styles.text, styles.flexText, { fontSize: 16, lineHeight: 21, fontWeight: '600' }]}>{event?.name ?? 'Choose tournament'}</MagnoliaText>
+              <MagnoliaText testID="home-tournament-name" style={[styles.text, styles.flexText, { fontSize: 20, lineHeight: 26, fontWeight: '500' }]}>{event?.name ?? 'Choose tournament'}</MagnoliaText>
               <MagnoliaIcon name="chevron-right" />
             </View>
           </Card>
@@ -124,17 +124,15 @@ function HomeMatchCard({ match, label }: { match: Match; label: string }) {
   const { roster, go } = useDashboard();
   const result = useMatchPrediction(match);
   const openMatch = () => go({ name: 'match', key: match.key });
-  return <Card style={{ padding: 0, overflow: 'hidden' }}>
-    <MatchCard match={match} names={roster} compact badge={label} showScores estimatedScores={result.data}
+  return <MatchCard match={match} names={roster} compact badge={label} showScores estimatedScores={result.data}
       onPress={openMatch} onTeam={number => {
         if (Number.isSafeInteger(number) && number > 0) go({ name: 'team', number });
         else openMatch();
-      }} />
-  </Card>;
+      }} />;
 }
 
 function HomeContent({ children, refreshing, refresh }: { children: ReactNode; refreshing: boolean; refresh: () => void }) {
-  return <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.body, { paddingTop: 4, gap: 6 }]}
+  return <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.body, { paddingTop: 8, gap: 12 }]}
     refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />}>{children}</ScrollView>;
 }
 
@@ -174,7 +172,6 @@ export function Settings({ current }: { current: boolean }) {
     </>}
     {section('Account')}
     <Row card title="Contact us" onPress={() => go({ name: 'contact' })} />
-    <Row card title="Favorite Teams" onPress={() => go({ name: 'favorites' })} />
     <Row card title="Log out" onPress={() => setLogout(true)} />
     {logout && <LogoutDialog close={() => setLogout(false)} />}
   </Page>;

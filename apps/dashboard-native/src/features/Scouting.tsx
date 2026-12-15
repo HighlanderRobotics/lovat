@@ -2,7 +2,7 @@ import { stationCoverage } from './coverage-markers';
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, View, type ListRenderItem } from 'react-native';
 import { Image } from 'expo-image';
-import { Button, Dialog, IconButton, Message, Page, Row, Search, Segmented, colors, styles } from '../components/ui';
+import { Button, Dialog, IconButton, MatchCard, Message, Page, Row, Search, Segmented, colors, styles } from '../components/ui';
 import { Field, DialogContents } from '../components/edit';
 import { request, type Match, type Scout, type Slot } from '../lib/api';
 import { useDashboard } from '../lib/navigation';
@@ -127,7 +127,7 @@ function DirectoryDialog({ mode, archived, close, saved }: {
 }
 
 function CoverageSchedule({ current }: { current: boolean }) {
-  const { event, matches, scheduleState } = useDashboard();
+  const { event, matches, roster, scheduleState, go } = useDashboard();
   const [focusedKey, setFocused] = useState<string>();
   const [showLegend, setShowLegend] = useState(false);
   const openLegend = useCallback(() => setShowLegend(true), []);
@@ -160,13 +160,11 @@ function CoverageSchedule({ current }: { current: boolean }) {
         <Button secondary label="Done" onPress={() => setShowLegend(false)} />
       </DialogContents>
     </Dialog>
-    <Dialog open={!!focused} title={focused?.label ?? ''} close={() => setFocused(undefined)}>
-      <DialogContents>{focused && (['red', 'blue'] as const).map(color => <View key={color} style={{ gap: 5 }}>
-        <Text style={styles.caption}>{color === 'red' ? 'Red' : 'Blue'}</Text>
-        {focused[color].map(slot => <Row key={slot.number} card title={String(slot.number)}
-          subtitle={slot.scouters.map(scout => scout.name).join(', ') || 'Unassigned'}
-          detail={slot.scouters.length ? slot.scouters.filter(scout => scout.scouted).length + '/' + slot.scouters.length : undefined} />)}
-      </View>)}</DialogContents>
+    <Dialog open={!!focused} title={focused?.label ?? ''} close={() => setFocused(undefined)} cardOnly>
+      {focused && <MatchCard match={focused} names={roster} coverage focus showScores={false} onPress={() => {
+        setFocused(undefined);
+        go({ name: 'match', key: focused.key });
+      }} />}
     </Dialog>
   </>;
 }

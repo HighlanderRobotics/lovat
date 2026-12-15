@@ -382,9 +382,9 @@ try {
     assert.ok(mountedStations > 0 && mountedStations < 300, 'only a bounded window of 600 qualifying stations mounts');
     console.log(`Long scouting matrix mounted ${mountedStations}/600 qualifying station cells on initial view.`);
     await coverageMatch.click();
-    await page.getByRole('heading', { name: 'Qualification 12', exact: true }).waitFor();
+    await page.getByTestId('scouting-focus-match-card').getByRole('heading', { name: 'Qualification 12', exact: true }).waitFor();
     await page.getByText('Sample Scout', { exact: true }).waitFor();
-    await page.getByRole('button', { name: 'Dismiss dialog', exact: true }).click({ position: { x: 8, y: 8 } });
+    await page.getByRole('button', { name: 'Dismiss match focus', exact: true }).click({ position: { x: 8, y: 8 } });
     await page.getByRole('heading', { name: 'Qualification 12', exact: true }).waitFor({ state: 'hidden' });
     await coverage.hover();
     // Native virtualized lists extend the measured canvas as more rows mount.
@@ -399,7 +399,7 @@ try {
     }
     await last.click();
     await page.getByRole('heading', { name: 'Qualification 110', exact: true }).waitFor();
-    await page.getByRole('button', { name: 'Dismiss dialog', exact: true }).click({ position: { x: 8, y: 8 } });
+    await page.getByRole('button', { name: 'Dismiss match focus', exact: true }).click({ position: { x: 8, y: 8 } });
     await page.getByRole('heading', { name: 'Qualification 110', exact: true }).waitFor({ state: 'hidden' });
     longSchedule = false;
     await page.setViewportSize({ width: 1280, height: 900 });

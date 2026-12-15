@@ -33,7 +33,7 @@ export function Schedule({ team }: { team?: number }) {
   const [query, setQuery] = useState('');
   const list = useRef<FlatList<Match>>(null);
   const rows = useMemo(() => filterSchedule(matches, filter, query, team), [matches, filter, query, team]);
-  return <Page title={team ? "Match Schedule · " + team : "Match Schedule"} back={back} compact scroll={false}
+  return <Page title={team ? "Match Schedule · " + team : "Match Schedule"} back={back} horizontalInset={26} scroll={false}
     action={event ? scheduleState.loading ? <ActivityIndicator accessibilityLabel="Refreshing match schedule" color={colors.accent} />
       : <IconButton label="Refresh match schedule" icon="Refresh" onPress={scheduleState.reload} /> : undefined}
     sticky={<>
@@ -49,7 +49,7 @@ export function Schedule({ team }: { team?: number }) {
     <FlatList ref={list} testID="match-schedule-list" style={{ flex: 1 }}
       data={rows} keyExtractor={match => match.key} initialNumToRender={8} maxToRenderPerBatch={8} windowSize={5}
       // Keep variable-height coverage rows measured; do not guess a fixed card height.
-      contentContainerStyle={[styles.body, styles.compact, { gap: 0 }]} keyboardShouldPersistTaps="handled"
+      contentContainerStyle={[styles.body, { paddingTop: 0, gap: 0 }]} keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
       refreshControl={<RefreshControl refreshing={scheduleState.loading && !!matches.length} onRefresh={scheduleState.reload} tintColor={colors.accent} />}
       ListHeaderComponent={<Message {...scheduleState} loading={scheduleState.loading && !matches.length} retry={scheduleState.reload}
@@ -78,8 +78,11 @@ export function Rankings() {
   const state = official ? rankingsState : extras;
   const filtered = list.filter(row => !query.trim() || allowed.has(row.number) || String(row.number).includes(query.trim()));
   return <Page title="Teams" back={back}
-    action={<IconButton label={searching ? 'Close team search' : 'Search teams'} icon={searching ? 'Close' : 'Search'}
-      onPress={() => { setSearching(!searching); setQuery(''); }} />}>
+    wideActions action={<View style={{ flexDirection: 'row' }}>
+      <IconButton label="Favorite Teams" icon="Favorite" onPress={() => go({ name: 'favorites' })} />
+      <IconButton label={searching ? 'Close team search' : 'Search teams'} icon={searching ? 'Close' : 'Search'}
+        onPress={() => { setSearching(!searching); setQuery(''); }} />
+    </View>}>
     <Segmented items={rankingModes} selected={mode} onSelect={setMode} />
     {searching && <Search value={query} onChange={setQuery} placeholder="Search teams" autoFocus />}
     <Message {...state} retry={state.reload} empty={!state.loading && !filtered.length ? query.trim() ? 'No matching teams' : 'No rankings available' : undefined} />
@@ -167,14 +170,18 @@ export function MatchPage({ matchKey }: { matchKey: string }) {
 export { ScoutReportDetail as Report } from './ScoutReportDetail';
 
 type Stats = { rawLovatScore?: number; opr?: number; averageTotal?: number; averageAuto?: number; averageTeleop?: number };
-type Note = { uuid?: string; match: string; scouterName?: string; notes?: string; robotBrokeDescription?: string };
+type Note = { uuid?: string; match: string; tournamentName?: string; sourceTeam?: number; scouterName?: string; notes?: string; robotBrokeDescription?: string };
+function noteMatchLabel(key: string) {
+  const qual = /^qm(\d+)$/i.exec(matchLabel(key));
+  return qual ? 'Qualification ' + qual[1] : matchLabel(key);
+}
 const teamTabs = ['Overview', 'Data', 'Matches'];
 const detailTabs = ['Metrics', 'Breakdowns', 'Notes'];
 export function TeamPage({ number }: { number: number }) {
   const { event, roster, standings, matches, favorites, toggleFavorite, go, back } = useDashboard();
   const [tab, setTab] = useState(teamTabs[0]);
   const [dataTab, setDataTab] = useState(detailTabs[0]);
-  const [noteIndex, setNoteIndex] = useState(0);
+  const [closedNoteEvents, setClosedNoteEvents] = useState<ReadonlySet<string>>(() => new Set());
   const [formId, setFormId] = useState<string>();
   const [sourceOpen, setSourceOpen] = useState(false);
   const [brokenPhoto, setBrokenPhoto] = useState<string>();
@@ -218,8 +225,19 @@ export function TeamPage({ number }: { number: number }) {
   const photo = brokenPhoto !== photoKey ? robotPhoto(event?.key, number) : undefined;
   const team = roster.get(number) ?? { number, name: '' };
   const rank = standings.find(row => row.number === number)?.rank;
-  const noteList = notes.data?.filter(row => row.notes || row.robotBrokeDescription) ?? [];
-  const note = noteList[noteIndex];
+  const noteGroups = useMemo(() => {
+    const groups = new Map<string, { label: string; rows: Note[] }>();
+    for (const row of notes.data ?? []) {
+      if (!row.notes?.trim() && !row.robotBrokeDescription?.trim()) continue;
+      const key = row.match.split('_')[0] || row.tournamentName || 'other';
+      const label = row.tournamentName || (key === eventKey ? event?.name : undefined) || key.toUpperCase();
+      const group = groups.get(key);
+      if (group) group.rows.push(row);
+      else groups.set(key, { label, rows: [row] });
+    }
+    return groups;
+  }, [notes.data, eventKey, event?.name]);
+  const favorite = favorites.includes(number);
   return <Page title="Team Lookup" back={back}
     scrollProps={{ ref: scroll, scrollEventThrottle: 16, onScroll: event => { position.current[tab] = event.nativeEvent.contentOffset.y; } }}
     scrollHeader={tab === 'Overview' && photo ? <Image source={photo} contentFit="cover" accessibilityLabel={'Team ' + number + ' robot'}
@@ -228,10 +246,13 @@ export function TeamPage({ number }: { number: number }) {
     <View testID={'team-lookup-identity-' + number} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <TeamLogo team={team} />
       <View style={styles.flexText}>
-        <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
-          <Text style={[styles.section, { fontSize: 23 }]}>{number}</Text>
-          <IconButton label={favorites.includes(number) ? 'Remove favorite' : 'Favorite team'}
-            icon="Favorite" selected={favorites.includes(number)} onPress={() => toggleFavorite(number)} />
+        <View style={{ flexDirection: 'row', gap: 5, alignItems: 'center' }}>
+          <Text style={[styles.section, { fontSize: 27, lineHeight: 34 }]}>{number}</Text>
+          <Pressable hitSlop={{ top: 9, bottom: 4, left: 3, right: 12 }} accessibilityRole="button"
+            accessibilityLabel={favorite ? 'Remove favorite' : 'Favorite team'} accessibilityState={{ selected: favorite }}
+            onPress={() => toggleFavorite(number)} style={{ height: 34, width: 28, justifyContent: 'center', alignItems: 'flex-start' }}>
+            <Icon name="Favorite" size={20} color={favorite ? colors.accent : colors.text} />
+          </Pressable>
         </View>
         <Text style={styles.caption} numberOfLines={1}>{team.name}</Text>
       </View>
@@ -260,11 +281,8 @@ export function TeamPage({ number }: { number: number }) {
           <StatTile label="Average Tele" value={stats.data.averageTeleop} />
         </View>
       </>}
+      {supported ? <ScoreHistory number={number} scope={scope} /> : <Message empty="Analysis is unavailable for this season" />}
       <QualificationScoreChart key={number + scope} scores={chartScores} />
-      {supported ? <>
-        <Text style={styles.section}>Scouted Match Scores</Text>
-        <ScoreHistory number={number} scope={scope} />
-      </> : <Message empty="Analysis is unavailable for this season" />}
     </View>
     <View style={{ display: tab === 'Data' ? 'flex' : 'none', gap: 8 }}>
       {waitingForForm ? <Message loading /> : selectedForm ? <TeamFormResponses key={selectedForm.id} responses={selectedForm.responses} /> : !supported ? <Message empty="Analysis is unavailable for this season" /> : <>
@@ -295,16 +313,35 @@ export function TeamPage({ number }: { number: number }) {
         })}
       </>}
       {dataTab === 'Notes' && <>
-        <Message {...notes} retry={notes.reload} empty={notes.data && !noteList.length ? 'No notes' : undefined} />
-        {note && <>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <IconButton label="Previous note" icon="Back" onPress={() => setNoteIndex(Math.max(0, noteIndex - 1))} />
-            <Text style={styles.caption}>{noteIndex + 1} / {noteList.length}</Text>
-            <IconButton label="Next note" icon="Next" onPress={() => setNoteIndex(Math.min(noteList.length - 1, noteIndex + 1))} />
-          </View>
-          <View style={styles.card}><Text style={styles.text}>{note.notes}</Text>{!!note.robotBrokeDescription && <Text style={styles.text}>{note.robotBrokeDescription}</Text>}
-            <Text style={styles.caption}>{[note.scouterName, matchLabel(note.match)].filter(Boolean).join(' · ')}</Text></View>
-        </>}
+        <Message {...notes} retry={notes.reload} empty={notes.data && !noteGroups.size ? 'No notes' : undefined} />
+        {[...noteGroups].map(([key, group]) => {
+          const expanded = !closedNoteEvents.has(key);
+          return <View key={key} style={{ gap: 9, marginBottom: 6 }}>
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
+              onPress={() => setClosedNoteEvents(previous => {
+                const next = new Set(previous);
+                if (next.has(key)) next.delete(key);
+                else next.add(key);
+                return next;
+              })}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 }}>
+              <Text style={[styles.section, { flexShrink: 1 }]}>{group.label}</Text>
+              <Icon name={expanded ? 'Expand' : 'Next'} size={16} color={colors.secondary} />
+            </Pressable>
+            {expanded && group.rows.map((note, index) => {
+              const body = <View style={[styles.flexText, { gap: 4 }]}>
+                {!!note.notes?.trim() && <Text style={[styles.text, { lineHeight: 20 }]}>{note.notes}</Text>}
+                {!!note.robotBrokeDescription?.trim() && <Text style={[styles.text, { lineHeight: 20 }]}>{note.robotBrokeDescription}</Text>}
+                <Text style={styles.caption}>{[note.scouterName ?? (note.sourceTeam ? note.sourceTeam + ' Scout' : ''), noteMatchLabel(note.match)].filter(Boolean).join(' • ')}</Text>
+              </View>;
+              const card = [styles.card, { minHeight: 64, padding: 12, flexDirection: 'row' as const, alignItems: 'center' as const }];
+              return note.uuid ? <Pressable key={note.uuid} style={card} accessibilityRole="button"
+                onPress={() => go({ name: 'report', id: note.uuid!, team: number, attribution: note.scouterName })}>
+                {body}<Icon name="Next" size={16} color={colors.secondary} />
+              </Pressable> : <View key={note.match + ':' + index} style={card}>{body}</View>;
+            })}
+          </View>;
+        })}
       </>}
       </>}
       <Dialog open={sourceOpen} title="Data Source" close={() => setSourceOpen(false)}>
@@ -379,21 +416,22 @@ function ScoreHistory({ number, scope }: { number: number; scope: string }) {
   const ticks = 3;
   const round = Math.pow(10, Math.floor(Math.log10(maximum / ticks)));
   const step = Math.ceil(maximum / ticks / round) * round;
-  const height = 145;
-  const top = 12;
+  const height = 204;
+  const top = 14;
   const left = 29;
   const plotWidth = 239;
   const x = (index: number) => left + index * plotWidth / Math.max(1, matches.length - 1);
   const y = (value: number) => top + height - value * height / (step * ticks);
-  return <View style={styles.card}>
+  return <View style={styles.chartCard}>
+    <Text style={styles.chartTitle}>Match Scores</Text>
     <Message {...history} retry={history.reload} empty={history.data && !matches.length ? 'No match scores' : undefined} />
-    {matches.length > 0 && <Svg width="100%" height={182} viewBox="0 0 320 182" accessibilityLabel="Total, teleop, and autonomous match scores">
+    {matches.length > 0 && <View style={styles.chartCanvas} testID="match-score-chart"><Svg width="100%" height="100%" viewBox="0 0 320 242" accessibilityLabel="Total, teleop, and autonomous match scores">
       {Array.from({ length: ticks + 1 }, (_, i) => i * step).map(value => <G key={value}>
         <Line x1={left} x2={left + plotWidth} y1={y(value)} y2={y(value)} stroke={colors.border} strokeWidth={0.6} />
         <SvgText x={left - 7} y={y(value) + 4} fill={colors.secondary} textAnchor="end" fontSize={10}>{format(value)}</SvgText>
       </G>)}
       {matches.map((match, index) => <SvgText key={match} x={x(index)} y={top + height + 13} fill={colors.secondary}
-        textAnchor="middle" fontSize={9}>{matchLabel(match)}</SvgText>)}
+        textAnchor="middle" fontSize={10}>{noteMatchLabel(match).replace('Qualification ', 'Q')}</SvgText>)}
       {means.map((track, index) => {
         const { label, color } = chartTracks[index];
         const segments: [number, number][][] = [];
@@ -409,23 +447,24 @@ function ScoreHistory({ number, scope }: { number: number; scope: string }) {
             ? <Circle key={i} cx={segment[0][0]} cy={segment[0][1]} r={2} fill={color} />
             : <Polyline key={i} points={segment.map(point => point.join(',')).join(' ')} stroke={color} strokeWidth={1.5}
               strokeDasharray={index === 0 ? undefined : '4 3'} fill="none" />)}
-          {final && <SvgText x={left + plotWidth + 8} y={final[1] + 3} fill={color} fontSize={10}>{label}</SvgText>}
+          {final && <SvgText x={left + plotWidth + 8} y={final[1] + 3} fill={colors.text} fontSize={11}>{label}</SvgText>}
         </G>;
       })}
-    </Svg>}
+    </Svg></View>}
   </View>;
 }
 
 function BreakdownBar({ segments }: { segments: ReturnType<typeof breakdownSegments> }) {
-  const primary = Math.max(...segments.map(item => item.percent));
-  return <View style={{ flexDirection: 'row', backgroundColor: colors.border, gap: 1 }}>
+  const primary = segments.reduce((best, item) => best == null || item.percent > best.percent ? item : best, undefined as typeof segments[number] | undefined);
+  const minSegment = Math.min(19, 86 / Math.max(1, segments.length));
+  return <View testID="breakdown-track" style={{ flexDirection: 'row', backgroundColor: colors.panel, gap: 1 }}>
     {segments.map(item => {
-      const highlight = item.percent === primary;
+      const highlight = item.id === primary?.id;
       return <View key={item.id} accessibilityLabel={item.label + ' ' + format(item.percent) + '%'}
-        style={{ flexGrow: item.percent, flexBasis: 0, minWidth: 38, paddingHorizontal: 5, paddingVertical: 5,
-          minHeight: 47, backgroundColor: highlight ? colors.accent : '#414141' }}>
-        <Text style={[styles.caption, highlight && { color: '#21142e' }]}>{format(item.percent)}%</Text>
-        <Text style={[styles.caption, highlight && { color: '#21142e' }]} numberOfLines={1}>{item.label}</Text>
+        style={{ flexGrow: Math.max(1, item.percent - minSegment), flexBasis: `${minSegment}%`, minWidth: 0, paddingHorizontal: segments.length > 4 ? 4 : 6, paddingVertical: 7,
+          minHeight: 50, backgroundColor: highlight ? colors.accent : colors.border }}>
+        <Text numberOfLines={1} style={{ color: highlight ? '#21142e' : colors.text, fontSize: 14, lineHeight: 18, fontWeight: '500' }}>{Math.round(item.percent)}%</Text>
+        <Text style={{ color: highlight ? '#21142e' : colors.text, fontSize: 12, lineHeight: 16 }} numberOfLines={1}>{item.label}</Text>
       </View>;
     })}
   </View>;
@@ -531,30 +570,33 @@ function MetricSeries({ label, points, open }: {
   const low = Math.min(0, ...points.map(point => point.dataPoint));
   const high = Math.max(1, ...points.map(point => point.dataPoint));
   const extent = high - low;
-  const height = 172;
+  const height = 205;
   const zero = height * high / extent;
-  return <View style={[styles.card, { minHeight: 226, flexDirection: 'row', alignItems: 'center', gap: 5 }]}>
-    <View accessibilityLabel={label} style={{ width: 38, height: height + 16 + 19, marginTop: 9, marginBottom: 9, alignItems: 'flex-end' }}>
-      {Array.from({ length: 5 }, (_, i) => <Text key={i} style={[styles.caption, { position: 'absolute', top: 8 + height * i / 4 }]}>
-        {format(high - extent * i / 4)}
-      </Text>)}
+  return <View style={styles.chartCard}>
+    <Text style={styles.chartTitle}>{label}</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+      <View accessibilityLabel={label} style={{ width: 38, height: height + 16 + 19, marginTop: 9, marginBottom: 9, alignItems: 'flex-end' }}>
+        {Array.from({ length: 5 }, (_, i) => <Text key={i} style={[styles.caption, { position: 'absolute', top: 8 + height * i / 4 }]}>
+          {format(high - extent * i / 4)}
+        </Text>)}
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ gap: 6, paddingVertical: 9 }} style={styles.flexText}>
+        {points.map((point, index) => {
+          const length = Math.max(2, Math.abs(point.dataPoint) * height / extent);
+          const start = point.dataPoint >= 0 ? zero - length : zero;
+          return <Pressable key={point.match + index} accessibilityRole="button" accessibilityLabel={matchLabel(point.match) + ', ' + format(point.dataPoint)}
+            onPress={() => open(point.match, point.uuid)} style={{ width: 42, alignItems: 'center' }}>
+            <View style={{ height: height + 16, width: '100%' }}>
+              {Array.from({ length: 5 }, (_, line) => <View key={line} style={{ position: 'absolute', left: -3, right: -3,
+                top: 16 + height * line / 4, height: 0.7, backgroundColor: colors.border }} />)}
+              <View style={{ position: 'absolute', top: start + 16, left: 7, right: 7, height: length, borderRadius: 3, backgroundColor: colors.accent }} />
+              <Text style={[styles.caption, { position: 'absolute', top: Math.max(0, start), width: '100%', textAlign: 'center' }]}>{format(point.dataPoint)}</Text>
+            </View>
+            <Text style={styles.caption}>{matchLabel(point.match)}</Text>
+          </Pressable>;
+        })}
+      </ScrollView>
     </View>
-    <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ gap: 6, paddingVertical: 9 }} style={styles.flexText}>
-      {points.map((point, index) => {
-        const length = Math.max(2, Math.abs(point.dataPoint) * height / extent);
-        const start = point.dataPoint >= 0 ? zero - length : zero;
-        return <Pressable key={point.match + index} accessibilityRole="button" accessibilityLabel={matchLabel(point.match) + ', ' + format(point.dataPoint)}
-          onPress={() => open(point.match, point.uuid)} style={{ width: 42, alignItems: 'center' }}>
-          <View style={{ height: height + 16, width: '100%' }}>
-            {Array.from({ length: 5 }, (_, line) => <View key={line} style={{ position: 'absolute', left: -3, right: -3,
-              top: 16 + height * line / 4, height: 0.7, backgroundColor: colors.border }} />)}
-            <View style={{ position: 'absolute', top: start + 16, left: 7, right: 7, height: length, borderRadius: 3, backgroundColor: colors.accent }} />
-            <Text style={[styles.caption, { position: 'absolute', top: Math.max(0, start), width: '100%', textAlign: 'center' }]}>{format(point.dataPoint)}</Text>
-          </View>
-          <Text style={styles.caption}>{matchLabel(point.match)}</Text>
-        </Pressable>;
-      })}
-    </ScrollView>
   </View>;
 }
 

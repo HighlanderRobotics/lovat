@@ -9,7 +9,7 @@ const series = [
   { key: 'alliance', label: 'Alliance', color: '#b59aff' },
   { key: 'opponent', label: 'Opponent', color: '#79d2d5' },
 ] as const;
-const width = 340, height = 169, start = 28, end = 325, top = 12, bottom = 143;
+const width = 340, height = 257, start = 36, end = 325, top = 14, bottom = 228;
 const format = (value: number) => value.toLocaleString();
 
 export function QualificationScoreChart({ scores }: { scores: ReturnType<typeof qualificationScores> }) {
@@ -23,8 +23,8 @@ export function QualificationScoreChart({ scores }: { scores: ReturnType<typeof 
   const x = (i: number) => start + i * (end - start) / Math.max(1, scores.length - 1);
   const y = (value: number) => bottom - (bottom - top) * value / (4 * step);
 
-  return <View style={styles.card}>
-    <Text style={styles.section}>Qualification Scores</Text>
+  return <View style={styles.chartCard}>
+    <Text style={styles.chartTitle}>Qualification Scores</Text>
     <View style={{ width: '100%', maxWidth: 520, alignSelf: 'center' }}>
       <ChartScrubber label="Qualification scores by match" index={index} count={scores.length} first={start / width} last={end / width}
         reading={active.label + ', ' + series.map(item => item.label + ': ' + format(active[item.key])).join(', ')}

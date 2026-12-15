@@ -9,7 +9,7 @@ await once(server, 'listening');
 const origin = 'http://127.0.0.1:' + server.address().port;
 let browser;
 try {
-  browser = await chromium.launch({ args: ['--no-sandbox'] });
+  browser = await chromium.launch({ args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   const desktop = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   async function download(trigger, filename) {
     const [file] = await Promise.all([desktop.waitForEvent('download', { timeout: 8000 }), trigger.click()]);
@@ -52,6 +52,7 @@ try {
   await phoneHome.getByRole('button', { name: 'Back', exact: true }).last().click();
   await home.getByRole('button', { name: 'Settings', exact: true }).click();
   await phoneHome.getByText('At tournament', { exact: true }).waitFor();
+  assert.equal(await phoneHome.getByRole('button', { name: 'Favorite Teams', exact: true }).count(), 0);
   await phoneHome.getByRole('button', { name: 'Back', exact: true }).last().click();
   await home.getByRole('button', { name: 'Search teams', exact: true }).click();
   await home.getByRole('textbox', { name: 'Search teams' }).fill('Circuits');
@@ -60,7 +61,7 @@ try {
   const inactiveSize = await labelSize();
   await scoutingTab.click();
   assert.equal(await labelSize(), inactiveSize, 'active tab does not resize its title');
-  assert.notEqual(await scoutingTab.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
+  assert.equal(await scoutingTab.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)', 'selected dock tab has no background tint');
   const submittedCell = phoneHome.getByRole('button', { name: /^Q12, R1, team .*submitted/ });
   const emptyCell = phoneHome.getByRole('button', { name: /^Q12, R2, team .*Unassigned/ });
   await submittedCell.waitFor();
@@ -77,7 +78,19 @@ try {
   const scannerImage = scanner.locator('img');
   await scannerImage.waitFor({ state: 'attached' });
   assert.ok(await scannerImage.evaluate(image => image.decode().then(() => image.naturalWidth >= 20)),
-    'scanner loads the Magnolia icon instead of a platform-dependent glyph');
+    'scanner loads the outlined QR scanner icon');
+  await phoneHome.getByRole('button', { name: 'Qualification 12', exact: true }).click();
+  const focusCard = phoneHome.getByTestId('scouting-focus-match-card');
+  await focusCard.getByRole('heading', { name: 'Qualification 12', exact: true }).waitFor();
+  await focusCard.getByText('Unassigned', { exact: true }).first().waitFor();
+  await phoneHome.getByRole('button', { name: 'Dismiss match focus', exact: true }).click({ position: { x: 8, y: 8 } });
+  await focusCard.waitFor({ state: 'hidden' });
+  await phoneHome.context().grantPermissions(['camera'], { origin });
+  await scanner.click();
+  const scannerGuides = phoneHome.getByTestId('qr-scanner-guides');
+  await scannerGuides.waitFor();
+  assert.ok(await scannerGuides.locator('img').evaluate(image => image.decode().then(() => image.naturalWidth > 100)));
+  await phoneHome.getByRole('button', { name: 'Back', exact: true }).last().click();
   assert.equal(await mountedTabs.count(), 2, 'the first visit mounts Scouting and retains Home');
   await phoneHome.getByRole('tab', { name: 'Home', exact: true }).click();
   assert.equal(await home.getByRole('textbox', { name: 'Search teams' }).inputValue(), 'Circuits');
@@ -121,7 +134,21 @@ try {
   await desktop.mouse.up();
   await desktop.waitForFunction(() => document.querySelector('[role="slider"][aria-label="Qualification scores by match"]')?.getAttribute('aria-valuenow') === '1', undefined, { timeout: 4000 });
   await desktop.setViewportSize({ width: 393, height: 852 });
+  await desktop.waitForFunction(() => (document.querySelector('[data-testid="match-score-chart"]')?.getBoundingClientRect().height ?? 0) >= 200);
   await desktop.getByRole('tab', { name: 'Data', exact: true }).click();
+  await desktop.getByRole('tab', { name: 'Notes', exact: true }).click();
+  const eventNotes = desktop.getByRole('button', { name: 'Preview Invitational', exact: true });
+  await eventNotes.waitFor();
+  await desktop.getByText('Fixture red alliance note', { exact: true }).filter({ visible: true }).waitFor();
+  await desktop.getByText('Another event note', { exact: true }).waitFor();
+  await eventNotes.click();
+  await desktop.getByText('Fixture red alliance note', { exact: true }).filter({ visible: true }).waitFor({ state: 'detached' });
+  await desktop.getByText('Another event note', { exact: true }).waitFor();
+  await desktop.getByRole('tab', { name: 'Breakdowns', exact: true }).click();
+  const breakdown = desktop.getByTestId('breakdown-track');
+  await breakdown.getByText('91%', { exact: true }).waitFor();
+  assert.ok((await breakdown.boundingBox()).width > 300);
+  await desktop.getByRole('tab', { name: 'Metrics', exact: true }).click();
   await desktop.getByRole('button', { name: /20.*Total/ }).click();
   const rankButton = desktop.getByRole('button', { name: 'Tournament rankings, team rank 1, 20', exact: true });
   await rankButton.click();

@@ -50,7 +50,7 @@ const settingsMotion = (from: Route, to: Route) =>
   (from.name === 'root' && to.name === 'settings') || (from.name === 'settings' && to.name === 'root');
 
 function Brand() {
-  return <Image source={require('../assets/splash.png')} style={{ width: '84%', maxWidth: 360, height: 190 }} contentFit="contain" accessibilityLabel="Lovat" />;
+  return <Image source={require('../assets/splash.png')} style={{ width: '100%', maxWidth: 248, aspectRatio: 617 / 200 }} contentFit="contain" accessibilityLabel="Lovat" />;
 }
 
 function Gate({ children }: { children?: ReactNode }) {

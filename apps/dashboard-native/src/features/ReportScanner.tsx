@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AppState, Linking, Text, View } from 'react-native';
+import { AppState, Linking, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import { Camera, CameraView, type PermissionResponse } from 'expo-camera';
 import { Button, Message, Page, styles } from '../components/ui';
 import { request } from '../lib/api';
@@ -110,9 +111,13 @@ export function ReportScanner({ current }: { current: boolean }) {
       error={permissionError ? 'Could not check camera access.' : undefined}
       retry={() => void checkPermission()} />
     {permission?.granted ? <>
-      {cameraVisible && <View style={{ aspectRatio: 1, borderRadius: 8, overflow: 'hidden' }}>
-        <CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+      {cameraVisible && <View style={{ aspectRatio: 1, borderRadius: 16, overflow: 'hidden' }}>
+        <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
           onBarcodeScanned={event => detect(event.data)} />
+        <View testID="qr-scanner-guides" pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+          style={{ position: 'absolute', top: '8%', bottom: '8%', left: '8%', right: '8%' }}>
+          <Image source={require('../../assets/qr-guide-lines.png')} style={StyleSheet.absoluteFill} contentFit="fill" accessible={false} />
+        </View>
       </View>}
       <Text style={[styles.text, { textAlign: 'center' }]}>{status}</Text>
     </> : permission && (permission.canAskAgain

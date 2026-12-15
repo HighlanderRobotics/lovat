@@ -23,6 +23,7 @@ const lovatIcons = {
   PicklistSettings: require('../../assets/picklist-settings.svg'),
   QuestionPreview: require('../../assets/form-preview.svg'),
   Flagged: require('../../assets/scouter-flagged.svg'),
+  Scan: require('../../assets/qr-scanner.svg'),
 };
 export type Tab = 'Home' | 'Scouting' | 'Forms' | 'Picklists' | 'Strategy';
 export const tabs: Tab[] = ['Home', 'Scouting', 'Forms', 'Picklists', 'Strategy'];
@@ -31,7 +32,7 @@ export const tabs: Tab[] = ['Home', 'Scouting', 'Forms', 'Picklists', 'Strategy'
 const actionIcons = {
   Back: 'chevron-left', Next: 'chevron-right', Expand: 'chevron-down',
   Close: 'x', Add: 'plus', Refresh: 'refresh-cw', Settings: 'settings',
-  Favorite: 'star', Restore: 'undo-2', Scan: 'scan-qr-code', Flag: 'flag',
+  Favorite: 'star', Restore: 'undo-2', Flag: 'flag',
   Delete: 'trash',
 } as const satisfies Record<string, ComponentProps<typeof MagnoliaIcon>['name']>;
 export type DashboardIcon = keyof typeof lovatIcons | keyof typeof actionIcons;
@@ -66,15 +67,15 @@ export function IconButton({ label, icon, onPress, disabled, selected, tone, siz
 export function TabBar({ selected, onSelect }: { selected: Tab; onSelect: (tab: Tab) => void }) {
   return <View style={styles.tabBar}>
     {tabs.map(tab => <Pressable key={tab} accessibilityRole="tab" accessibilityState={{ selected: selected === tab }}
-      onPress={() => onSelect(tab)} style={[styles.tab, selected === tab && styles.tabTint]}>
+      onPress={() => onSelect(tab)} style={styles.tab}>
       <Icon name={tab} color={selected === tab ? colors.accent : colors.secondary} />
       <Text numberOfLines={1} style={[styles.tabLabel, selected === tab && styles.active]}>{tab}</Text>
     </Pressable>)}
   </View>;
 }
 
-export function Page({ title, titleControl, back, action, large, children, footer, refresh, compact, sticky, wideActions, scrollProps, scrollHeader, scrollSticky, backdrop, scroll = true }: {
-  scroll?: boolean; title: string; titleControl?: ReactNode; back?: () => void; action?: ReactNode; large?: boolean; children: ReactNode; backdrop?: ReactNode;
+export function Page({ title, titleControl, back, action, large, children, footer, refresh, compact, sticky, wideActions, scrollProps, scrollHeader, scrollSticky, backdrop, horizontalInset, scroll = true }: {
+  scroll?: boolean; horizontalInset?: number; title: string; titleControl?: ReactNode; back?: () => void; action?: ReactNode; large?: boolean; children: ReactNode; backdrop?: ReactNode;
   footer?: ReactNode; scrollHeader?: ReactNode; scrollSticky?: ReactNode; wideActions?: boolean; scrollProps?: ComponentProps<typeof ScrollView>; sticky?: ReactNode; refresh?: React.ReactElement<import('react-native').RefreshControlProps>; compact?: boolean;
 }) {
   return <View style={styles.fill}>
@@ -85,7 +86,7 @@ export function Page({ title, titleControl, back, action, large, children, foote
       <View style={[styles.side, styles.right, wideActions && { width: 88 }]}>{action}</View>
     </View>
     {large && <Text style={styles.large}>{title}</Text>}
-    {sticky && <View style={{ paddingHorizontal: compact ? 16 : 26, gap: 7, paddingBottom: 6 }}>{sticky}</View>}
+    {sticky && <View style={{ paddingHorizontal: horizontalInset ?? (compact ? 16 : 26), gap: horizontalInset == null ? 7 : 10, paddingBottom: horizontalInset == null ? 6 : 10 }}>{sticky}</View>}
     {scroll ? <ScrollView automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} {...scrollProps} keyboardShouldPersistTaps="handled" refreshControl={refresh}
       stickyHeaderIndices={scrollSticky ? [1] : undefined}
       contentContainerStyle={scrollSticky ? { paddingBottom: 24 } : [styles.body, compact && styles.compact]}>
@@ -190,12 +191,12 @@ export function DialogBackdrop({ close, label = 'Dismiss dialog' }: { close: () 
   </>;
 }
 
-export function Dialog({ open, title, close, children }: { open: boolean; title: string; close: () => void; children: ReactNode }) {
+export function Dialog({ open, title, close, children, cardOnly = false }: { open: boolean; title: string; close: () => void; children: ReactNode; cardOnly?: boolean }) {
   return <Modal animationType="fade" transparent visible={open} onRequestClose={close}>
-    <DialogBackdrop close={close} />
+    <DialogBackdrop close={close} label={cardOnly ? "Dismiss match focus" : undefined} />
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} pointerEvents="box-none" style={styles.dialogCenter}>
-      <View accessibilityViewIsModal style={styles.dialog}>
-        <Text accessibilityRole="header" style={styles.dialogTitle}>{title}</Text>
+      <View accessibilityViewIsModal style={[styles.dialog, cardOnly && styles.cardDialog]}>
+        {!cardOnly && <Text accessibilityRole="header" style={styles.dialogTitle}>{title}</Text>}
         {children}
       </View>
       {open && <ToastNotice />}
@@ -215,44 +216,61 @@ export function TeamLogo({ team }: { team: Team }) {
   </View>;
 }
 
-export function MatchCard({ match, names, onPress, badge, onTeam, compact = false, showScores = !compact, estimatedScores, coverage = false }: {
-  match: Match; names: Map<number, Team>; onPress: () => void; badge?: string; onTeam?: (number: number) => void; compact?: boolean; showScores?: boolean; estimatedScores?: MatchScores; coverage?: boolean;
+export function MatchCard({ match, names, onPress, badge, onTeam, compact = false, showScores = !compact, estimatedScores, coverage = false, focus = false }: {
+  match: Match; names: Map<number, Team>; onPress: () => void; badge?: string; onTeam?: (number: number) => void; compact?: boolean; showScores?: boolean; estimatedScores?: MatchScores; coverage?: boolean; focus?: boolean;
 }) {
   const scores = displayMatchScores(match, estimatedScores);
-  return <View style={styles.match}>
+  const allianceOrder = ['blue', 'red'] as const;
+  return <View style={styles.match} testID={focus ? 'scouting-focus-match-card' : undefined}>
     <Pressable onPress={onPress} accessibilityRole="button" style={styles.matchHeading}>
-      <Text style={styles.text}>{match.label}</Text>
-      <Text style={styles.badge}>{(badge ?? (match.scouted ? 'Scouted' : match.phase)).toUpperCase()}</Text>
+      <Text accessibilityRole={focus ? "header" : undefined} style={styles.matchName} numberOfLines={1}>{match.label}</Text>
+      <Text style={styles.badge} numberOfLines={1}>{(badge ?? (match.scouted ? 'Scouted' : match.phase)).toUpperCase()}</Text>
       <View style={styles.flexText} />
-      {showScores && scores.predicted && <Text style={styles.caption}>Predicted</Text>}
-      <Icon name="Chevron" />
+      <Icon name="Chevron" size={20} />
     </Pressable>
-    {(['blue', 'red'] as const).map(color => <View key={color} style={[styles.alliance, { backgroundColor: colors[color] }]}>
+    {showScores && (scores.blue != null || scores.red != null) && <View style={styles.matchScores}>
+      <MatchScore color="blue" scores={scores} />
+      <Text style={styles.matchScoreLabel}>{scores.predicted ? 'Predicted' : '–'}</Text>
+      <MatchScore color="red" scores={scores} />
+    </View>}
+    {allianceOrder.map(color => <View key={color} style={[styles.alliance, { backgroundColor: colors[color] }, coverage && (focus || match[color].some(slot => slot.scouters.length || slot.externalReports > 0)) && styles.allianceCoverage]}>
       {match[color].map((slot, index) => {
         const teamName = names.get(slot.number)?.name;
         const markers = coverage ? stationCoverage(slot.scouters, slot.externalReports) : undefined;
-        return <Pressable key={slot.number} onPress={() => onTeam ? onTeam(slot.number) : onPress()} accessibilityRole="button"
+        const visibleScouts = focus ? slot.scouters : slot.scouters.slice(0, slot.scouters.length > 2 ? 1 : 2);
+        const align = index === 1 ? 'center' : index === 2 ? 'flex-end' : 'flex-start';
+        const textAlign = index === 1 ? 'center' : index === 2 ? 'right' : 'left';
+        const metaStyle = [styles.matchSmall, { color: matchMetaColors[color], textAlign }] as const;
+        return <Pressable key={index} onPress={() => onTeam ? onTeam(slot.number) : onPress()} accessibilityRole="button"
           accessibilityLabel={[slot.number, teamName, markers?.label].filter(Boolean).join(', ')}
-          style={[styles.slot, markers && { flexDirection: color === 'blue' ? 'row' : 'row-reverse', alignItems: 'center', gap: 4, paddingVertical: 3 }]}>
-          {markers && <View importantForAccessibility="no-hide-descendants" style={{ alignItems: 'center' }}>
-            {markers.shown.map((marker, i) => <Text key={i} style={[styles.caption, styles.matchSmall]}>{marker}</Text>)}
-            {markers.reportCount > 0 && <Text style={[styles.caption, styles.matchSmall]}>+{markers.reportCount} ext</Text>}
-          </View>}
-          <View style={markers ? styles.flexText : undefined}>
-            <Text style={[styles.text, index === 1 && styles.centerText, index === 2 && styles.endText]}>{slot.number}</Text>
-            {!compact && <Text numberOfLines={1} style={[styles.caption, styles.matchSmall, index === 1 && styles.centerText, index === 2 && styles.endText]}>
-              {teamName ?? slot.scouters[0]?.name}
-            </Text>}
-          </View>
+          style={[styles.slot, { alignItems: align }]}>
+          <Text style={styles.matchTeamNumber}>{slot.number}</Text>
+          {coverage ? <>
+            {visibleScouts.map((scout, i) => <View key={i} style={styles.matchScout}>
+              {scout.scouted && <Image source={matchSubmitted[color]} style={styles.matchCheck} accessible={false} contentFit="contain" />}
+              <Text style={[...metaStyle, { flexShrink: 1 }]} numberOfLines={1}>{scout.name}</Text>
+            </View>)}
+            {!visibleScouts.length && focus && <Text style={metaStyle}>Unassigned</Text>}
+            {visibleScouts.length < slot.scouters.length && <Text style={metaStyle}>+{slot.scouters.length - visibleScouts.length} scouters</Text>}
+            {!!markers?.reportCount && <Text style={metaStyle} numberOfLines={1}>{markers.reportCount} external {markers.reportCount === 1 ? 'report' : 'reports'}</Text>}
+          </> : !compact && !!teamName && <Text numberOfLines={1} style={metaStyle}>{teamName}</Text>}
         </Pressable>;
       })}
-      {showScores && scores[color] != null && <Text style={styles.score}
-        accessibilityLabel={(scores.predicted ? 'Predicted ' : '') + color + ' score ' + scores[color]}>
-        {scores[color]}
-      </Text>}
     </View>)}
   </View>;
 }
+
+function MatchScore({ color, scores }: { color: 'blue' | 'red'; scores: ReturnType<typeof displayMatchScores> }) {
+  const score = scores[color];
+  return <Text style={[styles.matchScoreText, { color: matchMetaColors[color] }]} accessibilityLabel={score == null
+    ? color + ' score unavailable' : (scores.predicted ? 'Predicted ' : '') + color + ' score ' + score}>{score ?? '—'}</Text>;
+}
+
+const matchMetaColors = { blue: '#aab5ef', red: '#edb1ae' } as const;
+const matchSubmitted = {
+  blue: require('../../assets/match-submitted-blue.svg'),
+  red: require('../../assets/match-submitted-red.svg'),
+};
 
 export const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.bg },
@@ -274,11 +292,13 @@ export const styles = StyleSheet.create({
   tabBar: { flexDirection: 'row', minHeight: 60, borderTopColor: colors.border, borderTopWidth: 1 },
   tab: { flex: 1, minWidth: 0, gap: 2, alignItems: 'center', justifyContent: 'center' },
   tabLabel: { color: colors.secondary, fontSize: 12, lineHeight: 16, fontWeight: '500' },
-  tabTint: { backgroundColor: '#b59aff12' },
   active: { color: colors.accent },
   flexText: { flex: 1, minWidth: 0 },
   row: { minHeight: 52, gap: 10, flexDirection: 'row', alignItems: 'center' },
   card: { backgroundColor: colors.panel, borderColor: colors.border, borderWidth: 1, borderRadius: 7, paddingHorizontal: 12, paddingVertical: 8 },
+  chartCard: { backgroundColor: colors.panel, borderColor: colors.border, borderWidth: 1, borderRadius: 7, padding: 14, gap: 8 },
+  chartTitle: { color: colors.text, fontSize: 15, lineHeight: 20, fontWeight: '500' },
+  chartCanvas: { width: '100%', maxWidth: 520, aspectRatio: 320 / 242, alignSelf: 'center' },
   search: { minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 8, borderColor: '#666', borderWidth: 1, borderRadius: 8, backgroundColor: colors.field },
   button: { minHeight: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, backgroundColor: colors.accent, flexShrink: 0 },
   secondary: { backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.border },
@@ -293,14 +313,22 @@ export const styles = StyleSheet.create({
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: '#0005' },
   dialogCenter: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 16 },
   dialog: { width: '100%', maxWidth: 400, minHeight: 100, backgroundColor: '#262626', borderColor: colors.border, borderWidth: 1, padding: 24, borderRadius: 16, gap: 12 },
+  cardDialog: { maxWidth: 341, padding: 0, borderWidth: 0, backgroundColor: 'transparent' },
   dialogTitle: { color: colors.text, fontSize: 20, fontWeight: '500', lineHeight: 28 },
   match: { borderRadius: 7, backgroundColor: colors.panel, overflow: 'hidden' },
-  matchHeading: { minHeight: 43, flexDirection: 'row', gap: 7, alignItems: 'center', paddingHorizontal: 10 },
+  matchHeading: { minHeight: 44, flexDirection: 'row', gap: 7, alignItems: 'center', paddingHorizontal: 10 },
+  matchName: { color: colors.text, fontSize: 14, fontWeight: '500', lineHeight: 20, flexShrink: 1 },
+  matchTeamNumber: { color: colors.text, fontSize: 18, lineHeight: 22, fontVariant: ['tabular-nums'] },
+  matchScores: { minHeight: 28, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  matchScoreText: { minWidth: 32, textAlign: 'center', fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  matchScoreLabel: { color: colors.secondary, fontSize: 11 },
+  matchScout: { flexDirection: 'row', alignItems: 'center', gap: 3, maxWidth: '100%' },
+  matchCheck: { width: 18, height: 18 },
   badge: { color: colors.text, backgroundColor: colors.border, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 3, fontSize: 10 },
-  alliance: { paddingHorizontal: 10, minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 7 },
-  slot: { flex: 1, minWidth: 0 },
-  score: { width: 38, color: colors.text, textAlign: 'center', fontSize: 18, fontWeight: '600' },
-  matchSmall: { fontSize: 9, lineHeight: 12 },
+  alliance: { paddingHorizontal: 10, paddingVertical: 8, minHeight: 38, flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
+  allianceCoverage: { minHeight: 56, paddingVertical: 9 },
+  slot: { flex: 1, minWidth: 0, gap: 1 },
+  matchSmall: { fontSize: 11, lineHeight: 15 },
   centerText: { textAlign: 'center' },
   endText: { textAlign: 'right' },
   logo: { width: 38, height: 38, justifyContent: 'center', alignItems: 'center', backgroundColor: '#505050', borderRadius: 4, overflow: 'hidden' },
