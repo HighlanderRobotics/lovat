@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { getScoutReportFlag } from "../src/handler/manager/scoutreports/getScoutReportFlag.js";
 import { invoke, testUser } from "./helpers/handlerHarness.js";
 
 const db = vi.hoisted(() => ({
@@ -112,4 +113,68 @@ it("does not invalidate cache or report success when saving reliability fails", 
     }),
   ).rejects.toThrow("database");
   expect(db.invalidate).not.toHaveBeenCalled();
+});
+
+it("rejects an invalid flag read before accessing the database", async () => {
+  const response = await invoke(getScoutReportFlag, { params: { uuid: "" } });
+
+  expect(response.statusCode).toBe(400);
+  expect(db.scoutReport.findFirst).not.toHaveBeenCalled();
+});
+
+it("reads only the caller's vote within their allowed report sources", async () => {
+  const allowedUser = {
+    ...testUser,
+    tournamentSourceRule: { mode: "INCLUDE", items: ["2026test"] },
+  };
+  db.scoutReport.findFirst.mockResolvedValueOnce({
+    flaggedBy: [{ id: testUser.id }],
+  });
+  db.scoutReport.findFirst.mockResolvedValueOnce({ flaggedBy: [] });
+
+  const response = await invoke(getScoutReportFlag, {
+    params: { uuid: "report" },
+    user: allowedUser,
+  });
+  const other = await invoke(getScoutReportFlag, {
+    params: { uuid: "report" },
+    user: { ...allowedUser, id: "other-user" },
+  });
+
+  expect(db.scoutReport.findFirst).toHaveBeenNthCalledWith(1, {
+    where: {
+      uuid: "report",
+      training: false,
+      scouter: { sourceTeamNumber: { in: [8033] } },
+      teamMatchData: { tournamentKey: { in: ["2026test"] } },
+    },
+    select: {
+      flaggedBy: {
+        where: { id: testUser.id },
+        select: { id: true },
+        take: 1,
+      },
+    },
+  });
+  expect(
+    db.scoutReport.findFirst.mock.calls[1][0].select.flaggedBy.where,
+  ).toEqual({ id: "other-user" });
+  expect(response.statusCode).toBe(200);
+  expect(response.headers["Cache-Control"]).toBe("private, no-store");
+  expect(response.body).toEqual({ flagged: true });
+  expect(other.body).toEqual({ flagged: false });
+  expect(db.$transaction).not.toHaveBeenCalled();
+  expect(db.invalidate).not.toHaveBeenCalled();
+});
+
+it("returns the same non-cacheable 404 for missing or inaccessible flag reads", async () => {
+  db.scoutReport.findFirst.mockResolvedValue(null);
+
+  const response = await invoke(getScoutReportFlag, {
+    params: { uuid: "report" },
+  });
+
+  expect(response.statusCode).toBe(404);
+  expect(response.headers["Cache-Control"]).toBe("private, no-store");
+  expect(response.body).toBe("Cannot find scout report");
 });
