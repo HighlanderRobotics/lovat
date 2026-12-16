@@ -1,5 +1,6 @@
 import { WeightSlider,SettingsSheet,DragHandle,rowHeight,type MenuItem } from '../../components/picklists/PicklistControls';
 import * as strategyApi from '../../lib/api/strategy';
+import { formatPicklistScore } from '../../features/picklists/picklist-display';
 import { useEffect,useRef,useState,type ComponentRef } from 'react';
 import { Pressable,ScrollView,Text,View,useWindowDimensions } from 'react-native';
 import { randomUUID } from 'expo-crypto';
@@ -21,8 +22,6 @@ import { localPicklists,saveLocalPicklist,scorePicklist,scoreQuery } from '../..
 
 type Entry = { uuid: string; name: string; author?: { username?: string }; tournamentKey?: string };
 type RemotePicklist = Entry & { teams?: number[] } & Record<string, unknown>;
-const scoreLabel = (score?: number | null) => score != null && Number.isFinite(score)
-  ? score.toLocaleString(undefined, { maximumFractionDigits: 2 }) : '—';
 const flagFields = {
   rank: 'Tournament Ranking', totalPoints: 'Total Points', autoPoints: 'Auto Points', teleopPoints: 'Teleop Points',
   totalDefenseTime: 'Defense Time', fuelPerSecond: 'Scoring Rate', totalFuelOutputted: 'Total Throughput',
@@ -93,7 +92,7 @@ export function PicklistEditor({ draft }: { draft?: LocalPicklist }) {
     <Message {...rankings} loading={refreshingPreview || rankings.loading} retry={rankings.reload}
       empty={!key ? 'Choose a tournament' : !hasWeights(weights) ? 'Set at least one weight above zero' :
         rankings.data && !rankings.data.length ? 'No team data to rank' : undefined} />
-    {rankings.data?.map((item, index) => <Row key={item.team} title={String(item.team)} detail={scoreLabel(item.result)}
+    {rankings.data?.map((item, index) => <Row key={item.team} title={String(item.team)} detail={formatPicklistScore(item.result)}
       leading={<Text style={[styles.caption, { width: 28 }]}>{index + 1}</Text>} />)}
   </Page>;
 }
@@ -287,9 +286,9 @@ export function Picklist({ id, kind, current }: { id: string; kind: PicklistKind
                 <Text style={styles.text}>{number}</Text>
                 <Text style={[styles.caption, { lineHeight: 14 }]} numberOfLines={1}>{team.name || String(number)}</Text>
                 {!!score?.flags?.length && <Text style={[styles.caption, { color: colors.accent, lineHeight: 13, fontSize: 10 }]}
-                  numberOfLines={1}>{score.flags.map(flag => (flag.type === 'rank' ? '#' : '') + scoreLabel(flag.result)).join(' · ')}</Text>}
+                  numberOfLines={1}>{score.flags.map(flag => (flag.type === 'rank' ? '#' : '') + formatPicklistScore(flag.result)).join(' · ')}</Text>}
               </View>
-              <Text style={[styles.section, { fontSize: 26, marginHorizontal: 4 }]}>{scoreLabel(score?.result)}</Text>
+              <Text style={[styles.section, { fontSize: 26, marginHorizontal: 4 }]}>{formatPicklistScore(score?.result)}</Text>
               <Icon name="Chevron" />
             </Pressable>
             {canReorder && <Pressable accessibilityRole="button" accessibilityLabel={'Remove team ' + number} hitSlop={7}

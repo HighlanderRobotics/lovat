@@ -1,6 +1,7 @@
 import type { Route } from '../lib/navigation/navigation';
 import { Home } from './home/Home';
 import { Settings } from './settings/Settings';
+import { ThirdPartyLicense, ThirdPartyLicenses } from './settings/ThirdPartyLicenses';
 import { Events } from './competition/EventPicker';
 import { Favorites } from './competition/FavoriteTeams';
 import { Alliances } from './competition/Alliances';
@@ -38,6 +39,8 @@ export function DashboardPage({ route, current }: { route: Route; current: boole
         case 'Strategy': return <Strategy />;
       }
     case 'settings': return <Settings current={current} />;
+    case 'third-party-licenses': return <ThirdPartyLicenses />;
+    case 'third-party-license': return <ThirdPartyLicense id={route.id} />;
     case 'manage-team': return <ManageTeam current={current} />;
     case 'contact': return <Contact />;
     case 'api-keys': return <ApiKeys />;

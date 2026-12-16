@@ -33,8 +33,14 @@ Type checking rejects unused locals and parameters. Prefer a focused fixture for
 | --- | --- | --- |
 | High | Mounted routes can keep data alive between screens. `useLoad` cancels work when its key changes, so a key must include the identity, event, and inputs that actually change the response. | Inventory the keys for team-scoped reads. Add a fixture that switches team/role on the same signed-in account before changing lifetimes or introducing a broad cache. |
 | Medium | The Team Lookup overview still mounts score history while its panel is hidden, and the Data tab reads the entire forms catalog to locate matching responses. | Measure calls for Overview → Data → Matches. Gate requests by visible panels where it helps and consider a scoped forms lookup if the API supports it. Keep the existing response filters and chart behavior; do not replace the endpoint contract with guesses. |
+| High | Match Detail, Analysis, Post-Match Review, and Scouter Reports duplicate report-key/station handling, and do not all validate the station range. | Extract one pure report-key parser and builder. Test red station 0, blue station 3, invalid stations, playoffs, and keys without stations. Keep report visibility and display text separate. |
+| Medium | Form and scouting shift editors duplicate inclusive range checks. Only Forms currently checks for whole match ordinals. | Share the pure interval validation while preserving the different competition-level and permission rules. |
 | Medium | Team Lookup and Rankings independently read the tournament’s qualification record. | Consider a shared, session/event-scoped read only after testing refresh and invalidation. Keep score and rank formats distinct where they represent different quantities. |
 | Medium | The app shell still combines startup, transition rendering, and route dispatch; the authenticated browser smoke has nearly 800 lines. | Extract route/transition ownership and isolate fixture journeys incrementally. Preserve the existing session, reduced-motion, and Back tests rather than rewriting the shell at once. |
+
+## Third-party notices
+
+Open **Settings → Third-party licenses** in the app. See [the compliance inventory](compliance/README.md) for how to refresh notices and what remains to verify for a store build.
 
 ## Run locally
 

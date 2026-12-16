@@ -11,6 +11,8 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "check": "tsc --noEmit",
+    "licenses:check": "node scripts/third-party-notices.mjs --check",
+    "licenses:generate": "node scripts/third-party-notices.mjs --write",
     "export": "expo export --platform ios --platform android",
     "test": "node --test \"test/unit/**/*.test.mjs\"",
     "build:browser-preview": "node scripts/build-browser-preview.mjs",

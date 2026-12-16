@@ -376,6 +376,18 @@ try {
   assert.equal(await blue2.getByRole('button').count(), 0);
   await desktop.getByRole('button', { name: 'Account settings' }).click();
   await desktop.getByText('Settings', { exact: true }).waitFor();
+  await desktop.getByRole('button', { name: 'Third-party licenses', exact: true }).click();
+  const licenseSearch = desktop.getByPlaceholder('Search licenses');
+  await licenseSearch.fill('@auth0/spa-js');
+  await desktop.getByText('No matching licenses', { exact: true }).waitFor();
+  await licenseSearch.fill('@auth0/auth0-spa-js');
+  await desktop.getByRole('button', { name: /^@auth0\/auth0-spa-js/ }).click();
+  await desktop.getByRole('heading', { name: '@auth0/auth0-spa-js', exact: true }).waitFor();
+  await desktop.getByText(/Permission is hereby granted/).waitFor();
+  await desktop.getByRole('button', { name: 'Back', exact: true }).click();
+  assert.equal(await licenseSearch.inputValue(), '@auth0/auth0-spa-js');
+  await desktop.getByRole('button', { name: 'Back', exact: true }).click();
+  await desktop.getByText('Settings', { exact: true }).waitFor();
   await desktop.setViewportSize({ width: 744, height: 900 });
   await desktop.getByRole('tab', { name: 'Forms' }).waitFor();
   assert.equal(await desktop.getByRole('button', { name: 'Lovat home' }).count(), 0);
