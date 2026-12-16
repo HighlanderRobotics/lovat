@@ -106,6 +106,7 @@ visit(resolve(root, "apps/server/src/app.ts"));
 inventory.sort(
   (a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method),
 );
+const { legacyProbeEndpoints } = await import("../dist/app.js");
 const { createServices } = await import("../dist/services/index.js");
 const replacement = createServices({
   baseUrl: "https://api.lovat.app",
@@ -114,8 +115,9 @@ const replacement = createServices({
     throw new Error("Inventory must not invoke handlers");
   },
 });
+const endpoints = [...replacement.endpoints, ...legacyProbeEndpoints];
 for (const entry of inventory) {
-  const handler = replacement.endpoints.find(
+  const handler = endpoints.find(
     (endpoint) =>
       endpoint.method === entry.method && endpoint.path === entry.path,
   );

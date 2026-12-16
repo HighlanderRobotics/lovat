@@ -156,6 +156,31 @@ test("readiness reflects dependencies and draining preserves liveness", async (t
   );
 });
 
+test("legacy probes preserve status payloads, readiness and liveness during drain", async (t) => {
+  let isReady = true;
+  let probes = 0;
+  const api = await fixture(t, {
+    ready: async () => {
+      probes++;
+      return isReady;
+    },
+  });
+  const expectProbe = async (path, status, body) => {
+    const response = await fetch(api.url + path);
+    assert.equal(response.status, status);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await response.json(), { status: body });
+  };
+  await expectProbe("/live", 200, "live");
+  assert.equal(probes, 0);
+  await expectProbe("/ready", 200, "ready");
+  isReady = false;
+  await expectProbe("/ready", 503, "not_ready");
+  api.drain();
+  await expectProbe("/live", 200, "live");
+  await expectProbe("/ready", 503, "not_ready");
+  assert.equal(probes, 2);
+});
 test("internal metric validation failures return sanitized server errors", async (t) => {
   const api = await fixture(t, {
     repository: {

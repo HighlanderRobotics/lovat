@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { createApi } from "../dist/app.js";
+import { createApi, legacyProbeEndpoints } from "../dist/app.js";
 import { HttpError } from "../dist/errors.js";
 import { createServices } from "../dist/services/index.js";
 import { createAnalysisCache } from "../dist/cache.js";
@@ -41,15 +41,16 @@ test("every inventoried legacy HTTP route has exactly one replacement", () => {
   const routes = JSON.parse(
     readFileSync(new URL("../legacy-routes.json", import.meta.url)),
   );
+  const endpoints = [...router.endpoints, ...legacyProbeEndpoints];
   for (const route of routes)
     assert.equal(
-      router.endpoints.filter(
+      endpoints.filter(
         (e) => e.method === route.method && e.path === route.path,
       ).length,
       1,
       route.method + " " + route.path,
     );
-  assert.equal(router.endpoints.length, routes.length + 20);
+  assert.equal(endpoints.length, routes.length + 20);
   for (const path of [
     "/v1/manager/scoutreports/:uuid/flag",
     "/v1/manager/tournament/:tournament/alliances",

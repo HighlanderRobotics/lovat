@@ -16,6 +16,8 @@ S = "Sample pit scouting(?:,? Created by Preview Lead · 0 responses)?"
 W = "Sample weighted ranking(?:,? Shared with team)?"
 Q12 = "Qualification 12[ ,]+SCOUTED"
 Q13 = "Qualification 13[ ,]+UPCOMING"
+SCANNER_STATUS = "Scan QR codes from Lovat Collection"
+SCOUTING_HEADER_ACTION = "Scan QR codes"
 # Input is a series of visible button labels; the last regex is an independent
 # screen/content anchor. Each case starts again from the fixture Home.
 CASES = (
@@ -167,6 +169,27 @@ def self_test():
             re.compile(pattern)
 
 
+def verify_scanner_back(deadline):
+    """Hardware Back must expose the Scouting toolbar, regardless of scroll."""
+    adb(deadline, "shell", "input", "keyevent", "KEYCODE_BACK")
+    try:
+        wait_for(deadline, SCOUTING_HEADER_ACTION, clicking=True)
+    except TimeoutError as error:
+        # Give the next run enough state to distinguish a navigation problem
+        # from a selector problem. This APK contains only synthetic data.
+        diagnostics = time.monotonic() + 15
+        try:
+            activity = adb(diagnostics, "shell", "dumpsys", "activity", "activities")
+            for line in activity.splitlines():
+                if "ResumedActivity" in line:
+                    print(line.strip(), flush=True)
+            adb(diagnostics, "shell", "uiautomator", "dump", DUMP)
+            print(adb(diagnostics, "shell", "cat", DUMP), flush=True)
+        except (TimeoutError, subprocess.SubprocessError) as cause:
+            print(f"Could not capture post-Back state: {cause}", flush=True)
+        raise AssertionError("Hardware Back did not return to the Scouting toolbar") from error
+
+
 def verify_camera_settings(deadline):
     """Verify the mounted scanner sees a grant made while its app is backgrounded."""
     camera = "android.permission.CAMERA"
@@ -195,10 +218,9 @@ def verify_camera_settings(deadline):
     # translated settings labels. Changing a grant this way should keep the app alive.
     adb(deadline, "shell", "pm", "grant", PACKAGE, camera)
     adb(deadline, "shell", "input", "keyevent", "KEYCODE_BACK")
-    wait_for(deadline, "Scan QR codes from Lovat Collection")
+    wait_for(deadline, SCANNER_STATUS)
     assert adb(deadline, "shell", "pidof", PACKAGE).strip() == pid, "Scanner process restarted"
-    adb(deadline, "shell", "input", "keyevent", "KEYCODE_BACK")
-    wait_for(deadline, "Quals 11–14")
+    verify_scanner_back(time.monotonic() + 20)
     print("Android camera permission recovery and scanner Back: passed", flush=True)
 
 

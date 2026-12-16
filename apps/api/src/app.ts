@@ -14,6 +14,16 @@ import { dispatch, type ServiceDependencies } from "./http/dispatch.js";
 import { readServicePayload } from "./http/payload.js";
 import { Reply } from "./http/router.js";
 
+const legacyProbePaths = { live: "/live", ready: "/ready" } as const;
+export const legacyProbeEndpoints = Object.values(legacyProbePaths).map(
+  (path) => ({
+    method: "GET",
+    path,
+    policy: "public",
+    module: "apps/api/src/app.ts",
+  }),
+);
+
 export interface Dependencies {
   gameCatalog?: GameCatalog;
   analyze?: (
@@ -102,6 +112,7 @@ export function createApi(deps: Dependencies) {
         headers.set("Access-Control-Expose-Headers", "ETag, X-Request-ID");
       }
 
+      const pathname = new URL(request.url).pathname.replace(/\/$/, "");
       if (request.method === "OPTIONS") {
         headers.set(
           "Access-Control-Allow-Methods",
@@ -114,10 +125,19 @@ export function createApi(deps: Dependencies) {
         response = new Response(null, { status: 204 });
       } else if (
         request.method === "GET" &&
-        new URL(request.url).pathname.replace(/\/$/, "") === "/health/live"
+        (pathname === "/health/live" || pathname === legacyProbePaths.live)
       ) {
-        routeNames.set(request, "/health/live");
-        response = Response.json({ status: "ok" });
+        routeNames.set(request, pathname);
+        response = Response.json({
+          status: pathname === legacyProbePaths.live ? "live" : "ok",
+        });
+      } else if (
+        request.method === "GET" &&
+        pathname === legacyProbePaths.ready &&
+        (draining || active >= (deps.maxConcurrent ?? 4))
+      ) {
+        routeNames.set(request, legacyProbePaths.ready);
+        response = Response.json({ status: "not_ready" }, { status: 503 });
       } else {
         if (draining || active >= (deps.maxConcurrent ?? 4)) {
           throw new HttpError(
@@ -166,6 +186,14 @@ export function createApi(deps: Dependencies) {
     const ready = await deps.ready();
     return Response.json(
       { status: ready ? "ok" : "unavailable" },
+      { status: ready ? 200 : 503 },
+    );
+  });
+  app.get(legacyProbePaths.ready, async ({ request }) => {
+    routeNames.set(request, legacyProbePaths.ready);
+    const ready = await deps.ready();
+    return Response.json(
+      { status: ready ? "ready" : "not_ready" },
       { status: ready ? 200 : 503 },
     );
   });

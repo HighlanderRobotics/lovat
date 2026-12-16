@@ -1164,6 +1164,18 @@
                           "averagePoints": {
                             "type": "number"
                           },
+                          "fuelScored": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "defenseSeconds": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
                           "paths": {
                             "type": "array",
                             "items": {
@@ -1448,6 +1460,18 @@
                                   "averagePoints": {
                                     "type": "number"
                                   },
+                                  "fuelScored": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "defenseSeconds": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
                                   "paths": {
                                     "type": "array",
                                     "items": {
@@ -1586,6 +1610,18 @@
                                   },
                                   "averagePoints": {
                                     "type": "number"
+                                  },
+                                  "fuelScored": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "defenseSeconds": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
                                   },
                                   "paths": {
                                     "type": "array",

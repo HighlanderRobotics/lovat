@@ -636,6 +636,40 @@
                                 "descending"
                               ]
                             },
+                            "breakdown": {
+                              "type": "object",
+                              "properties": {
+                                "selectionKind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "single",
+                                    "multiple"
+                                  ]
+                                },
+                                "denominatorKind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "robot_match",
+                                    "report"
+                                  ]
+                                },
+                                "options": {
+                                  "minItems": 1,
+                                  "maxItems": 100,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  }
+                                }
+                              },
+                              "required": [
+                                "selectionKind",
+                                "denominatorKind",
+                                "options"
+                              ],
+                              "additionalProperties": false
+                            },
                             "dependencies": {
                               "type": "array",
                               "items": {
@@ -1680,6 +1714,40 @@
                           "ascending",
                           "descending"
                         ]
+                      },
+                      "breakdown": {
+                        "type": "object",
+                        "properties": {
+                          "selectionKind": {
+                            "type": "string",
+                            "enum": [
+                              "single",
+                              "multiple"
+                            ]
+                          },
+                          "denominatorKind": {
+                            "type": "string",
+                            "enum": [
+                              "robot_match",
+                              "report"
+                            ]
+                          },
+                          "options": {
+                            "minItems": 1,
+                            "maxItems": 100,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        },
+                        "required": [
+                          "selectionKind",
+                          "denominatorKind",
+                          "options"
+                        ],
+                        "additionalProperties": false
                       },
                       "dependencies": {
                         "type": "array",

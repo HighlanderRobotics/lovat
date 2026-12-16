@@ -327,7 +327,11 @@
     "source": "apps/server/src/app.ts",
     "handlers": [],
     "middleware": [],
-    "replacement": null
+    "replacement": {
+      "source": "apps/api/src/app.ts",
+      "policy": "public",
+      "coverage": "registration"
+    }
   },
   {
     "method": "GET",
@@ -335,7 +339,11 @@
     "source": "apps/server/src/app.ts",
     "handlers": [],
     "middleware": [],
-    "replacement": null
+    "replacement": {
+      "source": "apps/api/src/app.ts",
+      "policy": "public",
+      "coverage": "registration"
+    }
   },
   {
     "method": "GET",
