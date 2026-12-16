@@ -29,6 +29,7 @@ import { useMatchTracker } from './features/match-tracker/useMatchTracker';
 import { apiOrigin } from './lib/api-origin';
 import { afterLaunchPaint, launchLogoOffset, splashWordmark } from './lib/navigation/startup-layout';
 import { browserMode, browserSeed } from './lib/browser/browser-preview';
+import { useDashboardAnalytics } from './lib/telemetry/useDashboardAnalytics';
 
 if (Platform.OS !== 'web') {
   void SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -316,6 +317,8 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
     back();
   }
 
+  const activeKey = routeKey(navigation);
+  const logScreenFailure = useDashboardAnalytics(previewEvent || preferences.loading ? undefined : profile.id, navigation, activeKey);
   if (preferences.loading) return <Gate />;
   const wide = showWideNavigation(width, navigation);
   const docked = !wide && (navigation.name === 'root' || navigation.name === 'settings');
@@ -325,7 +328,6 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
     changeRoutes(route.name === 'root' ? [root] : [root, route], 'tab', tabs.indexOf(tab) < tabs.indexOf(activeTab) ? -1 : 1);
   }
   const scenes = mountedScenes(visitedTabs, routes, move?.from);
-  const activeKey = routeKey(navigation);
   const departingKey = move && routeKey(move.from);
   return <ToastContext.Provider value={toast ? { ...toast, opacity: toastOpacity, dismiss: () => {
     if (toastSequence.current !== toast.key) return;
@@ -359,7 +361,7 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
               importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
               style={[styles.fill, StyleSheet.absoluteFill, { zIndex: raised ? 1 : 0 },
                 !active && !departing && (Platform.OS === 'web' ? ({ visibility: 'hidden' } as unknown as ViewStyle) : { opacity: 0 }), transforms]}>
-              <ScreenRecovery label={route.name === 'root' ? route.tab : 'this screen'}>
+              <ScreenRecovery label={route.name === 'root' ? route.tab : 'this screen'} onFailure={active ? logScreenFailure : undefined}>
                 <DashboardPage route={route} current={active} />
               </ScreenRecovery>
             </Animated.View>;

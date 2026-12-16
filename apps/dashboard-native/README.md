@@ -55,6 +55,33 @@ npm run ios
 
 The development build signs in through the existing Dashboard Auth0 client. It uses the staging API by default. Set `EXPO_PUBLIC_LOVAT_API_BASE` to change the API host. Team statistics and support messages use the App API v2 on that same host. These screens can verify the signed-in account once to establish the v2 session. The native build uses the existing Dashboard identifier and takes its place when installed with compatible signing.
 
+## PostHog analytics
+
+Native signed-in Dashboard builds can opt in at build time:
+
+| Build variable | Value |
+| --- | --- |
+| `EXPO_PUBLIC_LOVAT_POSTHOG_KEY` | The PostHog **project token** (`phc_…`), never a personal or server-only API key. This value is public in the app bundle. |
+| `EXPO_PUBLIC_LOVAT_POSTHOG_ENVIRONMENT` | `staging` or `production`. Set it for the build being shipped; missing or invalid values disable capture. |
+| `EXPO_PUBLIC_LOVAT_POSTHOG_HOST` | Defaults to `https://us.i.posthog.com`; use `https://eu.i.posthog.com` for an EU project. |
+
+Use the approved Lovat project if events should join existing Server data; use
+a test project for fixture or release verification. After building, sign in
+with a test account and open two different screens. Check Live Events for
+`dashboard screen viewed` with `eventSource: dashboard-native` and the expected
+environment. Screen failures emit `dashboard screen failed` with a constant
+`RENDER_ERROR` code. Both events use the verified Auth0 account ID returned
+by Lovat, so they can join existing Server events without making an extra
+account request. The app does not change PostHog person properties.
+
+Capture is off for web, browser fixtures, and signed-out screens. Events
+contain screen type (not route parameters), app version, platform, and
+environment. No team codes, report content, emails, tokens, raw URLs, or
+exception messages/stacks are sent. GeoIP processing is disabled. Events
+are batched in memory for best-effort delivery and discarded on sign-out;
+the app never waits on telemetry and no retry or offline replay is performed.
+The Server still owns API request telemetry.
+
 ## Developer benchmarks
 
 Run `npm run bench` from `apps/dashboard-native`. It exercises the actual

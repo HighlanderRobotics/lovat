@@ -4,10 +4,12 @@ import { Button, Message, styles } from './ui';
 
 // Release builds have no red error screen. Contain a render error to its route rather
 // than letting a failed or hidden screen take down all Dashboard navigation.
-export class ScreenRecovery extends Component<{ children: ReactNode; label: string; onFailureLayout?: () => void }, { failed: boolean }> {
+export class ScreenRecovery extends Component<{ children: ReactNode; label: string; onFailure?: () => void; onFailureLayout?: () => void }, { failed: boolean }> {
   state = { failed: false };
 
   static getDerivedStateFromError() { return { failed: true }; }
+
+  componentDidCatch() { this.props.onFailure?.(); }
 
   render() {
     if (!this.state.failed) return this.props.children;
