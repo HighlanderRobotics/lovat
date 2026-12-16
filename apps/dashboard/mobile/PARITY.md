@@ -96,3 +96,10 @@ cannot replace the public app; the merged APK must have no Internet permission.
 It is not distributed or stored as an artifact. A pass checks native launch and
 screen navigation, not real sign-in, a physical camera, or an upgrade of the
 public Play Store build.
+
+Android Dashboard temporarily opts out of the predictive system Back animation.
+React Native 0.88.2 does not deliver the custom stack's Back callback on API 35
+with predictive Back enabled ([upstream issue](https://github.com/react/react-native/issues/58407)).
+The installed fixture checks the packaged opt-out, the Data Source and QR scanner
+Back routes, and normal system Back on Home on API 35 and 36. Re-enable the
+animation only when all these routes pass with predictive Back enabled.

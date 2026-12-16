@@ -5,6 +5,9 @@ on:
     branches: [main, alpha, jackshim/dashboard-platform-layout]
     paths:
       - '.github/workflows/dashboard-mobile-android-fixture.yml'
+      - 'apps/dashboard/mobile/app.json'
+      - 'apps/dashboard/mobile/src/App.tsx'
+      - 'apps/dashboard/mobile/src/pages/scouting/ReportScanner.tsx'
       - 'apps/dashboard/mobile/scripts/prepare-android-fixture.mjs'
       - 'apps/dashboard/mobile/test/android-fixture-smoke.py'
       - 'apps/dashboard/mobile/test/android-fixture-pages.py'
@@ -21,6 +24,10 @@ jobs:
   installed-fixture:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35, 36]
     env:
       CI: '1'
       EXPO_NO_TELEMETRY: '1'
@@ -58,6 +65,8 @@ jobs:
           unzip -Z1 "$apk" > "$RUNNER_TEMP/apk-entries.txt"
           grep -Fx assets/index.android.bundle "$RUNNER_TEMP/apk-entries.txt"
           aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          "$aapt" dump xmltree "$apk" AndroidManifest.xml > "$RUNNER_TEMP/apk-manifest.txt"
+          grep -E 'android:enableOnBackInvokedCallback.*\(type 0x12\)0x0$' "$RUNNER_TEMP/apk-manifest.txt"
           "$aapt" dump badging "$apk" > "$RUNNER_TEMP/apk-badging.txt"
           grep -E "^package: name='com[.]frc8033[.]lovatdashboard[.]fixture' " "$RUNNER_TEMP/apk-badging.txt"
           "$aapt" dump permissions "$apk" > "$RUNNER_TEMP/apk-permissions.txt"
@@ -72,7 +81,7 @@ jobs:
           test -r /dev/kvm && test -w /dev/kvm
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
-          api-level: 35
+          api-level: ${{ matrix.api }}
           arch: x86_64
           cores: 2
           ram-size: 2048M
@@ -83,5 +92,9 @@ jobs:
             smoke=0;
             python3 -B apps/dashboard/mobile/test/android-fixture-smoke.py "$DASHBOARD_FIXTURE_APK" || smoke=$?;
             audit=0;
+            if [ "${{ matrix.api }}" = "35" ]; then
             python3 -B apps/dashboard/mobile/test/android-fixture-pages.py || audit=$?;
+            else
+            python3 -B apps/dashboard/mobile/test/android-fixture-pages.py --back-only || audit=$?;
+            fi;
             test "$smoke" -eq 0 && test "$audit" -eq 0

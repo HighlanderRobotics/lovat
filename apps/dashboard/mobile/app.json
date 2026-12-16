@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.frc8033.lovatdashboard",
-      "predictiveBackGestureEnabled": true
+      "predictiveBackGestureEnabled": false
     },
     "plugins": [
       "expo-secure-store",

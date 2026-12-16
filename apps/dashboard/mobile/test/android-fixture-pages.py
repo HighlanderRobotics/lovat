@@ -224,11 +224,36 @@ def verify_camera_settings(deadline):
     print("Android camera permission recovery and scanner Back: passed", flush=True)
 
 
-def main():
+def verify_non_camera_back(deadline):
+    """Nested Back pops one screen; Back on Home is left to Android."""
+    adb(deadline, "shell", "am", "force-stop", PACKAGE)
+    adb(deadline, "shell", "am", "start", "-W", "-n", PACKAGE + "/.MainActivity")
+    wait_for(deadline, "Preview Invitational")
+    x, y = wait_for(deadline, "Choose tournament", clicking=True)
+    adb(deadline, "shell", "input", "tap", str(x), str(y))
+    wait_for(deadline, "Data Source")
+    adb(deadline, "shell", "input", "keyevent", "KEYCODE_BACK")
+    wait_for(deadline, "Choose tournament", clicking=True)
+    adb(deadline, "shell", "input", "keyevent", "KEYCODE_BACK")
+    for _ in range(8):
+        state = adb(deadline, "shell", "dumpsys", "activity", "activities")
+        resumed = [line for line in state.splitlines() if "ResumedActivity" in line]
+        if resumed and all(PACKAGE not in line for line in resumed):
+            print("Android nested Back and Home default Back: passed", flush=True)
+            return
+        time.sleep(0.4)
+    raise AssertionError("Android did not handle Back on the root Home screen")
+
+
+def main(back_only=False):
     global SERIAL
     deadline = time.monotonic() + TOTAL_SECONDS - 45
     SERIAL = emulator_serial(adb(deadline, "devices", serial=False))
     assert "package:" + PACKAGE in adb(deadline, "shell", "pm", "list", "packages", PACKAGE).splitlines()
+    verify_non_camera_back(time.monotonic() + 45)
+    if back_only:
+        record_camera_check()
+        return
     # If launch itself fails, don’t wait for dozens of downstream selectors.
     launch = min(time.monotonic() + 30, deadline)
     adb(launch, "shell", "am", "force-stop", PACKAGE)
@@ -271,12 +296,17 @@ def main():
         with Path(summary_path).open("a") as file:
             file.write("\n" + "\n".join(summary) + "\n")
     print("\n".join(summary))
-    verify_camera_settings(time.monotonic() + 45)
-    if summary_path:
-        with Path(summary_path).open("a") as file:
-            file.write("\nAndroid camera permission recovery and scanner Back: **passed**.\n")
+    record_camera_check()
     # The primary install and Home/Picklists smoke gates still fail loudly. This
     # broader audit reports selector misses separately from confirmed app errors.
+
+
+def record_camera_check():
+    verify_camera_settings(time.monotonic() + 45)
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary_path:
+        with Path(summary_path).open("a") as file:
+            file.write("\nAndroid nested Back, root Back, and camera permission recovery: **passed**.\n")
 
 
 if __name__ == "__main__":
@@ -284,5 +314,7 @@ if __name__ == "__main__":
         self_test()
     elif not sys.argv[1:]:
         main()
+    elif sys.argv[1:] == ["--back-only"]:
+        main(back_only=True)
     else:
-        raise SystemExit("Pass --self-test, or run after installing the fixture APK.")
+        raise SystemExit("Pass --self-test or --back-only, or run without options.")
