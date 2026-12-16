@@ -18,6 +18,9 @@ Q12 = "Qualification 12[ ,]+SCOUTED"
 Q13 = "Qualification 13[ ,]+UPCOMING"
 SCANNER_STATUS = "Scan QR codes from Lovat Collection"
 SCOUTING_HEADER_ACTION = "Scan QR codes"
+CAMERA = "android.permission.CAMERA"
+PERMISSION_CONTROLLERS = ("com.android.permissioncontroller", "com.google.android.permissioncontroller")
+DENY_BUTTON_IDS = {f"{package}:id/permission_deny_button" for package in PERMISSION_CONTROLLERS}
 # Input is a series of visible button labels; the last regex is an independent
 # screen/content anchor. Each case starts again from the fixture Home.
 CASES = (
@@ -119,12 +122,24 @@ def locate(xml, selector, clicking=False):
     return None
 
 
-def wait_for(deadline, selector, clicking=False):
+def permission_deny_button(xml, _selector, _clicking):
+    for node in ElementTree.fromstring(xml).iter("node"):
+        package = node.get("package")
+        if (package in PERMISSION_CONTROLLERS
+                and node.get("resource-id") in DENY_BUTTON_IDS
+                and node.get("clickable") == "true" and node.get("enabled") == "true"
+                and (bounds := rect(node))):
+            left, top, right, bottom = bounds
+            return (left + right) // 2, (top + bottom) // 2
+    return None
+
+
+def wait_for(deadline, selector, clicking=False, locator=locate):
     for attempt in range(4):
         try:
             adb(deadline, "shell", "uiautomator", "dump", DUMP)
             xml = adb(deadline, "shell", "cat", DUMP)
-            point = locate(xml, selector, clicking)
+            point = locator(xml, selector, clicking)
             if point:
                 return point
             if clicking and attempt == 1 and selector in SCROLL_FOR:
@@ -137,7 +152,7 @@ def wait_for(deadline, selector, clicking=False):
         except (ElementTree.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
             if time.monotonic() >= deadline:
                 break
-    raise TimeoutError("Expected fixture control or content was not visible")
+    raise TimeoutError(f"Expected fixture control or content was not visible: {selector}")
 
 
 def self_test():
@@ -163,49 +178,72 @@ def self_test():
         pass
     else:
         raise AssertionError("A physical device must never be selected")
+    deny = '<node package="{0}" resource-id="{0}:id/permission_deny_button" clickable="true" enabled="true" bounds="[10,20][40,60]"/>'
+    for package in PERMISSION_CONTROLLERS:
+        assert permission_deny_button(deny.format(package), None, None) == (25, 40)
+    assert permission_deny_button(deny.format(PACKAGE), None, None) is None
+    assert permission_deny_button(deny.format(PERMISSION_CONTROLLERS[0]).replace('enabled="true"', 'enabled="false"'), None, None) is None
     assert len({name for name, *_ in CASES}) == len(CASES)
     for _, steps, expect in CASES:
         for pattern in (*steps, expect):
             re.compile(pattern)
 
 
-def verify_scanner_back(deadline):
-    """Hardware Back must expose the Scouting toolbar, regardless of scroll."""
-    adb(deadline, "shell", "input", "keyevent", "KEYCODE_BACK")
+def report_camera_state():
+    # This emulator has only synthetic data. Log only activity/camera state and
+    # the visible hierarchy, not the entire installed package or device log.
+    deadline = time.monotonic() + 15
     try:
-        wait_for(deadline, SCOUTING_HEADER_ACTION, clicking=True)
-    except TimeoutError as error:
-        # Give the next run enough state to distinguish a navigation problem
-        # from a selector problem. This APK contains only synthetic data.
-        diagnostics = time.monotonic() + 15
-        try:
-            activity = adb(diagnostics, "shell", "dumpsys", "activity", "activities")
-            for line in activity.splitlines():
-                if "ResumedActivity" in line:
-                    print(line.strip(), flush=True)
-            adb(diagnostics, "shell", "uiautomator", "dump", DUMP)
-            print(adb(diagnostics, "shell", "cat", DUMP), flush=True)
-        except (TimeoutError, subprocess.SubprocessError) as cause:
-            print(f"Could not capture post-Back state: {cause}", flush=True)
-        raise AssertionError("Hardware Back did not return to the Scouting toolbar") from error
+        activity = adb(deadline, "shell", "dumpsys", "activity", "activities")
+        for line in activity.splitlines():
+            if "ResumedActivity" in line:
+                print(line.strip(), flush=True)
+        for line in camera_state(deadline):
+            print(line, flush=True)
+        adb(deadline, "shell", "uiautomator", "dump", DUMP)
+        print(adb(deadline, "shell", "cat", DUMP), flush=True)
+    except (TimeoutError, subprocess.SubprocessError) as error:
+        print(f"Could not capture camera test state: {error}", flush=True)
+
+
+def camera_state(deadline):
+    return [line.strip() for line in adb(deadline, "shell", "dumpsys", "package", PACKAGE).splitlines()
+            if CAMERA + ": granted=" in line]
+
+
+def tap(deadline, selector, locator=locate):
+    x, y = wait_for(deadline, selector, clicking=True, locator=locator)
+    adb(deadline, "shell", "input", "tap", str(x), str(y))
+
+
+def reset_fixture(deadline):
+    # Clear the standalone fixture only. Expo persists previous prompt results
+    # in app storage; also clear Android's independent runtime permission flags.
+    assert adb(deadline, "shell", "pm", "clear", PACKAGE).strip() == "Success"
+    adb(deadline, "shell", "pm", "clear-permission-flags", PACKAGE, CAMERA, "user-set", "user-fixed")
+    assert any("granted=false" in line and "USER_SET" not in line and "USER_FIXED" not in line
+               for line in camera_state(deadline)), "Fixture camera permission did not reset"
 
 
 def verify_camera_settings(deadline):
     """Verify the mounted scanner sees a grant made while its app is backgrounded."""
-    camera = "android.permission.CAMERA"
-    adb(deadline, "shell", "am", "force-stop", PACKAGE)
-    adb(deadline, "shell", "pm", "revoke", PACKAGE, camera)
-    adb(deadline, "shell", "pm", "set-permission-flags", PACKAGE, camera, "user-set", "user-fixed")
+    reset_fixture(deadline)
     adb(deadline, "shell", "am", "start", "-W", "-n", PACKAGE + "/.MainActivity")
     wait_for(deadline, "Preview Invitational")
-    # Expo remembers whether a request was blocked, so attempt the request
-    # after setting the OS flags; Android then denies it without a popup.
-    for label in ("Scouting", "Scan QR codes", "Allow Camera Access"):
-        x, y = wait_for(deadline, label, clicking=True)
-        adb(deadline, "shell", "input", "tap", str(x), str(y))
-    x, y = wait_for(deadline, "Open Camera Settings", clicking=True)
+    tap(deadline, "Scouting")
+    tap(deadline, SCOUTING_HEADER_ACTION)
+
+    # Deny twice through the real OS prompts so Expo and Android both observe
+    # the transition to a permanently denied grant. Synthetic flags alone don't
+    # synchronize Expo's permission cache with the OS.
+    for attempt in (1, 2):
+        tap(deadline, "Allow Camera Access")
+        tap(deadline, f"Android camera denial {attempt}", locator=permission_deny_button)
+    assert any("granted=false" in line and "USER_FIXED" in line
+               for line in camera_state(deadline)), "Camera denial was not permanent"
     pid = adb(deadline, "shell", "pidof", PACKAGE).strip()
-    adb(deadline, "shell", "input", "tap", str(x), str(y))
+    assert pid, "Scanner process was not running"
+    tap(deadline, "Open Camera Settings")
     for _ in range(8):
         activity = adb(deadline, "shell", "dumpsys", "activity", "activities")
         if any("ResumedActivity" in line and "com.android.settings/" in line for line in activity.splitlines()):
@@ -216,11 +254,15 @@ def verify_camera_settings(deadline):
 
     # Simulate the user granting the permission in Settings without depending on
     # translated settings labels. Changing a grant this way should keep the app alive.
-    adb(deadline, "shell", "pm", "grant", PACKAGE, camera)
+    adb(deadline, "shell", "pm", "grant", PACKAGE, CAMERA)
     adb(deadline, "shell", "input", "keyevent", "KEYCODE_BACK")
     wait_for(deadline, SCANNER_STATUS)
     assert adb(deadline, "shell", "pidof", PACKAGE).strip() == pid, "Scanner process restarted"
-    verify_scanner_back(time.monotonic() + 20)
+    adb(deadline, "shell", "input", "keyevent", "KEYCODE_BACK")
+    try:
+        wait_for(deadline, SCOUTING_HEADER_ACTION, clicking=True)
+    except TimeoutError as error:
+        raise AssertionError("Hardware Back did not return to the Scouting toolbar") from error
     print("Android camera permission recovery and scanner Back: passed", flush=True)
 
 
@@ -247,13 +289,15 @@ def verify_non_camera_back(deadline):
 
 def main(back_only=False):
     global SERIAL
-    deadline = time.monotonic() + TOTAL_SECONDS - 45
+    deadline = time.monotonic() + TOTAL_SECONDS
     SERIAL = emulator_serial(adb(deadline, "devices", serial=False))
     assert "package:" + PACKAGE in adb(deadline, "shell", "pm", "list", "packages", PACKAGE).splitlines()
     verify_non_camera_back(time.monotonic() + 45)
+    record_camera_check()
     if back_only:
-        record_camera_check()
         return
+    # The navigation audit includes the first-time permission screen.
+    reset_fixture(time.monotonic() + 20)
     # If launch itself fails, don’t wait for dozens of downstream selectors.
     launch = min(time.monotonic() + 30, deadline)
     adb(launch, "shell", "am", "force-stop", PACKAGE)
@@ -296,13 +340,16 @@ def main(back_only=False):
         with Path(summary_path).open("a") as file:
             file.write("\n" + "\n".join(summary) + "\n")
     print("\n".join(summary))
-    record_camera_check()
     # The primary install and Home/Picklists smoke gates still fail loudly. This
     # broader audit reports selector misses separately from confirmed app errors.
 
 
 def record_camera_check():
-    verify_camera_settings(time.monotonic() + 45)
+    try:
+        verify_camera_settings(time.monotonic() + 90)
+    except (TimeoutError, subprocess.SubprocessError, AssertionError):
+        report_camera_state()
+        raise
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_path:
         with Path(summary_path).open("a") as file:
