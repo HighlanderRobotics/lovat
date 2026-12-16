@@ -1,5 +1,6 @@
 import React from "react";
-import { Pressable, View } from "react-native";
+import { Pressable } from "react-native";
+import { IconButton as MagnoliaIconButton } from "@highlanderrobotics/magnolia-react-native/v2";
 import { Icon } from "./Icon";
 
 type IconButtonProps = {
@@ -22,18 +23,17 @@ export const IconButton: React.FC<IconButtonProps> = ({
   ref,
 }) => {
   return (
-    <View style={{ margin: -10 }}>
-      <Pressable
-        onPress={onPress}
-        accessibilityLabel={label}
-        disabled={disabled}
-        ref={ref}
-        style={{ padding: 10 }}
-      >
-        <View style={{ opacity: disabled ? 0.5 : 1 }}>
-          <Icon name={icon} color={color} size={size} />
-        </View>
-      </Pressable>
-    </View>
+    <MagnoliaIconButton
+      variant="tertiary"
+      label={label}
+      onPress={onPress}
+      disabled={disabled}
+      // Magnolia forwards the ref to the Pressable host; RN 0.88 changed
+      // its type name after the library's declarations were published.
+      ref={
+        ref as unknown as React.ComponentProps<typeof MagnoliaIconButton>["ref"]
+      }
+      icon={<Icon name={icon} color={color} size={size} />}
+    />
   );
 };

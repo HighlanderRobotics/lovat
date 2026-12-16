@@ -1,7 +1,9 @@
+import { surfaces, layout } from "../../lib/components/layout";
 import { Link, router } from "expo-router";
 import {
   ActivityIndicator,
   ScrollView,
+  Switch,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -27,7 +29,6 @@ import Heading1Small from "../../lib/components/text/Heading1Small";
 import { Suspense } from "react";
 import { NavBar } from "../../lib/components/NavBar";
 import { useTournamentStore } from "../../lib/storage/userStores";
-import { Switch } from "react-native-gesture-handler";
 import LabelSmall from "../../lib/components/text/LabelSmall";
 import { useQrCodeSizeStore } from "../../lib/storage/userStores";
 import { Icon } from "../../lib/components/Icon";
@@ -53,13 +54,13 @@ export default function Settings() {
       />
       <Suspense fallback={<ActivityIndicator style={{ flex: 1 }} />}>
         <ScrollView
-          style={{ flex: 1, paddingVertical: 16, paddingHorizontal: 26 }}
+          style={{ flex: 1, paddingVertical: 16, paddingHorizontal: 24 }}
         >
           <SafeAreaView
             edges={["bottom", "left", "right"]}
             style={{
               flex: 1,
-              gap: 14,
+              gap: 16,
               flexDirection: "row",
               justifyContent: "center",
             }}
@@ -67,8 +68,8 @@ export default function Settings() {
             <View
               style={{
                 flex: 1,
-                maxWidth: 450,
-                gap: 14,
+                maxWidth: layout.contentWidth,
+                gap: layout.sectionGap,
               }}
             >
               <FieldOrientationEditor />
@@ -79,8 +80,8 @@ export default function Settings() {
               <CustomAPIUrlEditor />
               <View
                 style={{
-                  marginTop: 50,
-                  marginBottom: 50,
+                  marginTop: 8,
+                  marginBottom: 32,
                 }}
               >
                 <Button
@@ -106,28 +107,27 @@ const TrainingModeSelector = () => {
     (state) => state.setValue,
   );
   return (
-    <View style={{ gap: 7 }}>
+    <View style={{ gap: 8 }}>
       <View
         style={{
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "space-between",
-          marginTop: 7,
-          padding: 14,
-          borderRadius: 10,
-          backgroundColor: colors.secondaryContainer.default,
-          gap: 7,
+          marginTop: 8,
+          ...surfaces.card,
+          gap: 8,
         }}
       >
         <LabelSmall>Training mode</LabelSmall>
         <Switch
+          accessibilityLabel="Training mode"
           trackColor={{
             true: colors.victoryPurple.default,
             false: colors.gray.default,
           }}
-          thumbColor={colors.background.default}
+          thumbColor={colors.onBackground.default}
           value={trainingModeEnabled}
-          onChange={() => setTrainingModeEnabled(!trainingModeEnabled)}
+          onValueChange={() => setTrainingModeEnabled(!trainingModeEnabled)}
         />
       </View>
       <BodyMedium>
@@ -147,11 +147,9 @@ const QRCodeSizeLink = () => {
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "space-between",
-          marginTop: 7,
-          padding: 14,
-          borderRadius: 10,
-          backgroundColor: colors.secondaryContainer.default,
-          gap: 7,
+          marginTop: 8,
+          ...surfaces.card,
+          gap: 8,
         }}
       >
         <LabelSmall>QR Code size</LabelSmall>
@@ -185,11 +183,9 @@ const FieldOrientationEditor = () => {
       <Heading1Small>Field orientation</Heading1Small>
       <View
         style={{
-          marginTop: 7,
-          padding: 7,
-          borderRadius: 10,
-          backgroundColor: colors.secondaryContainer.default,
-          gap: 7,
+          marginTop: 8,
+          ...surfaces.card,
+          gap: 8,
         }}
       >
         <View
@@ -226,11 +222,9 @@ const HubMode = () => {
       <Heading1Small>Scoring mode</Heading1Small>
       <View
         style={{
-          marginTop: 7,
-          padding: 7,
-          borderRadius: 10,
-          backgroundColor: colors.secondaryContainer.default,
-          gap: 7,
+          marginTop: 8,
+          ...surfaces.card,
+          gap: 8,
         }}
       >
         <Picker
@@ -260,25 +254,25 @@ const TournamentSelector = () => {
       <Heading1Small>Tournament</Heading1Small>
       <View
         style={{
-          marginTop: 7,
-          padding: 7,
-          borderRadius: 10,
-          backgroundColor: colors.secondaryContainer.default,
-          gap: 7,
+          marginTop: 8,
+          ...surfaces.card,
+          gap: 8,
         }}
       >
         <View
           style={{
             flexDirection: "row",
+            flexWrap: "wrap",
             justifyContent: "space-between",
             alignItems: "center",
-            gap: 7,
+            gap: 8,
           }}
         >
           <View
             style={{
-              padding: 7,
+              padding: 0,
               flex: 1,
+              minWidth: 160,
             }}
           >
             <BodyMedium numberOfLines={1}>
@@ -313,25 +307,25 @@ const CustomAPIUrlEditor = () => {
       <Heading1Small>Custom API URL</Heading1Small>
       <View
         style={{
-          marginTop: 7,
-          padding: 7,
-          borderRadius: 10,
-          backgroundColor: colors.secondaryContainer.default,
-          gap: 7,
+          marginTop: 8,
+          ...surfaces.card,
+          gap: 8,
         }}
       >
         <View
           style={{
             flexDirection: "row",
+            flexWrap: "wrap",
             justifyContent: "space-between",
             alignItems: "center",
-            gap: 7,
+            gap: 8,
           }}
         >
           <View
             style={{
-              padding: 7,
+              padding: 0,
               flex: 1,
+              minWidth: 160,
             }}
           >
             <BodyMedium numberOfLines={1}>

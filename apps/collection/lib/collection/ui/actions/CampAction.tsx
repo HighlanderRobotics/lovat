@@ -1,3 +1,4 @@
+import { palette, radii } from "../../../colors";
 import { TouchableOpacity } from "react-native";
 import { MatchEventType } from "../../MatchEventType";
 import { useReportStateStore } from "../../reportStateStore";
@@ -45,19 +46,23 @@ export function CampAction() {
         style={{
           height: "100%",
           width: "100%",
-          borderRadius: 7,
+          borderRadius: radii["radius/md"],
           position: "relative",
           overflow: "hidden",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: isCamping ? "#1DA3F6b2" : "#1DA3F64d",
+          backgroundColor: isCamping
+            ? `${palette["color/zone/blue"]}b2`
+            : `${palette["color/zone/blue"]}4d`,
         }}
         activeOpacity={1}
       >
         <Icon
           name="camping"
-          color={isCamping ? "#003455" : "#1da3f6"}
+          color={
+            isCamping ? palette["color/bg/canvas"] : palette["color/zone/blue"]
+          }
           size={48}
         />
       </TouchableOpacity>

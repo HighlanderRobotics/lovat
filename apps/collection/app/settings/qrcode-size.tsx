@@ -82,15 +82,15 @@ const Body = () => {
   return (
     <SafeAreaView
       edges={["bottom", "left", "right"]}
-      style={{ flex: 1, gap: 7 }}
+      style={{ flex: 1, gap: 8 }}
     >
-      <View style={{ flex: 1, maxWidth: 450 }}>
+      <View style={{ flex: 1, maxWidth: 520 }}>
         <ScoutReportCode scoutReport={EXAMPLE_SCOUT_REPORT} />
         <View
           style={{
             flex: 1,
             justifyContent: "flex-end",
-            gap: 7,
+            gap: 8,
             padding: 16,
           }}
         >

@@ -2,7 +2,7 @@ name: Dashboard Desktop (Tauri)
 
 on:
   push:
-    branches: [main, jackshim/dashboard-platform-layout]
+    branches: [main, alpha, jackshim/dashboard-platform-layout]
     paths:
       - apps/dashboard/desktop/**
       - .github/workflows/dashboard-desktop-ci.yml

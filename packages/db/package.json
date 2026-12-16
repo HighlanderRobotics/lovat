@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./analysisRevisions": {
+      "types": "./dist/analysisRevisions.d.ts",
+      "import": "./dist/analysisRevisions.js"
     }
   },
   "files": [

@@ -1,0 +1,71 @@
+{
+  "name": "@lovat/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./auth": {
+      "types": "./dist/schemas/auth.d.ts",
+      "import": "./dist/schemas/auth.js"
+    },
+    "./events": {
+      "types": "./dist/schemas/events.d.ts",
+      "import": "./dist/schemas/events.js"
+    },
+    "./members": {
+      "types": "./dist/schemas/members.d.ts",
+      "import": "./dist/schemas/members.js"
+    },
+    "./onboarding": {
+      "types": "./dist/schemas/onboarding.d.ts",
+      "import": "./dist/schemas/onboarding.js"
+    },
+    "./preferences": {
+      "types": "./dist/schemas/preferences.d.ts",
+      "import": "./dist/schemas/preferences.js"
+    },
+    "./profile": {
+      "types": "./dist/schemas/profiles.d.ts",
+      "import": "./dist/schemas/profiles.js"
+    },
+    "./reports": {
+      "types": "./dist/schemas/reports.d.ts",
+      "import": "./dist/schemas/reports.js"
+    },
+    "./scouting": {
+      "types": "./dist/schemas/scouting.d.ts",
+      "import": "./dist/schemas/scouting.js"
+    },
+    "./team": {
+      "types": "./dist/schemas/teams.d.ts",
+      "import": "./dist/schemas/teams.js"
+    },
+    "./workspace": {
+      "types": "./dist/schemas/workspace.d.ts",
+      "import": "./dist/schemas/workspace.js"
+    }
+  },
+  "files": [
+    "dist",
+    "openapi.json"
+  ],
+  "scripts": {
+    "compile": "tsc",
+    "build": "npm run compile && node scripts/generate.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs",
+    "generate:check": "node scripts/generate.mjs --check",
+    "spec:generate": "node scripts/spec-status.mjs",
+    "spec:check": "node scripts/spec-status.mjs --check"
+  },
+  "dependencies": {
+    "@sinclair/typebox": "0.34.52"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

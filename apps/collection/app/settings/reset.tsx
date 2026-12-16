@@ -66,14 +66,14 @@ export default function Reset() {
       />
       <SafeAreaView
         edges={["bottom", "left", "right"]}
-        style={{ flex: 1, gap: 7, alignItems: "center" }}
+        style={{ flex: 1, gap: 8, alignItems: "center" }}
       >
         <View
           style={{
             flex: 1,
             marginVertical: 16,
             marginHorizontal: 26,
-            maxWidth: 450,
+            maxWidth: 520,
           }}
         >
           <TitleMedium>Are you sure?</TitleMedium>
@@ -87,7 +87,7 @@ export default function Reset() {
             style={{
               flex: 1,
               justifyContent: "flex-end",
-              gap: 10,
+              gap: 12,
             }}
           >
             <Button

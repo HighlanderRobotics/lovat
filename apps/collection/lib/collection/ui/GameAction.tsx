@@ -1,3 +1,4 @@
+import { radii } from "../../colors";
 import React from "react";
 import { DimensionValue, TouchableOpacity, View } from "react-native";
 import * as Haptics from "expo-haptics";
@@ -46,7 +47,7 @@ export const GameAction = ({
       style={{
         height: "100%",
         width: "100%",
-        borderRadius: borderRadius ?? 7,
+        borderRadius: borderRadius ?? radii["radius/md"],
         position: "relative",
         overflow: "hidden",
         display: "flex",

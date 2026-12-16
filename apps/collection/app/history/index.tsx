@@ -104,7 +104,7 @@ const Matches = ({ filter }: { filter: string }) => {
         edges={["bottom", "left", "right"]}
         style={{
           flex: 1,
-          gap: 14,
+          gap: 16,
           marginVertical: 16,
           marginHorizontal: 26,
           maxWidth: 800,
@@ -221,10 +221,10 @@ const Match = ({ match }: { match: HistoryEntry }) => {
             alignItems: "center",
             paddingVertical: 10,
             paddingHorizontal: 14,
-            borderRadius: 7,
+            borderRadius: 12,
           }}
         >
-          <View>
+          <View style={{ flex: 1, minWidth: 0, marginRight: 12 }}>
             <Heading1Small>
               {localizeMatchIdentity(
                 match.meta.matchIdentity,
@@ -236,7 +236,14 @@ const Match = ({ match }: { match: HistoryEntry }) => {
               {localizeDate(new Date(match.scoutReport.startTime))}
             </BodyMedium>
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 8,
+              flexShrink: 0,
+            }}
+          >
             {!match.uploaded && (
               <Icon
                 name="error"

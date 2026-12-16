@@ -40,6 +40,21 @@ const tba = {
         recipient_list: [{ team_key: "alias", awardee: null }],
       },
     ]),
+  getRankings: async () =>
+    fresh({
+      rankings: [
+        {
+          team_key: "alias",
+          rank: 1,
+          matches_played: 1,
+          record: { wins: 1, losses: 0, ties: 0 },
+          sort_orders: [3],
+          extra_stats: [],
+        },
+      ],
+      sort_order_info: [{ name: "Ranking Points" }],
+      extra_stats_info: [],
+    }),
   getTeamMedia: async () =>
     fresh([
       { type: "avatar", preferred: true, details: { base64Image: image } },
@@ -103,6 +118,11 @@ test.skipIf(!enabled)(
     const event = await db.tournament.findUniqueOrThrow({
       where: { key: eventKey },
     });
+    expect(event.officialRankings).toMatchObject({
+      rankings: [{ teamNumber: number, rank: 1, matchesPlayed: 1 }],
+      labels: ["Ranking Points"],
+    });
+    expect(event.rankingsUpdatedAt).not.toBeNull();
     expect(event.allianceSelections).toEqual([
       { teams: [number], backup: { in: number + 1, out: number } },
     ]);
@@ -129,6 +149,7 @@ test.skipIf(!enabled)(
         ...tba,
         getSelections: async () => unchanged(),
         getAwards: async () => unchanged(),
+        getRankings: async () => unchanged(),
         getTeamMedia: async () => unchanged(),
       },
     });

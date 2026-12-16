@@ -1,0 +1,909 @@
+{
+  "specificationCommit": "41683ac0",
+  "scope": "Server API; frontend integration and release gates tracked separately",
+  "operations": [
+    {
+      "operationId": "auth.createChallenge",
+      "method": "POST",
+      "path": "/v2/app/auth/challenges",
+      "specification": "api/auth.md#authcreatechallenge",
+      "status": "implemented"
+    },
+    {
+      "operationId": "auth.registerSession",
+      "method": "POST",
+      "path": "/v2/app/auth/sessions",
+      "specification": "api/auth.md#authregistersession",
+      "status": "implemented"
+    },
+    {
+      "operationId": "auth.getBootstrap",
+      "method": "GET",
+      "path": "/v2/app/auth/bootstrap",
+      "specification": "api/auth.md#authgetbootstrap",
+      "status": "implemented"
+    },
+    {
+      "operationId": "auth.listSessions",
+      "method": "GET",
+      "path": "/v2/app/auth/sessions",
+      "specification": "api/auth.md#authlistsessions",
+      "status": "implemented"
+    },
+    {
+      "operationId": "auth.revokeSession",
+      "method": "DELETE",
+      "path": "/v2/app/auth/sessions/{sessionId}",
+      "specification": "api/auth.md#authrevokesession",
+      "status": "implemented"
+    },
+    {
+      "operationId": "auth.revokeOtherSessions",
+      "method": "POST",
+      "path": "/v2/app/auth/sessions/revoke-others",
+      "specification": "api/auth.md#authrevokeothersessions",
+      "status": "implemented"
+    },
+    {
+      "operationId": "auth.logout",
+      "method": "POST",
+      "path": "/v2/app/auth/logout",
+      "specification": "api/auth.md#authlogout",
+      "status": "implemented"
+    },
+    {
+      "operationId": "onboarding.teams.search",
+      "method": "GET",
+      "path": "/v2/app/onboarding/teams",
+      "specification": "api/onboarding.md#onboardingteamssearch",
+      "status": "implemented"
+    },
+    {
+      "operationId": "onboarding.join",
+      "method": "POST",
+      "path": "/v2/app/onboarding/join",
+      "specification": "api/onboarding.md#onboardingjoin",
+      "status": "implemented"
+    },
+    {
+      "operationId": "onboarding.requestCode",
+      "method": "POST",
+      "path": "/v2/app/onboarding/code-requests",
+      "specification": "api/onboarding.md#onboardingrequestcode",
+      "status": "implemented"
+    },
+    {
+      "operationId": "onboarding.skipTeam",
+      "method": "POST",
+      "path": "/v2/app/onboarding/skip-team",
+      "specification": "api/onboarding.md#onboardingskipteam",
+      "status": "implemented"
+    },
+    {
+      "operationId": "onboarding.claims.create",
+      "method": "POST",
+      "path": "/v2/app/onboarding/claims",
+      "specification": "api/onboarding.md#onboardingclaimscreate",
+      "status": "pending"
+    },
+    {
+      "operationId": "onboarding.claims.get",
+      "method": "GET",
+      "path": "/v2/app/onboarding/claims/{claimId}",
+      "specification": "api/onboarding.md#onboardingclaimsget",
+      "status": "pending"
+    },
+    {
+      "operationId": "onboarding.claims.resend",
+      "method": "POST",
+      "path": "/v2/app/onboarding/claims/{claimId}/resend",
+      "specification": "api/onboarding.md#onboardingclaimsresend",
+      "status": "pending"
+    },
+    {
+      "operationId": "onboarding.claims.verify",
+      "method": "POST",
+      "path": "/v2/app/onboarding/claims/{claimId}/verify",
+      "specification": "api/onboarding.md#onboardingclaimsverify",
+      "status": "pending"
+    },
+    {
+      "operationId": "onboarding.claims.cancel",
+      "method": "DELETE",
+      "path": "/v2/app/onboarding/claims/{claimId}",
+      "specification": "api/onboarding.md#onboardingclaimscancel",
+      "status": "pending"
+    },
+    {
+      "operationId": "onboarding.complete",
+      "method": "POST",
+      "path": "/v2/app/onboarding/complete",
+      "specification": "api/onboarding.md#onboardingcomplete",
+      "status": "implemented"
+    },
+    {
+      "operationId": "events.home",
+      "method": "GET",
+      "path": "/v2/app/events/{eventId}/home",
+      "specification": "api/events.md#eventshome",
+      "status": "implemented"
+    },
+    {
+      "operationId": "events.teams",
+      "method": "GET",
+      "path": "/v2/app/events/{eventId}/teams",
+      "specification": "api/events.md#eventsteams",
+      "status": "implemented"
+    },
+    {
+      "operationId": "events.matches",
+      "method": "GET",
+      "path": "/v2/app/events/{eventId}/matches",
+      "specification": "api/events.md#eventsmatches",
+      "status": "implemented"
+    },
+    {
+      "operationId": "events.rankings",
+      "method": "GET",
+      "path": "/v2/app/events/{eventId}/rankings",
+      "specification": "api/events.md#eventsrankings",
+      "status": "implemented"
+    },
+    {
+      "operationId": "events.alliances",
+      "method": "GET",
+      "path": "/v2/app/events/{eventId}/alliances",
+      "specification": "api/events.md#eventsalliances",
+      "status": "implemented"
+    },
+    {
+      "operationId": "team.overview",
+      "method": "GET",
+      "path": "/v2/app/team/{teamId}/overview",
+      "specification": "api/team.md#teamoverview",
+      "status": "implemented"
+    },
+    {
+      "operationId": "team.metrics",
+      "method": "GET",
+      "path": "/v2/app/team/{teamId}/metrics",
+      "specification": "api/team.md#teammetrics",
+      "status": "implemented"
+    },
+    {
+      "operationId": "team.metric.detail",
+      "method": "GET",
+      "path": "/v2/app/team/{teamId}/metrics/{metricId}",
+      "specification": "api/team.md#teammetricdetail",
+      "status": "implemented"
+    },
+    {
+      "operationId": "team.breakdowns",
+      "method": "GET",
+      "path": "/v2/app/team/{teamId}/breakdowns",
+      "specification": "api/team.md#teambreakdowns",
+      "status": "implemented"
+    },
+    {
+      "operationId": "team.breakdown.detail",
+      "method": "GET",
+      "path": "/v2/app/team/{teamId}/breakdowns/{metricId}",
+      "specification": "api/team.md#teambreakdowndetail",
+      "status": "implemented"
+    },
+    {
+      "operationId": "team.notes",
+      "method": "GET",
+      "path": "/v2/app/team/{teamId}/notes",
+      "specification": "api/team.md#teamnotes",
+      "status": "implemented"
+    },
+    {
+      "operationId": "team.forms",
+      "method": "GET",
+      "path": "/v2/app/team/{teamId}/forms",
+      "specification": "api/team.md#teamforms",
+      "status": "pending"
+    },
+    {
+      "operationId": "team.matches",
+      "method": "GET",
+      "path": "/v2/app/team/{teamId}/matches",
+      "specification": "api/team.md#teammatches",
+      "status": "implemented"
+    },
+    {
+      "operationId": "team.favorite.get",
+      "method": "GET",
+      "path": "/v2/app/team/{teamId}/favorite",
+      "specification": "api/team.md#teamfavoriteget",
+      "status": "implemented"
+    },
+    {
+      "operationId": "team.favorite.set",
+      "method": "PUT",
+      "path": "/v2/app/team/{teamId}/favorite",
+      "specification": "api/team.md#teamfavoriteset",
+      "status": "implemented"
+    },
+    {
+      "operationId": "matches.detail",
+      "method": "GET",
+      "path": "/v2/app/matches/{matchId}",
+      "specification": "api/matches-and-reports.md#matchesdetail",
+      "status": "pending"
+    },
+    {
+      "operationId": "matches.reports",
+      "method": "GET",
+      "path": "/v2/app/matches/{matchId}/reports",
+      "specification": "api/matches-and-reports.md#matchesreports",
+      "status": "implemented"
+    },
+    {
+      "operationId": "reports.detail",
+      "method": "GET",
+      "path": "/v2/app/reports/{reportId}",
+      "specification": "api/matches-and-reports.md#reportsdetail",
+      "status": "implemented"
+    },
+    {
+      "operationId": "reports.timeline",
+      "method": "GET",
+      "path": "/v2/app/reports/{reportId}/timeline",
+      "specification": "api/matches-and-reports.md#reportstimeline",
+      "status": "implemented"
+    },
+    {
+      "operationId": "reports.flag.get",
+      "method": "GET",
+      "path": "/v2/app/reports/{reportId}/flag",
+      "specification": "api/matches-and-reports.md#reportsflagget",
+      "status": "implemented"
+    },
+    {
+      "operationId": "reports.flag.set",
+      "method": "PUT",
+      "path": "/v2/app/reports/{reportId}/flag",
+      "specification": "api/matches-and-reports.md#reportsflagset",
+      "status": "implemented"
+    },
+    {
+      "operationId": "reports.notes.get",
+      "method": "GET",
+      "path": "/v2/app/reports/{reportId}/notes",
+      "specification": "api/matches-and-reports.md#reportsnotesget",
+      "status": "implemented"
+    },
+    {
+      "operationId": "reports.notes.update",
+      "method": "PATCH",
+      "path": "/v2/app/reports/{reportId}/notes",
+      "specification": "api/matches-and-reports.md#reportsnotesupdate",
+      "status": "implemented"
+    },
+    {
+      "operationId": "scouting.coverage",
+      "method": "GET",
+      "path": "/v2/app/scouting/{eventId}/coverage",
+      "specification": "api/scouting.md#scoutingcoverage",
+      "status": "implemented"
+    },
+    {
+      "operationId": "scouting.scouters",
+      "method": "GET",
+      "path": "/v2/app/scouting/{eventId}/scouters",
+      "specification": "api/scouting.md#scoutingscouters",
+      "status": "implemented"
+    },
+    {
+      "operationId": "scouting.responses",
+      "method": "GET",
+      "path": "/v2/app/scouting/{eventId}/responses",
+      "specification": "api/scouting.md#scoutingresponses",
+      "status": "implemented"
+    },
+    {
+      "operationId": "scouting.assignees",
+      "method": "GET",
+      "path": "/v2/app/scouting/{eventId}/assignees",
+      "specification": "api/scouting.md#scoutingassignees",
+      "status": "implemented"
+    },
+    {
+      "operationId": "scouting.shifts.get",
+      "method": "GET",
+      "path": "/v2/app/scouting/{eventId}/shifts",
+      "specification": "api/scouting.md#scoutingshiftsget",
+      "status": "implemented"
+    },
+    {
+      "operationId": "scouting.shifts.preview",
+      "method": "POST",
+      "path": "/v2/app/scouting/{eventId}/shifts/preview",
+      "specification": "api/scouting.md#scoutingshiftspreview",
+      "status": "implemented"
+    },
+    {
+      "operationId": "scouting.shifts.replace",
+      "method": "PUT",
+      "path": "/v2/app/scouting/{eventId}/shifts",
+      "specification": "api/scouting.md#scoutingshiftsreplace",
+      "status": "implemented"
+    },
+    {
+      "operationId": "forms.list",
+      "method": "GET",
+      "path": "/v2/app/forms",
+      "specification": "api/forms.md#formslist",
+      "status": "pending"
+    },
+    {
+      "operationId": "forms.create",
+      "method": "POST",
+      "path": "/v2/app/forms",
+      "specification": "api/forms.md#formscreate",
+      "status": "pending"
+    },
+    {
+      "operationId": "forms.get",
+      "method": "GET",
+      "path": "/v2/app/forms/{formId}",
+      "specification": "api/forms.md#formsget",
+      "status": "pending"
+    },
+    {
+      "operationId": "forms.update",
+      "method": "PATCH",
+      "path": "/v2/app/forms/{formId}",
+      "specification": "api/forms.md#formsupdate",
+      "status": "pending"
+    },
+    {
+      "operationId": "forms.delete",
+      "method": "DELETE",
+      "path": "/v2/app/forms/{formId}",
+      "specification": "api/forms.md#formsdelete",
+      "status": "pending"
+    },
+    {
+      "operationId": "forms.duplicate",
+      "method": "POST",
+      "path": "/v2/app/forms/{formId}/duplicate",
+      "specification": "api/forms.md#formsduplicate",
+      "status": "pending"
+    },
+    {
+      "operationId": "forms.versions.list",
+      "method": "GET",
+      "path": "/v2/app/forms/{formId}/versions",
+      "specification": "api/forms.md#formsversionslist",
+      "status": "pending"
+    },
+    {
+      "operationId": "forms.versions.get",
+      "method": "GET",
+      "path": "/v2/app/forms/{formId}/versions/{versionId}",
+      "specification": "api/forms.md#formsversionsget",
+      "status": "pending"
+    },
+    {
+      "operationId": "forms.versions.create",
+      "method": "POST",
+      "path": "/v2/app/forms/{formId}/versions",
+      "specification": "api/forms.md#formsversionscreate",
+      "status": "pending"
+    },
+    {
+      "operationId": "forms.questions.list",
+      "method": "GET",
+      "path": "/v2/app/forms/{formId}/questions",
+      "specification": "api/forms.md#formsquestionslist",
+      "status": "pending"
+    },
+    {
+      "operationId": "forms.templates.list",
+      "method": "GET",
+      "path": "/v2/app/forms/templates",
+      "specification": "api/forms.md#formstemplateslist",
+      "status": "pending"
+    },
+    {
+      "operationId": "forms.templates.get",
+      "method": "GET",
+      "path": "/v2/app/forms/templates/{templateId}",
+      "specification": "api/forms.md#formstemplatesget",
+      "status": "pending"
+    },
+    {
+      "operationId": "forms.templates.publish",
+      "method": "POST",
+      "path": "/v2/app/forms/{formId}/template",
+      "specification": "api/forms.md#formstemplatespublish",
+      "status": "pending"
+    },
+    {
+      "operationId": "forms.assignees.list",
+      "method": "GET",
+      "path": "/v2/app/forms/{formId}/assignees",
+      "specification": "api/forms.md#formsassigneeslist",
+      "status": "pending"
+    },
+    {
+      "operationId": "forms.coverage.get",
+      "method": "GET",
+      "path": "/v2/app/forms/{formId}/coverage",
+      "specification": "api/forms.md#formscoverageget",
+      "status": "pending"
+    },
+    {
+      "operationId": "forms.assignments.get",
+      "method": "GET",
+      "path": "/v2/app/forms/{formId}/assignments",
+      "specification": "api/forms.md#formsassignmentsget",
+      "status": "pending"
+    },
+    {
+      "operationId": "forms.assignments.replace",
+      "method": "PUT",
+      "path": "/v2/app/forms/{formId}/assignments",
+      "specification": "api/forms.md#formsassignmentsreplace",
+      "status": "pending"
+    },
+    {
+      "operationId": "forms.assignments.preview",
+      "method": "POST",
+      "path": "/v2/app/forms/{formId}/assignments/preview",
+      "specification": "api/forms.md#formsassignmentspreview",
+      "status": "pending"
+    },
+    {
+      "operationId": "forms.shifts.list",
+      "method": "GET",
+      "path": "/v2/app/forms/{formId}/shifts",
+      "specification": "api/forms.md#formsshiftslist",
+      "status": "pending"
+    },
+    {
+      "operationId": "forms.shifts.replace",
+      "method": "PUT",
+      "path": "/v2/app/forms/{formId}/shifts",
+      "specification": "api/forms.md#formsshiftsreplace",
+      "status": "pending"
+    },
+    {
+      "operationId": "forms.responses.list",
+      "method": "GET",
+      "path": "/v2/app/forms/{formId}/responses",
+      "specification": "api/forms.md#formsresponseslist",
+      "status": "pending"
+    },
+    {
+      "operationId": "forms.responses.get",
+      "method": "GET",
+      "path": "/v2/app/forms/{formId}/responses/{responseId}",
+      "specification": "api/forms.md#formsresponsesget",
+      "status": "pending"
+    },
+    {
+      "operationId": "forms.responses.correct",
+      "method": "PATCH",
+      "path": "/v2/app/forms/{formId}/responses/{responseId}",
+      "specification": "api/forms.md#formsresponsescorrect",
+      "status": "pending"
+    },
+    {
+      "operationId": "forms.responses.void",
+      "method": "POST",
+      "path": "/v2/app/forms/{formId}/responses/{responseId}/void",
+      "specification": "api/forms.md#formsresponsesvoid",
+      "status": "pending"
+    },
+    {
+      "operationId": "forms.responses.history",
+      "method": "GET",
+      "path": "/v2/app/forms/{formId}/responses/{responseId}/history",
+      "specification": "api/forms.md#formsresponseshistory",
+      "status": "pending"
+    },
+    {
+      "operationId": "forms.exports.create",
+      "method": "POST",
+      "path": "/v2/app/forms/{formId}/exports",
+      "specification": "api/forms.md#formsexportscreate",
+      "status": "pending"
+    },
+    {
+      "operationId": "preferences.get",
+      "method": "GET",
+      "path": "/v2/app/preferences",
+      "specification": "api/settings-and-administration.md#preferencesget",
+      "status": "implemented"
+    },
+    {
+      "operationId": "preferences.options",
+      "method": "GET",
+      "path": "/v2/app/preferences/options",
+      "specification": "api/settings-and-administration.md#preferencesoptions",
+      "status": "implemented"
+    },
+    {
+      "operationId": "preferences.update",
+      "method": "PATCH",
+      "path": "/v2/app/preferences",
+      "specification": "api/settings-and-administration.md#preferencesupdate",
+      "status": "implemented"
+    },
+    {
+      "operationId": "profile.get",
+      "method": "GET",
+      "path": "/v2/app/me",
+      "specification": "api/settings-and-administration.md#profileget",
+      "status": "implemented"
+    },
+    {
+      "operationId": "profile.update",
+      "method": "PATCH",
+      "path": "/v2/app/me",
+      "specification": "api/settings-and-administration.md#profileupdate",
+      "status": "implemented"
+    },
+    {
+      "operationId": "profile.delete",
+      "method": "DELETE",
+      "path": "/v2/app/me",
+      "specification": "api/settings-and-administration.md#profiledelete",
+      "status": "pending"
+    },
+    {
+      "operationId": "workspace.get",
+      "method": "GET",
+      "path": "/v2/app/workspace",
+      "specification": "api/settings-and-administration.md#workspaceget",
+      "status": "implemented"
+    },
+    {
+      "operationId": "workspace.requestEmailChange",
+      "method": "POST",
+      "path": "/v2/app/workspace/email-changes",
+      "specification": "api/settings-and-administration.md#workspacerequestemailchange",
+      "status": "pending"
+    },
+    {
+      "operationId": "workspace.emailChangeStatus",
+      "method": "GET",
+      "path": "/v2/app/workspace/email-changes/{changeId}",
+      "specification": "api/settings-and-administration.md#workspaceemailchangestatus",
+      "status": "pending"
+    },
+    {
+      "operationId": "workspace.resendEmailChange",
+      "method": "POST",
+      "path": "/v2/app/workspace/email-changes/{changeId}/resend",
+      "specification": "api/settings-and-administration.md#workspaceresendemailchange",
+      "status": "pending"
+    },
+    {
+      "operationId": "workspace.cancelEmailChange",
+      "method": "DELETE",
+      "path": "/v2/app/workspace/email-changes/{changeId}",
+      "specification": "api/settings-and-administration.md#workspacecancelemailchange",
+      "status": "pending"
+    },
+    {
+      "operationId": "workspace.verifyEmailChange",
+      "method": "POST",
+      "path": "/v2/app/workspace/email-changes/{changeId}/verify",
+      "specification": "api/settings-and-administration.md#workspaceverifyemailchange",
+      "status": "pending"
+    },
+    {
+      "operationId": "members.list",
+      "method": "GET",
+      "path": "/v2/app/members",
+      "specification": "api/settings-and-administration.md#memberslist",
+      "status": "implemented"
+    },
+    {
+      "operationId": "members.get",
+      "method": "GET",
+      "path": "/v2/app/members/{membershipId}",
+      "specification": "api/settings-and-administration.md#membersget",
+      "status": "implemented"
+    },
+    {
+      "operationId": "members.update",
+      "method": "PATCH",
+      "path": "/v2/app/members/{membershipId}",
+      "specification": "api/settings-and-administration.md#membersupdate",
+      "status": "implemented"
+    },
+    {
+      "operationId": "members.promote",
+      "method": "POST",
+      "path": "/v2/app/members/promotions",
+      "specification": "api/settings-and-administration.md#memberspromote",
+      "status": "implemented"
+    },
+    {
+      "operationId": "members.remove",
+      "method": "DELETE",
+      "path": "/v2/app/members/{membershipId}",
+      "specification": "api/settings-and-administration.md#membersremove",
+      "status": "implemented"
+    },
+    {
+      "operationId": "apiKeys.list",
+      "method": "GET",
+      "path": "/v2/app/api-keys",
+      "specification": "api/settings-and-administration.md#apikeyslist",
+      "status": "pending"
+    },
+    {
+      "operationId": "apiKeys.get",
+      "method": "GET",
+      "path": "/v2/app/api-keys/{keyId}",
+      "specification": "api/settings-and-administration.md#apikeysget",
+      "status": "pending"
+    },
+    {
+      "operationId": "apiKeys.create",
+      "method": "POST",
+      "path": "/v2/app/api-keys",
+      "specification": "api/settings-and-administration.md#apikeyscreate",
+      "status": "pending"
+    },
+    {
+      "operationId": "apiKeys.rename",
+      "method": "PATCH",
+      "path": "/v2/app/api-keys/{keyId}",
+      "specification": "api/settings-and-administration.md#apikeysrename",
+      "status": "pending"
+    },
+    {
+      "operationId": "apiKeys.revokeMany",
+      "method": "POST",
+      "path": "/v2/app/api-keys/revocations",
+      "specification": "api/settings-and-administration.md#apikeysrevokemany",
+      "status": "pending"
+    },
+    {
+      "operationId": "contact.create",
+      "method": "POST",
+      "path": "/v2/app/contact",
+      "specification": "api/settings-and-administration.md#contactcreate",
+      "status": "implemented"
+    },
+    {
+      "operationId": "media.get",
+      "method": "GET",
+      "path": "/v2/app/media/{mediaId}",
+      "specification": "api/media-and-jobs.md#mediaget",
+      "status": "pending"
+    },
+    {
+      "operationId": "exports.create",
+      "method": "POST",
+      "path": "/v2/app/exports",
+      "specification": "api/media-and-jobs.md#exportscreate",
+      "status": "pending"
+    },
+    {
+      "operationId": "exports.get",
+      "method": "GET",
+      "path": "/v2/app/exports/{exportId}",
+      "specification": "api/media-and-jobs.md#exportsget",
+      "status": "pending"
+    },
+    {
+      "operationId": "exports.download",
+      "method": "GET",
+      "path": "/v2/app/exports/{exportId}/download",
+      "specification": "api/media-and-jobs.md#exportsdownload",
+      "status": "pending"
+    },
+    {
+      "operationId": "picklists.catalog",
+      "method": "GET",
+      "path": "/v2/app/picklists/catalog",
+      "specification": "api/picklists.md#picklistscatalog",
+      "status": "implemented"
+    },
+    {
+      "operationId": "picklists.list",
+      "method": "GET",
+      "path": "/v2/app/picklists",
+      "specification": "api/picklists.md#picklistslist",
+      "status": "pending"
+    },
+    {
+      "operationId": "picklists.create",
+      "method": "POST",
+      "path": "/v2/app/picklists",
+      "specification": "api/picklists.md#picklistscreate",
+      "status": "pending"
+    },
+    {
+      "operationId": "picklists.get",
+      "method": "GET",
+      "path": "/v2/app/picklists/{picklistId}",
+      "specification": "api/picklists.md#picklistsget",
+      "status": "pending"
+    },
+    {
+      "operationId": "picklists.ranking",
+      "method": "GET",
+      "path": "/v2/app/picklists/{picklistId}/ranking",
+      "specification": "api/picklists.md#picklistsranking",
+      "status": "pending"
+    },
+    {
+      "operationId": "picklists.team",
+      "method": "GET",
+      "path": "/v2/app/picklists/{picklistId}/team/{teamId}",
+      "specification": "api/picklists.md#pickliststeam",
+      "status": "pending"
+    },
+    {
+      "operationId": "picklists.preview",
+      "method": "POST",
+      "path": "/v2/app/picklists/preview",
+      "specification": "api/picklists.md#picklistspreview",
+      "status": "implemented"
+    },
+    {
+      "operationId": "picklists.update",
+      "method": "PATCH",
+      "path": "/v2/app/picklists/{picklistId}",
+      "specification": "api/picklists.md#picklistsupdate",
+      "status": "pending"
+    },
+    {
+      "operationId": "picklists.setMode",
+      "method": "PUT",
+      "path": "/v2/app/picklists/{picklistId}/mode",
+      "specification": "api/picklists.md#picklistssetmode",
+      "status": "pending"
+    },
+    {
+      "operationId": "picklists.reorder",
+      "method": "PUT",
+      "path": "/v2/app/picklists/{picklistId}/order",
+      "specification": "api/picklists.md#picklistsreorder",
+      "status": "pending"
+    },
+    {
+      "operationId": "picklists.share",
+      "method": "PUT",
+      "path": "/v2/app/picklists/{picklistId}/sharing",
+      "specification": "api/picklists.md#picklistsshare",
+      "status": "pending"
+    },
+    {
+      "operationId": "picklists.duplicate",
+      "method": "POST",
+      "path": "/v2/app/picklists/{picklistId}/duplicates",
+      "specification": "api/picklists.md#picklistsduplicate",
+      "status": "pending"
+    },
+    {
+      "operationId": "picklists.export",
+      "method": "POST",
+      "path": "/v2/app/picklists/{picklistId}/exports",
+      "specification": "api/picklists.md#picklistsexport",
+      "status": "pending"
+    },
+    {
+      "operationId": "picklists.delete",
+      "method": "DELETE",
+      "path": "/v2/app/picklists/{picklistId}",
+      "specification": "api/picklists.md#picklistsdelete",
+      "status": "pending"
+    },
+    {
+      "operationId": "strategy.home",
+      "method": "GET",
+      "path": "/v2/app/strategy/home",
+      "specification": "api/strategy.md#strategyhome",
+      "status": "pending"
+    },
+    {
+      "operationId": "strategy.createPlan",
+      "method": "POST",
+      "path": "/v2/app/strategy/plans",
+      "specification": "api/strategy.md#strategycreateplan",
+      "status": "pending"
+    },
+    {
+      "operationId": "strategy.getPlan",
+      "method": "GET",
+      "path": "/v2/app/strategy/plans/{planId}",
+      "specification": "api/strategy.md#strategygetplan",
+      "status": "pending"
+    },
+    {
+      "operationId": "strategy.boards",
+      "method": "GET",
+      "path": "/v2/app/strategy/plans/{planId}/boards",
+      "specification": "api/strategy.md#strategyboards",
+      "status": "pending"
+    },
+    {
+      "operationId": "strategy.getBoard",
+      "method": "GET",
+      "path": "/v2/app/strategy/boards/{boardId}",
+      "specification": "api/strategy.md#strategygetboard",
+      "status": "pending"
+    },
+    {
+      "operationId": "strategy.saveBoard",
+      "method": "PUT",
+      "path": "/v2/app/strategy/boards/{boardId}",
+      "specification": "api/strategy.md#strategysaveboard",
+      "status": "pending"
+    },
+    {
+      "operationId": "strategy.createQuickBoard",
+      "method": "POST",
+      "path": "/v2/app/strategy/quick-boards",
+      "specification": "api/strategy.md#strategycreatequickboard",
+      "status": "pending"
+    },
+    {
+      "operationId": "strategy.notes",
+      "method": "GET",
+      "path": "/v2/app/strategy/plans/{planId}/notes",
+      "specification": "api/strategy.md#strategynotes",
+      "status": "pending"
+    },
+    {
+      "operationId": "strategy.getNote",
+      "method": "GET",
+      "path": "/v2/app/strategy/plans/{planId}/notes/{teamId}",
+      "specification": "api/strategy.md#strategygetnote",
+      "status": "pending"
+    },
+    {
+      "operationId": "strategy.saveNote",
+      "method": "PUT",
+      "path": "/v2/app/strategy/plans/{planId}/notes/{teamId}",
+      "specification": "api/strategy.md#strategysavenote",
+      "status": "pending"
+    },
+    {
+      "operationId": "strategy.acknowledgeSchedule",
+      "method": "POST",
+      "path": "/v2/app/strategy/plans/{planId}/schedule-acknowledgements",
+      "specification": "api/strategy.md#strategyacknowledgeschedule",
+      "status": "pending"
+    },
+    {
+      "operationId": "strategy.plans.list",
+      "method": "GET",
+      "path": "/v2/app/strategy/plans",
+      "specification": "api/strategy.md#strategyplanslist",
+      "status": "pending"
+    },
+    {
+      "operationId": "strategy.tools.predictMatch",
+      "method": "GET",
+      "path": "/v2/app/strategy/tools/match-prediction",
+      "specification": "api/strategy.md#strategytoolspredictmatch",
+      "status": "pending"
+    },
+    {
+      "operationId": "strategy.tools.allianceView",
+      "method": "GET",
+      "path": "/v2/app/strategy/tools/alliance-view",
+      "specification": "api/strategy.md#strategytoolsallianceview",
+      "status": "pending"
+    },
+    {
+      "operationId": "strategy.tools.predictedRankings",
+      "method": "GET",
+      "path": "/v2/app/strategy/tools/predicted-rankings",
+      "specification": "api/strategy.md#strategytoolspredictedrankings",
+      "status": "pending"
+    }
+  ]
+}

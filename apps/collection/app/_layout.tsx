@@ -1,6 +1,8 @@
+import { MagnoliaProvider } from "@highlanderrobotics/magnolia-react-native/v2";
+import { Roboto_400Regular, Roboto_500Medium } from "@expo-google-fonts/roboto";
 import { TrainingConnection } from "../lib/training/TrainingConnection";
 import { SplashScreen, Stack } from "expo-router";
-import { NativeModules } from "react-native";
+import { Image, NativeModules, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { colors } from "../lib/colors";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -76,27 +78,9 @@ export default function Layout() {
   });
 
   const [fontsLoaded, fontError] = useFonts({
-    Heebo_400Regular: require("../assets/fonts/Heebo-Regular.ttf"),
-    Heebo_500Medium: require("../assets/fonts/Heebo-Medium.ttf"),
-    Heebo_600SemiBold: require("../assets/fonts/Heebo-SemiBold.ttf"),
-    Heebo_700Bold: require("../assets/fonts/Heebo-Bold.ttf"),
-    MaterialSymbols_500Rounded: require("../assets/fonts/Material-Symbols-Rounded.ttf"),
-    MaterialSymbols_500Rounded40px: require("../assets/fonts/Material-Symbols-Rounded-40px.ttf"),
-    MaterialSymbols_500Rounded48px: require("../assets/fonts/Material-Symbols-Rounded-48px.ttf"),
+    Roboto_400Regular,
+    Roboto_500Medium,
   });
-
-  useEffect(() => {
-    if (fontsLoaded || fontError) {
-      SplashScreen.hideAsync();
-    }
-  }, [fontsLoaded, fontError]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      SplashScreen.hideAsync();
-    }, 1000);
-    return () => clearTimeout(timer);
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -126,24 +110,59 @@ export default function Layout() {
   }, []);
 
   if (!startupReady || (!fontsLoaded && !fontError)) {
-    return null;
+    return (
+      <View
+        accessible
+        accessibilityLabel="Loading Collection"
+        accessibilityRole="progressbar"
+        onLayout={SplashScreen.hide}
+        style={styles.loadingScreen}
+      >
+        <Image
+          defaultSource={require("../assets/splash.png")}
+          source={require("../assets/startup-binoculars.gif")}
+          style={styles.loadingLogo}
+          resizeMode="contain"
+        />
+      </View>
+    );
   }
 
   return (
-    <KeyboardProvider>
-      <TrainingConnection />
-      <GestureHandlerRootView
-        style={{ backgroundColor: colors.background.default, flex: 1 }}
-      >
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: {
-              backgroundColor: colors.background.default,
-            },
-          }}
-        />
-      </GestureHandlerRootView>
-    </KeyboardProvider>
+    <MagnoliaProvider
+      mode="dark"
+      density="comfortable"
+      fontFamily="Roboto_400Regular"
+    >
+      <KeyboardProvider>
+        <TrainingConnection />
+        <GestureHandlerRootView
+          onLayout={SplashScreen.hide}
+          style={{ backgroundColor: colors.background.default, flex: 1 }}
+        >
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: {
+                backgroundColor: colors.background.default,
+              },
+            }}
+          />
+        </GestureHandlerRootView>
+      </KeyboardProvider>
+    </MagnoliaProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  loadingScreen: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#262626",
+  },
+  loadingLogo: {
+    width: 200,
+    height: 150,
+  },
+});

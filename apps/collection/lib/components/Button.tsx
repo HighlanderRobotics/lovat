@@ -1,12 +1,12 @@
-import React, { ComponentProps, useEffect, useRef } from "react";
+import { v2Tokens } from "@highlanderrobotics/magnolia-tokens/v2";
+import React, { ComponentProps, useEffect } from "react";
+import { ActivityIndicator, View } from "react-native";
 import {
-  TouchableOpacity,
+  Button as MagnoliaButton,
+  MagnoliaProvider,
   Text,
-  Animated,
-  ActivityIndicator,
-  View,
-} from "react-native";
-import { colors, ColorSet } from "../colors";
+} from "@highlanderrobotics/magnolia-react-native/v2";
+import { colors, palette } from "../colors";
 import BodyMedium from "./text/BodyMedium";
 import { renderButtonContent } from "./buttonContent";
 
@@ -14,19 +14,13 @@ type ButtonProps = {
   variant?: "primary" | "secondary" | "danger";
   filled?: boolean;
   disabled?: boolean;
-  backgroundColorSet?: ColorSet;
   density?: "comfortable" | "compact";
   children: React.ReactNode;
   loadingChildren?: React.ReactNode;
   onPress?: () => void | Promise<void>;
   flex?: number;
-  borderRadius?: number;
-  style?: ComponentProps<typeof AnimatedTouchableOpacity>["style"];
+  style?: ComponentProps<typeof MagnoliaButton>["style"];
 };
-
-const AnimatedTouchableOpacity =
-  Animated.createAnimatedComponent(TouchableOpacity);
-const AnimatedText = Animated.createAnimatedComponent(Text);
 
 const Button: React.FC<ButtonProps> = ({
   variant = "secondary",
@@ -36,17 +30,9 @@ const Button: React.FC<ButtonProps> = ({
   children,
   onPress,
   flex,
-  borderRadius,
-  backgroundColorSet,
   loadingChildren,
   style,
 }) => {
-  let textColor: string = "";
-  let padding: number[] = [];
-  let radius: number = 0;
-
-  const [pressed, setPressed] = React.useState(false);
-
   const [promise, setPromise] = React.useState<Promise<void> | null>(null);
 
   const [loading, setLoading] = React.useState(false);
@@ -69,144 +55,90 @@ const Button: React.FC<ButtonProps> = ({
   }, [promise]);
 
   const effectivelyDisabled = disabled || loading;
-
-  textColor =
-    variant === "primary"
-      ? colors.background.default
-      : colors.onBackground.default;
-
-  const backgroundColors =
-    backgroundColorSet ??
-    {
-      primary: colors.victoryPurple,
-      secondary: filled
-        ? colors.gray
-        : {
-            ...colors.onBackground,
-            faded: colors.gray.default,
-            hover: colors.gray.hover,
-          },
-      danger: colors.danger,
-    }[variant];
-
-  const disabledTextColor = {
-    primary: colors.background.default,
-    secondary: "#5f5f5f",
-    danger: "#746767",
-  }[variant];
-
-  if (density === "comfortable") {
-    padding = [10, 20];
-    radius = 7;
-  } else if (density === "compact") {
-    padding = [6, 12];
-    radius = 5;
-  }
-
-  const colorAnimation = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.timing(colorAnimation, {
-      toValue: pressed ? 1 : 0,
-      duration: 100,
-      useNativeDriver: false,
-    }).start();
-  }, [pressed]);
-
-  useEffect(() => {
-    Animated.timing(colorAnimation, {
-      toValue: effectivelyDisabled ? 1 : 0,
-      duration: 100,
-      useNativeDriver: false,
-    }).start();
-  }, [effectivelyDisabled]);
-
-  const backgroundColorInterpolation = colorAnimation.interpolate({
-    inputRange: [0, 1],
-    outputRange: [
-      backgroundColors.default,
-      effectivelyDisabled ? backgroundColors.faded : backgroundColors.hover,
-    ],
-  });
-
-  const textColorInterpolation = colorAnimation.interpolate({
-    inputRange: [0, 1],
-    outputRange: [
-      textColor,
-      effectivelyDisabled ? disabledTextColor : textColor,
-    ],
-  });
-
-  const buttonStyle = {
-    backgroundColor: filled ? backgroundColorInterpolation : "transparent",
-    paddingVertical: padding[0],
-    paddingHorizontal: padding[1],
-    flex,
-    borderRadius: borderRadius ?? radius,
-  };
-
-  const textStyle = {
-    color: filled ? textColorInterpolation : backgroundColorInterpolation,
-    fontFamily: "Heebo_500Medium",
-    fontSize: density === "comfortable" ? 16 : 14,
-    fontWeight: "500",
-    lineHeight: density === "comfortable" ? 24 : 21,
-  } as const;
+  const sizes = v2Tokens.density[density];
+  const foreground =
+    filled && variant === "primary"
+      ? palette["color/fg/on-accent"]
+      : filled && variant === "danger"
+        ? palette["color/fg/on-danger"]
+        : !filled && variant === "primary"
+          ? palette["color/fg/accent"]
+          : palette["color/fg/primary"];
 
   return (
     <>
       {error && (
         <View
           style={{
-            justifyContent: "center",
-            alignItems: "center",
-            flexDirection: "row",
+            alignItems: "stretch",
             marginBottom: 8,
           }}
         >
           <BodyMedium color={colors.danger.default}>{error}</BodyMedium>
         </View>
       )}
-      <AnimatedTouchableOpacity
-        style={[
-          buttonStyle,
-          {
-            flexDirection: "row",
-            justifyContent: "center",
-            alignItems: "center",
-            gap: 8,
-          },
-          style,
-        ]}
-        disabled={effectivelyDisabled}
-        onPress={() => {
-          if (onPress) {
-            setError(null);
-
-            const result = onPress();
-            if (result instanceof Promise) {
-              setPromise(result);
+      <MagnoliaProvider density={density} fontFamily="Roboto_400Regular">
+        <MagnoliaButton
+          variant={filled ? variant : "tertiary"}
+          size={density === "comfortable" ? "large" : "medium"}
+          style={[{ alignSelf: "stretch", flex }, style]}
+          disabled={effectivelyDisabled}
+          accessibilityState={{ disabled: effectivelyDisabled }}
+          aria-busy={loading}
+          iconOnly
+          onPress={() => {
+            if (onPress) {
+              setError(null);
+              const result = onPress();
+              if (result instanceof Promise) setPromise(result);
             }
-          }
-        }}
-        activeOpacity={1}
-        onPressIn={() => setPressed(true)}
-        onPressOut={() => setPressed(false)}
-      >
-        {loading && (
-          <ActivityIndicator
-            color={filled ? textColor : backgroundColors.default}
-          />
-        )}
-        {renderButtonContent(
-          loading ? (loadingChildren ?? children) : children,
-          (label, key) => (
-            <AnimatedText key={key} style={textStyle}>
-              {label}
-            </AnimatedText>
-          ),
-        )}
-      </AnimatedTouchableOpacity>
+          }}
+        >
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+              paddingHorizontal: sizes["pad/control-x"],
+              maxWidth: "100%",
+              flexShrink: 1,
+              minHeight: 28,
+            }}
+          >
+            {loading && <ActivityIndicator color={foreground} />}
+            {renderButtonContent(
+              loading ? (loadingChildren ?? children) : children,
+              (label, key) => (
+                <Text
+                  key={key}
+                  style={{
+                    includeFontPadding: false,
+                    fontFamily: "Roboto_500Medium",
+                    fontSize:
+                      sizes[
+                        density === "comfortable"
+                          ? "type/label/size"
+                          : "type/label/sm/size"
+                      ],
+                    lineHeight:
+                      sizes[
+                        density === "comfortable"
+                          ? "type/label/line"
+                          : "type/label/sm/line"
+                      ],
+                    color: foreground,
+                    flexShrink: 1,
+                    textAlign: "center",
+                  }}
+                >
+                  {label}
+                </Text>
+              ),
+            )}
+          </View>
+        </MagnoliaButton>
+      </MagnoliaProvider>
     </>
   );
 };

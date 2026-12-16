@@ -2,7 +2,7 @@ name: Dashboard Android installed fixture
 
 on:
   push:
-    branches: [main, jackshim/dashboard-platform-layout]
+    branches: [main, alpha, jackshim/dashboard-platform-layout]
     paths:
       - '.github/workflows/dashboard-mobile-android-fixture.yml'
       - 'apps/dashboard/mobile/scripts/prepare-android-fixture.mjs'

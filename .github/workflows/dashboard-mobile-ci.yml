@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - alpha
       - jackshim/dashboard-platform-layout
     paths:
       - 'apps/dashboard/mobile/**'
