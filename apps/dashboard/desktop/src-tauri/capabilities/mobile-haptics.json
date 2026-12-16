@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "mobile-haptics",
+  "description": "Allow discrete slider selection feedback in the mobile Dashboard",
+  "windows": ["main"],
+  "platforms": ["iOS", "android"],
+  "permissions": ["haptics:allow-selection-feedback"]
+}

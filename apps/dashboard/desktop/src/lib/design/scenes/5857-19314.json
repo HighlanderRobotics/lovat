@@ -1,0 +1,423 @@
+{
+  "tag": "div",
+  "id": "5857:19314",
+  "name": "Team Lookup - Lovat - Metrics (No data)",
+  "style": "background-color:#1f1f1f;overflow:clip;position:relative;border-radius:10px;width:100%;height:100%",
+  "children": [
+    {
+      "tag": "div",
+      "id": "5857:19315",
+      "name": "",
+      "style": "position:absolute;height:773px;left:0;top:65px;width:393px",
+      "children": [
+        {
+          "tag": "div",
+          "id": "5857:19316",
+          "name": "Body",
+          "style": "position:absolute;align-content:stretch;display:flex;flex-direction:column;gap:10px;height:773px;align-items:flex-start;left:0;padding-bottom:26px;padding-left:26px;padding-right:26px;right:0;top:0",
+          "children": [
+            {
+              "tag": "div",
+              "id": "5857:19317",
+              "name": "",
+              "style": "align-content:stretch;display:flex;flex-direction:column;gap:10px;align-items:flex-start;position:relative;flex-shrink:0",
+              "children": [
+                {
+                  "tag": "div",
+                  "id": "5857:19318",
+                  "name": "",
+                  "style": "align-content:stretch;display:flex;align-items:center;justify-content:space-between;position:relative;flex-shrink:0;width:341px",
+                  "children": [
+                    {
+                      "tag": "div",
+                      "id": "5857:19319",
+                      "name": "",
+                      "style": "align-content:stretch;display:flex;gap:10px;align-items:center;position:relative;flex-shrink:0",
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "5857:19320",
+                          "name": "",
+                          "style": "align-content:stretch;display:flex;height:38px;align-items:center;justify-content:center;padding:7px;position:relative;border-radius:4px;flex-shrink:0;background-image:linear-gradient(90deg, rgb(255, 255, 255) 0%, rgb(255, 255, 255) 100%), linear-gradient(90deg, rgb(53, 8, 104) 0%, rgb(53, 8, 104) 100%)",
+                          "children": [
+                            {
+                              "tag": "div",
+                              "id": "5857:19321",
+                              "name": "image 1",
+                              "style": "position:relative;flex-shrink:0;width:24px;height:24px",
+                              "children": [
+                                {
+                                  "tag": "img",
+                                  "name": "",
+                                  "style": "position:absolute;inset:0;max-width:none;object-fit:cover;pointer-events:none;width:100%;height:100%",
+                                  "children": [],
+                                  "src": "/design-assets/3249a.png"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:19322",
+                          "name": "",
+                          "style": "word-break:break-word;align-content:stretch;display:flex;flex-direction:column;align-items:flex-start;line-height:0;position:relative;flex-shrink:0;color:var(--mg-fg-primary,#e6e6e6);width:163px;white-space:nowrap",
+                          "children": [
+                            {
+                              "tag": "div",
+                              "id": "5857:19323",
+                              "name": "",
+                              "style": "display:flex;flex-direction:column;font-family:Roboto;font-weight:500;justify-content:flex-end;position:relative;flex-shrink:0;font-size:var(--mg-text-title-lg,28px);letter-spacing:-0.28px;font-variation-settings:\"wdth\" 100",
+                              "children": [
+                                {
+                                  "tag": "p",
+                                  "name": "",
+                                  "style": "line-height:var(--mg-text-title-lg-lh,36px)",
+                                  "children": [
+                                    "8033"
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "tag": "div",
+                              "id": "5857:19324",
+                              "name": "",
+                              "style": "display:flex;flex-direction:column;font-family:Heebo;font-weight:400;justify-content:center;position:relative;flex-shrink:0;font-size:18px",
+                              "children": [
+                                {
+                                  "tag": "p",
+                                  "name": "",
+                                  "style": "line-height:normal",
+                                  "children": [
+                                    "Highlander Robotics"
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "div",
+                      "id": "5857:19325",
+                      "name": "",
+                      "style": "word-break:break-word;align-content:stretch;display:flex;flex-direction:column;height:50px;align-items:center;justify-content:flex-end;line-height:0;position:relative;flex-shrink:0;color:var(--mg-fg-primary,#e6e6e6);width:48px",
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "5857:19326",
+                          "name": "",
+                          "style": "display:flex;flex-direction:column;font-family:Roboto;font-weight:500;height:18px;justify-content:center;min-width:100%;position:relative;flex-shrink:0;font-size:20px;letter-spacing:-0.2px;width:min-content;font-variation-settings:\"wdth\" 100",
+                          "children": [
+                            {
+                              "tag": "p",
+                              "name": "",
+                              "style": "line-height:var(--mg-text-title-lg-lh,36px)",
+                              "children": [
+                                "#5"
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:19327",
+                          "name": "",
+                          "style": "display:flex;flex-direction:column;font-family:Heebo;font-weight:400;height:30px;justify-content:center;position:relative;flex-shrink:0;font-size:14px;width:48px",
+                          "children": [
+                            {
+                              "tag": "p",
+                              "name": "",
+                              "style": "line-height:normal",
+                              "children": [
+                                "5-2-0"
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "tag": "div",
+                  "id": "5857:19328",
+                  "name": "TabList",
+                  "style": "align-content:stretch;display:flex;gap:var(--space-1,4px);align-items:center;overflow:clip;position:relative;flex-shrink:0;width:341px",
+                  "children": [
+                    {
+                      "tag": "div",
+                      "id": "I5857:19328;5796:4459",
+                      "name": "Tab",
+                      "style": "align-content:stretch;display:flex;flex:1 0 0;height:36px;align-items:center;justify-content:center;min-width:1px;overflow:clip;padding-left:var(--space-3,12px);padding-right:var(--space-3,12px);position:relative;border-radius:8px",
+                      "children": [
+                        {
+                          "tag": "p",
+                          "id": "I5857:19328;5796:4459;54:56",
+                          "name": "",
+                          "style": "word-break:break-word;font-family:Roboto;font-weight:400;line-height:var(--mg-text-body-lh,22px);position:relative;flex-shrink:0;color:var(--mg-fg-secondary,#b7b7b7);font-size:var(--mg-text-body,15px);white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                          "children": [
+                            "Overview"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "div",
+                      "id": "I5857:19328;5796:4460",
+                      "name": "Tab",
+                      "style": "background-color:var(--mg-selected,rgba(255,255,255,0.16));align-content:stretch;display:flex;flex:1 0 0;height:36px;align-items:center;justify-content:center;min-width:1px;overflow:clip;padding-left:var(--space-3,12px);padding-right:var(--space-3,12px);position:relative;border-radius:8px",
+                      "children": [
+                        {
+                          "tag": "p",
+                          "id": "I5857:19328;5796:4460;54:72",
+                          "name": "",
+                          "style": "word-break:break-word;font-family:Roboto;font-weight:500;line-height:var(--mg-text-label-lh,20px);position:relative;flex-shrink:0;color:var(--mg-fg-primary,#e6e6e6);font-size:var(--mg-text-label,15px);white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                          "children": [
+                            "Data"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "div",
+                      "id": "I5857:19328;5796:4461",
+                      "name": "Tab",
+                      "style": "align-content:stretch;display:flex;flex:1 0 0;height:36px;align-items:center;justify-content:center;min-width:1px;overflow:clip;padding-left:var(--space-3,12px);padding-right:var(--space-3,12px);position:relative;border-radius:8px",
+                      "children": [
+                        {
+                          "tag": "p",
+                          "id": "I5857:19328;5796:4461;54:56",
+                          "name": "",
+                          "style": "word-break:break-word;font-family:Roboto;font-weight:400;line-height:var(--mg-text-body-lh,22px);position:relative;flex-shrink:0;color:var(--mg-fg-secondary,#b7b7b7);font-size:var(--mg-text-body,15px);white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                          "children": [
+                            "Matches"
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "div",
+              "id": "5857:19329",
+              "name": "Field",
+              "style": "background-color:var(--mg-field,rgba(0,0,0,0.3));border-width:1px;border-color:var(--mg-line-default,#666);border-style:solid;align-content:stretch;display:flex;gap:var(--mg-gap-inline,8px);height:44px;align-items:center;overflow:clip;padding-left:var(--space-3,12px);padding-right:12px;position:relative;border-radius:var(--mg-radius-control,8px);flex-shrink:0;width:100%",
+              "children": [
+                {
+                  "tag": "p",
+                  "id": "5857:19330",
+                  "name": "",
+                  "style": "word-break:break-word;flex:1 0 0;font-family:Roboto;font-weight:400;line-height:var(--mg-text-body-lh,22px);min-width:1px;position:relative;color:var(--mg-fg-primary,#e6e6e6);font-size:var(--mg-text-body,15px);font-variation-settings:\"wdth\" 100",
+                  "children": [
+                    "Lovat Match Scouting (0 reports)"
+                  ]
+                },
+                {
+                  "tag": "div",
+                  "id": "5857:19331",
+                  "name": "Icon slot",
+                  "style": "align-content:stretch;display:flex;align-items:center;justify-content:center;position:relative;flex-shrink:0;width:16px;height:16px",
+                  "children": [
+                    {
+                      "tag": "div",
+                      "id": "5857:19332",
+                      "name": "Icon",
+                      "style": "flex:1 0 0;height:100%;min-width:1px;position:relative",
+                      "children": [
+                        {
+                          "tag": "img",
+                          "name": "",
+                          "style": "position:absolute;display:block;inset:0;max-width:none;width:100%;height:100%",
+                          "children": [],
+                          "src": "/design-assets/398b4.svg"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "control": "field",
+              "label": "Lovat Match Scouting (0 reports)",
+              "value": "Lovat Match Scouting (0 reports)",
+              "inputType": "text"
+            },
+            {
+              "tag": "div",
+              "id": "5857:19333",
+              "name": "TabList",
+              "style": "align-content:stretch;display:flex;gap:var(--space-1,4px);align-items:center;overflow:clip;position:relative;flex-shrink:0;width:341px",
+              "children": [
+                {
+                  "tag": "div",
+                  "id": "I5857:19333;5796:4459",
+                  "name": "Tab",
+                  "style": "background-color:var(--mg-selected,rgba(255,255,255,0.16));align-content:stretch;display:flex;flex:1 0 0;height:36px;align-items:center;justify-content:center;min-width:1px;overflow:clip;padding-left:var(--space-3,12px);padding-right:var(--space-3,12px);position:relative;border-radius:8px",
+                  "children": [
+                    {
+                      "tag": "p",
+                      "id": "I5857:19333;5796:4459;54:72",
+                      "name": "",
+                      "style": "word-break:break-word;font-family:Roboto;font-weight:500;line-height:var(--mg-text-label-lh,20px);position:relative;flex-shrink:0;color:var(--mg-fg-primary,#e6e6e6);font-size:var(--mg-text-label,15px);white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                      "children": [
+                        "Metrics"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "tag": "div",
+                  "id": "I5857:19333;5796:4460",
+                  "name": "Tab",
+                  "style": "align-content:stretch;display:flex;flex:1 0 0;height:36px;align-items:center;justify-content:center;min-width:1px;overflow:clip;padding-left:var(--space-3,12px);padding-right:var(--space-3,12px);position:relative;border-radius:8px",
+                  "children": [
+                    {
+                      "tag": "p",
+                      "id": "I5857:19333;5796:4460;54:56",
+                      "name": "",
+                      "style": "word-break:break-word;font-family:Roboto;font-weight:400;line-height:var(--mg-text-body-lh,22px);position:relative;flex-shrink:0;color:var(--mg-fg-secondary,#b7b7b7);font-size:var(--mg-text-body,15px);white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                      "children": [
+                        "Breakdowns"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "tag": "div",
+                  "id": "I5857:19333;5796:4461",
+                  "name": "Tab",
+                  "style": "align-content:stretch;display:flex;flex:1 0 0;height:36px;align-items:center;justify-content:center;min-width:1px;overflow:clip;padding-left:var(--space-3,12px);padding-right:var(--space-3,12px);position:relative;border-radius:8px",
+                  "children": [
+                    {
+                      "tag": "p",
+                      "id": "I5857:19333;5796:4461;54:56",
+                      "name": "",
+                      "style": "word-break:break-word;font-family:Roboto;font-weight:400;line-height:var(--mg-text-body-lh,22px);position:relative;flex-shrink:0;color:var(--mg-fg-secondary,#b7b7b7);font-size:var(--mg-text-body,15px);white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                      "children": [
+                        "Notes"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "div",
+              "id": "5857:19334",
+              "name": "image 9",
+              "style": "height:333px;position:relative;flex-shrink:0;width:341px",
+              "children": [
+                {
+                  "tag": "img",
+                  "name": "",
+                  "style": "position:absolute;inset:0;max-width:none;object-fit:cover;pointer-events:none;width:100%;height:100%",
+                  "children": [],
+                  "src": "/design-assets/bf1f2.png"
+                }
+              ]
+            },
+            {
+              "tag": "div",
+              "id": "5857:19335",
+              "name": "",
+              "style": "word-break:break-word;display:flex;flex-direction:column;font-family:Roboto;font-weight:500;justify-content:flex-end;line-height:0;min-width:100%;position:relative;flex-shrink:0;color:var(--mg-fg-primary,#e6e6e6);font-size:var(--mg-text-title-lg,28px);text-align:center;letter-spacing:-0.28px;width:min-content;font-variation-settings:\"wdth\" 100",
+              "children": [
+                {
+                  "tag": "p",
+                  "name": "",
+                  "style": "line-height:var(--mg-text-title-lg-lh,36px)",
+                  "children": [
+                    "No data for this team"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "div",
+              "id": "5857:19336",
+              "name": "",
+              "style": "word-break:break-word;display:flex;flex-direction:column;font-family:Heebo;font-weight:400;justify-content:center;line-height:0;min-width:100%;position:relative;flex-shrink:0;font-size:16px;color:var(--mg-fg-primary,#e6e6e6);text-align:center;width:min-content",
+              "children": [
+                {
+                  "tag": "p",
+                  "name": "",
+                  "style": "line-height:normal",
+                  "children": [
+                    "Try searching for another team or selecting another form"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tag": "div",
+      "id": "5857:19337",
+      "name": "TopBar",
+      "style": "position:absolute;background-color:var(--mg-base,#1f1f1f);align-content:stretch;display:flex;flex-direction:column;align-items:flex-start;left:0;overflow:clip;padding-left:4px;padding-right:4px;top:12px;width:390px",
+      "children": [
+        {
+          "tag": "div",
+          "id": "5857:19338",
+          "name": "Bar",
+          "style": "align-content:stretch;display:flex;height:44px;align-items:center;overflow:clip;position:relative;flex-shrink:0;width:100%",
+          "children": [
+            {
+              "tag": "div",
+              "id": "5857:19339",
+              "name": "Back",
+              "style": "align-content:stretch;display:flex;align-items:center;justify-content:center;position:relative;border-radius:var(--mg-radius-control,8px);flex-shrink:0;width:44px;height:44px",
+              "children": [
+                {
+                  "tag": "div",
+                  "id": "I5857:19339;124:1704",
+                  "name": "Icon slot",
+                  "style": "align-content:stretch;display:flex;align-items:center;justify-content:center;position:relative;flex-shrink:0;width:20px;height:20px",
+                  "children": [
+                    {
+                      "tag": "div",
+                      "id": "I5857:19339;43:192",
+                      "name": "Icon",
+                      "style": "flex:1 0 0;height:100%;min-width:1px;position:relative",
+                      "children": [
+                        {
+                          "tag": "img",
+                          "name": "",
+                          "style": "position:absolute;display:block;inset:0;max-width:none;width:100%;height:100%",
+                          "children": [],
+                          "src": "/design-assets/0ccbb.svg"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "p",
+              "id": "5857:19340",
+              "name": "",
+              "style": "word-break:break-word;flex:1 0 0;font-family:Roboto;font-weight:500;line-height:var(--mg-text-title-sm-lh,24px);min-width:1px;position:relative;color:#e6e6e6;font-size:var(--mg-text-title-sm,17px);text-align:center;font-variation-settings:\"wdth\" 100",
+              "children": [
+                "Team Lookup"
+              ]
+            },
+            {
+              "tag": "div",
+              "id": "5857:19341",
+              "name": "Action",
+              "style": "position:relative;border-radius:var(--mg-radius-control,8px);flex-shrink:0;width:44px;height:44px",
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

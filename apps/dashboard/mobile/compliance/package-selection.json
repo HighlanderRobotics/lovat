@@ -1,0 +1,372 @@
+{
+  "node_modules/@auth0/auth0-spa-js": [
+    "direct dependency",
+    "web JS"
+  ],
+  "node_modules/@babel/runtime": [
+    "web JS"
+  ],
+  "node_modules/@expo/dom-webview": [
+    "Android autolink",
+    "iOS autolink"
+  ],
+  "node_modules/@expo/log-box": [
+    "Android autolink",
+    "iOS autolink"
+  ],
+  "node_modules/@expo/metro-runtime": [
+    "direct dependency"
+  ],
+  "node_modules/@expo/ui": [
+    "Android autolink",
+    "direct dependency",
+    "iOS autolink"
+  ],
+  "node_modules/@highlanderrobotics/magnolia-react-native": [
+    "android JS",
+    "direct dependency",
+    "ios JS",
+    "web JS"
+  ],
+  "node_modules/@highlanderrobotics/magnolia-tokens": [
+    "android JS",
+    "ios JS",
+    "web JS"
+  ],
+  "node_modules/@react-native-async-storage/async-storage": [
+    "android JS",
+    "android autolink",
+    "direct dependency",
+    "ios JS",
+    "ios autolink",
+    "web JS"
+  ],
+  "node_modules/@react-native-community/slider": [
+    "android autolink",
+    "direct dependency",
+    "ios autolink"
+  ],
+  "node_modules/@react-native/asset-utils": [
+    "android JS",
+    "ios JS"
+  ],
+  "node_modules/@react-native/js-polyfills": [
+    "android JS",
+    "ios JS",
+    "web JS"
+  ],
+  "node_modules/@react-native/virtualized-lists": [
+    "android JS",
+    "ios JS"
+  ],
+  "node_modules/@ungap/structured-clone": [
+    "android JS",
+    "ios JS"
+  ],
+  "node_modules/barcode-detector": [
+    "web JS"
+  ],
+  "node_modules/base64-js": [
+    "android JS",
+    "ios JS"
+  ],
+  "node_modules/css-in-js-utils": [
+    "web JS"
+  ],
+  "node_modules/expo": [
+    "Android autolink",
+    "android JS",
+    "android autolink",
+    "direct dependency",
+    "iOS autolink",
+    "ios JS",
+    "ios autolink",
+    "web JS"
+  ],
+  "node_modules/expo-auth-session": [
+    "android JS",
+    "direct dependency",
+    "ios JS"
+  ],
+  "node_modules/expo-auth-session/node_modules/expo-application": [
+    "Android autolink",
+    "iOS autolink"
+  ],
+  "node_modules/expo-auth-session/node_modules/expo-constants": [
+    "Android autolink",
+    "android JS",
+    "iOS autolink",
+    "ios JS"
+  ],
+  "node_modules/expo-auth-session/node_modules/expo-linking": [
+    "Android autolink",
+    "android JS",
+    "iOS autolink",
+    "ios JS"
+  ],
+  "node_modules/expo-blur": [
+    "Android autolink",
+    "android JS",
+    "direct dependency",
+    "iOS autolink",
+    "ios JS",
+    "web JS"
+  ],
+  "node_modules/expo-camera": [
+    "Android autolink",
+    "android JS",
+    "direct dependency",
+    "iOS autolink",
+    "ios JS",
+    "web JS"
+  ],
+  "node_modules/expo-crypto": [
+    "Android autolink",
+    "android JS",
+    "direct dependency",
+    "iOS autolink",
+    "ios JS",
+    "web JS"
+  ],
+  "node_modules/expo-dev-client": [
+    "Android autolink",
+    "direct dependency",
+    "iOS autolink"
+  ],
+  "node_modules/expo-dev-launcher": [
+    "Android autolink",
+    "iOS autolink"
+  ],
+  "node_modules/expo-dev-menu": [
+    "Android autolink",
+    "iOS autolink"
+  ],
+  "node_modules/expo-dev-menu-interface": [
+    "Android autolink",
+    "iOS autolink"
+  ],
+  "node_modules/expo-file-system": [
+    "Android autolink",
+    "android JS",
+    "direct dependency",
+    "iOS autolink",
+    "ios JS"
+  ],
+  "node_modules/expo-font": [
+    "Android autolink",
+    "direct dependency",
+    "iOS autolink"
+  ],
+  "node_modules/expo-image": [
+    "Android autolink",
+    "android JS",
+    "direct dependency",
+    "iOS autolink",
+    "ios JS",
+    "web JS"
+  ],
+  "node_modules/expo-image-loader": [
+    "Android autolink"
+  ],
+  "node_modules/expo-image-picker": [
+    "Android autolink",
+    "android JS",
+    "direct dependency",
+    "iOS autolink",
+    "ios JS",
+    "web JS"
+  ],
+  "node_modules/expo-json-utils": [
+    "Android autolink",
+    "iOS autolink"
+  ],
+  "node_modules/expo-manifests": [
+    "Android autolink",
+    "iOS autolink"
+  ],
+  "node_modules/expo-modules-core": [
+    "Android autolink",
+    "android JS",
+    "iOS autolink",
+    "ios JS",
+    "web JS"
+  ],
+  "node_modules/expo-modules-jsi": [
+    "iOS autolink"
+  ],
+  "node_modules/expo-secure-store": [
+    "Android autolink",
+    "android JS",
+    "direct dependency",
+    "iOS autolink",
+    "ios JS"
+  ],
+  "node_modules/expo-sharing": [
+    "Android autolink",
+    "android JS",
+    "direct dependency",
+    "iOS autolink",
+    "ios JS"
+  ],
+  "node_modules/expo-splash-screen": [
+    "Android autolink",
+    "android JS",
+    "direct dependency",
+    "iOS autolink",
+    "ios JS",
+    "web JS"
+  ],
+  "node_modules/expo-system-ui": [
+    "Android autolink",
+    "direct dependency",
+    "iOS autolink"
+  ],
+  "node_modules/expo-updates-interface": [
+    "Android autolink",
+    "iOS autolink"
+  ],
+  "node_modules/expo-web-browser": [
+    "Android autolink",
+    "android JS",
+    "direct dependency",
+    "iOS autolink",
+    "ios JS",
+    "web JS"
+  ],
+  "node_modules/expo-widgets": [
+    "Android autolink",
+    "direct dependency",
+    "iOS autolink"
+  ],
+  "node_modules/expo/node_modules/@expo/cli": [
+    "android JS",
+    "ios JS",
+    "web JS"
+  ],
+  "node_modules/expo/node_modules/expo-asset": [
+    "Android autolink",
+    "android JS",
+    "iOS autolink",
+    "ios JS"
+  ],
+  "node_modules/expo/node_modules/expo-constants": [
+    "android JS",
+    "ios JS"
+  ],
+  "node_modules/expo/node_modules/expo-keep-awake": [
+    "Android autolink",
+    "iOS autolink"
+  ],
+  "node_modules/fbjs": [
+    "web JS"
+  ],
+  "node_modules/flow-enums-runtime": [
+    "android JS",
+    "ios JS"
+  ],
+  "node_modules/hyphenate-style-name": [
+    "web JS"
+  ],
+  "node_modules/inline-style-prefixer": [
+    "web JS"
+  ],
+  "node_modules/invariant": [
+    "android JS",
+    "ios JS",
+    "web JS"
+  ],
+  "node_modules/is-plain-obj": [
+    "web JS"
+  ],
+  "node_modules/memoize-one": [
+    "android JS",
+    "ios JS"
+  ],
+  "node_modules/merge-options": [
+    "web JS"
+  ],
+  "node_modules/nullthrows": [
+    "android JS",
+    "ios JS",
+    "web JS"
+  ],
+  "node_modules/postcss-value-parser": [
+    "web JS"
+  ],
+  "node_modules/promise": [
+    "android JS",
+    "ios JS"
+  ],
+  "node_modules/react": [
+    "android JS",
+    "direct dependency",
+    "ios JS",
+    "web JS"
+  ],
+  "node_modules/react-dom": [
+    "direct dependency",
+    "web JS"
+  ],
+  "node_modules/react-native": [
+    "android JS",
+    "direct dependency",
+    "ios JS"
+  ],
+  "node_modules/react-native-safe-area-context": [
+    "android JS",
+    "android autolink",
+    "direct dependency",
+    "ios JS",
+    "ios autolink",
+    "web JS"
+  ],
+  "node_modules/react-native-svg": [
+    "android JS",
+    "android autolink",
+    "direct dependency",
+    "ios JS",
+    "ios autolink",
+    "web JS"
+  ],
+  "node_modules/react-native-web": [
+    "direct dependency",
+    "web JS"
+  ],
+  "node_modules/react-native-web/node_modules/@react-native/normalize-colors": [
+    "web JS"
+  ],
+  "node_modules/react-native-web/node_modules/memoize-one": [
+    "web JS"
+  ],
+  "node_modules/react-native/node_modules/@react-native/normalize-colors": [
+    "android JS",
+    "ios JS"
+  ],
+  "node_modules/regenerator-runtime": [
+    "android JS",
+    "ios JS"
+  ],
+  "node_modules/scheduler": [
+    "android JS",
+    "ios JS",
+    "web JS"
+  ],
+  "node_modules/stacktrace-parser": [
+    "android JS",
+    "ios JS"
+  ],
+  "node_modules/styleq": [
+    "web JS"
+  ],
+  "node_modules/whatwg-fetch": [
+    "android JS",
+    "ios JS"
+  ],
+  "node_modules/whatwg-url-minimum": [
+    "android JS",
+    "ios JS"
+  ],
+  "node_modules/zxing-wasm": [
+    "web QR decoder"
+  ]
+}

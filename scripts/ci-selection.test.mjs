@@ -74,3 +74,17 @@ test("literal dots stay literal and unsupported glob syntax fails", () => {
     assert.throws(() => matches(pattern, "a/b"), /Unsupported/);
   }
 });
+
+test("new Dashboard platform changes do not select legacy Flutter or its image", () => {
+  for (const path of [
+    "apps/dashboard/desktop/src/lib/app/DashboardApp.svelte",
+    "apps/dashboard/mobile/src/App.tsx",
+  ]) {
+    assert.equal(selectJobs([path]).dashboard, false);
+    assert.equal(selectJobs([path])["web-images"], false);
+  }
+  for (const path of ["apps/dashboard/lib/main.dart", "apps/dashboard/Dockerfile"]) {
+    assert.equal(selectJobs([path]).dashboard, true);
+    assert.equal(selectJobs([path])["web-images"], true);
+  }
+});

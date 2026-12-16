@@ -1,5 +1,7 @@
 # Lovat Dashboard
 
+The root of this directory remains the legacy Flutter app. The rewrites are independently built: [Desktop and web](desktop/README.md) (Svelte/Tauri) and [Mobile](mobile/README.md) (Expo/React Native). Releases and staging continue to use their existing sources until explicitly switched.
+
 The Dashboard is Lovat's Flutter client for analysis, match review, scouting management, predictions, and picklists. It targets web, iOS, Android, and desktop platforms.
 
 Return to the [monorepo README](../../README.md).

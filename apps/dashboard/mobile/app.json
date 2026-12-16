@@ -1,0 +1,58 @@
+{
+  "expo": {
+    "name": "Lovat Dashboard",
+    "slug": "lovat-dashboard-native",
+    "version": "26.0.4",
+    "scheme": "com.frc8033.lovatdashboard",
+    "userInterfaceStyle": "dark",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "bundleIdentifier": "com.frc8033.lovatdashboard",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.frc8033.lovatdashboard",
+      "predictiveBackGestureEnabled": true
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "backgroundColor": "#1f1f1f",
+          "imageWidth": 248
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Lovat Dashboard to scan reports from Lovat Collection.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Lovat Dashboard to choose photos in a form preview.",
+          "cameraPermission": "Allow Lovat Dashboard to scan reports from Lovat Collection.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-widgets",
+        {
+          "bundleIdentifier": "com.frc8033.lovatdashboard.ExpoWidgetsTarget",
+          "groupIdentifier": "group.com.frc8033.lovatdashboard",
+          "enablePushNotifications": false,
+          "enableAndroid": false
+        }
+      ]
+    ],
+    "orientation": "portrait",
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    }
+  }
+}

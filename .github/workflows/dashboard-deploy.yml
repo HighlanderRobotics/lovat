@@ -6,6 +6,8 @@ on:
     branches: [production]
     paths:
       - 'apps/dashboard/**'
+      - '!apps/dashboard/desktop/**'
+      - '!apps/dashboard/mobile/**'
       - '.github/workflows/dashboard-deploy.yml'
 
 concurrency:

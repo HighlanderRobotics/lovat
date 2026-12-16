@@ -1,0 +1,10 @@
+node_modules/
+.expo/
+dist/
+android/
+ios/
+.env.local
+
+dist-web/
+playwright-report/
+dist-web-auth-smoke/

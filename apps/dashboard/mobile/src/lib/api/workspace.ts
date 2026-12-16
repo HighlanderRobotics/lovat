@@ -1,0 +1,48 @@
+import { request } from './client';
+import type { Resource } from './types';
+import type { Form } from '../../features/forms/form-model';
+
+export const readForm = (id: string, signal: AbortSignal) =>
+  request<Resource<Form>>(resourcePath('forms', id), { signal });
+export const deleteForm = (id: string, revision: string, commandId: string) =>
+  request(resourcePath('forms', id), { method: 'DELETE', headers: {
+    'If-Match': JSON.stringify(revision), 'Idempotency-Key': commandId,
+  } });
+
+type WorkspaceKind = 'forms' | 'templates' | 'strategies';
+
+export async function workspacePage<T>(kind: WorkspaceKind, skip: number, signal?: AbortSignal) {
+  const page = await request<{ items: Resource<T>[]; nextSkip: number | null }>(
+    `/v1/manager/workspace/${kind}?skip=${skip}`, { signal });
+  if (!Array.isArray(page?.items) || (page.nextSkip !== null &&
+      (!Number.isSafeInteger(page.nextSkip) || page.nextSkip <= skip))) {
+    throw new Error('Could not read this list page.');
+  }
+  return { items: page.items.filter(row => !row.deleted), nextSkip: page.nextSkip };
+}
+
+export async function workspace<T>(kind: WorkspaceKind, signal?: AbortSignal) {
+  const rows: Resource<T>[] = [];
+  let skip: number | null = 0;
+  while (skip !== null) {
+    const page: { items: Resource<T>[]; nextSkip: number | null } = await workspacePage<T>(kind, skip, signal);
+    rows.push(...page.items);
+    skip = page.nextSkip;
+  }
+  return rows;
+}
+
+function resourcePath(kind: WorkspaceKind, id: string) {
+  return '/v1/manager/workspace/' + kind + '/' + encodeURIComponent(id);
+}
+
+
+export async function saveWorkspaceResource<T extends { id: string }>(
+  kind: WorkspaceKind, value: T, revision: string, commandId: string,
+) {
+  return request<Resource<T>>(resourcePath(kind, value.id), {
+    method: 'PUT',
+    body: value,
+    headers: { 'If-Match': JSON.stringify(revision), 'Idempotency-Key': commandId },
+  });
+}

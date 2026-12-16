@@ -7,3 +7,7 @@ dist
 .env
 .env.*
 .git
+
+# Exclude independent rewrites from the legacy Flutter image context.
+desktop/
+mobile/

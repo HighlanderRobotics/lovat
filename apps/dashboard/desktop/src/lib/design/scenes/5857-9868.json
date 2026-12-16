@@ -1,0 +1,622 @@
+{
+  "tag": "div",
+  "id": "5857:9868",
+  "name": "Strategy",
+  "style": "overflow:clip;position:relative;border-radius:10px;width:100%;height:100%",
+  "children": [
+    {
+      "tag": "div",
+      "id": "5857:9869",
+      "name": "AmbientWash",
+      "style": "position:absolute;background-color:#1f1f1f;height:796px;left:2px;overflow:clip;top:-5px;width:390px",
+      "children": [
+        {
+          "tag": "div",
+          "id": "I5857:9869;131:1948",
+          "name": "Wash",
+          "style": "position:absolute;background-color:var(--color-wash-accent,#2b2534);inset:0;mask-mode:alpha;mask-composite:intersect;mask-clip:no-clip;mask-repeat:no-repeat;mask-size:100% 100%;mask-image:url(\"/design-assets/99306.svg\")",
+          "children": []
+        }
+      ]
+    },
+    {
+      "tag": "div",
+      "id": "5857:9870",
+      "name": "My Event",
+      "style": "position:absolute;align-content:stretch;display:flex;flex-direction:column;height:852px;align-items:flex-start;justify-content:space-between;left:0;top:0;width:393px",
+      "children": [
+        {
+          "tag": "div",
+          "id": "5857:9871",
+          "name": "Settings",
+          "style": "align-content:stretch;display:flex;flex-direction:column;gap:10px;align-items:flex-start;position:relative;flex-shrink:0",
+          "children": [
+            {
+              "tag": "div",
+              "id": "5857:9872",
+              "name": "TopBar",
+              "style": "align-content:stretch;display:flex;flex-direction:column;height:88px;align-items:flex-start;overflow:clip;padding-bottom:8px;padding-left:4px;padding-right:4px;position:relative;flex-shrink:0;width:393px",
+              "children": [
+                {
+                  "tag": "div",
+                  "id": "I5857:9872;54:165",
+                  "name": "Bar",
+                  "style": "align-content:stretch;display:flex;height:44px;align-items:center;overflow:clip;position:relative;flex-shrink:0;width:100%",
+                  "children": [
+                    {
+                      "tag": "div",
+                      "id": "I5857:9872;54:166",
+                      "name": "Back",
+                      "style": "align-content:stretch;display:flex;align-items:center;justify-content:center;opacity:0;position:relative;border-radius:var(--mg-radius-control,8px);flex-shrink:0;width:44px;height:44px",
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "I5857:9872;54:166;124:1704",
+                          "name": "Icon slot",
+                          "style": "align-content:stretch;display:flex;align-items:center;justify-content:center;position:relative;flex-shrink:0;width:20px;height:20px",
+                          "children": [
+                            {
+                              "tag": "div",
+                              "id": "I5857:9872;54:166;43:192",
+                              "name": "Icon",
+                              "style": "flex:1 0 0;height:100%;min-width:1px;position:relative",
+                              "children": [
+                                {
+                                  "tag": "img",
+                                  "name": "",
+                                  "style": "position:absolute;display:block;inset:0;max-width:none;width:100%;height:100%",
+                                  "children": [],
+                                  "src": "/design-assets/0ccbb.svg"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "p",
+                      "id": "I5857:9872;54:170",
+                      "name": "",
+                      "style": "word-break:break-word;flex:1 0 0;font-family:Roboto;font-weight:500;line-height:var(--mg-text-title-sm-lh,24px);min-width:1px;opacity:0;position:relative;color:var(--mg-fg-primary,#e6e6e6);font-size:var(--mg-text-title-sm,17px);text-align:center;font-variation-settings:\"wdth\" 100",
+                      "children": [
+                        "Projects"
+                      ]
+                    },
+                    {
+                      "tag": "div",
+                      "id": "I5857:9872;54:171",
+                      "name": "Action",
+                      "style": "align-content:stretch;display:flex;align-items:center;justify-content:center;position:relative;border-radius:var(--mg-radius-control,8px);flex-shrink:0;width:44px;height:44px",
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "tag": "div",
+                  "id": "I5857:9872;54:176",
+                  "name": "Large",
+                  "style": "align-content:stretch;display:flex;align-items:center;overflow:clip;padding-left:12px;padding-right:12px;position:relative;flex-shrink:0",
+                  "children": [
+                    {
+                      "tag": "p",
+                      "id": "I5857:9872;54:175",
+                      "name": "",
+                      "style": "word-break:break-word;font-family:Roboto;font-weight:500;line-height:var(--mg-text-title-lg-lh,36px);position:relative;flex-shrink:0;color:var(--mg-fg-primary,#e6e6e6);font-size:var(--mg-text-title-lg,28px);letter-spacing:-0.28px;white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                      "children": [
+                        "Strategy"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "div",
+              "id": "5857:9873",
+              "name": "Body",
+              "style": "align-content:stretch;display:flex;flex-direction:column;height:596px;align-items:flex-start;justify-content:center;padding-left:26px;padding-right:26px;padding-top:10px;padding-bottom:10px;position:relative;flex-shrink:0;width:393px",
+              "children": [
+                {
+                  "tag": "div",
+                  "id": "5857:9874",
+                  "name": "",
+                  "style": "align-content:stretch;display:flex;flex:1 0 0;flex-direction:column;gap:12px;align-items:flex-start;min-height:1px;position:relative;width:100%",
+                  "children": [
+                    {
+                      "tag": "p",
+                      "id": "5857:9875",
+                      "name": "",
+                      "style": "word-break:break-word;font-family:Roboto;font-weight:500;line-height:var(--mg-text-label-sm-lh,16px);position:relative;flex-shrink:0;color:var(--mg-fg-primary,#e6e6e6);font-size:var(--mg-text-label-sm,13px);white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                      "children": [
+                        "Match Strategy"
+                      ]
+                    },
+                    {
+                      "tag": "div",
+                      "id": "5857:9876",
+                      "name": "",
+                      "style": "background-color:#292929;border-width:1px;border-color:#424242;border-style:solid;align-content:stretch;display:flex;align-items:center;justify-content:space-between;overflow:clip;padding-left:14px;padding-right:14px;padding-top:10px;padding-bottom:10px;position:relative;border-radius:7px;flex-shrink:0;width:341px",
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "5857:9877",
+                          "name": "",
+                          "style": "word-break:break-word;align-content:stretch;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;line-height:normal;position:relative;flex-shrink:0;white-space:nowrap",
+                          "children": [
+                            {
+                              "tag": "p",
+                              "id": "5857:9878",
+                              "name": "",
+                              "style": "font-family:Heebo;font-weight:500;position:relative;flex-shrink:0;color:#e0e0e0;font-size:16px",
+                              "children": [
+                                "8033’s next match"
+                              ]
+                            },
+                            {
+                              "tag": "p",
+                              "id": "5857:9879",
+                              "name": "",
+                              "style": "font-family:Heebo;font-weight:400;position:relative;flex-shrink:0;color:#b8b8b8;font-size:14px",
+                              "children": [
+                                "Quals 43"
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:9880",
+                          "name": "Chevron",
+                          "style": "position:relative;flex-shrink:0;width:18px;height:18px",
+                          "children": [
+                            {
+                              "tag": "img",
+                              "name": "",
+                              "style": "position:absolute;display:block;inset:0;max-width:none;width:100%;height:100%",
+                              "children": [],
+                              "src": "/design-assets/ee233.svg"
+                            }
+                          ]
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:9881",
+                          "name": "Focus ring",
+                          "style": "position:absolute;border-width:2px;border-color:var(--mg-line-focus,#d4c6ff);border-style:solid;inset:-1px;border-radius:7px",
+                          "children": []
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "div",
+                      "id": "5857:9882",
+                      "name": "",
+                      "style": "background-color:#292929;border-width:1px;border-color:#424242;border-style:solid;align-content:stretch;display:flex;align-items:center;justify-content:space-between;overflow:clip;padding-left:14px;padding-right:14px;padding-top:10px;padding-bottom:10px;position:relative;border-radius:7px;flex-shrink:0;width:341px",
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "5857:9883",
+                          "name": "",
+                          "style": "word-break:break-word;align-content:stretch;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;line-height:normal;position:relative;flex-shrink:0;white-space:nowrap",
+                          "children": [
+                            {
+                              "tag": "p",
+                              "id": "5857:9884",
+                              "name": "",
+                              "style": "font-family:Heebo;font-weight:500;position:relative;flex-shrink:0;color:#e0e0e0;font-size:16px",
+                              "children": [
+                                "Match Plans"
+                              ]
+                            },
+                            {
+                              "tag": "p",
+                              "id": "5857:9885",
+                              "name": "",
+                              "style": "font-family:Heebo;font-weight:400;position:relative;flex-shrink:0;color:#b8b8b8;font-size:14px",
+                              "children": [
+                                "Q12, Q23, Q35, Q43, Q54, Q61"
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:9886",
+                          "name": "Chevron",
+                          "style": "position:relative;flex-shrink:0;width:18px;height:18px",
+                          "children": [
+                            {
+                              "tag": "img",
+                              "name": "",
+                              "style": "position:absolute;display:block;inset:0;max-width:none;width:100%;height:100%",
+                              "children": [],
+                              "src": "/design-assets/ee233.svg"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "p",
+                      "id": "5857:9887",
+                      "name": "",
+                      "style": "word-break:break-word;font-family:Roboto;font-weight:500;line-height:var(--mg-text-label-sm-lh,16px);position:relative;flex-shrink:0;color:var(--mg-fg-primary,#e6e6e6);font-size:var(--mg-text-label-sm,13px);white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                      "children": [
+                        "Tools"
+                      ]
+                    },
+                    {
+                      "tag": "div",
+                      "id": "5857:9888",
+                      "name": "",
+                      "style": "background-color:#292929;border-width:1px;border-color:#424242;border-style:solid;align-content:stretch;display:flex;align-items:center;justify-content:space-between;overflow:clip;padding-left:14px;padding-right:14px;padding-top:10px;padding-bottom:10px;position:relative;border-radius:7px;flex-shrink:0;width:341px",
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "5857:9889",
+                          "name": "",
+                          "style": "word-break:break-word;align-content:stretch;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;line-height:normal;position:relative;flex-shrink:0;white-space:nowrap",
+                          "children": [
+                            {
+                              "tag": "p",
+                              "id": "5857:9890",
+                              "name": "",
+                              "style": "font-family:Heebo;font-weight:500;position:relative;flex-shrink:0;color:#e0e0e0;font-size:16px",
+                              "children": [
+                                "Predicted Qual Rankings"
+                              ]
+                            },
+                            {
+                              "tag": "p",
+                              "id": "5857:9891",
+                              "name": "",
+                              "style": "font-family:Heebo;font-weight:400;position:relative;flex-shrink:0;color:#b8b8b8;font-size:14px",
+                              "children": [
+                                "#1: 1323, #2: 5940, #3: 8033..."
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:9892",
+                          "name": "Chevron",
+                          "style": "position:relative;flex-shrink:0;width:18px;height:18px",
+                          "children": [
+                            {
+                              "tag": "img",
+                              "name": "",
+                              "style": "position:absolute;display:block;inset:0;max-width:none;width:100%;height:100%",
+                              "children": [],
+                              "src": "/design-assets/ee233.svg"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "div",
+                      "id": "5857:9893",
+                      "name": "",
+                      "style": "background-color:#292929;border-width:1px;border-color:#424242;border-style:solid;align-content:stretch;display:flex;align-items:center;justify-content:space-between;overflow:clip;padding-left:14px;padding-right:14px;padding-top:10px;padding-bottom:10px;position:relative;border-radius:7px;flex-shrink:0;width:341px",
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "5857:9894",
+                          "name": "",
+                          "style": "word-break:break-word;align-content:stretch;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;line-height:normal;position:relative;flex-shrink:0;white-space:nowrap",
+                          "children": [
+                            {
+                              "tag": "p",
+                              "id": "5857:9895",
+                              "name": "",
+                              "style": "font-family:Heebo;font-weight:500;position:relative;flex-shrink:0;color:#e0e0e0;font-size:16px",
+                              "children": [
+                                "Match Predictor"
+                              ]
+                            },
+                            {
+                              "tag": "p",
+                              "id": "5857:9896",
+                              "name": "",
+                              "style": "font-family:Heebo;font-weight:400;position:relative;flex-shrink:0;color:#b8b8b8;font-size:14px",
+                              "children": [
+                                "Custom teams"
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:9897",
+                          "name": "Chevron",
+                          "style": "position:relative;flex-shrink:0;width:18px;height:18px",
+                          "children": [
+                            {
+                              "tag": "img",
+                              "name": "",
+                              "style": "position:absolute;display:block;inset:0;max-width:none;width:100%;height:100%",
+                              "children": [],
+                              "src": "/design-assets/ee233.svg"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "div",
+                      "id": "5857:9898",
+                      "name": "",
+                      "style": "background-color:#292929;border-width:1px;border-color:#424242;border-style:solid;align-content:stretch;display:flex;align-items:center;justify-content:space-between;overflow:clip;padding-left:14px;padding-right:14px;padding-top:10px;padding-bottom:10px;position:relative;border-radius:7px;flex-shrink:0;width:341px",
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "5857:9899",
+                          "name": "",
+                          "style": "word-break:break-word;align-content:stretch;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;line-height:normal;position:relative;flex-shrink:0;white-space:nowrap",
+                          "children": [
+                            {
+                              "tag": "p",
+                              "id": "5857:9900",
+                              "name": "",
+                              "style": "font-family:Heebo;font-weight:500;position:relative;flex-shrink:0;color:#e0e0e0;font-size:16px",
+                              "children": [
+                                "Alliance Viewer"
+                              ]
+                            },
+                            {
+                              "tag": "p",
+                              "id": "5857:9901",
+                              "name": "",
+                              "style": "font-family:Heebo;font-weight:400;position:relative;flex-shrink:0;color:#b8b8b8;font-size:14px",
+                              "children": [
+                                "Custom teams"
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:9902",
+                          "name": "Chevron",
+                          "style": "position:relative;flex-shrink:0;width:18px;height:18px",
+                          "children": [
+                            {
+                              "tag": "img",
+                              "name": "",
+                              "style": "position:absolute;display:block;inset:0;max-width:none;width:100%;height:100%",
+                              "children": [],
+                              "src": "/design-assets/ee233.svg"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "div",
+                      "id": "5857:9903",
+                      "name": "",
+                      "style": "background-color:#292929;border-width:1px;border-color:#424242;border-style:solid;align-content:stretch;display:flex;align-items:center;justify-content:space-between;overflow:clip;padding-left:14px;padding-right:14px;padding-top:10px;padding-bottom:10px;position:relative;border-radius:7px;flex-shrink:0;width:341px",
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "5857:9904",
+                          "name": "",
+                          "style": "word-break:break-word;align-content:stretch;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;line-height:normal;position:relative;flex-shrink:0;white-space:nowrap",
+                          "children": [
+                            {
+                              "tag": "p",
+                              "id": "5857:9905",
+                              "name": "",
+                              "style": "font-family:Heebo;font-weight:500;position:relative;flex-shrink:0;color:#e0e0e0;font-size:16px",
+                              "children": [
+                                "Quick Whiteboard"
+                              ]
+                            },
+                            {
+                              "tag": "p",
+                              "id": "5857:9906",
+                              "name": "",
+                              "style": "font-family:Heebo;font-weight:400;position:relative;flex-shrink:0;color:#b8b8b8;font-size:14px",
+                              "children": [
+                                "Annotatable field map"
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:9907",
+                          "name": "Chevron",
+                          "style": "position:relative;flex-shrink:0;width:18px;height:18px",
+                          "children": [
+                            {
+                              "tag": "img",
+                              "name": "",
+                              "style": "position:absolute;display:block;inset:0;max-width:none;width:100%;height:100%",
+                              "children": [],
+                              "src": "/design-assets/ee233.svg"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "tag": "div",
+          "id": "5857:9908",
+          "name": "TabBar",
+          "style": "background-color:var(--mg-base,#1f1f1f);border-color:var(--mg-line-subtle,#424242);border-style:solid;border-top-width:1px;align-content:stretch;display:flex;align-items:flex-start;justify-content:space-between;overflow:clip;padding-top:4px;padding-bottom:4px;position:relative;flex-shrink:0;width:100%",
+          "children": [
+            {
+              "tag": "div",
+              "id": "5857:9909",
+              "name": "TabBarItem",
+              "style": "align-content:stretch;display:flex;flex-direction:column;gap:2px;height:52px;align-items:center;justify-content:center;position:relative;border-radius:8px;flex-shrink:0;width:77px",
+              "children": [
+                {
+                  "tag": "div",
+                  "id": "5857:9910",
+                  "name": "icon/house",
+                  "style": "position:relative;flex-shrink:0;width:24px;height:24px",
+                  "children": [
+                    {
+                      "tag": "img",
+                      "name": "",
+                      "style": "position:absolute;display:block;inset:0;max-width:none;width:100%;height:100%",
+                      "children": [],
+                      "src": "/design-assets/d6a53.svg"
+                    }
+                  ]
+                },
+                {
+                  "tag": "p",
+                  "id": "5857:9911",
+                  "name": "",
+                  "style": "word-break:break-word;font-family:Roboto;font-weight:500;line-height:var(--mg-text-label-sm-lh,16px);position:relative;flex-shrink:0;color:#b7b7b7;font-size:var(--mg-text-label-sm,13px);white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                  "children": [
+                    "Home"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "div",
+              "id": "5857:9914",
+              "name": "TabBarItem",
+              "style": "align-content:stretch;display:flex;flex-direction:column;gap:2px;height:52px;align-items:center;justify-content:center;position:relative;border-radius:8px;flex-shrink:0;width:76px",
+              "children": [
+                {
+                  "tag": "div",
+                  "id": "5857:9915",
+                  "name": "icon/search",
+                  "style": "position:relative;flex-shrink:0;width:24px;height:24px",
+                  "children": [
+                    {
+                      "tag": "img",
+                      "name": "",
+                      "style": "position:absolute;display:block;inset:0;max-width:none;width:100%;height:100%",
+                      "children": [],
+                      "src": "/design-assets/9dbf8.svg"
+                    }
+                  ]
+                },
+                {
+                  "tag": "p",
+                  "id": "5857:9917",
+                  "name": "",
+                  "style": "word-break:break-word;font-family:Roboto;font-weight:400;line-height:var(--mg-text-body-sm-lh,18px);position:relative;flex-shrink:0;color:#b7b7b7;font-size:var(--mg-text-body-sm,13px);white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                  "children": [
+                    "Scouting"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "div",
+              "id": "5857:9918",
+              "name": "TabBarItem",
+              "style": "align-content:stretch;display:flex;flex-direction:column;gap:2px;height:52px;align-items:center;justify-content:center;position:relative;border-radius:8px;flex-shrink:0;width:77px",
+              "children": [
+                {
+                  "tag": "div",
+                  "id": "5857:9919",
+                  "name": "lucide/clipboard-list",
+                  "style": "position:relative;flex-shrink:0;width:24px;height:24px",
+                  "children": [
+                    {
+                      "tag": "img",
+                      "name": "",
+                      "style": "position:absolute;display:block;inset:0;max-width:none;width:100%;height:100%",
+                      "children": [],
+                      "src": "/design-assets/d5f5b.svg"
+                    }
+                  ]
+                },
+                {
+                  "tag": "p",
+                  "id": "5857:9921",
+                  "name": "",
+                  "style": "word-break:break-word;font-family:Roboto;font-weight:400;line-height:var(--mg-text-body-sm-lh,18px);position:relative;flex-shrink:0;color:#b7b7b7;font-size:var(--mg-text-body-sm,13px);white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                  "children": [
+                    "Forms"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "div",
+              "id": "5857:9922",
+              "name": "TabBarItem",
+              "style": "align-content:stretch;display:flex;flex-direction:column;gap:2px;height:52px;align-items:center;justify-content:center;position:relative;border-radius:8px;flex-shrink:0;width:76px",
+              "children": [
+                {
+                  "tag": "div",
+                  "id": "5857:9923",
+                  "name": "Icon",
+                  "style": "position:relative;flex-shrink:0;width:24px;height:24px",
+                  "children": [
+                    {
+                      "tag": "img",
+                      "name": "",
+                      "style": "position:absolute;display:block;inset:0;max-width:none;width:100%;height:100%",
+                      "children": [],
+                      "src": "/design-assets/3324a.svg"
+                    }
+                  ]
+                },
+                {
+                  "tag": "p",
+                  "id": "5857:9925",
+                  "name": "",
+                  "style": "word-break:break-word;font-family:Roboto;font-weight:400;line-height:var(--mg-text-body-sm-lh,18px);position:relative;flex-shrink:0;color:var(--mg-fg-secondary,#b7b7b7);font-size:var(--mg-text-body-sm,13px);white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                  "children": [
+                    "Picklists"
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "div",
+              "id": "5857:9926",
+              "name": "TabBarItem",
+              "style": "align-content:stretch;display:flex;flex-direction:column;gap:2px;height:52px;align-items:center;justify-content:center;position:relative;border-radius:8px;flex-shrink:0;width:77px",
+              "children": [
+                {
+                  "tag": "div",
+                  "id": "5857:9927",
+                  "name": "lucide/brain",
+                  "style": "position:relative;flex-shrink:0;width:24px;height:24px",
+                  "children": [
+                    {
+                      "tag": "img",
+                      "name": "",
+                      "style": "position:absolute;display:block;inset:0;max-width:none;width:100%;height:100%",
+                      "children": [],
+                      "src": "/design-assets/6d466.svg"
+                    }
+                  ]
+                },
+                {
+                  "tag": "p",
+                  "id": "5857:9929",
+                  "name": "",
+                  "style": "word-break:break-word;font-family:Roboto;font-weight:400;line-height:var(--mg-text-body-sm-lh,18px);position:relative;flex-shrink:0;color:#b59aff;font-size:var(--mg-text-body-sm,13px);white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                  "children": [
+                    "Strategy"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

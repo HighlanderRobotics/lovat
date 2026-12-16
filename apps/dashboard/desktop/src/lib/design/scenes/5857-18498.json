@@ -1,0 +1,851 @@
+{
+  "tag": "div",
+  "id": "5857:18498",
+  "name": "Team Lookup - Lovat - Metrics -",
+  "style": "background-color:#1f1f1f;overflow:clip;position:relative;border-radius:10px;width:100%;height:100%",
+  "children": [
+    {
+      "tag": "div",
+      "id": "5857:18499",
+      "name": "",
+      "style": "position:absolute;height:446px;left:0;top:65px;width:393px",
+      "children": [
+        {
+          "tag": "div",
+          "id": "5857:18500",
+          "name": "Body",
+          "style": "position:absolute;align-content:stretch;display:flex;flex-direction:column;gap:10px;height:474px;align-items:flex-start;left:0;padding-bottom:26px;padding-left:26px;padding-right:26px;right:0;top:0",
+          "children": [
+            {
+              "tag": "div",
+              "id": "5857:18501",
+              "name": "TabList",
+              "style": "align-content:stretch;display:flex;gap:var(--space-1,4px);align-items:center;overflow:clip;position:relative;flex-shrink:0;width:341px",
+              "children": [
+                {
+                  "tag": "div",
+                  "id": "I5857:18501;5796:4459",
+                  "name": "Tab",
+                  "style": "background-color:var(--mg-selected,rgba(255,255,255,0.16));align-content:stretch;display:flex;flex:1 0 0;height:36px;align-items:center;justify-content:center;min-width:1px;overflow:clip;padding-left:var(--space-3,12px);padding-right:var(--space-3,12px);position:relative;border-radius:8px",
+                  "children": [
+                    {
+                      "tag": "p",
+                      "id": "I5857:18501;5796:4459;54:72",
+                      "name": "",
+                      "style": "word-break:break-word;font-family:Roboto;font-weight:500;line-height:var(--mg-text-label-lh,20px);position:relative;flex-shrink:0;color:var(--mg-fg-primary,#e6e6e6);font-size:var(--mg-text-label,15px);white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                      "children": [
+                        "Total"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "tag": "div",
+                  "id": "I5857:18501;5796:4460",
+                  "name": "Tab",
+                  "style": "align-content:stretch;display:flex;flex:1 0 0;height:36px;align-items:center;justify-content:center;min-width:1px;overflow:clip;padding-left:var(--space-3,12px);padding-right:var(--space-3,12px);position:relative;border-radius:8px",
+                  "children": [
+                    {
+                      "tag": "p",
+                      "id": "I5857:18501;5796:4460;54:56",
+                      "name": "",
+                      "style": "word-break:break-word;font-family:Roboto;font-weight:400;line-height:var(--mg-text-body-lh,22px);position:relative;flex-shrink:0;color:var(--mg-fg-secondary,#b7b7b7);font-size:var(--mg-text-body,15px);white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                      "children": [
+                        "Auto"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "tag": "div",
+                  "id": "I5857:18501;5796:4461",
+                  "name": "Tab",
+                  "style": "align-content:stretch;display:flex;flex:1 0 0;height:36px;align-items:center;justify-content:center;min-width:1px;overflow:clip;padding-left:var(--space-3,12px);padding-right:var(--space-3,12px);position:relative;border-radius:8px",
+                  "children": [
+                    {
+                      "tag": "p",
+                      "id": "I5857:18501;5796:4461;54:56",
+                      "name": "",
+                      "style": "word-break:break-word;font-family:Roboto;font-weight:400;line-height:var(--mg-text-body-lh,22px);position:relative;flex-shrink:0;color:var(--mg-fg-secondary,#b7b7b7);font-size:var(--mg-text-body,15px);white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                      "children": [
+                        "Teleop"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "div",
+              "id": "5857:18502",
+              "name": "",
+              "style": "align-content:stretch;display:flex;flex-direction:column;gap:8px;align-items:flex-start;position:relative;flex-shrink:0;width:341px",
+              "children": [
+                {
+                  "tag": "div",
+                  "id": "5857:18503",
+                  "name": "",
+                  "style": "align-content:stretch;display:flex;gap:8px;align-items:flex-start;position:relative;flex-shrink:0;width:100%",
+                  "children": [
+                    {
+                      "tag": "div",
+                      "id": "5857:18504",
+                      "name": "",
+                      "style": "background-color:#292929;border-width:1px;border-color:#424242;border-style:solid;align-content:stretch;display:flex;flex:1 0 0;align-items:center;justify-content:center;min-width:1px;overflow:clip;padding-left:14px;padding-right:14px;padding-top:10px;padding-bottom:10px;position:relative;border-radius:7px",
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "5857:18505",
+                          "name": "",
+                          "style": "word-break:break-word;align-content:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:normal;position:relative;flex-shrink:0;white-space:nowrap",
+                          "children": [
+                            {
+                              "tag": "div",
+                              "id": "5857:18506",
+                              "name": "",
+                              "style": "align-content:stretch;display:flex;font-family:Heebo;font-weight:500;gap:10px;align-items:center;position:relative;flex-shrink:0",
+                              "children": [
+                                {
+                                  "tag": "p",
+                                  "id": "5857:18507",
+                                  "name": "",
+                                  "style": "position:relative;flex-shrink:0;color:#e0e0e0;font-size:18px",
+                                  "children": [
+                                    "65.2"
+                                  ]
+                                },
+                                {
+                                  "tag": "p",
+                                  "id": "5857:18508",
+                                  "name": "",
+                                  "style": "position:relative;flex-shrink:0;font-size:12px;color:var(--widget/accent,#b59aff)",
+                                  "children": [
+                                    "#4"
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "tag": "p",
+                              "id": "5857:18509",
+                              "name": "",
+                              "style": "font-family:Heebo;font-weight:400;position:relative;flex-shrink:0;color:#b8b8b8;font-size:14px",
+                              "children": [
+                                "This team"
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "div",
+                      "id": "5857:18510",
+                      "name": "",
+                      "style": "background-color:#292929;border-width:1px;border-color:#424242;border-style:solid;align-content:stretch;display:flex;flex:1 0 0;align-items:center;justify-content:center;min-width:1px;overflow:clip;padding-left:14px;padding-right:14px;padding-top:10px;padding-bottom:10px;position:relative;border-radius:7px",
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "5857:18511",
+                          "name": "",
+                          "style": "word-break:break-word;align-content:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:normal;position:relative;flex-shrink:0;white-space:nowrap",
+                          "children": [
+                            {
+                              "tag": "p",
+                              "id": "5857:18512",
+                              "name": "",
+                              "style": "font-family:Heebo;font-weight:500;position:relative;flex-shrink:0;color:#e0e0e0;font-size:18px",
+                              "children": [
+                                "31.3"
+                              ]
+                            },
+                            {
+                              "tag": "p",
+                              "id": "5857:18513",
+                              "name": "",
+                              "style": "font-family:Heebo;font-weight:400;position:relative;flex-shrink:0;color:#b8b8b8;font-size:14px",
+                              "children": [
+                                "All teams"
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "div",
+                      "id": "5857:18514",
+                      "name": "",
+                      "style": "background-color:#292929;border-width:1px;border-color:#424242;border-style:solid;align-content:stretch;display:flex;flex:1 0 0;align-items:center;justify-content:center;min-width:1px;overflow:clip;padding-left:14px;padding-right:14px;padding-top:10px;padding-bottom:10px;position:relative;border-radius:7px",
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "5857:18515",
+                          "name": "",
+                          "style": "word-break:break-word;align-content:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:normal;position:relative;flex-shrink:0;white-space:nowrap",
+                          "children": [
+                            {
+                              "tag": "p",
+                              "id": "5857:18516",
+                              "name": "",
+                              "style": "font-family:Heebo;font-weight:500;position:relative;flex-shrink:0;color:#e0e0e0;font-size:18px",
+                              "children": [
+                                "+32.5"
+                              ]
+                            },
+                            {
+                              "tag": "p",
+                              "id": "5857:18517",
+                              "name": "",
+                              "style": "font-family:Heebo;font-weight:400;position:relative;flex-shrink:0;color:#b8b8b8;font-size:14px",
+                              "children": [
+                                "Difference"
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "tag": "div",
+                  "id": "5857:18518",
+                  "name": "",
+                  "style": "background-color:#292929;border-width:1px;border-color:#424242;border-style:solid;align-content:stretch;display:flex;height:292px;align-items:center;overflow:clip;padding-left:10px;padding-right:14px;padding-top:14px;padding-bottom:14px;position:relative;border-radius:7px;flex-shrink:0;width:341px",
+                  "children": [
+                    {
+                      "tag": "div",
+                      "id": "5857:18519",
+                      "name": "",
+                      "style": "align-content:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;flex-shrink:0",
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "5857:18520",
+                          "name": "",
+                          "style": "display:flex;height:32px;align-items:center;justify-content:center;position:relative;flex-shrink:0;width:16px",
+                          "children": [
+                            {
+                              "tag": "div",
+                              "name": "",
+                              "style": "rotate:-90deg;flex:none",
+                              "children": [
+                                {
+                                  "tag": "p",
+                                  "name": "",
+                                  "style": "word-break:break-word;font-family:Roboto;font-weight:500;line-height:normal;position:relative;color:#e0e0e0;font-size:14px;white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                                  "children": [
+                                    "Total"
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "div",
+                      "id": "5857:18521",
+                      "name": "",
+                      "style": "align-content:stretch;display:flex;flex:1 0 0;flex-direction:column;height:100%;align-items:flex-start;justify-content:center;min-width:1px;position:relative",
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "5857:18522",
+                          "name": "",
+                          "style": "align-content:stretch;display:flex;flex:1 0 0;gap:10px;align-items:center;min-height:1px;position:relative;width:100%",
+                          "children": [
+                            {
+                              "tag": "div",
+                              "id": "5857:18523",
+                              "name": "",
+                              "style": "position:absolute;align-content:stretch;display:flex;flex-direction:column;inset:10px 0 16px 34px;align-items:flex-start;justify-content:space-between;overflow:clip",
+                              "children": [
+                                {
+                                  "tag": "div",
+                                  "id": "5857:18524",
+                                  "name": "",
+                                  "style": "background-color:rgba(66,66,66,0.5);height:1px;position:relative;flex-shrink:0;width:100%",
+                                  "children": []
+                                },
+                                {
+                                  "tag": "div",
+                                  "id": "5857:18525",
+                                  "name": "",
+                                  "style": "background-color:rgba(66,66,66,0.5);height:1px;position:relative;flex-shrink:0;width:100%",
+                                  "children": []
+                                },
+                                {
+                                  "tag": "div",
+                                  "id": "5857:18526",
+                                  "name": "",
+                                  "style": "background-color:rgba(66,66,66,0.5);height:1px;position:relative;flex-shrink:0;width:100%",
+                                  "children": []
+                                },
+                                {
+                                  "tag": "div",
+                                  "id": "5857:18527",
+                                  "name": "",
+                                  "style": "background-color:rgba(66,66,66,0.5);height:1px;position:relative;flex-shrink:0;width:100%",
+                                  "children": []
+                                },
+                                {
+                                  "tag": "div",
+                                  "id": "5857:18528",
+                                  "name": "",
+                                  "style": "background-color:rgba(66,66,66,0.5);height:1px;position:relative;flex-shrink:0;width:100%",
+                                  "children": []
+                                },
+                                {
+                                  "tag": "div",
+                                  "id": "5857:18529",
+                                  "name": "",
+                                  "style": "background-color:rgba(66,66,66,0.5);height:1px;position:relative;flex-shrink:0;width:100%",
+                                  "children": []
+                                }
+                              ]
+                            },
+                            {
+                              "tag": "div",
+                              "id": "5857:18530",
+                              "name": "",
+                              "style": "align-content:stretch;display:flex;height:100%;align-items:center;padding-bottom:16px;position:relative;flex-shrink:0",
+                              "children": [
+                                {
+                                  "tag": "div",
+                                  "id": "5857:18531",
+                                  "name": "",
+                                  "style": "align-content:stretch;display:flex;height:248px;align-items:center;justify-content:space-between;position:relative;flex-shrink:0;width:24px",
+                                  "children": [
+                                    {
+                                      "tag": "div",
+                                      "id": "5857:18532",
+                                      "name": "",
+                                      "style": "word-break:break-word;position:absolute;align-content:stretch;display:flex;flex-direction:column;font-family:Heebo;font-weight:400;height:234px;align-items:flex-end;justify-content:space-between;line-height:normal;left:0;color:#e0e0e0;font-size:14px;top:11.5px;width:24px;white-space:nowrap",
+                                      "children": [
+                                        {
+                                          "tag": "p",
+                                          "id": "5857:18533",
+                                          "name": "",
+                                          "style": "text-box-edge:cap alphabetic;text-box-trim:trim-both;position:relative;flex-shrink:0",
+                                          "children": [
+                                            "100"
+                                          ]
+                                        },
+                                        {
+                                          "tag": "p",
+                                          "id": "5857:18534",
+                                          "name": "",
+                                          "style": "text-box-edge:cap alphabetic;text-box-trim:trim-both;position:relative;flex-shrink:0",
+                                          "children": [
+                                            "80"
+                                          ]
+                                        },
+                                        {
+                                          "tag": "p",
+                                          "id": "5857:18535",
+                                          "name": "",
+                                          "style": "text-box-edge:cap alphabetic;text-box-trim:trim-both;position:relative;flex-shrink:0",
+                                          "children": [
+                                            "60"
+                                          ]
+                                        },
+                                        {
+                                          "tag": "p",
+                                          "id": "5857:18536",
+                                          "name": "",
+                                          "style": "text-box-edge:cap alphabetic;text-box-trim:trim-both;position:relative;flex-shrink:0",
+                                          "children": [
+                                            "40"
+                                          ]
+                                        },
+                                        {
+                                          "tag": "p",
+                                          "id": "5857:18537",
+                                          "name": "",
+                                          "style": "text-box-edge:cap alphabetic;text-box-trim:trim-both;position:relative;flex-shrink:0",
+                                          "children": [
+                                            "20"
+                                          ]
+                                        },
+                                        {
+                                          "tag": "p",
+                                          "id": "5857:18538",
+                                          "name": "",
+                                          "style": "text-box-edge:cap alphabetic;text-box-trim:trim-both;position:relative;flex-shrink:0",
+                                          "children": [
+                                            "0"
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "tag": "div",
+                              "id": "5857:18539",
+                              "name": "",
+                              "style": "align-content:stretch;display:flex;flex:1 0 0;height:100%;align-items:center;justify-content:flex-end;min-width:1px;overflow:clip;position:relative",
+                              "children": [
+                                {
+                                  "tag": "div",
+                                  "id": "5857:18540",
+                                  "name": "",
+                                  "style": "align-content:stretch;display:flex;height:100%;align-items:center;position:relative;flex-shrink:0",
+                                  "children": [
+                                    {
+                                      "tag": "div",
+                                      "id": "5857:18541",
+                                      "name": "",
+                                      "style": "align-content:stretch;display:flex;flex-direction:column;gap:2px;height:100%;align-items:center;justify-content:center;position:relative;flex-shrink:0;width:40px",
+                                      "children": [
+                                        {
+                                          "tag": "div",
+                                          "id": "5857:18542",
+                                          "name": "",
+                                          "style": "border-color:#424242;border-bottom-width:1px;border-style:solid;align-content:stretch;display:flex;flex:1 0 0;flex-direction:column;gap:4px;align-items:center;justify-content:flex-end;min-height:1px;overflow:clip;padding-left:8px;padding-right:8px;position:relative;width:100%",
+                                          "children": [
+                                            {
+                                              "tag": "p",
+                                              "id": "5857:18543",
+                                              "name": "",
+                                              "style": "word-break:break-word;font-family:Roboto;font-weight:400;line-height:normal;position:relative;flex-shrink:0;color:#b8b8b8;font-size:14px;white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                                              "children": [
+                                                "63"
+                                              ]
+                                            },
+                                            {
+                                              "tag": "div",
+                                              "id": "5857:18544",
+                                              "name": "",
+                                              "style": "background-color:#b59aff;height:128px;position:relative;border-top-left-radius:3px;border-top-right-radius:3px;flex-shrink:0;width:100%",
+                                              "children": []
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "tag": "p",
+                                          "id": "5857:18545",
+                                          "name": "",
+                                          "style": "word-break:break-word;font-family:Roboto;font-weight:400;line-height:normal;position:relative;flex-shrink:0;color:#b8b8b8;font-size:12px;white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                                          "children": [
+                                            "Q39"
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "tag": "div",
+                                      "id": "5857:18546",
+                                      "name": "",
+                                      "style": "align-content:stretch;display:flex;flex-direction:column;gap:2px;height:100%;align-items:center;justify-content:center;position:relative;flex-shrink:0;width:40px",
+                                      "children": [
+                                        {
+                                          "tag": "div",
+                                          "id": "5857:18547",
+                                          "name": "",
+                                          "style": "border-color:#424242;border-bottom-width:1px;border-style:solid;align-content:stretch;display:flex;flex:1 0 0;flex-direction:column;gap:4px;align-items:center;justify-content:flex-end;min-height:1px;overflow:clip;padding-left:8px;padding-right:8px;position:relative;width:100%",
+                                          "children": [
+                                            {
+                                              "tag": "p",
+                                              "id": "5857:18548",
+                                              "name": "",
+                                              "style": "word-break:break-word;font-family:Roboto;font-weight:400;line-height:normal;position:relative;flex-shrink:0;color:#b8b8b8;font-size:14px;white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                                              "children": [
+                                                "65"
+                                              ]
+                                            },
+                                            {
+                                              "tag": "div",
+                                              "id": "5857:18549",
+                                              "name": "",
+                                              "style": "background-color:#b59aff;height:165px;position:relative;border-top-left-radius:3px;border-top-right-radius:3px;flex-shrink:0;width:100%",
+                                              "children": []
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "tag": "p",
+                                          "id": "5857:18550",
+                                          "name": "",
+                                          "style": "word-break:break-word;font-family:Roboto;font-weight:400;line-height:normal;position:relative;flex-shrink:0;color:#b8b8b8;font-size:12px;white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                                          "children": [
+                                            "Q52"
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "tag": "div",
+                                      "id": "5857:18551",
+                                      "name": "",
+                                      "style": "align-content:stretch;display:flex;flex-direction:column;gap:2px;height:100%;align-items:center;justify-content:center;position:relative;flex-shrink:0;width:40px",
+                                      "children": [
+                                        {
+                                          "tag": "div",
+                                          "id": "5857:18552",
+                                          "name": "",
+                                          "style": "border-color:#424242;border-bottom-width:1px;border-style:solid;align-content:stretch;display:flex;flex:1 0 0;flex-direction:column;gap:4px;align-items:center;justify-content:flex-end;min-height:1px;overflow:clip;padding-left:8px;padding-right:8px;position:relative;width:100%",
+                                          "children": [
+                                            {
+                                              "tag": "p",
+                                              "id": "5857:18553",
+                                              "name": "",
+                                              "style": "word-break:break-word;font-family:Roboto;font-weight:400;line-height:normal;position:relative;flex-shrink:0;color:#b8b8b8;font-size:14px;white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                                              "children": [
+                                                "62"
+                                              ]
+                                            },
+                                            {
+                                              "tag": "div",
+                                              "id": "5857:18554",
+                                              "name": "",
+                                              "style": "background-color:#b59aff;height:149px;position:relative;border-top-left-radius:3px;border-top-right-radius:3px;flex-shrink:0;width:100%",
+                                              "children": []
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "tag": "p",
+                                          "id": "5857:18555",
+                                          "name": "",
+                                          "style": "word-break:break-word;font-family:Roboto;font-weight:400;line-height:normal;position:relative;flex-shrink:0;color:#b8b8b8;font-size:12px;white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                                          "children": [
+                                            "Q65"
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "tag": "div",
+                                      "id": "5857:18556",
+                                      "name": "",
+                                      "style": "align-content:stretch;display:flex;flex-direction:column;gap:2px;height:100%;align-items:center;justify-content:center;position:relative;flex-shrink:0;width:40px",
+                                      "children": [
+                                        {
+                                          "tag": "div",
+                                          "id": "5857:18557",
+                                          "name": "",
+                                          "style": "border-color:#424242;border-bottom-width:1px;border-style:solid;align-content:stretch;display:flex;flex:1 0 0;flex-direction:column;gap:4px;align-items:center;justify-content:flex-end;min-height:1px;overflow:clip;padding-left:8px;padding-right:8px;position:relative;width:100%",
+                                          "children": [
+                                            {
+                                              "tag": "p",
+                                              "id": "5857:18558",
+                                              "name": "",
+                                              "style": "word-break:break-word;font-family:Roboto;font-weight:400;line-height:normal;position:relative;flex-shrink:0;color:#b8b8b8;font-size:14px;white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                                              "children": [
+                                                "80"
+                                              ]
+                                            },
+                                            {
+                                              "tag": "div",
+                                              "id": "5857:18559",
+                                              "name": "",
+                                              "style": "background-color:#b59aff;height:189px;position:relative;border-top-left-radius:3px;border-top-right-radius:3px;flex-shrink:0;width:100%",
+                                              "children": []
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "tag": "p",
+                                          "id": "5857:18560",
+                                          "name": "",
+                                          "style": "word-break:break-word;font-family:Roboto;font-weight:400;line-height:normal;position:relative;flex-shrink:0;color:#b8b8b8;font-size:12px;white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                                          "children": [
+                                            "Q77"
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "tag": "div",
+                                      "id": "5857:18561",
+                                      "name": "",
+                                      "style": "align-content:stretch;display:flex;flex-direction:column;gap:2px;height:100%;align-items:center;justify-content:center;position:relative;flex-shrink:0;width:40px",
+                                      "children": [
+                                        {
+                                          "tag": "div",
+                                          "id": "5857:18562",
+                                          "name": "",
+                                          "style": "border-color:#424242;border-bottom-width:1px;border-style:solid;align-content:stretch;display:flex;flex:1 0 0;flex-direction:column;gap:4px;align-items:center;justify-content:flex-end;min-height:1px;overflow:clip;padding-left:8px;padding-right:8px;position:relative;width:100%",
+                                          "children": [
+                                            {
+                                              "tag": "p",
+                                              "id": "5857:18563",
+                                              "name": "",
+                                              "style": "word-break:break-word;font-family:Roboto;font-weight:400;line-height:normal;position:relative;flex-shrink:0;color:#b8b8b8;font-size:14px;white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                                              "children": [
+                                                "67"
+                                              ]
+                                            },
+                                            {
+                                              "tag": "div",
+                                              "id": "5857:18564",
+                                              "name": "",
+                                              "style": "background-color:#b59aff;height:161px;position:relative;border-top-left-radius:3px;border-top-right-radius:3px;flex-shrink:0;width:100%",
+                                              "children": []
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "tag": "p",
+                                          "id": "5857:18565",
+                                          "name": "",
+                                          "style": "word-break:break-word;font-family:Roboto;font-weight:400;line-height:normal;position:relative;flex-shrink:0;color:#b8b8b8;font-size:12px;white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                                          "children": [
+                                            "Q90"
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "tag": "div",
+                                      "id": "5857:18566",
+                                      "name": "",
+                                      "style": "align-content:stretch;display:flex;flex-direction:column;gap:2px;height:100%;align-items:center;justify-content:center;position:relative;flex-shrink:0;width:40px",
+                                      "children": [
+                                        {
+                                          "tag": "div",
+                                          "id": "5857:18567",
+                                          "name": "",
+                                          "style": "border-color:#424242;border-bottom-width:1px;border-style:solid;align-content:stretch;display:flex;flex:1 0 0;flex-direction:column;gap:4px;align-items:center;justify-content:flex-end;min-height:1px;overflow:clip;padding-left:8px;padding-right:8px;position:relative;width:100%",
+                                          "children": [
+                                            {
+                                              "tag": "p",
+                                              "id": "5857:18568",
+                                              "name": "",
+                                              "style": "word-break:break-word;font-family:Roboto;font-weight:400;line-height:normal;position:relative;flex-shrink:0;color:#b8b8b8;font-size:14px;white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                                              "children": [
+                                                "78"
+                                              ]
+                                            },
+                                            {
+                                              "tag": "div",
+                                              "id": "5857:18569",
+                                              "name": "",
+                                              "style": "background-color:#b59aff;height:179px;position:relative;border-top-left-radius:3px;border-top-right-radius:3px;flex-shrink:0;width:100%",
+                                              "children": []
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "tag": "p",
+                                          "id": "5857:18570",
+                                          "name": "",
+                                          "style": "word-break:break-word;font-family:Roboto;font-weight:400;line-height:normal;position:relative;flex-shrink:0;color:#b8b8b8;font-size:12px;white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                                          "children": [
+                                            "Q110"
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "tag": "div",
+                                      "id": "5857:18571",
+                                      "name": "",
+                                      "style": "align-content:stretch;display:flex;flex-direction:column;gap:2px;height:100%;align-items:center;justify-content:center;position:relative;flex-shrink:0;width:40px",
+                                      "children": [
+                                        {
+                                          "tag": "div",
+                                          "id": "5857:18572",
+                                          "name": "",
+                                          "style": "border-color:#424242;border-bottom-width:1px;border-style:solid;align-content:stretch;display:flex;flex:1 0 0;flex-direction:column;gap:4px;align-items:center;justify-content:flex-end;min-height:1px;overflow:clip;padding-left:8px;padding-right:8px;position:relative;width:100%",
+                                          "children": [
+                                            {
+                                              "tag": "p",
+                                              "id": "5857:18573",
+                                              "name": "",
+                                              "style": "word-break:break-word;font-family:Roboto;font-weight:400;line-height:normal;position:relative;flex-shrink:0;color:#b8b8b8;font-size:14px;white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                                              "children": [
+                                                "79"
+                                              ]
+                                            },
+                                            {
+                                              "tag": "div",
+                                              "id": "5857:18574",
+                                              "name": "",
+                                              "style": "background-color:#b59aff;height:189px;position:relative;border-top-left-radius:3px;border-top-right-radius:3px;flex-shrink:0;width:100%",
+                                              "children": []
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "tag": "p",
+                                          "id": "5857:18575",
+                                          "name": "",
+                                          "style": "word-break:break-word;font-family:Roboto;font-weight:400;line-height:normal;position:relative;flex-shrink:0;color:#b8b8b8;font-size:12px;white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                                          "children": [
+                                            "Q118"
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:18576",
+                          "name": "",
+                          "style": "align-content:stretch;display:flex;flex-direction:column;align-items:flex-start;padding-left:34px;position:relative;flex-shrink:0;width:100%",
+                          "children": [
+                            {
+                              "tag": "div",
+                              "id": "5857:18577",
+                              "name": "",
+                              "style": "align-content:stretch;display:flex;align-items:center;overflow:clip;position:relative;flex-shrink:0;width:100%",
+                              "children": [
+                                {
+                                  "tag": "div",
+                                  "id": "5857:18578",
+                                  "name": "",
+                                  "style": "background-color:#424242;height:1px;position:relative;flex-shrink:0;width:8px",
+                                  "children": []
+                                },
+                                {
+                                  "tag": "div",
+                                  "id": "5857:18579",
+                                  "name": "",
+                                  "style": "align-content:stretch;display:flex;align-items:center;justify-content:center;padding-left:4px;padding-right:4px;position:relative;flex-shrink:0",
+                                  "children": [
+                                    {
+                                      "tag": "p",
+                                      "id": "5857:18580",
+                                      "name": "",
+                                      "style": "word-break:break-word;font-family:Roboto;font-weight:400;line-height:normal;position:relative;flex-shrink:0;color:#b8b8b8;font-size:12px;white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                                      "children": [
+                                        "Johnson Division"
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "tag": "div",
+                                  "id": "5857:18581",
+                                  "name": "",
+                                  "style": "background-color:#424242;flex:1 0 0;height:1px;min-width:1px;position:relative",
+                                  "children": []
+                                },
+                                {
+                                  "tag": "div",
+                                  "id": "5857:18582",
+                                  "name": "",
+                                  "style": "display:flex;flex-direction:row;align-items:center;align-self:stretch",
+                                  "children": [
+                                    {
+                                      "tag": "div",
+                                      "name": "",
+                                      "style": "align-content:stretch;display:flex;height:100%;align-items:flex-start;overflow:clip;position:relative;flex-shrink:0",
+                                      "children": [
+                                        {
+                                          "tag": "div",
+                                          "id": "5857:18583",
+                                          "name": "",
+                                          "style": "background-color:#424242;height:7.5px;position:relative;flex-shrink:0;width:1px",
+                                          "children": []
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:18584",
+                          "name": "",
+                          "style": "position:absolute;height:264px;left:34px;top:0;width:25px",
+                          "children": [
+                            {
+                              "tag": "img",
+                              "name": "",
+                              "style": "position:absolute;inset:0;max-width:none;object-fit:cover;pointer-events:none;width:100%;height:100%",
+                              "children": [],
+                              "src": "/design-assets/7ff5d.png"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tag": "div",
+      "id": "5857:18585",
+      "name": "TopBar",
+      "style": "position:absolute;background-color:var(--mg-base,#1f1f1f);align-content:stretch;display:flex;flex-direction:column;align-items:flex-start;left:0;overflow:clip;padding-left:4px;padding-right:4px;top:12px;width:390px",
+      "children": [
+        {
+          "tag": "div",
+          "id": "5857:18586",
+          "name": "Bar",
+          "style": "align-content:stretch;display:flex;height:44px;align-items:center;overflow:clip;position:relative;flex-shrink:0;width:100%",
+          "children": [
+            {
+              "tag": "div",
+              "id": "5857:18587",
+              "name": "Back",
+              "style": "align-content:stretch;display:flex;align-items:center;justify-content:center;position:relative;border-radius:var(--mg-radius-control,8px);flex-shrink:0;width:44px;height:44px",
+              "children": [
+                {
+                  "tag": "div",
+                  "id": "I5857:18587;124:1704",
+                  "name": "Icon slot",
+                  "style": "align-content:stretch;display:flex;align-items:center;justify-content:center;position:relative;flex-shrink:0;width:20px;height:20px",
+                  "children": [
+                    {
+                      "tag": "div",
+                      "id": "I5857:18587;43:192",
+                      "name": "Icon",
+                      "style": "flex:1 0 0;height:100%;min-width:1px;position:relative",
+                      "children": [
+                        {
+                          "tag": "img",
+                          "name": "",
+                          "style": "position:absolute;display:block;inset:0;max-width:none;width:100%;height:100%",
+                          "children": [],
+                          "src": "/design-assets/0ccbb.svg"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "p",
+              "id": "5857:18588",
+              "name": "",
+              "style": "word-break:break-word;flex:1 0 0;font-family:Roboto;font-weight:500;line-height:var(--mg-text-title-sm-lh,24px);min-width:1px;position:relative;color:#e6e6e6;font-size:var(--mg-text-title-sm,17px);text-align:center;font-variation-settings:\"wdth\" 100",
+              "children": [
+                "Scoring - 8033"
+              ]
+            },
+            {
+              "tag": "div",
+              "id": "5857:18589",
+              "name": "Action",
+              "style": "position:relative;border-radius:var(--mg-radius-control,8px);flex-shrink:0;width:44px;height:44px",
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

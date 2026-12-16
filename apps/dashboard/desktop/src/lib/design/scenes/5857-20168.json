@@ -1,0 +1,1011 @@
+{
+  "tag": "div",
+  "id": "5857:20168",
+  "name": "Create Picklist",
+  "style": "background-color:#1f1f1f;overflow:clip;position:relative;border-radius:10px;width:100%;height:100%",
+  "children": [
+    {
+      "tag": "div",
+      "id": "5857:20169",
+      "name": "",
+      "style": "position:absolute;height:787px;left:0;top:65px;width:393px",
+      "children": [
+        {
+          "tag": "div",
+          "id": "5857:20170",
+          "name": "Body",
+          "style": "position:absolute;align-content:stretch;display:flex;flex-direction:column;height:784px;align-items:flex-start;justify-content:space-between;left:0;padding-bottom:26px;padding-left:26px;padding-right:26px;right:0;top:0",
+          "children": [
+            {
+              "tag": "div",
+              "id": "5857:20171",
+              "name": "",
+              "style": "align-content:stretch;display:flex;flex-direction:column;gap:10px;align-items:flex-start;margin-bottom:-38px;position:relative;flex-shrink:0;width:100%",
+              "children": [
+                {
+                  "tag": "p",
+                  "id": "5857:20172",
+                  "name": "",
+                  "style": "word-break:break-word;font-family:Roboto;font-weight:500;line-height:var(--mg-text-label-sm-lh,16px);position:relative;flex-shrink:0;color:var(--mg-fg-primary,#e6e6e6);font-size:var(--mg-text-label-sm,13px);white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                  "children": [
+                    "Name"
+                  ]
+                },
+                {
+                  "tag": "div",
+                  "id": "5857:20173",
+                  "name": "Field",
+                  "style": "background-color:var(--mg-field,rgba(0,0,0,0.3));border-width:1px;border-color:var(--mg-line-default,#666);border-style:solid;align-content:stretch;display:flex;gap:var(--mg-gap-inline,8px);height:44px;align-items:center;overflow:clip;padding-left:var(--space-3,12px);padding-right:var(--space-3,12px);position:relative;border-radius:var(--mg-radius-control,8px);flex-shrink:0;width:100%",
+                  "children": [
+                    {
+                      "tag": "p",
+                      "id": "5857:20174",
+                      "name": "",
+                      "style": "word-break:break-word;flex:1 0 0;font-family:Roboto;font-weight:400;line-height:var(--mg-text-body-lh,22px);min-width:1px;position:relative;color:var(--mg-fg-tertiary,#9a9a9a);font-size:var(--mg-text-body,15px);font-variation-settings:\"wdth\" 100",
+                      "children": [
+                        "First Picks"
+                      ]
+                    }
+                  ],
+                  "control": "field",
+                  "label": "First Picks",
+                  "value": "First Picks",
+                  "inputType": "text"
+                },
+                {
+                  "tag": "div",
+                  "id": "5857:20175",
+                  "name": "Weight",
+                  "style": "align-content:stretch;display:flex;flex-direction:column;gap:10px;align-items:flex-start;position:relative;flex-shrink:0;width:100%",
+                  "children": [
+                    {
+                      "tag": "div",
+                      "id": "5857:20176",
+                      "name": "",
+                      "style": "word-break:break-word;align-content:stretch;display:flex;font-weight:500;align-items:center;justify-content:space-between;position:relative;flex-shrink:0;width:100%;white-space:nowrap",
+                      "children": [
+                        {
+                          "tag": "p",
+                          "id": "5857:20177",
+                          "name": "",
+                          "style": "font-family:Roboto;line-height:var(--mg-text-label-sm-lh,16px);position:relative;flex-shrink:0;color:var(--mg-fg-primary,#e6e6e6);font-size:var(--mg-text-label-sm,13px);font-variation-settings:\"wdth\" 100",
+                          "children": [
+                            "Total Points"
+                          ]
+                        },
+                        {
+                          "tag": "p",
+                          "id": "5857:20178",
+                          "name": "",
+                          "style": "font-family:Heebo;line-height:normal;position:relative;flex-shrink:0;font-size:12px;color:var(--widget/accent,#b59aff)",
+                          "children": [
+                            "3x"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "div",
+                      "id": "5857:20179",
+                      "name": "Track",
+                      "style": "height:24px;position:relative;flex-shrink:0;width:100%",
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "5857:20180",
+                          "name": "Rail",
+                          "style": "position:absolute;background-color:var(--mg-progress-track,rgba(255,255,255,0.12));height:4px;left:0;border-radius:2px;top:10px;width:341px",
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:20181",
+                          "name": "Fill",
+                          "style": "position:absolute;background-color:var(--mg-accent-strong,#b59aff);height:4px;left:0;border-radius:2px;top:10px;width:168px",
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:20182",
+                          "name": "Thumb",
+                          "style": "position:absolute;left:158px;width:20px;height:20px;top:2px",
+                          "children": [
+                            {
+                              "tag": "div",
+                              "name": "",
+                              "style": "position:absolute;inset:-2.5% -10% -17.5% -10%",
+                              "children": [
+                                {
+                                  "tag": "img",
+                                  "name": "",
+                                  "style": "display:block;max-width:none;width:100%;height:100%",
+                                  "children": [],
+                                  "src": "/design-assets/d25f7.svg"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "tag": "div",
+                  "id": "5857:20183",
+                  "name": "Weight",
+                  "style": "align-content:stretch;display:flex;flex-direction:column;gap:10px;align-items:flex-start;position:relative;flex-shrink:0;width:100%",
+                  "children": [
+                    {
+                      "tag": "div",
+                      "id": "5857:20184",
+                      "name": "",
+                      "style": "word-break:break-word;align-content:stretch;display:flex;font-weight:500;align-items:center;justify-content:space-between;position:relative;flex-shrink:0;width:100%;white-space:nowrap",
+                      "children": [
+                        {
+                          "tag": "p",
+                          "id": "5857:20185",
+                          "name": "",
+                          "style": "font-family:Roboto;line-height:var(--mg-text-label-sm-lh,16px);position:relative;flex-shrink:0;color:var(--mg-fg-primary,#e6e6e6);font-size:var(--mg-text-label-sm,13px);font-variation-settings:\"wdth\" 100",
+                          "children": [
+                            "Auto Points"
+                          ]
+                        },
+                        {
+                          "tag": "p",
+                          "id": "5857:20186",
+                          "name": "",
+                          "style": "font-family:Heebo;line-height:normal;position:relative;flex-shrink:0;font-size:12px;color:var(--widget/accent,#b59aff)",
+                          "children": [
+                            "3x"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "div",
+                      "id": "5857:20187",
+                      "name": "Track",
+                      "style": "height:24px;position:relative;flex-shrink:0;width:100%",
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "5857:20188",
+                          "name": "Rail",
+                          "style": "position:absolute;background-color:var(--mg-progress-track,rgba(255,255,255,0.12));height:4px;left:0;border-radius:2px;top:10px;width:341px",
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:20189",
+                          "name": "Fill",
+                          "style": "position:absolute;background-color:var(--mg-accent-strong,#b59aff);height:4px;left:0;border-radius:2px;top:10px;width:168px",
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:20190",
+                          "name": "Thumb",
+                          "style": "position:absolute;left:158px;width:20px;height:20px;top:2px",
+                          "children": [
+                            {
+                              "tag": "div",
+                              "name": "",
+                              "style": "position:absolute;inset:-2.5% -10% -17.5% -10%",
+                              "children": [
+                                {
+                                  "tag": "img",
+                                  "name": "",
+                                  "style": "display:block;max-width:none;width:100%;height:100%",
+                                  "children": [],
+                                  "src": "/design-assets/d25f7.svg"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "tag": "div",
+                  "id": "5857:20191",
+                  "name": "Weight",
+                  "style": "align-content:stretch;display:flex;flex-direction:column;gap:10px;align-items:flex-start;position:relative;flex-shrink:0;width:100%",
+                  "children": [
+                    {
+                      "tag": "div",
+                      "id": "5857:20192",
+                      "name": "",
+                      "style": "word-break:break-word;align-content:stretch;display:flex;font-weight:500;align-items:center;justify-content:space-between;position:relative;flex-shrink:0;width:100%;white-space:nowrap",
+                      "children": [
+                        {
+                          "tag": "p",
+                          "id": "5857:20193",
+                          "name": "",
+                          "style": "font-family:Roboto;line-height:var(--mg-text-label-sm-lh,16px);position:relative;flex-shrink:0;color:var(--mg-fg-primary,#e6e6e6);font-size:var(--mg-text-label-sm,13px);font-variation-settings:\"wdth\" 100",
+                          "children": [
+                            "Teleop Points"
+                          ]
+                        },
+                        {
+                          "tag": "p",
+                          "id": "5857:20194",
+                          "name": "",
+                          "style": "font-family:Heebo;line-height:normal;position:relative;flex-shrink:0;font-size:12px;color:var(--widget/accent,#b59aff)",
+                          "children": [
+                            "3x"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "div",
+                      "id": "5857:20195",
+                      "name": "Track",
+                      "style": "height:24px;position:relative;flex-shrink:0;width:100%",
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "5857:20196",
+                          "name": "Rail",
+                          "style": "position:absolute;background-color:var(--mg-progress-track,rgba(255,255,255,0.12));height:4px;left:0;border-radius:2px;top:10px;width:341px",
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:20197",
+                          "name": "Fill",
+                          "style": "position:absolute;background-color:var(--mg-accent-strong,#b59aff);height:4px;left:0;border-radius:2px;top:10px;width:168px",
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:20198",
+                          "name": "Thumb",
+                          "style": "position:absolute;left:158px;width:20px;height:20px;top:2px",
+                          "children": [
+                            {
+                              "tag": "div",
+                              "name": "",
+                              "style": "position:absolute;inset:-2.5% -10% -17.5% -10%",
+                              "children": [
+                                {
+                                  "tag": "img",
+                                  "name": "",
+                                  "style": "display:block;max-width:none;width:100%;height:100%",
+                                  "children": [],
+                                  "src": "/design-assets/d25f7.svg"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "tag": "div",
+                  "id": "5857:20199",
+                  "name": "Weight",
+                  "style": "align-content:stretch;display:flex;flex-direction:column;gap:10px;align-items:flex-start;position:relative;flex-shrink:0;width:100%",
+                  "children": [
+                    {
+                      "tag": "div",
+                      "id": "5857:20200",
+                      "name": "",
+                      "style": "word-break:break-word;align-content:stretch;display:flex;font-weight:500;align-items:center;justify-content:space-between;position:relative;flex-shrink:0;width:100%;white-space:nowrap",
+                      "children": [
+                        {
+                          "tag": "p",
+                          "id": "5857:20201",
+                          "name": "",
+                          "style": "font-family:Roboto;line-height:var(--mg-text-label-sm-lh,16px);position:relative;flex-shrink:0;color:var(--mg-fg-primary,#e6e6e6);font-size:var(--mg-text-label-sm,13px);font-variation-settings:\"wdth\" 100",
+                          "children": [
+                            "Driver Ability"
+                          ]
+                        },
+                        {
+                          "tag": "p",
+                          "id": "5857:20202",
+                          "name": "",
+                          "style": "font-family:Heebo;line-height:normal;position:relative;flex-shrink:0;font-size:12px;color:var(--widget/accent,#b59aff)",
+                          "children": [
+                            "3x"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "div",
+                      "id": "5857:20203",
+                      "name": "Track",
+                      "style": "height:24px;position:relative;flex-shrink:0;width:100%",
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "5857:20204",
+                          "name": "Rail",
+                          "style": "position:absolute;background-color:var(--mg-progress-track,rgba(255,255,255,0.12));height:4px;left:0;border-radius:2px;top:10px;width:341px",
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:20205",
+                          "name": "Fill",
+                          "style": "position:absolute;background-color:var(--mg-accent-strong,#b59aff);height:4px;left:0;border-radius:2px;top:10px;width:168px",
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:20206",
+                          "name": "Thumb",
+                          "style": "position:absolute;left:158px;width:20px;height:20px;top:2px",
+                          "children": [
+                            {
+                              "tag": "div",
+                              "name": "",
+                              "style": "position:absolute;inset:-2.5% -10% -17.5% -10%",
+                              "children": [
+                                {
+                                  "tag": "img",
+                                  "name": "",
+                                  "style": "display:block;max-width:none;width:100%;height:100%",
+                                  "children": [],
+                                  "src": "/design-assets/d25f7.svg"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "tag": "div",
+                  "id": "5857:20207",
+                  "name": "Weight",
+                  "style": "align-content:stretch;display:flex;flex-direction:column;gap:10px;align-items:flex-start;position:relative;flex-shrink:0;width:100%",
+                  "children": [
+                    {
+                      "tag": "div",
+                      "id": "5857:20208",
+                      "name": "",
+                      "style": "word-break:break-word;align-content:stretch;display:flex;font-weight:500;align-items:center;justify-content:space-between;position:relative;flex-shrink:0;width:100%;white-space:nowrap",
+                      "children": [
+                        {
+                          "tag": "p",
+                          "id": "5857:20209",
+                          "name": "",
+                          "style": "font-family:Roboto;line-height:var(--mg-text-label-sm-lh,16px);position:relative;flex-shrink:0;color:var(--mg-fg-primary,#e6e6e6);font-size:var(--mg-text-label-sm,13px);font-variation-settings:\"wdth\" 100",
+                          "children": [
+                            "Defends"
+                          ]
+                        },
+                        {
+                          "tag": "p",
+                          "id": "5857:20210",
+                          "name": "",
+                          "style": "font-family:Heebo;line-height:normal;position:relative;flex-shrink:0;font-size:12px;color:var(--widget/accent,#b59aff)",
+                          "children": [
+                            "3x"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "div",
+                      "id": "5857:20211",
+                      "name": "Track",
+                      "style": "height:24px;position:relative;flex-shrink:0;width:100%",
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "5857:20212",
+                          "name": "Rail",
+                          "style": "position:absolute;background-color:var(--mg-progress-track,rgba(255,255,255,0.12));height:4px;left:0;border-radius:2px;top:10px;width:341px",
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:20213",
+                          "name": "Fill",
+                          "style": "position:absolute;background-color:var(--mg-accent-strong,#b59aff);height:4px;left:0;border-radius:2px;top:10px;width:168px",
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:20214",
+                          "name": "Thumb",
+                          "style": "position:absolute;left:158px;width:20px;height:20px;top:2px",
+                          "children": [
+                            {
+                              "tag": "div",
+                              "name": "",
+                              "style": "position:absolute;inset:-2.5% -10% -17.5% -10%",
+                              "children": [
+                                {
+                                  "tag": "img",
+                                  "name": "",
+                                  "style": "display:block;max-width:none;width:100%;height:100%",
+                                  "children": [],
+                                  "src": "/design-assets/d25f7.svg"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "tag": "div",
+                  "id": "5857:20215",
+                  "name": "Weight",
+                  "style": "align-content:stretch;display:flex;flex-direction:column;gap:10px;align-items:flex-start;position:relative;flex-shrink:0;width:100%",
+                  "children": [
+                    {
+                      "tag": "div",
+                      "id": "5857:20216",
+                      "name": "",
+                      "style": "word-break:break-word;align-content:stretch;display:flex;font-weight:500;align-items:center;justify-content:space-between;position:relative;flex-shrink:0;width:100%;white-space:nowrap",
+                      "children": [
+                        {
+                          "tag": "p",
+                          "id": "5857:20217",
+                          "name": "",
+                          "style": "font-family:Roboto;line-height:var(--mg-text-label-sm-lh,16px);position:relative;flex-shrink:0;color:var(--mg-fg-primary,#e6e6e6);font-size:var(--mg-text-label-sm,13px);font-variation-settings:\"wdth\" 100",
+                          "children": [
+                            "Endgame Result"
+                          ]
+                        },
+                        {
+                          "tag": "p",
+                          "id": "5857:20218",
+                          "name": "",
+                          "style": "font-family:Heebo;line-height:normal;position:relative;flex-shrink:0;font-size:12px;color:var(--widget/accent,#b59aff)",
+                          "children": [
+                            "3x"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "div",
+                      "id": "5857:20219",
+                      "name": "Track",
+                      "style": "height:24px;position:relative;flex-shrink:0;width:100%",
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "5857:20220",
+                          "name": "Rail",
+                          "style": "position:absolute;background-color:var(--mg-progress-track,rgba(255,255,255,0.12));height:4px;left:0;border-radius:2px;top:10px;width:341px",
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:20221",
+                          "name": "Fill",
+                          "style": "position:absolute;background-color:var(--mg-accent-strong,#b59aff);height:4px;left:0;border-radius:2px;top:10px;width:168px",
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:20222",
+                          "name": "Thumb",
+                          "style": "position:absolute;left:158px;width:20px;height:20px;top:2px",
+                          "children": [
+                            {
+                              "tag": "div",
+                              "name": "",
+                              "style": "position:absolute;inset:-2.5% -10% -17.5% -10%",
+                              "children": [
+                                {
+                                  "tag": "img",
+                                  "name": "",
+                                  "style": "display:block;max-width:none;width:100%;height:100%",
+                                  "children": [],
+                                  "src": "/design-assets/d25f7.svg"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "tag": "div",
+                  "id": "5857:20223",
+                  "name": "Weight",
+                  "style": "align-content:stretch;display:flex;flex-direction:column;gap:10px;align-items:flex-start;position:relative;flex-shrink:0;width:100%",
+                  "children": [
+                    {
+                      "tag": "div",
+                      "id": "5857:20224",
+                      "name": "",
+                      "style": "word-break:break-word;align-content:stretch;display:flex;font-weight:500;align-items:center;justify-content:space-between;position:relative;flex-shrink:0;width:100%;white-space:nowrap",
+                      "children": [
+                        {
+                          "tag": "p",
+                          "id": "5857:20225",
+                          "name": "",
+                          "style": "font-family:Roboto;line-height:var(--mg-text-label-sm-lh,16px);position:relative;flex-shrink:0;color:var(--mg-fg-primary,#e6e6e6);font-size:var(--mg-text-label-sm,13px);font-variation-settings:\"wdth\" 100",
+                          "children": [
+                            "Defense Effectiveness"
+                          ]
+                        },
+                        {
+                          "tag": "p",
+                          "id": "5857:20226",
+                          "name": "",
+                          "style": "font-family:Heebo;line-height:normal;position:relative;flex-shrink:0;font-size:12px;color:var(--widget/accent,#b59aff)",
+                          "children": [
+                            "3x"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "div",
+                      "id": "5857:20227",
+                      "name": "Track",
+                      "style": "height:24px;position:relative;flex-shrink:0;width:100%",
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "5857:20228",
+                          "name": "Rail",
+                          "style": "position:absolute;background-color:var(--mg-progress-track,rgba(255,255,255,0.12));height:4px;left:0;border-radius:2px;top:10px;width:341px",
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:20229",
+                          "name": "Fill",
+                          "style": "position:absolute;background-color:var(--mg-accent-strong,#b59aff);height:4px;left:0;border-radius:2px;top:10px;width:168px",
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:20230",
+                          "name": "Thumb",
+                          "style": "position:absolute;left:158px;width:20px;height:20px;top:2px",
+                          "children": [
+                            {
+                              "tag": "div",
+                              "name": "",
+                              "style": "position:absolute;inset:-2.5% -10% -17.5% -10%",
+                              "children": [
+                                {
+                                  "tag": "img",
+                                  "name": "",
+                                  "style": "display:block;max-width:none;width:100%;height:100%",
+                                  "children": [],
+                                  "src": "/design-assets/d25f7.svg"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "tag": "div",
+                  "id": "5857:20231",
+                  "name": "Weight",
+                  "style": "align-content:stretch;display:flex;flex-direction:column;gap:10px;align-items:flex-start;position:relative;flex-shrink:0;width:100%",
+                  "children": [
+                    {
+                      "tag": "div",
+                      "id": "5857:20232",
+                      "name": "",
+                      "style": "word-break:break-word;align-content:stretch;display:flex;font-weight:500;align-items:center;justify-content:space-between;position:relative;flex-shrink:0;width:100%;white-space:nowrap",
+                      "children": [
+                        {
+                          "tag": "p",
+                          "id": "5857:20233",
+                          "name": "",
+                          "style": "font-family:Roboto;line-height:var(--mg-text-label-sm-lh,16px);position:relative;flex-shrink:0;color:var(--mg-fg-primary,#e6e6e6);font-size:var(--mg-text-label-sm,13px);font-variation-settings:\"wdth\" 100",
+                          "children": [
+                            "Feeds"
+                          ]
+                        },
+                        {
+                          "tag": "p",
+                          "id": "5857:20234",
+                          "name": "",
+                          "style": "font-family:Heebo;line-height:normal;position:relative;flex-shrink:0;font-size:12px;color:var(--widget/accent,#b59aff)",
+                          "children": [
+                            "3x"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "div",
+                      "id": "5857:20235",
+                      "name": "Track",
+                      "style": "height:24px;position:relative;flex-shrink:0;width:100%",
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "5857:20236",
+                          "name": "Rail",
+                          "style": "position:absolute;background-color:var(--mg-progress-track,rgba(255,255,255,0.12));height:4px;left:0;border-radius:2px;top:10px;width:341px",
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:20237",
+                          "name": "Fill",
+                          "style": "position:absolute;background-color:var(--mg-accent-strong,#b59aff);height:4px;left:0;border-radius:2px;top:10px;width:168px",
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:20238",
+                          "name": "Thumb",
+                          "style": "position:absolute;left:158px;width:20px;height:20px;top:2px",
+                          "children": [
+                            {
+                              "tag": "div",
+                              "name": "",
+                              "style": "position:absolute;inset:-2.5% -10% -17.5% -10%",
+                              "children": [
+                                {
+                                  "tag": "img",
+                                  "name": "",
+                                  "style": "display:block;max-width:none;width:100%;height:100%",
+                                  "children": [],
+                                  "src": "/design-assets/d25f7.svg"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "tag": "div",
+                  "id": "5857:20239",
+                  "name": "Weight",
+                  "style": "align-content:stretch;display:flex;flex-direction:column;gap:10px;align-items:flex-start;position:relative;flex-shrink:0;width:100%",
+                  "children": [
+                    {
+                      "tag": "div",
+                      "id": "5857:20240",
+                      "name": "",
+                      "style": "word-break:break-word;align-content:stretch;display:flex;font-weight:500;align-items:center;justify-content:space-between;position:relative;flex-shrink:0;width:100%;white-space:nowrap",
+                      "children": [
+                        {
+                          "tag": "p",
+                          "id": "5857:20241",
+                          "name": "",
+                          "style": "font-family:Roboto;line-height:var(--mg-text-label-sm-lh,16px);position:relative;flex-shrink:0;color:var(--mg-fg-primary,#e6e6e6);font-size:var(--mg-text-label-sm,13px);font-variation-settings:\"wdth\" 100",
+                          "children": [
+                            "Total Throughput"
+                          ]
+                        },
+                        {
+                          "tag": "p",
+                          "id": "5857:20242",
+                          "name": "",
+                          "style": "font-family:Heebo;line-height:normal;position:relative;flex-shrink:0;font-size:12px;color:var(--widget/accent,#b59aff)",
+                          "children": [
+                            "3x"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "div",
+                      "id": "5857:20243",
+                      "name": "Track",
+                      "style": "height:24px;position:relative;flex-shrink:0;width:100%",
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "5857:20244",
+                          "name": "Rail",
+                          "style": "position:absolute;background-color:var(--mg-progress-track,rgba(255,255,255,0.12));height:4px;left:0;border-radius:2px;top:10px;width:341px",
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:20245",
+                          "name": "Fill",
+                          "style": "position:absolute;background-color:var(--mg-accent-strong,#b59aff);height:4px;left:0;border-radius:2px;top:10px;width:168px",
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:20246",
+                          "name": "Thumb",
+                          "style": "position:absolute;left:158px;width:20px;height:20px;top:2px",
+                          "children": [
+                            {
+                              "tag": "div",
+                              "name": "",
+                              "style": "position:absolute;inset:-2.5% -10% -17.5% -10%",
+                              "children": [
+                                {
+                                  "tag": "img",
+                                  "name": "",
+                                  "style": "display:block;max-width:none;width:100%;height:100%",
+                                  "children": [],
+                                  "src": "/design-assets/d25f7.svg"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "tag": "div",
+                  "id": "5857:20247",
+                  "name": "Weight",
+                  "style": "align-content:stretch;display:flex;flex-direction:column;gap:10px;align-items:flex-start;position:relative;flex-shrink:0;width:100%",
+                  "children": [
+                    {
+                      "tag": "div",
+                      "id": "5857:20248",
+                      "name": "",
+                      "style": "word-break:break-word;align-content:stretch;display:flex;font-weight:500;align-items:center;justify-content:space-between;position:relative;flex-shrink:0;width:100%;white-space:nowrap",
+                      "children": [
+                        {
+                          "tag": "p",
+                          "id": "5857:20249",
+                          "name": "",
+                          "style": "font-family:Roboto;line-height:var(--mg-text-label-sm-lh,16px);position:relative;flex-shrink:0;color:var(--mg-fg-primary,#e6e6e6);font-size:var(--mg-text-label-sm,13px);font-variation-settings:\"wdth\" 100",
+                          "children": [
+                            "Camping Defense Time"
+                          ]
+                        },
+                        {
+                          "tag": "p",
+                          "id": "5857:20250",
+                          "name": "",
+                          "style": "font-family:Heebo;line-height:normal;position:relative;flex-shrink:0;font-size:12px;color:var(--widget/accent,#b59aff)",
+                          "children": [
+                            "3x"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "div",
+                      "id": "5857:20251",
+                      "name": "Track",
+                      "style": "height:24px;position:relative;flex-shrink:0;width:100%",
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "5857:20252",
+                          "name": "Rail",
+                          "style": "position:absolute;background-color:var(--mg-progress-track,rgba(255,255,255,0.12));height:4px;left:0;border-radius:2px;top:10px;width:341px",
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:20253",
+                          "name": "Fill",
+                          "style": "position:absolute;background-color:var(--mg-accent-strong,#b59aff);height:4px;left:0;border-radius:2px;top:10px;width:168px",
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:20254",
+                          "name": "Thumb",
+                          "style": "position:absolute;left:158px;width:20px;height:20px;top:2px",
+                          "children": [
+                            {
+                              "tag": "div",
+                              "name": "",
+                              "style": "position:absolute;inset:-2.5% -10% -17.5% -10%",
+                              "children": [
+                                {
+                                  "tag": "img",
+                                  "name": "",
+                                  "style": "display:block;max-width:none;width:100%;height:100%",
+                                  "children": [],
+                                  "src": "/design-assets/d25f7.svg"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "tag": "div",
+                  "id": "5857:20255",
+                  "name": "Weight",
+                  "style": "align-content:stretch;display:flex;flex-direction:column;gap:10px;align-items:flex-start;position:relative;flex-shrink:0;width:100%",
+                  "children": [
+                    {
+                      "tag": "div",
+                      "id": "5857:20256",
+                      "name": "",
+                      "style": "word-break:break-word;align-content:stretch;display:flex;font-weight:500;align-items:center;justify-content:space-between;position:relative;flex-shrink:0;width:100%;white-space:nowrap",
+                      "children": [
+                        {
+                          "tag": "p",
+                          "id": "5857:20257",
+                          "name": "",
+                          "style": "font-family:Roboto;line-height:var(--mg-text-label-sm-lh,16px);position:relative;flex-shrink:0;color:var(--mg-fg-primary,#e6e6e6);font-size:var(--mg-text-label-sm,13px);font-variation-settings:\"wdth\" 100",
+                          "children": [
+                            "Contact Defense Time"
+                          ]
+                        },
+                        {
+                          "tag": "p",
+                          "id": "5857:20258",
+                          "name": "",
+                          "style": "font-family:Heebo;line-height:normal;position:relative;flex-shrink:0;font-size:12px;color:var(--widget/accent,#b59aff)",
+                          "children": [
+                            "3x"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "div",
+                      "id": "5857:20259",
+                      "name": "Track",
+                      "style": "height:24px;position:relative;flex-shrink:0;width:100%",
+                      "children": [
+                        {
+                          "tag": "div",
+                          "id": "5857:20260",
+                          "name": "Rail",
+                          "style": "position:absolute;background-color:var(--mg-progress-track,rgba(255,255,255,0.12));height:4px;left:0;border-radius:2px;top:10px;width:341px",
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:20261",
+                          "name": "Fill",
+                          "style": "position:absolute;background-color:var(--mg-accent-strong,#b59aff);height:4px;left:0;border-radius:2px;top:10px;width:168px",
+                          "children": []
+                        },
+                        {
+                          "tag": "div",
+                          "id": "5857:20262",
+                          "name": "Thumb",
+                          "style": "position:absolute;left:158px;width:20px;height:20px;top:2px",
+                          "children": [
+                            {
+                              "tag": "div",
+                              "name": "",
+                              "style": "position:absolute;inset:-2.5% -10% -17.5% -10%",
+                              "children": [
+                                {
+                                  "tag": "img",
+                                  "name": "",
+                                  "style": "display:block;max-width:none;width:100%;height:100%",
+                                  "children": [],
+                                  "src": "/design-assets/d25f7.svg"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "div",
+              "id": "5857:20263",
+              "name": "",
+              "style": "align-content:stretch;display:flex;flex-direction:column;align-items:flex-start;position:relative;flex-shrink:0;width:341px",
+              "children": [
+                {
+                  "tag": "div",
+                  "id": "5857:20264",
+                  "name": "Button",
+                  "style": "background-color:var(--mg-accent-strong,#b59aff);align-content:stretch;display:flex;gap:var(--mg-gap-button-icon,6px);height:44px;align-items:center;justify-content:center;padding-left:var(--mg-pad-control-x,16px);padding-right:var(--mg-pad-control-x,16px);position:relative;border-radius:var(--mg-radius-control,8px);flex-shrink:0;width:100%",
+                  "children": [
+                    {
+                      "tag": "p",
+                      "id": "I5857:20264;43:19",
+                      "name": "",
+                      "style": "word-break:break-word;font-family:Roboto;font-weight:500;line-height:var(--mg-text-label-lh,20px);position:relative;flex-shrink:0;color:var(--mg-fg-on-accent,#171717);font-size:var(--mg-text-label,15px);white-space:nowrap;font-variation-settings:\"wdth\" 100",
+                      "children": [
+                        "Create Picklist"
+                      ]
+                    }
+                  ],
+                  "control": "button",
+                  "label": "Create Picklist",
+                  "variant": "primary"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tag": "div",
+      "id": "5857:20265",
+      "name": "TopBar",
+      "style": "position:absolute;background-color:var(--mg-base,#1f1f1f);align-content:stretch;display:flex;flex-direction:column;align-items:flex-start;left:0;overflow:clip;padding-left:4px;padding-right:4px;top:12px;width:390px",
+      "children": [
+        {
+          "tag": "div",
+          "id": "5857:20266",
+          "name": "Bar",
+          "style": "align-content:stretch;display:flex;height:44px;align-items:center;overflow:clip;position:relative;flex-shrink:0;width:100%",
+          "children": [
+            {
+              "tag": "div",
+              "id": "5857:20267",
+              "name": "Back",
+              "style": "align-content:stretch;display:flex;align-items:center;justify-content:center;position:relative;border-radius:var(--mg-radius-control,8px);flex-shrink:0;width:44px;height:44px",
+              "children": [
+                {
+                  "tag": "div",
+                  "id": "I5857:20267;124:1704",
+                  "name": "Icon slot",
+                  "style": "align-content:stretch;display:flex;align-items:center;justify-content:center;position:relative;flex-shrink:0;width:20px;height:20px",
+                  "children": [
+                    {
+                      "tag": "div",
+                      "id": "I5857:20267;43:192",
+                      "name": "Icon",
+                      "style": "flex:1 0 0;height:100%;min-width:1px;position:relative",
+                      "children": [
+                        {
+                          "tag": "img",
+                          "name": "",
+                          "style": "position:absolute;display:block;inset:0;max-width:none;width:100%;height:100%",
+                          "children": [],
+                          "src": "/design-assets/0ccbb.svg"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "p",
+              "id": "5857:20268",
+              "name": "",
+              "style": "word-break:break-word;flex:1 0 0;font-family:Roboto;font-weight:500;line-height:var(--mg-text-title-sm-lh,24px);min-width:1px;position:relative;color:#e6e6e6;font-size:var(--mg-text-title-sm,17px);text-align:center;font-variation-settings:\"wdth\" 100",
+              "children": [
+                "Create Picklist"
+              ]
+            },
+            {
+              "tag": "div",
+              "id": "5857:20269",
+              "name": "Action",
+              "style": "position:relative;border-radius:var(--mg-radius-control,8px);flex-shrink:0;width:44px;height:44px",
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

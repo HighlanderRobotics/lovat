@@ -13,6 +13,10 @@ required_paths=(
   apps/dashboard/pubspec.yaml
   apps/dashboard/README.md
   apps/dashboard/AGENTS.md
+  apps/dashboard/desktop/package.json
+  apps/dashboard/desktop/src-tauri/tauri.conf.json
+  apps/dashboard/mobile/package.json
+  apps/dashboard/mobile/app.json
   apps/collection/package.json
   apps/collection/README.md
   apps/collection/AGENTS.md

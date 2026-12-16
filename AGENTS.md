@@ -9,7 +9,9 @@ Repository-wide workflow rules belong in this root file. Nested `AGENTS.md` file
 ## Repository map
 
 - `apps/server`: Express, Prisma, PostgreSQL, and Redis service.
-- `apps/dashboard`: Flutter analysis and scouting-management client.
+- `apps/dashboard`: legacy Flutter analysis and scouting-management client.
+- `apps/dashboard/desktop`: Svelte/Tauri Dashboard for desktop and web.
+- `apps/dashboard/mobile`: Expo/React Native Dashboard for iOS and Android.
 - `apps/collection`: Expo and React Native scouting client.
 - `apps/website`: SvelteKit public site and operational routes.
 - `apps/learn`: Astro/Starlight user guides for Dashboard and Collection.
