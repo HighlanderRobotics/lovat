@@ -94,17 +94,22 @@ test('form creation, five question types, historical answers and durable library
 			page.getByText(type + ' observation', { exact: true }),
 		).toBeVisible();
 });
-test('scouting scouter filter opens the correct raw report', async ({
-	page,
-}) => {
+test('scouter profile opens the correct raw report', async ({ page }) => {
 	await page.goto('/dashboard/scouting');
 	await page.getByRole('button', { name: 'Scouters', exact: true }).click();
-	await page.locator('.workspace-body .list-row').first().click();
-	await expect(page).toHaveURL(/scouting\/responses/);
+	await page.getByRole('button', { name: 'Collin C', exact: true }).click();
+	await expect(page).toHaveURL(/scouters\/profile.*scouter=collin-c/);
 	await expect(
-		page.getByRole('button', { name: 'Clear scouter filter' }),
+		page.getByRole('heading', { name: 'All reports' }),
 	).toBeVisible();
-	await page.locator('.workspace-body .list-row').first().click();
+	await page
+		.getByRole('searchbox', { name: 'Search reports' })
+		.fill('San Francisco');
+	await expect(page.getByRole('button', { name: /8033 in QM44/ })).toHaveCount(
+		0,
+	);
+	await page.getByRole('button', { name: /114 in QM4/ }).click();
+	await expect(page).toHaveURL(/raw-report.*report=demo-scout-report-b/);
 	await expect(
 		page.getByRole('heading', { name: /Scout Report/ }),
 	).toBeVisible();

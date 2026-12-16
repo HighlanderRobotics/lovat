@@ -68,11 +68,14 @@ test('assignment editing opens a standalone page with a bottom save and top-righ
 		.getByRole('button', { name: 'Auto assignment', exact: true })
 		.click();
 	await expect(save).toBeEnabled();
+	const redOne = page.locator('.shift-summary [data-overview-station="R1"]');
+	await expect(redOne).toHaveText(/Cassie C/);
 	await save.click();
-	await page.reload();
 	await expect(
-		page.locator('.card').first().locator('[aria-label="R1"]'),
-	).toContainText('Cassie C');
+		page.getByText('Event shift plan saved on this device.'),
+	).toBeVisible();
+	await page.reload();
+	await expect(redOne).toHaveText(/Cassie C/);
 	await page.screenshot({ path: '/tmp/lovat-assignment-editor.png' });
 });
 
