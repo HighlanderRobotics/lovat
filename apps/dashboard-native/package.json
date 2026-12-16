@@ -18,7 +18,8 @@
     "build:browser-preview": "node scripts/build-browser-preview.mjs",
     "serve:browser-preview": "node scripts/serve-browser-preview.mjs",
     "test:browser-preview": "npm run build:browser-preview && node test/browser-smoke.mjs",
-    "test:browser-auth": "node test/browser-auth-smoke.mjs"
+    "test:browser-auth": "node test/browser-auth-smoke.mjs",
+    "bench": "node scripts/benchmarks/run.mjs"
   },
   "dependencies": {
     "@auth0/auth0-spa-js": "2.31.0",

@@ -55,6 +55,25 @@ npm run ios
 
 The development build signs in through the existing Dashboard Auth0 client. It uses the staging API by default. Set `EXPO_PUBLIC_LOVAT_API_BASE` to change the API host. Team statistics and support messages use the App API v2 on that same host. These screens can verify the signed-in account once to establish the v2 session. The native build uses the existing Dashboard identifier and takes its place when installed with compatible signing.
 
+## Developer benchmarks
+
+Run `npm run bench` from `apps/dashboard-native`. It exercises the actual
+schedule search, scouting coverage rows, team score history, and picklist
+ranking and search against fixed synthetic tournament data. No credentials,
+network, device, or production instrumentation are involved.
+
+- `npm run --silent bench -- --json > /tmp/dashboard-bench.json` saves unrounded
+  results, workload sizes, fixture version, and environment metadata.
+- `npm run bench -- --quick` is a smoke run, not a performance baseline.
+
+For before/after comparisons, use the same machine, Node version, fixture
+version, and run settings; run both revisions several times without other
+heavy processes. The median and p95 are calculated from batch averages per
+operation, not individual request latencies. These measure Dashboard data
+processing in Node, not API latency, native startup, rendering, or scroll
+smoothness. Unit tests check the harness and fixture outputs without asserting
+wall-clock timing.
+
 ## Parity status
 
 The source of the port is the [Lovat 2027 Figma](https://www.figma.com/design/aFsGTC9XlSZIO6HEQA1Zyz/Lovat-2027?node-id=5775-3878) and the Svelte Dashboard on `origin/jackshim/dashboard-home-integration`.
