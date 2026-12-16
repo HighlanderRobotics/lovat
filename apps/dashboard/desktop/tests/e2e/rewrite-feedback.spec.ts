@@ -188,7 +188,6 @@ test('8033-008: Picklist sliders hide tick marks and give feedback only on a cha
 	const row = slider.locator('xpath=ancestor::label[1]');
 	const rail = row.locator('.weight-rail');
 	const thumb = rail.locator('.weight-thumb');
-	const fill = rail.locator('.weight-fill');
 	await expect(slider).toHaveValue('3');
 	await expect(
 		row.locator('.weight-ticks, .weight-native-ticks, datalist'),
@@ -196,24 +195,36 @@ test('8033-008: Picklist sliders hide tick marks and give feedback only on a cha
 	await expect(slider).toHaveAttribute('min', '0');
 	await expect(slider).toHaveAttribute('max', '10');
 	await expect(slider).toHaveAttribute('step', '1');
-	const inputBounds = (await slider.boundingBox())!;
-	const railBounds = (await rail.boundingBox())!;
+
+	function geometry() {
+		return row.evaluate((label) => {
+			const rect = (selector: string) => {
+				const { x, y, width, height } = label
+					.querySelector(selector)!
+					.getBoundingClientRect();
+				return { x, y, width, height };
+			};
+			return {
+				input: rect('input[type="range"]'),
+				rail: rect('.weight-rail'),
+				thumb: rect('.weight-thumb'),
+				fill: rect('.weight-fill'),
+			};
+		});
+	}
 	const centerX = (box: { x: number; width: number }) => box.x + box.width / 2;
 	const centerY = (box: { y: number; height: number }) =>
 		box.y + box.height / 2;
-	const center = centerY(railBounds);
-	expect(inputBounds.height).toBeGreaterThanOrEqual(44);
-	expect(Math.abs(centerY(inputBounds) - center)).toBeLessThan(1);
 	async function expectThumbAt(index: number) {
-		const thumbBounds = (await thumb.boundingBox())!;
-		const expectedX = railBounds.x + (index * railBounds.width) / 10;
-		const fillBounds = (await fill.boundingBox())!;
-		expect(thumbBounds.width).toBeGreaterThan(thumbBounds.height);
-		expect(Math.abs(centerY(thumbBounds) - center)).toBeLessThan(1);
-		expect(Math.abs(centerX(thumbBounds) - expectedX)).toBeLessThan(1);
-		expect(
-			Math.abs(fillBounds.x + fillBounds.width - centerX(thumbBounds)),
-		).toBeLessThan(1);
+		// Sample the same frame. Keyboard focus and scrolling can move the whole row.
+		const { input, rail, thumb, fill } = await geometry();
+		const expectedX = rail.x + (index * rail.width) / 10;
+		expect(input.height).toBeGreaterThanOrEqual(44);
+		expect(Math.abs(centerY(input) - centerY(rail))).toBeLessThan(1);
+		expect(thumb.width).toBeGreaterThan(thumb.height);
+		expect(Math.abs(centerY(thumb) - centerY(rail))).toBeLessThan(1);
+		expect(Math.abs(centerX(thumb) - expectedX)).toBeLessThan(1);
+		expect(Math.abs(fill.x + fill.width - centerX(thumb))).toBeLessThan(1);
 	}
 	await expectThumbAt(3);
 
@@ -245,7 +256,9 @@ test('8033-008: Picklist sliders hide tick marks and give feedback only on a cha
 		'2',
 	);
 	// Click the visual position rather than relying only on keyboard input.
-	await page.mouse.click(railBounds.x, center);
+	await rail.scrollIntoViewIfNeeded();
+	const { rail: clickRail } = await geometry();
+	await page.mouse.click(clickRail.x, centerY(clickRail));
 	await expect(slider).toHaveValue('0');
 	await expectThumbAt(0);
 	await expect(page.locator('body')).toHaveAttribute(

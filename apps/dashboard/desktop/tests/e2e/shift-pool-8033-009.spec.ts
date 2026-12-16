@@ -3,10 +3,23 @@ import { expect, test, type Locator } from '@playwright/test';
 test.use({ viewport: { width: 320, height: 852 } });
 
 async function expectBlueLeftOfRed(blue: Locator, red: Locator) {
-	const blueBox = (await blue.boundingBox())!;
-	const redBox = (await red.boundingBox())!;
-	expect(blueBox.x + blueBox.width).toBeLessThan(redBox.x);
-	expect(Math.abs(blueBox.y - redBox.y)).toBeLessThan(1);
+	await expect(blue).toBeVisible();
+	await expect(red).toBeVisible();
+	// Both rectangles must come from the same animation frame while the dialog opens.
+	const { blueRight, redLeft, yDifference } = await blue.evaluate((station) => {
+		const red = station.parentElement!.querySelector(
+			':scope > [data-shift-station^="R"], :scope > [data-overview-station^="R"]',
+		)!;
+		const blueBox = station.getBoundingClientRect();
+		const redBox = red.getBoundingClientRect();
+		return {
+			blueRight: blueBox.right,
+			redLeft: redBox.left,
+			yDifference: Math.abs(blueBox.y - redBox.y),
+		};
+	});
+	expect(blueRight).toBeLessThan(redLeft);
+	expect(yDifference).toBeLessThan(1);
 }
 
 test('shift assignment pairs blue left and red right without wrapping scouter names', async ({
