@@ -1,3 +1,4 @@
+import { tabs, type Tab } from '../lib/dashboard-tabs';
 import { stationCoverage } from '../features/coverage-markers';
 import type { ComponentProps, ComponentRef, ReactNode, RefObject } from 'react';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
@@ -27,8 +28,6 @@ const lovatIcons = {
   MatchPrediction: require('../../assets/match-schedule-chart.svg'),
   MatchChevron: require('../../assets/match-chevron.svg'),
 };
-export type Tab = 'Home' | 'Scouting' | 'Forms' | 'Picklists' | 'Strategy';
-export const tabs: Tab[] = ['Home', 'Scouting', 'Forms', 'Picklists', 'Strategy'];
 
 // Keep Lovat’s branded assets and use the Magnolia set for standard controls.
 const actionIcons = {

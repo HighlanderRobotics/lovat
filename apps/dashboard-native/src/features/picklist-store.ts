@@ -1,5 +1,5 @@
+import * as strategyApi from '../lib/api/strategy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { request } from '../lib/api';
 import { rankedTeams, type LocalPicklist, type ScoredTeam, type Weights } from './picklist-model';
 
 const storageKey = (id: string) => 'lovat.dashboard.picklists:' + id;
@@ -32,6 +32,6 @@ export function scoreQuery(event: string, weights: Weights, flags: string[]) {
 }
 
 export async function scorePicklist(query: string, signal?: AbortSignal) {
-  const result = await request<{ teams: ScoredTeam[] }>('/v1/analysis/picklist?' + query, { signal });
+  const result = await strategyApi.rankPicklist<ScoredTeam>(query, signal);
   return rankedTeams(result.teams);
 }

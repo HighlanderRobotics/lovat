@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 import type { PredictionRequests } from '../features/prediction-requests';
 import type { LocalPicklist, PicklistKind, ScoredTeam } from '../features/picklist-model';
-import type { Tab } from '../components/ui';
+import type { Tab } from './dashboard-tabs';
 import type { Event, Match, Profile, Ranking, Team } from './api';
 
 export type Route =

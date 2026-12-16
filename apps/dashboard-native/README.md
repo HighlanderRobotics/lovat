@@ -1,13 +1,25 @@
 # Lovat Dashboard for iOS and Android
 
-The native Dashboard uses Expo SDK 58, React Native, and TypeScript. Each of the five tabs lives in a feature module under `src/features`. Shared native controls live in `src/components`. The navigation stack uses named routes in `src/lib/navigation.ts` and retains the previous screen when opening a detail.
+The native Dashboard uses Expo SDK 58, React Native, and TypeScript. Each route has a home under `src/pages`. The named route stack retains the previous screen when opening a detail.
 
 ## Where code belongs
 
-- `src/App.tsx` wires startup, the dashboard shell, and route dispatch. A screen belongs in `src/features`, not in the route switch.
-- `src/features/competition` owns the schedule, rankings, alliances, match details, and Team Lookup routes. The score history chart and shared analysis cards live alongside their consumers. Match cards still come from the shared UI.
-- `src/features/Home.tsx` is the Home tab; `Settings.tsx` is the Settings landing screen; `Members.tsx` is team membership and promotion. Screens import reusable rows from their owning component or feature, never from another route merely to borrow its UI.
-- `src/components` holds reused controls and Magnolia adapters. Keep app-specific navigation out of generic controls. Use `src/lib` for shared utilities and infrastructure; keep display rules with the feature unless consumers actually need the same rule.
+```
+src/App.tsx                 startup, providers, dashboard shell and scene lifetime
+src/pages/DashboardPage.tsx named route → screen dispatch
+src/pages/<area>/           route screens: competition, forms, home, onboarding,
+                            picklists, scouting, settings, and strategy
+src/components/<area>/      cards, charts, dialogs, rows, and feature-specific UI
+src/features/               domain models, hooks, and persistence rules
+src/lib/api/<domain>.ts     named, typed API operations and endpoint construction
+src/lib/api/client.ts       legacy Lovat API transport (Auth0 bearer token)
+src/lib/api/session-client.ts v2 app transport (bearer + verified session binding)
+src/lib/auth[.web].ts       native and web Auth0 adapters
+```
+
+A page owns its route lifecycle and composes components. Move substantial UI or reused controls under `components`; do not import a page just to reuse part of it. Inline layout and route-local state can stay with the page. The page tree groups routes by product area, not screen size. Platform-specific controls retain their native and web files.
+
+Call named methods from an API domain module. Put URLs, verbs, wire response types, and revision/idempotency headers in that layer, not in views or hooks. Both authenticated transports use the existing Auth0 adapters. The v2 transport also checks the verified Lovat session binding. The public team-color lookup is separate and does not receive Lovat credentials. Do not change which transport an endpoint uses merely to consolidate code.
 
 Type checking rejects unused locals and parameters. Prefer a focused fixture for a changed route or shared behavior before moving on to the next area.
 

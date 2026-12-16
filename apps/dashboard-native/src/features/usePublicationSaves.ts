@@ -1,6 +1,7 @@
+import * as strategyApi from '../lib/api/strategy';
 import { randomUUID } from 'expo-crypto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { request, saveWorkspaceResource, type Resource } from '../lib/api';
+import { saveWorkspaceResource, type Resource } from '../lib/api';
 import { apiOrigin } from '../lib/api-origin';
 import { useDashboard } from '../lib/navigation';
 import type { Template } from './form-model';
@@ -30,7 +31,5 @@ export function useAllianceNoteSave(match: string, current: boolean) {
   return useWorkspaceJournal(account && { ...account, match }, current, admin, noteDraftKey, noteJournal,
     // This endpoint deduplicates an unchanged note and uses If-Match for other writes.
     // The local key does not imply a server receipt for alliance notes.
-    command => request<NoteSnapshot>('/v1/manager/alliance-notes/' + encodeURIComponent(match), {
-      method: 'PUT', body: command.value, headers: { 'If-Match': JSON.stringify(command.revision) },
-    }));
+    command => strategyApi.saveAllianceNotes(match, command.value, command.revision));
 }

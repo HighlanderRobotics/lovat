@@ -1,3 +1,6 @@
+import { tabs, type Tab } from './lib/dashboard-tabs';
+import * as accounts from './lib/api/accounts';
+import * as competition from './lib/api/competition';
 import { createContext, useContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, BackHandler, Easing, Keyboard, Platform, StatusBar, StyleSheet, Text, View, useWindowDimensions, type ViewStyle } from 'react-native';
 import { initialWindowMetrics, SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -5,44 +8,19 @@ import { MagnoliaProvider } from '@highlanderrobotics/magnolia-react-native/v2';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
-import { Button, DialogBackground, Message, TabBar, ToastContext, ToastNotice, styles, tabs, type Tab } from './components/ui';
+import { Button, DialogBackground, Message, TabBar, ToastContext, ToastNotice, styles } from './components/ui';
+import { DashboardPage } from './pages/DashboardPage';
 import { DashboardContext, type Route } from './lib/navigation';
 import { mountedScenes, rememberRootTab, routeKey } from './lib/route-scenes';
 import { showWideNavigation, wideRailWidth } from './lib/wide-navigation';
 import { DashboardRail } from './components/DashboardRail';
 import { ScreenRecovery } from './components/ScreenRecovery';
 import { accessToken, observeSessionExpiry, signIn, signOut as clearAuth } from './lib/auth';
-import { ApiError, request, type Event, type Profile } from './lib/api';
+import { ApiError, type Event, type Profile } from './lib/api';
 import { useLoad } from './lib/load';
-import { Onboarding, Welcome } from './features/Onboarding';
-import { Home } from './features/Home';
-import { Settings } from './features/Settings';
-import { Events } from './features/competition/EventPicker';
-import { Favorites } from './features/competition/FavoriteTeams';
-import { readDashboardPreferences, readTournamentRankings, readTournamentTeams, type DashboardPreferences } from './features/home-data';
-import { Alliances } from './features/competition/Alliances';
-import { AnalysisDetail } from './features/competition/AnalysisDetail';
-import { MatchPage } from './features/competition/MatchPage';
-import { Rankings } from './features/competition/Rankings';
-import { Schedule } from './features/competition/Schedule';
-import { TeamPage } from './features/competition/TeamLookup';
-import { ScoutReportDetail as Report } from './features/ScoutReportDetail';
-import { ReportScanner } from './features/ReportScanner';
-import { ExportData } from './features/ExportData';
-import { ShiftEditor, Shifts } from './features/Shifts';
-import { ScouterProfile } from './features/ScouterReports';
-import { Scouters, Scouting } from './features/Scouting';
-import { FormSettings } from './features/FormSettings';
-import { FormResponseDetail } from './features/FormResponses';
-import { CreateForm, FormPage, Forms } from './features/Forms';
-import { ApiKeys } from './features/ApiKeys';
-import { Member, Members, Promote } from './features/Members';
-import { DataSources, TeamSource, TournamentSource } from './features/SourceSettings';
-import { Contact, ManageTeam, ProfilePage } from './features/AccountSettings';
-import { Picklist, PicklistEditor, Picklists } from './features/Picklists';
-import { PicklistTeam } from './features/PicklistTeam';
-import { Whiteboard } from './features/Whiteboard';
-import { MatchPlans, MatchStrategy, PredictedRankings, Predictor, Strategy } from './features/Strategy';
+import { Onboarding } from './pages/onboarding/Onboarding';
+import { Welcome } from './pages/onboarding/Welcome';
+import { readDashboardPreferences, type DashboardPreferences } from './features/home-data';
 import { useScheduleRefresh } from './features/useScheduleRefresh';
 import { createPredictionRequests } from './features/prediction-requests';
 import { nextTrackerMatch } from './features/match-tracker-state';
@@ -159,7 +137,7 @@ function Session({ reveal }: { reveal: () => void }) {
       const token = await accessToken();
       if (!token) { setProfile(undefined); setAuthenticated(false); return; }
       setAuthenticated(true);
-      const user = await request<Profile | null>('/v1/manager/profile');
+      const user = await accounts.getProfile();
       if (!user) throw new Error('Could not load your Dashboard profile.');
       setProfile(user);
     } catch (cause) {
@@ -234,8 +212,8 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
   const navigation = routes[routes.length - 1];
   const activeTab = routes[0].name === 'root' ? routes[0].tab : 'Home';
   const key = event?.key ?? null;
-  const rosterState = useLoad(key, async signal => readTournamentTeams(await request<unknown>('/v1/manager/tournament/' + key + '/teams', { signal })));
-  const rankingsState = useLoad(key, async signal => readTournamentRankings(await request<unknown>('/v1/manager/tournament/' + key + '/rankedTeams', { signal })));
+  const rosterState = useLoad(key, signal => competition.eventTeams(key!, signal));
+  const rankingsState = useLoad(key, signal => competition.eventRankings(key!, signal));
   const scheduleState = useScheduleRefresh(key, profile);
   const teamNumber = profile.team?.team.number;
   const [sourceRevision, setSourceRevision] = useState(0);
@@ -382,7 +360,7 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
               style={[styles.fill, StyleSheet.absoluteFill, { zIndex: raised ? 1 : 0 },
                 !active && !departing && (Platform.OS === 'web' ? ({ visibility: 'hidden' } as unknown as ViewStyle) : { opacity: 0 }), transforms]}>
               <ScreenRecovery label={route.name === 'root' ? route.tab : 'this screen'}>
-                <Screen route={route} current={active} />
+                <DashboardPage route={route} current={active} />
               </ScreenRecovery>
             </Animated.View>;
           })}
@@ -396,57 +374,4 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
       </View>
     </View>
   </DashboardContext.Provider></ToastContext.Provider>;
-}
-
-function Screen({ route, current }: { route: Route; current: boolean }) {
-  switch (route.name) {
-    case 'root':
-      switch (route.tab) {
-        case 'Home': return <Home />;
-        case 'Scouting': return <Scouting current={current} />;
-        case 'Forms': return <Forms current={current} />;
-        case 'Picklists': return <Picklists current={current} />;
-        case 'Strategy': return <Strategy />;
-      }
-    case 'settings': return <Settings current={current} />;
-    case 'manage-team': return <ManageTeam current={current} />;
-    case 'contact': return <Contact />;
-    case 'api-keys': return <ApiKeys />;
-    case 'members': return <Members current={current} />;
-    case 'member': return <Member id={route.id} />;
-    case 'promote': return <Promote />;
-    case 'data-source': return <DataSources current={current} />;
-    case 'team-source': return <TeamSource current={current} />;
-    case 'tournament-source': return <TournamentSource current={current} />;
-    case 'events': return <Events />;
-    case 'profile': return <ProfilePage />;
-    case 'favorites': return <Favorites />;
-    case 'schedule': return <Schedule team={route.team} />;
-    case 'rankings': return <Rankings />;
-    case 'alliances': return <Alliances />;
-    case 'match': return <MatchPage matchKey={route.key} />;
-    case 'report': return <Report id={route.id} team={route.team} attribution={route.attribution} matchLabel={route.matchLabel} />;
-    case 'team': return <TeamPage number={route.number} />;
-    case 'metric': case 'breakdown': return <AnalysisDetail number={route.number} path={route.path} kind={route.name} groupLabel={route.groupLabel} siblings={route.siblings} />;
-    case 'report-scanner': return <ReportScanner current={current} />;
-    case 'export-data': return <ExportData />;
-    case 'shifts': return <Shifts current={current} />;
-    case 'shift-edit': return <ShiftEditor id={route.id} />;
-    case 'scouters': return <Scouters archived={route.archived} current={current} />;
-    case 'scouter-profile': return <ScouterProfile id={route.id} archiveOrigin={route.archived} current={current} />;
-    case 'create-form': return <CreateForm current={current} />;
-    case 'form-settings': return <FormSettings id={route.id} current={current} />;
-    case 'form-response': return <FormResponseDetail formId={route.form} responseId={route.response} />;
-    case 'form': return route.id ? <FormPage id={route.id} current={current} /> : null;
-    case 'picklist': return <Picklist id={route.id} kind={route.kind} current={current} />;
-    case 'picklist-edit': return <PicklistEditor draft={route.draft} />;
-    case 'picklist-team': return <PicklistTeam title={route.title} number={route.number} score={route.score} />;
-    case 'strategy-plan': return <MatchPlans />;
-    case 'predictor': return <Predictor allianceOnly={false} />;
-    case 'alliance-viewer': return <Predictor allianceOnly />;
-    case 'predicted-rankings': return <PredictedRankings />;
-    case 'quick-board': return <Whiteboard current={current} />;
-    case 'match-strategy': return <MatchStrategy matchKey={route.key} current={current} />;
-    case 'match-board': return <Whiteboard matchKey={route.key} initialPhase={route.phase} current={current} />;
-  }
 }

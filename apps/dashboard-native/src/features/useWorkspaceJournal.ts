@@ -1,5 +1,5 @@
+import * as accounts from '../lib/api/accounts';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { request, type Profile } from '../lib/api';
 import { useLoad } from '../lib/load';
 import type { WorkspaceCommand, WorkspaceJournal } from './workspace-journal';
 
@@ -34,7 +34,7 @@ export function useWorkspaceJournal<S extends { account: string; team: number },
     pending, busy, admin, isActive: canWrite,
     locked: busy || (admin && (pending.loading || !!pending.error || !!pending.data)),
     save: (draft?: { revision: string; value: V }) => action(value => journal.save(value, draft, canWrite, async command => {
-      const actor = await request<Profile | null>('/v1/manager/profile');
+      const actor = await accounts.getProfile();
       if (!canWrite() || actor?.id !== value.account || actor.role !== 'SCOUTING_LEAD' || actor.team?.team.number !== value.team) {
         throw new Error('Your account or access changed. No edit was sent.');
       }

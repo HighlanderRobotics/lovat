@@ -1,4 +1,4 @@
-import { request } from '../lib/api';
+import * as competition from '../lib/api/competition';
 import { useLoad } from '../lib/load';
 import type { MetricRanks } from './lookup-metrics';
 
@@ -11,9 +11,7 @@ export function useMetricRanks(event: string | undefined, metrics: string[]) {
     // rankings when a new or categorical metric is unknown to this season.
     async function batch(selected: string[]): Promise<void> {
       try {
-        const query = new URLSearchParams({ metrics: selected.join(',') });
-        const data = await request<{ metrics: MetricRanks }>(
-          '/v1/analysis/tournament/' + encodeURIComponent(event!) + '/metric-rankings?' + query, { signal });
+        const data = await competition.metricRanks(event!, selected, signal);
         Object.assign(result, data.metrics);
       } catch (error) {
         if (signal.aborted) return;

@@ -1,4 +1,4 @@
-import type { Tab } from '../components/ui';
+import type { Tab } from './dashboard-tabs';
 import type { Route } from './navigation';
 
 export const routeKey = (route: Route) => JSON.stringify(route);
