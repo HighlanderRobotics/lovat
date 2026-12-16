@@ -2,10 +2,10 @@ import * as accounts from '../../lib/api/accounts';
 import { useState } from 'react';
 import { Text } from 'react-native';
 import { Page, Row, styles } from '../../components/ui';
-import { useLoad } from '../../lib/load';
-import { useDashboard } from '../../lib/navigation';
+import { useLoad } from '../../lib/data/load';
+import { useDashboard } from '../../lib/navigation/navigation';
 import { AccountAvatar, LogoutDialog } from '../../components/settings/AccountControls';
-import { describeSources } from '../../features/source-rules';
+import { describeSources } from '../../features/settings/source-rules';
 
 export function Settings({ current }: { current: boolean }) {
   const { event, profile, go, back } = useDashboard();

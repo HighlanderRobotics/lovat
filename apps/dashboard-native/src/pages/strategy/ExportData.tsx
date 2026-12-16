@@ -4,7 +4,7 @@ import { Text, View } from 'react-native';
 import { Card, Radio } from '@highlanderrobotics/magnolia-react-native/v2';
 import { shareCsv } from '../../lib/shareCsv';
 import { Button, Message, Page, Segmented, colors, styles } from '../../components/ui';
-import { useDashboard } from '../../lib/navigation';
+import { useDashboard } from '../../lib/navigation/navigation';
 
 const formats = [
   { id: 'reportcsv', title: 'By report', description: 'Each row is one report’s data' },

@@ -1,5 +1,5 @@
 import type { Team } from '../../lib/api';
-import type { ScoredTeam } from '../../features/picklist-model';
+import type { ScoredTeam } from '../../features/picklists/picklist-model';
 
 export type DesktopPicklistProps = {
   visible: number[];

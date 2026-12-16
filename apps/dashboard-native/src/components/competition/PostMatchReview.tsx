@@ -2,8 +2,8 @@ import * as competition from '../../lib/api/competition';
 import { Text, View } from 'react-native';
 import { Message, colors, styles } from '../ui';
 import { type Match, type Team } from '../../lib/api';
-import { useLoad } from '../../lib/load';
-import { allianceStats, notesForMatch } from '../../features/post-match-review';
+import { useLoad } from '../../lib/data/load';
+import { allianceStats, notesForMatch } from '../../features/competition/post-match-review';
 
 export function PostMatchReview({ match, side, roster, viewerTeam }: {
   match: Match; side: 'red' | 'blue'; roster: ReadonlyMap<number, Team>; viewerTeam?: number;

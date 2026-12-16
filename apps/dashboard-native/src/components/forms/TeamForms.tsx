@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { FormPhotoCarousel } from './FormPhotoCarousel';
-import { useDashboard } from '../../lib/navigation';
+import { useDashboard } from '../../lib/navigation/navigation';
 import { Dialog, Message, Row, colors, styles } from '../ui';
 import { DialogContents } from '../edit';
-import { displayAnswer, summarizeAnswers, type AggregatedQuestion } from '../../features/form-analysis';
-import type { Response } from '../../features/form-model';
+import { displayAnswer, summarizeAnswers, type AggregatedQuestion } from '../../features/forms/form-analysis';
+import type { Response } from '../../features/forms/form-model';
 
 function Answer({ question, answer, event, previewOnly }: {
   question: AggregatedQuestion['question']; answer: Response['answers'][string]; event?: string; previewOnly?: boolean;

@@ -3,9 +3,9 @@ import { useMemo,useRef,useState } from 'react';
 import { ActivityIndicator,FlatList,RefreshControl } from 'react-native';
 import { IconButton,MatchCard,Message,Page,Search,Segmented,colors,styles } from '../../components/ui';
 import type { Match } from '../../lib/api';
-import { useDashboard } from '../../lib/navigation';
-import type { ScheduleFilter } from '../../features/match-level';
-import { filterSchedule } from '../../features/schedule-filter';
+import { useDashboard } from '../../lib/navigation/navigation';
+import type { ScheduleFilter } from '../../features/competition/match-level';
+import { filterSchedule } from '../../features/competition/schedule-filter';
 
 export function Schedule({ team }: { team?: number }) {
   const { matches, roster, scheduleState, go, back, event } = useDashboard();

@@ -9,9 +9,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Button,Dialog,IconButton,Message,Page,Row,TeamLogo,colors,styles } from '../../components/ui';
 import { Field } from '../../components/edit';
 import { AppApiError,workspacePath } from '../../lib/app-api-contract';
-import { verifyAppSession } from '../../lib/auth';
-import { useLoad } from '../../lib/load';
-import { useDashboard } from '../../lib/navigation';
+import { verifyAppSession } from '../../lib/auth/auth';
+import { useLoad } from '../../lib/data/load';
+import { useDashboard } from '../../lib/navigation/navigation';
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function ProfilePage() {

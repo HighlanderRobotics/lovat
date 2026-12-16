@@ -1,5 +1,5 @@
-import { tabs, type Tab } from '../lib/dashboard-tabs';
-import { stationCoverage } from '../features/coverage-markers';
+import { tabs, type Tab } from '../lib/navigation/dashboard-tabs';
+import { stationCoverage } from '../features/scouting/coverage-markers';
 import type { ComponentProps, ComponentRef, ReactNode, RefObject } from 'react';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
@@ -15,18 +15,18 @@ export const colors = {
   red: '#793f3e', blue: '#364077',
 } as const;
 const lovatIcons = {
-  Home: require('../../assets/home.svg'), Scouting: require('../../assets/scouting.svg'),
-  Forms: require('../../assets/forms.svg'), Picklists: require('../../assets/picklists.svg'),
-  Strategy: require('../../assets/strategy.svg'), Search: require('../../assets/search.svg'),
-  Chevron: require('../../assets/chevron.svg'),
-  Rename: require('../../assets/scouter-rename.svg'),
-  Archive: require('../../assets/scouter-archive.svg'),
-  PicklistSettings: require('../../assets/picklist-settings.svg'),
-  QuestionPreview: require('../../assets/form-preview.svg'),
-  Flagged: require('../../assets/scouter-flagged.svg'),
-  Scan: require('../../assets/qr-scanner.svg'),
-  MatchPrediction: require('../../assets/match-schedule-chart.svg'),
-  MatchChevron: require('../../assets/match-chevron.svg'),
+  Home: require('../../assets/navigation/home.svg'), Scouting: require('../../assets/navigation/scouting.svg'),
+  Forms: require('../../assets/navigation/forms.svg'), Picklists: require('../../assets/navigation/picklists.svg'),
+  Strategy: require('../../assets/navigation/strategy.svg'), Search: require('../../assets/navigation/search.svg'),
+  Chevron: require('../../assets/navigation/chevron.svg'),
+  Rename: require('../../assets/scouting/scouter-rename.svg'),
+  Archive: require('../../assets/scouting/scouter-archive.svg'),
+  PicklistSettings: require('../../assets/picklists/picklist-settings.svg'),
+  QuestionPreview: require('../../assets/forms/form-preview.svg'),
+  Flagged: require('../../assets/scouting/scouter-flagged.svg'),
+  Scan: require('../../assets/scouting/qr-scanner.svg'),
+  MatchPrediction: require('../../assets/competition/match-schedule-chart.svg'),
+  MatchChevron: require('../../assets/competition/match-chevron.svg'),
 };
 
 // Keep Lovat’s branded assets and use the Magnolia set for standard controls.
@@ -275,8 +275,8 @@ export function MatchCard({ match, names, onPress, badge, onTeam, compact = fals
 
 const matchMetaColors = { blue: '#9ba6e5', red: '#e4a29f' } as const;
 const matchSubmitted = {
-  blue: require('../../assets/match-submitted-blue.svg'),
-  red: require('../../assets/match-submitted-red.svg'),
+  blue: require('../../assets/competition/match-submitted-blue.svg'),
+  red: require('../../assets/competition/match-submitted-red.svg'),
 };
 
 export const styles = StyleSheet.create({

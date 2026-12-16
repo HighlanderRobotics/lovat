@@ -10,12 +10,16 @@ src/pages/DashboardPage.tsx named route → screen dispatch
 src/pages/<area>/           route screens: competition, forms, home, onboarding,
                             picklists, scouting, settings, and strategy
 src/components/<area>/      cards, charts, dialogs, rows, and feature-specific UI
-src/features/               domain models, hooks, and persistence rules
+src/features/<area>/        domain models, hooks, and persistence rules
 src/lib/api/<domain>.ts     named, typed API operations and endpoint construction
 src/lib/api/client.ts       legacy Lovat API transport (Auth0 bearer token)
 src/lib/api/session-client.ts v2 app transport (bearer + verified session binding)
-src/lib/auth[.web].ts       native and web Auth0 adapters
+src/lib/auth/auth[.web].ts  native and web Auth0 adapters
+test/unit/<area>/          unit tests by product area and platform
+assets/<area>/             icons and art by product area
 ```
+
+Aim for 10–15 directly contained files per folder. At 15, group new work by responsibility or combine real duplicates; do not merge unrelated files just to hit the count. A test enforces the 15-file ceiling for source, unit and fixture tests, scripts, and shipped assets.
 
 A page owns its route lifecycle and composes components. Move substantial UI or reused controls under `components`; do not import a page just to reuse part of it. Inline layout and route-local state can stay with the page. The page tree groups routes by product area, not screen size. Platform-specific controls retain their native and web files.
 

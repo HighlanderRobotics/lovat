@@ -1,4 +1,4 @@
-import type { Route } from '../lib/navigation';
+import type { Route } from '../lib/navigation/navigation';
 import { Home } from './home/Home';
 import { Settings } from './settings/Settings';
 import { Events } from './competition/EventPicker';

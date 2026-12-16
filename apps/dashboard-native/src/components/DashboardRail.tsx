@@ -1,9 +1,9 @@
-import type { Tab } from '../lib/dashboard-tabs';
+import type { Tab } from '../lib/navigation/dashboard-tabs';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Profile } from '../lib/api';
-import type { Route } from '../lib/navigation';
-import { wideRailWidth } from '../lib/wide-navigation';
+import type { Route } from '../lib/navigation/navigation';
+import { wideRailWidth } from '../lib/navigation/wide-navigation';
 import { Icon, colors, styles } from './ui';
 
 type Page = { name: string; route: Route; leadsOnly?: boolean };

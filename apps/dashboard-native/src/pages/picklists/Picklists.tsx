@@ -6,18 +6,18 @@ import { randomUUID } from 'expo-crypto';
 import { Button,Dialog,Icon,IconButton,Message,Page,Row,Search,TeamLogo,colors,styles } from '../../components/ui';
 import { TeamTint } from '../../components/TeamTint';
 import { Field,DialogContents } from '../../components/edit';
-import { teamSearch,useDashboard } from '../../lib/navigation';
-import { useLoad } from '../../lib/load';
+import { teamSearch,useDashboard } from '../../lib/navigation/navigation';
+import { useLoad } from '../../lib/data/load';
 import { shareCsv } from '../../lib/shareCsv';
 import { TeamRow } from '../../components/competition/TeamRow';
 import { CheckboxRow } from '../../components/CheckboxRow';
 import {
 hasWeights,moveTeamDraft,picklistCsv,readWeights,sameTeamOrder,snapshotPicklist,visiblePicklistRows,weightFields,
 type LocalPicklist,type PicklistKind,type Weights,
-} from '../../features/picklist-model';
+} from '../../features/picklists/picklist-model';
 import { DesktopPicklistTable } from '../../components/picklists/DesktopPicklistTable';
-import { showWideNavigation } from '../../lib/wide-navigation';
-import { localPicklists,saveLocalPicklist,scorePicklist,scoreQuery } from '../../features/picklist-store';
+import { showWideNavigation } from '../../lib/navigation/wide-navigation';
+import { localPicklists,saveLocalPicklist,scorePicklist,scoreQuery } from '../../features/picklists/picklist-store';
 
 type Entry = { uuid: string; name: string; author?: { username?: string }; tournamentKey?: string };
 type RemotePicklist = Entry & { teams?: number[] } & Record<string, unknown>;

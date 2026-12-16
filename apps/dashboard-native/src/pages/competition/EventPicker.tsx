@@ -1,8 +1,8 @@
 import * as competition from '../../lib/api/competition';
 import { Button, Message, Page, Row, Search } from '../../components/ui';
-import { useLoad } from '../../lib/load';
-import { useCatalogPage } from '../../lib/useCatalogPage';
-import { useDashboard } from '../../lib/navigation';
+import { useLoad } from '../../lib/data/load';
+import { useCatalogPage } from '../../lib/data/useCatalogPage';
+import { useDashboard } from '../../lib/navigation/navigation';
 
 export function Events() {
   const { back, pickEvent, event } = useDashboard();

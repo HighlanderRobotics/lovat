@@ -7,18 +7,18 @@ import { randomUUID } from 'expo-crypto';
 import { Button, Dialog, IconButton, Message, Page, Row, Search, Segmented, styles } from '../../components/ui';
 import { Field, DialogContents } from '../../components/edit';
 import { workspacePage, type Resource } from '../../lib/api';
-import { useLoad } from '../../lib/load';
-import { usePagedRows } from '../../lib/usePagedRows';
-import { useDashboard } from '../../lib/navigation';
-import { targets, type Form, type FormTarget, type Question, type Template } from '../../features/form-model';
+import { useLoad } from '../../lib/data/load';
+import { usePagedRows } from '../../lib/data/usePagedRows';
+import { useDashboard } from '../../lib/navigation/navigation';
+import { targets, type Form, type FormTarget, type Question, type Template } from '../../features/forms/form-model';
 import { CheckboxRow } from '../../components/CheckboxRow';
 import { TeamRow } from '../../components/competition/TeamRow';
 import { QuestionEditor, QuestionPreview } from '../../components/forms/FormQuestions';
-import { removeQuestionDefinitions, saveQuestionDefinition } from '../../features/form-questions';
+import { removeQuestionDefinitions, saveQuestionDefinition } from '../../features/forms/form-questions';
 import { ResponseList } from '../../components/forms/FormResponseList';
 import { FormMatchAssignments } from '../../components/forms/FormMatchAssignments';
 import { FormSavedDraft } from '../../components/forms/FormSavedDraft';
-import { useFormSave } from '../../features/useFormSave';
+import { useFormSave } from '../../features/forms/useFormSave';
 import { QuestionCard, RadioCard, TemplatePicker } from '../../components/forms/FormTemplates';
 
 export function Forms({ current }: { current: boolean }) {

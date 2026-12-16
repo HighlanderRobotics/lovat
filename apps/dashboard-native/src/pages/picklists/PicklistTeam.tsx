@@ -1,10 +1,10 @@
-import { picklistMetricLabel, formatPicklistScore } from '../../features/picklist-display';
+import { picklistMetricLabel, formatPicklistScore } from '../../features/picklists/picklist-display';
 import { ScrollContributions } from '../../components/picklists/ScrollContributions';
 import { Text, View } from 'react-native';
 import { Button, Message, Page, Row, TeamLogo, colors, styles } from '../../components/ui';
-import { useMetricRanks } from '../../features/useMetricRanks';
-import { useDashboard } from '../../lib/navigation';
-import { type ScoredTeam } from '../../features/picklist-model';
+import { useMetricRanks } from '../../features/competition/useMetricRanks';
+import { useDashboard } from '../../lib/navigation/navigation';
+import { type ScoredTeam } from '../../features/picklists/picklist-model';
 
 const metricAliases: Record<string, string> = {
   autoClimb: 'autoClimbStartTime',

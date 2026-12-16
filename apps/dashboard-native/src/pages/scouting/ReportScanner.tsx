@@ -4,9 +4,9 @@ import { AppState, Linking, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Camera, CameraView, type PermissionResponse } from 'expo-camera';
 import { Button, Message, Page, styles } from '../../components/ui';
-import { useDashboard } from '../../lib/navigation';
-import { assembledReport, parseChunk, type Chunk } from '../../features/report-qr';
-import { scannerCanRead } from '../../features/scanner-lifecycle';
+import { useDashboard } from '../../lib/navigation/navigation';
+import { assembledReport, parseChunk, type Chunk } from '../../features/scouting/report-qr';
+import { scannerCanRead } from '../../features/scouting/scanner-lifecycle';
 
 export function ReportScanner({ current }: { current: boolean }) {
   const { back, notice, scheduleState } = useDashboard();
@@ -116,7 +116,7 @@ export function ReportScanner({ current }: { current: boolean }) {
           onBarcodeScanned={event => detect(event.data)} />
         <View testID="qr-scanner-guides" pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
           style={{ position: 'absolute', top: '8%', bottom: '8%', left: '8%', right: '8%' }}>
-          <Image source={require('../../../assets/qr-guide-lines.png')} style={StyleSheet.absoluteFill} contentFit="fill" accessible={false} />
+          <Image source={require('../../../assets/scouting/qr-guide-lines.png')} style={StyleSheet.absoluteFill} contentFit="fill" accessible={false} />
         </View>
       </View>}
       <Text style={[styles.text, { textAlign: 'center' }]}>{status}</Text>

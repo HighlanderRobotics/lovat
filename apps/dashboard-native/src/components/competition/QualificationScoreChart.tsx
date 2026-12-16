@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import Svg, { Circle, G, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { ChartScrubber } from '../ChartScrubber';
 import { colors, styles } from '../ui';
-import { qualificationScores } from '../../features/qualification-scores';
+import { qualificationScores } from '../../features/competition/qualification-scores';
 
 const series = [
   { key: 'alliance', label: 'Alliance', color: '#b59aff' },

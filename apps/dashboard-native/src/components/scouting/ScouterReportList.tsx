@@ -1,13 +1,13 @@
 import * as scouting from '../../lib/api/scouting';
 import { ReportFlagGlyph } from './ReportFlagGlyph';
-import { reportMatchLabel } from '../../features/report-match-label';
+import { reportMatchLabel } from '../../features/scouting/report-match-label';
 import { useState } from 'react';
 import { Text } from 'react-native';
 import { Message,Row,Search,styles } from '../ui';
 
 import { type Scout } from '../../lib/api';
-import { useLoad } from '../../lib/load';
-import { useDashboard } from '../../lib/navigation';
+import { useLoad } from '../../lib/data/load';
+import { useDashboard } from '../../lib/navigation/navigation';
 type ScouterReport = {
   uuid: string;
   startTime?: string | null;

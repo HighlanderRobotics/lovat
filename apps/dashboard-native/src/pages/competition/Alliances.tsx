@@ -3,9 +3,9 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Button, IconButton, MatchCard, Message, Page, TeamLogo, colors, styles } from '../../components/ui';
 import { TeamTint } from '../../components/TeamTint';
-import { useLoad } from '../../lib/load';
-import { useDashboard } from '../../lib/navigation';
-import { includesScheduleMatch } from '../../features/match-level';
+import { useLoad } from '../../lib/data/load';
+import { useDashboard } from '../../lib/navigation/navigation';
+import { includesScheduleMatch } from '../../features/competition/match-level';
 
 export function Alliances() {
   const { event, back, go, roster, matches, scheduleState } = useDashboard();
@@ -28,7 +28,7 @@ export function Alliances() {
     </> : <>
       <Message {...data} retry={data.reload} />
       {data.data && !data.data.alliances.length && <View style={{ gap: 10, alignItems: 'center', paddingTop: 32 }}>
-        <Image source={require('../../../assets/no-alliances.png')} accessible={false} contentFit="contain"
+        <Image source={require('../../../assets/competition/no-alliances.png')} accessible={false} contentFit="contain"
           style={{ width: '100%', maxWidth: 341, aspectRatio: 1098 / 402 }} />
         <Text accessibilityRole="header" style={[styles.section, { fontSize: 28, lineHeight: 36 }]}>No alliances yet</Text>
         <Text style={[styles.text, { textAlign: 'center' }]}>{hasSelectionTime

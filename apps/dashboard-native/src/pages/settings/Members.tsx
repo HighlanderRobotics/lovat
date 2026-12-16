@@ -6,8 +6,8 @@ import { Field } from '../../components/edit';
 import { CheckboxRow } from '../../components/CheckboxRow';
 import { AccountIdentity, DialogActions, roleLabels } from '../../components/settings/AccountControls';
 import { type Person } from '../../lib/api';
-import { useLoad } from '../../lib/load';
-import { useDashboard } from '../../lib/navigation';
+import { useLoad } from '../../lib/data/load';
+import { useDashboard } from '../../lib/navigation/navigation';
 
 const nameOf = (user: Person) => user.username ?? user.email;
 

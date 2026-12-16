@@ -1,5 +1,5 @@
 import { Row, TeamLogo } from '../ui';
-import { useDashboard } from '../../lib/navigation';
+import { useDashboard } from '../../lib/navigation/navigation';
 
 export function TeamRow({ number, detail, onPress }: { number: number; detail?: string; onPress?: () => void }) {
   const { roster, go } = useDashboard();

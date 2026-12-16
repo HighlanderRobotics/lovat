@@ -6,8 +6,8 @@ import { Text,View } from 'react-native';
 import { Button,Dialog,Message,Row,Search,styles } from '../ui';
 import { Field,DialogContents } from '../edit';
 import { type Scout } from '../../lib/api';
-import { useDashboard } from '../../lib/navigation';
-import { useLoad } from '../../lib/load';
+import { useDashboard } from '../../lib/navigation/navigation';
+import { useLoad } from '../../lib/data/load';
 
 
 

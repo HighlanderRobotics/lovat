@@ -1,5 +1,5 @@
-import { accessToken, expireRejectedToken } from '../auth';
-import { browserMode, browserRequest } from '../browser-preview';
+import { accessToken, expireRejectedToken } from '../auth/auth';
+import { browserMode, browserRequest } from '../browser/browser-preview';
 import { apiOrigin } from '../api-origin';
 import { ApiError, NetworkError } from '../request-error';
 

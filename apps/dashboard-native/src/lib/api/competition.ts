@@ -1,8 +1,8 @@
 import { request } from './client';
 import type { Event, Match, Team } from './types';
 import { readMatchSchedule } from '../schedule-wire';
-import { readTournamentRankings, readTournamentTeams } from '../../features/home-data';
-import type { MetricRanks } from '../../features/lookup-metrics';
+import { readTournamentRankings, readTournamentTeams } from '../../features/home/home-data';
+import type { MetricRanks } from '../../features/competition/lookup-metrics';
 
 const tournament = (key: string) => '/v1/manager/tournament/' + encodeURIComponent(key);
 const analysis = '/v1/analysis/';

@@ -3,7 +3,7 @@ import { formatStatistic } from '../../lib/format-statistic';
 import { Text, View } from 'react-native';
 import Svg, { Circle, G, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { Message, colors, styles } from '../ui';
-import { useLoad } from '../../lib/load';
+import { useLoad } from '../../lib/data/load';
 import { noteMatchLabel, type MetricDetail } from '../../features/competition/analysis-display-model';
 
 const chartTracks = [

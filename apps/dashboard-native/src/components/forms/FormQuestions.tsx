@@ -7,15 +7,15 @@ import { Checkbox, Radio, Slider, Stepper, Switch } from '@highlanderrobotics/ma
 import { randomUUID } from 'expo-crypto';
 import { Button, Dialog, IconButton, Message, Page, Segmented, colors, styles } from '../ui';
 import { DialogContents, Field } from '../edit';
-import { types, type Question } from '../../features/form-model';
-import { ratingBounds, setQuestionType, setRatingBound, validateQuestion } from '../../features/form-questions';
+import { types, type Question } from '../../features/forms/form-model';
+import { ratingBounds, setQuestionType, setRatingBound, validateQuestion } from '../../features/forms/form-questions';
 
 const questionIcons = {
-  Rating: require('../../../assets/question-rating.svg'),
-  Photo: require('../../../assets/question-photo.svg'),
-  'Single select': require('../../../assets/question-single-select.svg'),
-  'Multiple Select': require('../../../assets/question-multi-select.svg'),
-  'Short Answer Text': require('../../../assets/question-short-answer.svg'),
+  Rating: require('../../../assets/forms/question-rating.svg'),
+  Photo: require('../../../assets/forms/question-photo.svg'),
+  'Single select': require('../../../assets/forms/question-single-select.svg'),
+  'Multiple Select': require('../../../assets/forms/question-multi-select.svg'),
+  'Short Answer Text': require('../../../assets/forms/question-short-answer.svg'),
 };
 
 export function QuestionIcon({ kind, selected = false }: { kind: Question['kind']; selected?: boolean }) {

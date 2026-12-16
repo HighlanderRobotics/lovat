@@ -4,8 +4,8 @@ import { Pressable,StyleSheet,View } from 'react-native';
 import { Card,Icon as MagnoliaIcon,IconButton as MagnoliaIconButton,Text as MagnoliaText } from '@highlanderrobotics/magnolia-react-native/v2';
 import { Image } from 'expo-image';
 import { IconButton,Search,colors,styles } from '../../components/ui';
-import { teamSearch,useDashboard } from '../../lib/navigation';
-import { homeMatchCards } from '../../features/home-matches';
+import { teamSearch,useDashboard } from '../../lib/navigation/navigation';
+import { homeMatchCards } from '../../features/home/home-matches';
 
 export function Home() {
   const { event, profile, roster, standings, matches, favorites, scheduleState, rosterState, rankingsState, go, matchTracker } = useDashboard();
@@ -51,7 +51,7 @@ export function Home() {
           <Card style={homeLayout.hero}>
             {hasBridge && <View pointerEvents="none" style={[StyleSheet.absoluteFill, homeLayout.photoMask]}>
               {/* Same locally bundled photo and top-anchored crop as mobile Figma. */}
-              <Image testID="home-tournament-photo" source={require('../../../assets/event-san-francisco.jpg')}
+              <Image testID="home-tournament-photo" source={require('../../../assets/home/event-san-francisco.jpg')}
                 accessible={false} style={homeLayout.photo} contentFit="fill" />
             </View>}
             <MagnoliaText testID="home-tournament-name" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72} ellipsizeMode="tail"

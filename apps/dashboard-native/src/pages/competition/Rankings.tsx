@@ -3,9 +3,9 @@ import { formatStatistic } from '../../lib/format-statistic';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { IconButton, Message, Page, Search, Segmented, TeamLogo, styles } from '../../components/ui';
-import { useLoad } from '../../lib/load';
-import { teamSearch, useDashboard } from '../../lib/navigation';
-import { qualificationRecord } from '../../features/qualification-scores';
+import { useLoad } from '../../lib/data/load';
+import { teamSearch, useDashboard } from '../../lib/navigation/navigation';
+import { qualificationRecord } from '../../features/competition/qualification-scores';
 import { type Qualified } from '../../features/competition/analysis-display-model';
 
 const rankingModes = ['Official Rank', 'Average Score', 'Record'];

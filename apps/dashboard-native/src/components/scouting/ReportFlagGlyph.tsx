@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useMagnolia } from '@highlanderrobotics/magnolia-react-native/v2';
-const flagOutline = require('../../../assets/report-flag-outline.svg');
-const flagFilled = require('../../../assets/report-flag-filled.svg');
+const flagOutline = require('../../../assets/scouting/report-flag-outline.svg');
+const flagFilled = require('../../../assets/scouting/report-flag-filled.svg');
 
 export function ReportFlagGlyph({ flagged, label }: { flagged: boolean; label?: string }) {
   const { colors: palette } = useMagnolia();

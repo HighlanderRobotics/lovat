@@ -8,7 +8,7 @@ export function Welcome({ login, busy, error }: { login: (signup: boolean) => vo
   const { width } = useWindowDimensions();
   return <View style={styles.fill}>
     <View pointerEvents="none" style={{ width: 612, height: 612, position: 'absolute', left: (width - 612) / 2 }}>
-      <Image source={require('../../../assets/welcome-field.png')} style={{ width: 612, height: 612 }} contentFit="cover" />
+      <Image source={require('../../../assets/onboarding/welcome-field.png')} style={{ width: 612, height: 612 }} contentFit="cover" />
       <Svg width={612} height={612} style={{ position: 'absolute' }}>
         <Defs><LinearGradient id="welcome-fade" x1="0" y1="0" x2="0%" y2="100%">
           <Stop offset={0} stopColor={colors.bg} stopOpacity={0} />

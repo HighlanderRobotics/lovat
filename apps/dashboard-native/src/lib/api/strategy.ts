@@ -1,5 +1,5 @@
 import { request } from './client';
-import type { NoteEdit, NoteSnapshot } from '../../features/workspace-draft-scopes';
+import type { NoteEdit, NoteSnapshot } from '../../features/workspace/workspace-draft-scopes';
 
 const picklists = (kind: 'manual' | 'weighted') => '/v1/manager/' + (kind === 'manual' ? 'mutablepicklists' : 'picklists');
 const picklist = (kind: 'manual' | 'weighted', id: string) => picklists(kind) + '/' + encodeURIComponent(id);

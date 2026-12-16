@@ -7,12 +7,12 @@ import { Image } from 'expo-image';
 import { IconButton,Text } from '@highlanderrobotics/magnolia-react-native/v2';
 import { Message,Segmented } from '../../components/ui';
 import { ApiError } from '../../lib/api';
-import { useLoad } from '../../lib/load';
-import { useDashboard } from '../../lib/navigation';
-import { scoutReportDetail,scoutReportShotTotals,scoutReportTimeline } from '../../features/scout-report-detail';
+import { useLoad } from '../../lib/data/load';
+import { useDashboard } from '../../lib/navigation/navigation';
+import { scoutReportDetail,scoutReportShotTotals,scoutReportTimeline } from '../../features/scouting/scout-report-detail';
 
 const tabs = ['Overview', 'Timeline'] as const;
-const backIcon = require('../../../assets/report-back.svg');
+const backIcon = require('../../../assets/scouting/report-back.svg');
 
 type ReportProps = { id: string; team: number; attribution?: string; matchLabel?: string };
 

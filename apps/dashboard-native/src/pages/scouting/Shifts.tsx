@@ -5,8 +5,8 @@ import { Text,View } from 'react-native';
 import { Button,Dialog,IconButton,Message,Page,Row,Search,colors,styles } from '../../components/ui';
 import { DialogContents,Field } from '../../components/edit';
 import { type Scout } from '../../lib/api';
-import { useLoad } from '../../lib/load';
-import { useDashboard } from '../../lib/navigation';
+import { useLoad } from '../../lib/data/load';
+import { useDashboard } from '../../lib/navigation/navigation';
 
 type WireShift = {
   uuid: string;

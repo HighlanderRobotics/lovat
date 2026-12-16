@@ -2,9 +2,9 @@ import { Text } from '@highlanderrobotics/magnolia-react-native/v2';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import type { Match } from '../../lib/api';
-import type { MatchEstimate } from '../../features/useMatchPrediction';
+import type { MatchEstimate } from '../../features/strategy/useMatchPrediction';
 import { colors } from '../ui';
-import { officialScoreboard, rankingBonusNames } from '../../features/match-detail-scoreboard';
+import { officialScoreboard, rankingBonusNames } from '../../features/competition/match-detail-scoreboard';
 
 type Side = 'red' | 'blue';
 type Score = number | null | undefined;

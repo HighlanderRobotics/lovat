@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import { apiOrigin } from '../api-origin';
 import { AppApiError, readAppData } from '../app-api-contract';
-import { accessToken, readAppSession } from '../auth';
+import { accessToken, readAppSession } from '../auth/auth';
 
 export async function requestApp<T>(path: string, profileId: string, options: {
   method?: 'GET' | 'POST'; body?: unknown; key?: string; signal?: AbortSignal;

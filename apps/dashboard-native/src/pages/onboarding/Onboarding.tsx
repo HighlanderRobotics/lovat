@@ -8,8 +8,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Button,Dialog,Message,Row,colors,styles } from '../../components/ui';
 import { Field } from '../../components/edit';
 import { ApiError,type Profile,type Team } from '../../lib/api';
-import { useLoad } from '../../lib/load';
-import { registrationPhase,type RegistrationStatus,type SetupPhase } from '../../features/onboarding-state';
+import { useLoad } from '../../lib/data/load';
+import { registrationPhase,type RegistrationStatus,type SetupPhase } from '../../features/onboarding/onboarding-state';
 
 type Registration = { status: RegistrationStatus; email?: string; teamEmail?: string };
 const getRegistration = (team: Team, signal?: AbortSignal) => accounts.registration<Registration>(team.number, signal);
@@ -95,7 +95,7 @@ export function Onboarding({ profile, ready, signOut, loadingView, reveal }: {
   </>} error={initial.error} />;
   if (!phase || phase === 'ready') return <>{loadingView ?? <Setup title=""><Message loading /></Setup>}</>;
   if (phase === 'name') return <Setup title="Add your name" centered
-    art={<Image source={require('../../../assets/onboarding-name.svg')} accessible={false}
+    art={<Image source={require('../../../assets/onboarding/onboarding-name.svg')} accessible={false}
       style={{ width: 222, height: 75, alignSelf: 'center', marginVertical: 12 }} contentFit="contain" />}
     error={error} footer={primary('Next', () => void attempt(async () => {
       await accounts.setUsername(name.trim());
@@ -169,7 +169,7 @@ export function Onboarding({ profile, ready, signOut, loadingView, reveal }: {
     <Text style={help}>We’ll use this to verify your team.</Text>
   </Setup>;
   if (phase === 'verify-team') return <Setup title="Awaiting verification" error={error} centered
-    art={<Image source={require('../../../assets/awaiting-verification.png')} style={{ width: '100%', height: 170 }} contentFit="contain" />}
+    art={<Image source={require('../../../assets/onboarding/awaiting-verification.png')} style={{ width: '100%', height: 170 }} contentFit="contain" />}
     footer={<>{primary('Check verification', () => void attempt(() => refreshTeam(team, !!selected, 'PENDING_TEAM_VERIFICATION')))}
       <TextButton label="Back to sign in" action={signOut} disabled={busy} /></>}>
     <Text style={help}>Please wait while we verify your team. We’ll send updates to {state?.email ?? 'your team email'}.</Text>

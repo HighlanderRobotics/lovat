@@ -12,21 +12,21 @@ import { Button,Dialog,Message,TeamLogo,colors,styles } from '../../components/u
 import { Field } from '../../components/edit';
 import { WhiteboardMarkerControls,type MarkerDirection } from '../../components/strategy/WhiteboardMarkerControls';
 import { ApiError,saveWorkspaceResource,workspace,type Resource } from '../../lib/api';
-import { useLoad } from '../../lib/load';
-import { useDashboard } from '../../lib/navigation';
-import { boardPoint,eraseBoardAt,phases,readBoard,type Board,type Marker,type Phase,type Plan,type Point,type Stroke } from '../../features/strategy-board';
+import { useLoad } from '../../lib/data/load';
+import { useDashboard } from '../../lib/navigation/navigation';
+import { boardPoint,eraseBoardAt,phases,readBoard,type Board,type Marker,type Phase,type Plan,type Point,type Stroke } from '../../features/strategy/strategy-board';
 import { apiOrigin } from '../../lib/api-origin';
 import {
 acknowledgeBoardSave,boardStorageKey,prepareBoardSave,queueBoard,readBoardQueue,rejectBoardSave,migrateWhiteboardDraft,
 type BoardQueue,type BoardScope
-} from '../../features/whiteboard-save';
+} from '../../features/strategy/whiteboard-save';
 
 const selectedColors = ['#dddddd', '#ff3b40', '#ffd500', '#22c45b', '#008cff'];
 const additionalColors = ['#ffffff', '#bdbdbd', '#757575', '#000000', '#ff3b40', '#ff8c00', '#ffd500', '#b4d932',
   '#22c45b', '#00bfa5', '#00bcd4', '#008cff', '#3747dc', '#7c4dff', '#b842d1', '#ff4081'];
-const undoIcon = require('../../../assets/whiteboard-undo.svg');
-const redoIcon = require('../../../assets/whiteboard-redo.svg');
-const eraserIcon = require('../../../assets/whiteboard-eraser.svg');
+const undoIcon = require('../../../assets/strategy/whiteboard-undo.svg');
+const redoIcon = require('../../../assets/strategy/whiteboard-redo.svg');
+const eraserIcon = require('../../../assets/strategy/whiteboard-eraser.svg');
 type Interaction = { kind: 'marker'; team: number; board: Board } | { kind: 'ink'; stroke: Stroke } | { kind: 'erase'; board: Board };
 type History = { past: Board[]; future: Board[] };
 const shortHex = /^#[0-9a-f]{6}$/i;

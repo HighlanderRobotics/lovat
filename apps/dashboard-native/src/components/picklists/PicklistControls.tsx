@@ -22,13 +22,13 @@ export function WeightSlider({ label, weight, set }: { label: string; weight: nu
 }
 
 const sheetIcons = {
-  share: require('../../../assets/picklist-share.svg'),
-  edit: require('../../../assets/picklist-edit.svg'),
-  unlock: require('../../../assets/picklist-unlock.svg'),
-  duplicate: require('../../../assets/picklist-duplicate.svg'),
-  export: require('../../../assets/picklist-export.svg'),
-  delete: require('../../../assets/picklist-delete.svg'),
-  close: require('../../../assets/picklist-close.svg'),
+  share: require('../../../assets/picklists/picklist-share.svg'),
+  edit: require('../../../assets/picklists/picklist-edit.svg'),
+  unlock: require('../../../assets/picklists/picklist-unlock.svg'),
+  duplicate: require('../../../assets/picklists/picklist-duplicate.svg'),
+  export: require('../../../assets/picklists/picklist-export.svg'),
+  delete: require('../../../assets/picklists/picklist-delete.svg'),
+  close: require('../../../assets/picklists/picklist-close.svg'),
 };
 export type MenuItem = { icon: keyof typeof sheetIcons; label: string; action: () => void };
 

@@ -1,7 +1,7 @@
 import { useRef, type CSSProperties } from 'react';
 import { colors, Icon, TeamLogo } from '../ui';
 import type { DesktopPicklistProps } from './DesktopPicklistTable';
-import { weightFields } from '../../features/picklist-model';
+import { weightFields } from '../../features/picklists/picklist-model';
 
 const cell: CSSProperties = {
   padding: '10px 14px', textAlign: 'right', whiteSpace: 'nowrap', borderBottom: '1px solid ' + colors.border,

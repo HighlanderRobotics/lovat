@@ -3,7 +3,7 @@ import * as accounts from '../../lib/api/accounts';
 import { useState } from 'react';
 import { Dialog } from '../../components/ui';
 import { Field } from '../../components/edit';
-import { useDashboard } from '../../lib/navigation';
+import { useDashboard } from '../../lib/navigation/navigation';
 
 export function RenameProfile({ close }: { close: () => void }) {
   const { profile, updateProfile, notice } = useDashboard();

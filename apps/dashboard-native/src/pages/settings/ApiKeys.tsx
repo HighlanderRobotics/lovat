@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Button, Dialog, Message, Page, colors, styles } from '../../components/ui';
 import { DialogContents, Field } from '../../components/edit';
-import { useLoad } from '../../lib/load';
-import { useDashboard } from '../../lib/navigation';
+import { useLoad } from '../../lib/data/load';
+import { useDashboard } from '../../lib/navigation/navigation';
 
 type Key = { uuid: string; name: string; createdAt: string; lastUsed: string | null; requests: number };
 

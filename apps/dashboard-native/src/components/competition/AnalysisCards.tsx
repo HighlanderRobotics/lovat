@@ -1,7 +1,7 @@
 import { formatStatistic } from '../../lib/format-statistic';
 import { Pressable, Text, View } from 'react-native';
 import { colors, styles } from '../ui';
-import type { breakdownSegments } from '../../features/lookup-metrics';
+import type { breakdownSegments } from '../../features/competition/lookup-metrics';
 
 export function StatTile({ label, value, rank, signed, onRankPress }: {
   label: string; value?: number | null; rank?: number; signed?: boolean; onRankPress?: () => void;

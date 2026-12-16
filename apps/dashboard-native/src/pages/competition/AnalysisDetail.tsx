@@ -6,11 +6,11 @@ import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Dialog, Message, Page, Row, colors, styles } from '../../components/ui';
 import { DialogContents } from '../../components/edit';
-import { useLoad } from '../../lib/load';
-import { useDashboard } from '../../lib/navigation';
-import { breakdownName, breakdownSegments, segmentName } from '../../features/lookup-metrics';
-import { reportMatchLabel } from '../../features/report-match-label';
-import { useMetricRanks } from '../../features/useMetricRanks';
+import { useLoad } from '../../lib/data/load';
+import { useDashboard } from '../../lib/navigation/navigation';
+import { breakdownName, breakdownSegments, segmentName } from '../../features/competition/lookup-metrics';
+import { reportMatchLabel } from '../../features/scouting/report-match-label';
+import { useMetricRanks } from '../../features/competition/useMetricRanks';
 import { shortMatchLabel, metricTitle, type MetricDetail, type ReportSummary } from '../../features/competition/analysis-display-model';
 import { BreakdownBar, StatTile } from '../../components/competition/AnalysisCards';
 

@@ -1,22 +1,22 @@
 import { ScoreBar,StrategyTeamCard } from '../../components/strategy/StrategyCards';
 import * as strategyApi from '../../lib/api/strategy';
 import { SavedWorkspaceEdit } from '../../components/SavedWorkspaceEdit';
-import { useAllianceNoteSave } from '../../features/usePublicationSaves';
-import { predictionQuery } from '../../features/prediction-data';
+import { useAllianceNoteSave } from '../../features/workspace/usePublicationSaves';
+import { predictionQuery } from '../../features/strategy/prediction-data';
 import { useState } from 'react';
 import { Pressable,Text,View } from 'react-native';
 import { Button,Dialog,IconButton,Message,Page,Row,Search,Segmented,colors,styles } from '../../components/ui';
 import { DialogContents,Field } from '../../components/edit';
 import { ApiError,workspace,type Match } from '../../lib/api';
-import { useLoad } from '../../lib/load';
+import { useLoad } from '../../lib/data/load';
 import { formatStatistic } from '../../lib/format-statistic';
-import { teamSearch,useDashboard } from '../../lib/navigation';
-import { matchHasTeam } from '../../features/schedule-filter';
-import { useQualificationForecast } from '../../features/useQualificationForecast';
-import { knownOfficialScore,officialScoreboard,rankingBonusNames } from '../../features/match-detail-scoreboard';
-import { useMetricRanks } from '../../features/useMetricRanks';
+import { teamSearch,useDashboard } from '../../lib/navigation/navigation';
+import { matchHasTeam } from '../../features/competition/schedule-filter';
+import { useQualificationForecast } from '../../features/strategy/useQualificationForecast';
+import { knownOfficialScore,officialScoreboard,rankingBonusNames } from '../../features/competition/match-detail-scoreboard';
+import { useMetricRanks } from '../../features/competition/useMetricRanks';
 import { FieldBoard } from '../../components/strategy/FieldBoard';
-import { phases,readBoard,type Phase,type Plan } from '../../features/strategy-board';
+import { phases,readBoard,type Phase,type Plan } from '../../features/strategy/strategy-board';
 
 function teamMatches(matches: readonly Match[], own?: number) {
   return own == null ? [] : matches.filter(match => !/_pm\d+$/i.test(match.key) && matchHasTeam(match, own));

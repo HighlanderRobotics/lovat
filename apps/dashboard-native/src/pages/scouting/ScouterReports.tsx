@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { Text,View } from 'react-native';
 import { Button,Dialog,IconButton,Message,Page,styles } from '../../components/ui';
 import { DialogContents,Field } from '../../components/edit';
-import { useLoad } from '../../lib/load';
-import { useDashboard } from '../../lib/navigation';
+import { useLoad } from '../../lib/data/load';
+import { useDashboard } from '../../lib/navigation/navigation';
 
 export function ScouterProfile({ id, archiveOrigin, current }: { id: string; archiveOrigin: boolean; current: boolean }) {
   const { back, profile, notice } = useDashboard();

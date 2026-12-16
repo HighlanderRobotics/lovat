@@ -1,7 +1,7 @@
-import { picklistMetricLabel, formatPicklistScore } from '../../features/picklist-display';
+import { picklistMetricLabel, formatPicklistScore } from '../../features/picklists/picklist-display';
 import { Text,View } from 'react-native';
 import { colors,styles } from '../../components/ui';
-import { type ScoredTeam } from '../../features/picklist-model';
+import { type ScoredTeam } from '../../features/picklists/picklist-model';
 
 export function ScrollContributions({ contributions }: { contributions: NonNullable<ScoredTeam['breakdown']> }) {
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', backgroundColor: colors.border }}>

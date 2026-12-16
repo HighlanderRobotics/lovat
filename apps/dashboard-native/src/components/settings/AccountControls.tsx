@@ -1,7 +1,7 @@
 import { Text, View } from 'react-native';
 import { Button, Dialog, colors, styles } from '../ui';
 import type { Person } from '../../lib/api';
-import { useDashboard } from '../../lib/navigation';
+import { useDashboard } from '../../lib/navigation/navigation';
 
 export const roleLabels = { ANALYST: 'Analyst', SCOUTING_LEAD: 'Admin' };
 

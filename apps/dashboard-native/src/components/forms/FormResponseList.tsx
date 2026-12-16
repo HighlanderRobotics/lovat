@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Message, Row, Search } from '../ui';
 import type { Match } from '../../lib/api';
-import { useDashboard } from '../../lib/navigation';
-import type { Form, Response } from '../../features/form-model';
+import { useDashboard } from '../../lib/navigation/navigation';
+import type { Form, Response } from '../../features/forms/form-model';
 
 function responseMatch(response: Response, matches: Match[]) {
   return matches.find(match => match.key === response.match || match.label === response.match);

@@ -1,6 +1,6 @@
 import { useRef, type ReactNode } from 'react';
 import { PanResponder, StyleSheet, View } from 'react-native';
-import { chartIndex } from '../features/qualification-scores';
+import { chartIndex } from '../features/competition/qualification-scores';
 
 export type ChartScrubberProps = {
   children: ReactNode; label: string; reading: string; index: number; count: number;

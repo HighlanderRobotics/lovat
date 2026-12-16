@@ -1,15 +1,15 @@
 
 import * as scouting from '../../lib/api/scouting';
-import { stationCoverage } from '../../features/coverage-markers';
+import { stationCoverage } from '../../features/scouting/coverage-markers';
 import { memo,useCallback,useMemo,useState } from 'react';
 import { FlatList,Pressable,StyleSheet,Text,View,type ListRenderItem } from 'react-native';
 import { Image } from 'expo-image';
 import { Button,Dialog,MatchCard,Message,colors,styles } from '../ui';
 import { DialogContents } from '../edit';
 import { type Match,type Slot } from '../../lib/api';
-import { useDashboard } from '../../lib/navigation';
-import { useLoad } from '../../lib/load';
-import { coverageItems,type CoverageItem,type ShiftRange } from '../../features/coverage-groups';
+import { useDashboard } from '../../lib/navigation/navigation';
+import { useLoad } from '../../lib/data/load';
+import { coverageItems,type CoverageItem,type ShiftRange } from '../../features/scouting/coverage-groups';
 
 export function CoverageSchedule({ current, hasFooter }: { current: boolean; hasFooter: boolean }) {
   const { event, matches, roster, scheduleState, go } = useDashboard();
@@ -55,9 +55,9 @@ export function CoverageSchedule({ current, hasFooter }: { current: boolean; has
 
 const stations = ['R1', 'R2', 'R3', 'B1', 'B2', 'B3'] as const;
 const markerAssets = {
-  assigned: require('../../../assets/coverage-assigned.svg'),
-  unassigned: require('../../../assets/coverage-unassigned.svg'),
-  help: require('../../../assets/coverage-help.svg'),
+  assigned: require('../../../assets/scouting/coverage-assigned.svg'),
+  unassigned: require('../../../assets/scouting/coverage-unassigned.svg'),
+  help: require('../../../assets/scouting/coverage-help.svg'),
 };
 
 function CoverageDots({ scouters, alliance }: { scouters: Slot['scouters']; alliance: string }) {

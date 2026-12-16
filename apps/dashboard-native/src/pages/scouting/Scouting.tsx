@@ -3,7 +3,7 @@ import { Directory,DirectoryDialog,type DirectoryMode } from '../../components/s
 import { useState } from 'react';
 import { ScrollView,View } from 'react-native';
 import { Button,IconButton,Page,Segmented,styles } from '../../components/ui';
-import { useDashboard } from '../../lib/navigation';
+import { useDashboard } from '../../lib/navigation/navigation';
 import { ScouterReports } from '../../components/scouting/ScouterReportList';
 
 const tabs = ['Schedule', 'Scouters', 'Responses'];

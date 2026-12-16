@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { spawnSync } from 'node:child_process';
 import { chromium } from 'playwright';
-import { previewEvent, fixtureRequest } from '../src/lib/preview-fixtures.ts';
+import { previewEvent, fixtureRequest } from '../src/lib/browser/preview-fixtures.ts';
 import { serveBrowserPreview } from '../scripts/serve-browser-preview.mjs';
 
 const verified = process.argv.includes('--verified');

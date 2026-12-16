@@ -3,15 +3,15 @@ import { formatStatistic } from '../../lib/format-statistic';
 import { useState } from 'react';
 import { Text } from 'react-native';
 import { Button, Message, Page, Row, Segmented, styles } from '../../components/ui';
-import { useLoad } from '../../lib/load';
-import { useDashboard } from '../../lib/navigation';
+import { useLoad } from '../../lib/data/load';
+import { useDashboard } from '../../lib/navigation/navigation';
 import { MatchDetailScoreboard } from '../../components/competition/MatchDetailScoreboard';
-import { knownOfficialScore } from '../../features/match-detail-scoreboard';
+import { knownOfficialScore } from '../../features/competition/match-detail-scoreboard';
 import { PostMatchReview } from '../../components/competition/PostMatchReview';
-import { reportMatchLabel } from '../../features/report-match-label';
-import { matchHasTeam } from '../../features/schedule-filter';
-import { useMatchPrediction } from '../../features/useMatchPrediction';
-import { useQualificationForecast } from '../../features/useQualificationForecast';
+import { reportMatchLabel } from '../../features/scouting/report-match-label';
+import { matchHasTeam } from '../../features/competition/schedule-filter';
+import { useMatchPrediction } from '../../features/strategy/useMatchPrediction';
+import { useQualificationForecast } from '../../features/strategy/useQualificationForecast';
 import { shortMatchLabel, type ReportSummary } from '../../features/competition/analysis-display-model';
 
 export function MatchPage({ matchKey }: { matchKey: string }) {

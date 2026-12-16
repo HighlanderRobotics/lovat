@@ -4,8 +4,8 @@ import { randomUUID } from 'expo-crypto';
 import { Button, Dialog, Icon, Message, Row, Search, Segmented, colors, styles } from '../ui';
 import { DialogContents, Field } from '../edit';
 import type { Match, Scout } from '../../lib/api';
-import type { Form, FormShift } from '../../features/form-model';
-import { assignmentCoverage, describeShift, formSchedule, formStations, validateFormShifts } from '../../features/form-schedule';
+import type { Form, FormShift } from '../../features/forms/form-model';
+import { assignmentCoverage, describeShift, formSchedule, formStations, validateFormShifts } from '../../features/forms/form-schedule';
 import { CheckboxRow } from '../CheckboxRow';
 
 const filters = ['All', 'Missing Submission', 'Unassigned'];

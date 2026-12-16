@@ -1,6 +1,6 @@
 
 
-import { type Prediction } from '../../features/prediction-data';
+import { type Prediction } from '../../features/strategy/prediction-data';
 
 import { Card,Text as MagnoliaText } from '@highlanderrobotics/magnolia-react-native/v2';
 import { Pressable,View,type ViewStyle } from 'react-native';
@@ -13,7 +13,7 @@ import { type Team,type Match } from '../../lib/api';
 
 
 import { MatchScorebug } from '../competition/MatchDetailScoreboard';
-import { officialScoreboard } from '../../features/match-detail-scoreboard';
+import { officialScoreboard } from '../../features/competition/match-detail-scoreboard';
 
 import { TeamTint } from '../TeamTint';
 

@@ -3,8 +3,8 @@ import { Modal, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image, type ImageSource } from 'expo-image';
 import { IconButton, styles } from '../ui';
-import { answerPhotos, photoIndex } from '../../features/answer-photos';
-import { robotPhoto } from '../../features/robot-photos';
+import { answerPhotos, photoIndex } from '../../features/forms/answer-photos';
+import { robotPhoto } from '../../features/competition/robot-photos';
 
 export function FormPhotoCarousel({ answer, event, label, previewOnly = false }: {
   answer: unknown; event?: string; label: string; previewOnly?: boolean;

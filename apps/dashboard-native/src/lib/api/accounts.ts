@@ -2,7 +2,7 @@ import { request } from './client';
 import type { Person, Profile } from './types';
 import { requestApp } from './session-client';
 import { workspacePath } from '../app-api-contract';
-import type { SourceRules } from '../../features/source-rules';
+import type { SourceRules } from '../../features/settings/source-rules';
 
 const manager = '/v1/manager/';
 const user = (id: string) => manager + 'users/' + encodeURIComponent(id);

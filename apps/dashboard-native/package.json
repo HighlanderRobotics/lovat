@@ -12,7 +12,7 @@
     "ios": "expo run:ios",
     "check": "tsc --noEmit",
     "export": "expo export --platform ios --platform android",
-    "test": "node --test test/*.test.mjs",
+    "test": "node --test \"test/unit/**/*.test.mjs\"",
     "build:browser-preview": "node scripts/build-browser-preview.mjs",
     "serve:browser-preview": "node scripts/serve-browser-preview.mjs",
     "test:browser-preview": "npm run build:browser-preview && node test/browser-smoke.mjs",

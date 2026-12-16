@@ -2,11 +2,11 @@ import * as accounts from '../../lib/api/accounts';
 import { useEffect,useRef,useState } from 'react';
 import { View } from 'react-native';
 import { Button,IconButton,Message,Page,Search,styles } from '../../components/ui';
-import { useLoad } from '../../lib/load';
-import { useCatalogPage } from '../../lib/useCatalogPage';
-import { useDashboard } from '../../lib/navigation';
+import { useLoad } from '../../lib/data/load';
+import { useCatalogPage } from '../../lib/data/useCatalogPage';
+import { useDashboard } from '../../lib/navigation/navigation';
 import { CheckboxRow } from '../../components/CheckboxRow';
-import { includesSource,sameSources,toggleSource,type SourceRule,type SourceRules } from '../../features/source-rules';
+import { includesSource,sameSources,toggleSource,type SourceRule,type SourceRules } from '../../features/settings/source-rules';
 
 export const sourcePageSize = 75;
 

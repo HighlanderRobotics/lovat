@@ -1,5 +1,5 @@
 import { Message, Page } from '../../components/ui';
-import { useDashboard } from '../../lib/navigation';
+import { useDashboard } from '../../lib/navigation/navigation';
 import { TeamRow } from '../../components/competition/TeamRow';
 
 export function Favorites() {

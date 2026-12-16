@@ -3,9 +3,9 @@ import * as workspaceApi from '../../lib/api/workspace';
 import { Text,View } from 'react-native';
 import { FormPhotoCarousel } from '../../components/forms/FormPhotoCarousel';
 import { Message,Page,styles } from '../../components/ui';
-import { useLoad } from '../../lib/load';
-import { useDashboard } from '../../lib/navigation';
-import { displayAnswer } from '../../features/form-analysis';
+import { useLoad } from '../../lib/data/load';
+import { useDashboard } from '../../lib/navigation/navigation';
+import { displayAnswer } from '../../features/forms/form-analysis';
 import { QuestionIcon } from '../../components/forms/FormQuestions';
 
 export function FormResponseDetail({ formId, responseId }: { formId: string; responseId: string }) {

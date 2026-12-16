@@ -1,4 +1,4 @@
-import { browserMode } from '../browser-preview';
+import { browserMode } from '../browser/browser-preview';
 
 const cache = new Map<number, { expires: number; result: Promise<string | undefined> }>();
 

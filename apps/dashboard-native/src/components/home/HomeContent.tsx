@@ -4,7 +4,7 @@ import { Button as MagnoliaButton,Card,Icon as MagnoliaIcon,Text as MagnoliaText
 
 import { MatchCard,Message,TeamLogo,colors,styles } from '../ui';
 import type { Match } from '../../lib/api';
-import { useDashboard } from '../../lib/navigation';
+import { useDashboard } from '../../lib/navigation/navigation';
 
 import { TeamTint } from '../TeamTint';
 export function HomeTeamCard({ number, compact, rank }: { number: number; compact?: boolean; rank?: boolean }) {

@@ -1,4 +1,4 @@
-import type { QualificationRecordRow } from '../qualification-scores';
+import type { QualificationRecordRow } from './qualification-scores';
 
 export const metricTitle = (key: string) => key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]/g, ' ').replace(/^./, char => char.toUpperCase());
 export const shortMatchLabel = (key: string) => key.split('_')[1]?.toUpperCase() ?? key;

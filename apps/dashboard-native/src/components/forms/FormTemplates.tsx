@@ -3,8 +3,8 @@ import { Modal, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Message, Page, Row, Search, colors, styles } from '../ui';
 import { workspace } from '../../lib/api';
-import { useLoad } from '../../lib/load';
-import { targets, type FormTarget, type Question, type Template } from '../../features/form-model';
+import { useLoad } from '../../lib/data/load';
+import { targets, type FormTarget, type Question, type Template } from '../../features/forms/form-model';
 import { QuestionIcon, QuestionPreview } from './FormQuestions';
 
 export function QuestionCard({ question, onPress, onLongPress, selected }: {

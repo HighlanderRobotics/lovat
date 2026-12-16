@@ -1,6 +1,6 @@
 import { useRef, type PointerEvent } from 'react';
 import type { ChartScrubberProps } from './ChartScrubber';
-import { chartIndex } from '../features/qualification-scores';
+import { chartIndex } from '../features/competition/qualification-scores';
 
 export function ChartScrubber({ children, label, reading, index, count, first, last, select }: ChartScrubberProps) {
   const pointer = useRef<{ id: number; before: number } | undefined>(undefined);

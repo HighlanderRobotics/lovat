@@ -1,6 +1,6 @@
 import { request } from './client';
 import type { Resource } from './types';
-import type { Form } from '../../features/form-model';
+import type { Form } from '../../features/forms/form-model';
 
 export const readForm = (id: string, signal: AbortSignal) =>
   request<Resource<Form>>(resourcePath('forms', id), { signal });

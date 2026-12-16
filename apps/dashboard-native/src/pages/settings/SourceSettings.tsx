@@ -3,9 +3,9 @@ import * as accounts from '../../lib/api/accounts';
 import * as competition from '../../lib/api/competition';
 import { Message,Page,Row } from '../../components/ui';
 import { type Event } from '../../lib/api';
-import { useLoad } from '../../lib/load';
-import { useDashboard } from '../../lib/navigation';
-import { describeSources } from '../../features/source-rules';
+import { useLoad } from '../../lib/data/load';
+import { useDashboard } from '../../lib/navigation/navigation';
+import { describeSources } from '../../features/settings/source-rules';
 
 
 function eventLabel(event: Event) {

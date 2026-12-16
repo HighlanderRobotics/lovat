@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { Button, Dialog, Message, styles } from './ui';
 import { DialogContents } from './edit';
-import type { WorkspaceCommand } from '../features/workspace-journal';
+import type { WorkspaceCommand } from '../features/workspace/workspace-journal';
 
 export function SavedWorkspaceEdit<V>({ admin, pending, busy, label, children, onRetry, onDiscard }: {
   admin: boolean; pending: { data?: WorkspaceCommand<V>; error?: string; reload: () => void }; busy: boolean;
