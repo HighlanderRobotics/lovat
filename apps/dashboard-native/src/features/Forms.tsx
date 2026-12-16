@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import { Button, Dialog, IconButton, Message, Page, Row, Search, Segmented, colors, styles } from '../components/ui';
@@ -20,22 +20,33 @@ import { useFormSave } from './useFormSave';
 import { QuestionCard, RadioCard, TemplatePicker } from './FormTemplates';
 
 export function Forms({ current }: { current: boolean }) {
-  const { go, profile } = useDashboard();
+  const { profile } = useDashboard();
+  const identity = JSON.stringify([profile.id, profile.team?.team.number, profile.role]);
+  return <FormsLibrary key={identity} identity={identity} current={current} />;
+}
+
+function FormsLibrary({ identity, current }: { identity: string; current: boolean }) {
+  const { go, profile, formsRevision, invalidateForms } = useDashboard();
   const [query, setQuery] = useState('');
   const search = query.trim().toLowerCase();
-  const result = usePagedRows(current ? JSON.stringify([profile.id, profile.team?.team.number, profile.role]) : null,
+  const result = usePagedRows(JSON.stringify([identity, formsRevision]), current,
     (skip, signal) => workspacePage<Form>('forms', skip, signal));
-  const rows = result.rows.filter(row => row.value.name.toLowerCase().includes(search));
+  const rows = useMemo(() => search ? result.rows.filter(row => row.value.name.toLowerCase().includes(search)) : result.rows,
+    [result.rows, search]);
   // Search is over the whole catalog, not just pages already scrolled past.
   const { loadMore, next, loading, error } = result;
   const hasMore = next !== null;
   useEffect(() => {
-    if ((search || result.rows.length === 0) && next !== null && !loading && !error) loadMore();
-  }, [search, result.rows.length, next, loading, error, loadMore]);
-  return <Page title="Forms" large compact scroll={false}
-    action={profile.role === 'SCOUTING_LEAD' ? <IconButton label="Create form" icon="Add" onPress={() => go({ name: 'create-form' })} /> : undefined}
+    if (current && (search || result.rows.length === 0) && next !== null && !loading && !error) loadMore();
+  }, [current, search, result.rows.length, next, loading, error, loadMore]);
+  const canCreate = profile.role === 'SCOUTING_LEAD';
+  return <Page title="Forms" large compact scroll={false} wideActions={canCreate}
+    action={<View style={{ flexDirection: 'row' }}>
+      <IconButton label="Refresh forms" icon="Refresh" onPress={invalidateForms} disabled={loading} />
+      {canCreate && <IconButton label="Create form" icon="Add" onPress={() => go({ name: 'create-form' })} />}
+    </View>}
     sticky={<Search value={query} onChange={setQuery} placeholder="Search forms" />}>
-    <FlatList data={rows} style={styles.flexText} contentContainerStyle={[styles.body, styles.compact, { gap: 0 }]}
+    <FlatList key={formsRevision} data={rows} style={styles.flexText} contentContainerStyle={[styles.body, styles.compact, { gap: 0 }]}
       testID="forms-library-list" keyExtractor={row => row.id} initialNumToRender={12} maxToRenderPerBatch={8}
       onEndReached={() => { if (!error) loadMore(); }} onEndReachedThreshold={0.4}
       onScroll={({ nativeEvent: { contentSize, layoutMeasurement, contentOffset } }) => {

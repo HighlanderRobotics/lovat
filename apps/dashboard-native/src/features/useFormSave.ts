@@ -10,12 +10,16 @@ import { useWorkspaceJournal } from './useWorkspaceJournal';
 const journal = new FormSaveJournal<Resource<Form>>(AsyncStorage, randomUUID);
 
 export function useFormSave(form: string | null, current: boolean) {
-  const { profile } = useDashboard();
+  const { profile, invalidateForms } = useDashboard();
   const team = profile.team?.team.number;
   const scope: FormScope | undefined = team != null ? { origin: apiOrigin, account: profile.id, team, form } : undefined;
   return {
     ...useWorkspaceJournal(scope, current, profile.role === 'SCOUTING_LEAD' && !!scope, formSaveKey, journal,
-      command => saveWorkspaceResource('forms', command.value, command.revision, command.key)),
+      async command => {
+        const saved = await saveWorkspaceResource('forms', command.value, command.revision, command.key);
+        invalidateForms();
+        return saved;
+      }),
     creating: form === null,
   };
 }

@@ -38,6 +38,8 @@ export type DashboardState = {
   rankingsState: Load;
   rosterState: Load;
   favorites: number[];
+  formsRevision: number;
+  invalidateForms: () => void;
   notice: (message: string, error?: boolean) => void;
   toggleFavorite: (number: number) => void;
   pickEvent: (event: Event) => void;

@@ -17,7 +17,7 @@ import { QuestionPreview } from './FormQuestions';
 
 type FormFields = Pick<Form, 'name' | 'description' | 'acceptResponses'>;
 export function FormSettings({ id, current }: { id: string; current: boolean }) {
-  const { profile, back, go, notice } = useDashboard();
+  const { profile, back, go, notice, invalidateForms } = useDashboard();
   const journal = useFormSave(id, current);
   const creation = useFormSave(null, current);
   const publication = useTemplateSave(id, current);
@@ -71,6 +71,7 @@ export function FormSettings({ id, current }: { id: string; current: boolean }) 
       if (confirm === 'delete') {
         await request(resourcePath('forms', form.id), { method: 'DELETE',
           headers: { 'If-Match': JSON.stringify(record.revision), 'Idempotency-Key': randomUUID() } });
+        invalidateForms();
         setConfirm(undefined); notice('Form deleted'); go({ name: 'root', tab: 'Forms' });
       } else if (confirm === 'publish' && form.questions.length && !publication.locked) {
         const template: Template = { id: randomUUID(), name: form.name, target: form.target, creator: profile.username ?? profile.email,

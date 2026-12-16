@@ -230,6 +230,8 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
   const scheduleState = useScheduleRefresh(key, profile);
   const teamNumber = profile.team?.team.number;
   const [sourceRevision, setSourceRevision] = useState(0);
+  const [formsRevision, setFormsRevision] = useState(0);
+  const invalidateForms = useCallback(() => setFormsRevision(revision => revision + 1), []);
   const predictionScope = JSON.stringify([apiOrigin, profile.id, profile.role, teamNumber, key, sourceRevision]);
   const predictionRequests = useMemo(() => createPredictionRequests(predictionScope), [predictionScope]);
   useEffect(() => () => predictionRequests.clear(), [predictionRequests]);
@@ -344,7 +346,7 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
     setToast(undefined);
   } } : undefined}><DashboardContext.Provider value={{
     profile, updateProfile, event, roster, standings, rosterState, rankingsState, scheduleState, matches: scheduleState.data ?? [],
-    favorites: prefs.favorites, notice, pickEvent, signOut, go, back, matchTracker, predictionRequests, invalidatePredictions,
+    favorites: prefs.favorites, formsRevision, invalidateForms, notice, pickEvent, signOut, go, back, matchTracker, predictionRequests, invalidatePredictions,
     toggleFavorite: number => persist({ ...prefs, favorites: prefs.favorites.includes(number) ? prefs.favorites.filter(item => item !== number) : [...prefs.favorites, number] }),
   }}>
     <View style={[styles.fill, { overflow: 'hidden', flexDirection: 'row' }]} onLayout={reveal}>

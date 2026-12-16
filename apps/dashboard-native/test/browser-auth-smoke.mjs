@@ -72,6 +72,7 @@ try {
   let releaseShiftRanges;
   const formPageReads = [];
   let pagedForms = false;
+  let pagedFormName = 'Paged fixture form 41';
   let releaseNextForms;
   const nextFormsGate = new Promise(resolve => { releaseNextForms = resolve; });
   const shiftWrites = [];
@@ -231,12 +232,28 @@ try {
       const skip = Number(url.searchParams.get('skip'));
       formPageReads.push(skip);
       const first = fixtureRequest(url.pathname).value.items[0];
-      const row = i => ({ ...first, id: 'paged-form-' + i, value: { ...first.value, name: 'Paged fixture form ' + i } });
+      const row = i => ({ ...first, id: 'paged-form-' + i,
+        value: { ...first.value, id: 'paged-form-' + i, name: i === 41 ? pagedFormName : 'Paged fixture form ' + i } });
       if (skip === 0) return route.fulfill({ status: 200, headers: cors,
         json: { items: Array.from({ length: 40 }, (_, i) => row(i + 1)), nextSkip: 40 } });
       assert.equal(skip, 40);
       await nextFormsGate;
       return route.fulfill({ status: 200, headers: cors, json: { items: [row(40), row(41)], nextSkip: null } });
+    }
+    if (pagedForms && url.origin === api && url.pathname === '/v1/manager/workspace/forms/paged-form-41') {
+      const first = fixtureRequest('/v1/manager/workspace/forms').value.items[0];
+      if (req.method() === 'PUT') {
+        const next = req.postDataJSON();
+        assert.equal(next.id, 'paged-form-41');
+        pagedFormName = next.name;
+        return route.fulfill({ status: 200, headers: cors, json: {
+          ...first, id: next.id, value: next, revision: 'fixture-form-renamed',
+        } });
+      }
+      assert.equal(req.method(), 'GET');
+      return route.fulfill({ status: 200, headers: cors, json: {
+        ...first, id: 'paged-form-41', value: { ...first.value, id: 'paged-form-41', name: pagedFormName },
+      } });
     }
     if (url.origin === api && req.method() === 'GET' && lookupPaths.has(url.pathname)) {
       const kind = url.pathname.split('/')[3];
@@ -516,6 +533,34 @@ try {
       await list.getByRole('button', { name: /^Paged fixture form 41 Created by/ }).scrollIntoViewIfNeeded();
       assert.deepEqual(formPageReads, [0, 40], 'only one next-page request');
       assert.equal(await list.getByRole('button', { name: /^Paged fixture form 40 Created by/ }).count(), 1);
+      const lastForm = list.getByRole('button', { name: /^Paged fixture form 41 Created by/ });
+      const previousScroll = await list.evaluate(element => element.scrollTop);
+      assert(previousScroll > 0, 'fixture is scrolled onto the second page');
+      await lastForm.click();
+      await page.getByText('Paged fixture form 41', { exact: true }).last().waitFor();
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
+      await lastForm.waitFor({ timeout: 3000 });
+      assert.deepEqual(formPageReads, [0, 40], 'going back does not re-request the catalog');
+      assert(Math.abs(await list.evaluate(element => element.scrollTop) - previousScroll) < 32,
+        'going back keeps the Forms scroll position');
+
+      await lastForm.click();
+      await page.getByRole('button', { name: 'Form settings', exact: true }).click();
+      await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Renamed paged fixture');
+      await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+      await page.getByText('Renamed paged fixture', { exact: true }).last().waitFor();
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
+      await list.getByRole('button', { name: /^Paged fixture form 1 Created by/ }).waitFor();
+      assert.deepEqual(formPageReads, [0, 40, 0], 'a confirmed write invalidates the list, not an ordinary back');
+      await page.getByPlaceholder('Search forms').fill('Renamed paged fixture');
+      await list.getByRole('button', { name: /^Renamed paged fixture Created by/ }).waitFor();
+      assert.deepEqual(formPageReads, [0, 40, 0, 40], 'search still covers later pages after a write');
+
+      pagedFormName = 'Remote fixture edit';
+      await page.getByPlaceholder('Search forms').fill('Remote fixture edit');
+      await page.getByRole('button', { name: 'Refresh forms', exact: true }).click();
+      await list.getByRole('button', { name: /^Remote fixture edit Created by/ }).waitFor();
+      assert.deepEqual(formPageReads, [0, 40, 0, 40, 0, 40], 'manual refresh sees edits made outside this session');
     } finally { releaseNextForms(); pagedForms = false; }
   }
   const openManualList = async () => {
