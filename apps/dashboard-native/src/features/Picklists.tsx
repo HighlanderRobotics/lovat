@@ -11,11 +11,11 @@ import { request } from '../lib/api';
 import { teamSearch, useDashboard } from '../lib/navigation';
 import { useLoad } from '../lib/load';
 import { shareCsv } from '../lib/shareCsv';
-import { TeamRow } from './Home';
-import { CheckboxRow } from './Settings';
+import { TeamRow } from './competition/TeamRow';
+import { CheckboxRow } from '../components/CheckboxRow';
 import {
   hasWeights, moveTeamDraft, picklistCsv, readWeights, sameTeamOrder, snapshotPicklist, visiblePicklistRows, weightFields,
-  type LocalPicklist, type PicklistKind, type ScoredTeam, type Weights,
+  type LocalPicklist, type PicklistKind, type Weights,
 } from './picklist-model';
 import { DesktopPicklistTable } from './DesktopPicklistTable';
 import { showWideNavigation } from '../lib/wide-navigation';

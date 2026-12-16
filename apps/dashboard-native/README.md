@@ -2,6 +2,24 @@
 
 The native Dashboard uses Expo SDK 58, React Native, and TypeScript. Each of the five tabs lives in a feature module under `src/features`. Shared native controls live in `src/components`. The navigation stack uses named routes in `src/lib/navigation.ts` and retains the previous screen when opening a detail.
 
+## Where code belongs
+
+- `src/App.tsx` wires startup, the dashboard shell, and route dispatch. A screen belongs in `src/features`, not in the route switch.
+- `src/features/competition` owns the schedule, rankings, alliances, match details, and Team Lookup routes. The score history chart and shared analysis cards live alongside their consumers. Match cards still come from the shared UI.
+- `src/features/Home.tsx` is the Home tab; `Settings.tsx` is the Settings landing screen; `Members.tsx` is team membership and promotion. Screens import reusable rows from their owning component or feature, never from another route merely to borrow its UI.
+- `src/components` holds reused controls and Magnolia adapters. Keep app-specific navigation out of generic controls. Use `src/lib` for shared utilities and infrastructure; keep display rules with the feature unless consumers actually need the same rule.
+
+Type checking rejects unused locals and parameters. Prefer a focused fixture for a changed route or shared behavior before moving on to the next area.
+
+### Maintainability follow-ups
+
+| Priority | Finding | Next change |
+| --- | --- | --- |
+| High | Mounted routes can keep data alive between screens. `useLoad` cancels work when its key changes, so a key must include the identity, event, and inputs that actually change the response. | Inventory the keys for team-scoped reads. Add a fixture that switches team/role on the same signed-in account before changing lifetimes or introducing a broad cache. |
+| Medium | The Team Lookup overview still mounts score history while its panel is hidden, and the Data tab reads the entire forms catalog to locate matching responses. | Measure calls for Overview → Data → Matches. Gate requests by visible panels where it helps and consider a scoped forms lookup if the API supports it. Keep the existing response filters and chart behavior; do not replace the endpoint contract with guesses. |
+| Medium | Team Lookup and Rankings independently read the tournament’s qualification record. | Consider a shared, session/event-scoped read only after testing refresh and invalidation. Keep score and rank formats distinct where they represent different quantities. |
+| Medium | The app shell still combines startup, transition rendering, and route dispatch; the authenticated browser smoke has nearly 800 lines. | Extract route/transition ownership and isolate fixture journeys incrementally. Preserve the existing session, reduced-motion, and Back tests rather than rewriting the shell at once. |
+
 ## Run locally
 
 ```sh
@@ -27,7 +45,7 @@ The source of the port is the [Lovat 2027 Figma](https://www.figma.com/design/aF
 | Forms | Form search, create from scratch or template, template publishing and interactive previews, versioned question editor with bulk selection, form settings, team and match/alliance assignments, response search, and original answer detail | Verify native photo selection, signed-in edits, and assignment and response layouts on devices |
 | Picklists | Weighted creation and preview, settings sheet, team breakdowns, local snapshots, unlock and reset, drag reorder, metric tags, search, sharing, and CSV export | Compare visual states and verify native drag and signed-in sharing |
 | Strategy | Own-match plan list, qualification forecast tabs, matchup and fuel analysis, portrait phase whiteboards with team markers, undo and redo, alliance notes, and CSV sharing | Verify shared-board resume, native drag and drawing, and Strategy layouts on devices |
-| Settings | Profile and account deletion, tournament selection, data sources, team email and verification, member rename, promotion and removal, API keys, favorites, season-scoped team statistics, support messages with local draft recovery, sign-out, and onboarding | Verify signed-in settings and onboarding; staging support delivery requires server-side email configuration |
+| Settings | Profile and account deletion, tournament selection, data sources, team email and verification, member rename, promotion and removal, API keys, season-scoped team statistics, support messages with local draft recovery, sign-out, and onboarding | Verify signed-in settings and onboarding; staging support delivery requires server-side email configuration |
 
 Run `npm run export` to check the native JavaScript bundles for both platforms. A simulator or signed device build is still needed for visual and interaction verification.
 

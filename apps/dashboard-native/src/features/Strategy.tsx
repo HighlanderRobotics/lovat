@@ -9,6 +9,7 @@ import { Button, Dialog, IconButton, Message, Page, Row, Search, Segmented, Team
 import { DialogContents, Field } from '../components/edit';
 import { ApiError, request, workspace, type Team, type Match } from '../lib/api';
 import { useLoad } from '../lib/load';
+import { formatStatistic } from '../lib/format-statistic';
 import { teamSearch, useDashboard } from '../lib/navigation';
 import { matchHasTeam } from './schedule-filter';
 import { useQualificationForecast } from './useQualificationForecast';
@@ -19,8 +20,6 @@ import { useMetricRanks } from './useMetricRanks';
 import { TeamTint } from '../components/TeamTint';
 import { FieldBoard } from './Whiteboard';
 import { phases, readBoard, type Phase, type Plan } from './strategy-board';
-
-const pretty = (value?: number | null) => value == null ? '—' : value.toLocaleString(undefined, { maximumFractionDigits: 1 });
 
 function teamMatches(matches: readonly Match[], own?: number) {
   return own == null ? [] : matches.filter(match => !/_pm\d+$/i.test(match.key) && matchHasTeam(match, own));
@@ -107,8 +106,8 @@ export function PredictedRankings() {
     <Message {...result} retry={result.reload} empty={!event ? 'Choose a tournament' :
       result.data && !rows.length ? query.trim() ? 'No matching teams' : 'No ranking forecast available' : undefined} />
     {rows.map(row => <StrategyTeamCard key={row.teamNumber} team={roster.get(row.teamNumber) ?? { number: row.teamNumber, name: '' }}
-      subtitle={[roster.get(row.teamNumber)?.name, pretty(row.rankingPoints) + ' RP / ' + pretty(row.matchesPlayed) + ' QM'].filter(Boolean).join(' · ')}
-      detail={ranking === 'Rankings' ? String(row.rank) : ranking === 'RPs' ? pretty(row.rankingPoints) :
+      subtitle={[roster.get(row.teamNumber)?.name, formatStatistic(row.rankingPoints) + ' RP / ' + formatStatistic(row.matchesPlayed) + ' QM'].filter(Boolean).join(' · ')}
+      detail={ranking === 'Rankings' ? String(row.rank) : ranking === 'RPs' ? formatStatistic(row.rankingPoints) :
         [row.wins, row.losses, row.ties].every(value => value !== null) ? [row.wins, row.losses, row.ties].join('–') : '—'}
       onPress={() => go({ name: 'team', number: row.teamNumber })} />)}
   </Page>;
@@ -191,15 +190,15 @@ export function Predictor({ allianceOnly }: { allianceOnly: boolean }) {
       {allianceOnly && <>
         <Text style={styles.section}>Lineup</Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <View style={styles.flexText}><Row card title="Avg. fuel output" detail={pretty(analysis.totalFuelOutputted)} /></View>
-          <View style={styles.flexText}><Row card title="Avg. points" detail={pretty(analysis.totalPoints)} /></View>
+          <View style={styles.flexText}><Row card title="Avg. fuel output" detail={formatStatistic(analysis.totalFuelOutputted)} /></View>
+          <View style={styles.flexText}><Row card title="Avg. points" detail={formatStatistic(analysis.totalPoints)} /></View>
         </View>
       </>}
       <Text style={styles.section}>{allianceOnly ? 'Average Points' : 'Predicted Fuel'}</Text>
       {teamRows.map(number => {
         const team = analysis.teams.find(entry => entry.team === number);
         return <StrategyTeamCard key={number} team={teamFor(number)}
-          detail={pretty(allianceOnly ? team?.averagePoints : team?.fuelScored)}
+          detail={formatStatistic(allianceOnly ? team?.averagePoints : team?.fuelScored)}
           subtitle={[roster.get(number)?.name, roles[team?.role ?? -1]].filter(Boolean).join(' · ')}
           onPress={() => go({ name: 'team', number })} />;
       })}
@@ -211,7 +210,7 @@ export function Predictor({ allianceOnly }: { allianceOnly: boolean }) {
               <Text style={styles.section}>{heading}</Text>
               {teamRows.map(number => {
                 const value = metric(key, number);
-                return <StrategyTeamCard key={number} team={teamFor(number)} detail={value == null ? '—' : pretty(value) + unit}
+                return <StrategyTeamCard key={number} team={teamFor(number)} detail={value == null ? '—' : formatStatistic(value) + unit}
                   onPress={() => go({ name: 'team', number })} />;
               })}
             </View>)}
@@ -309,15 +308,15 @@ export function MatchStrategy({ matchKey, current }: { matchKey: string; current
           <Message {...prediction} retry={prediction.reload} empty={params && !prediction.data && !prediction.loading
             ? 'Not enough scouting data for a prediction' : undefined} />
           {lineup && <>
-            <Row card title={allianceName(side) + ' alliance fuel'} detail={pretty(lineup.totalFuelOutputted)} />
+            <Row card title={allianceName(side) + ' alliance fuel'} detail={formatStatistic(lineup.totalFuelOutputted)} />
             <Text style={styles.section}>Predicted Fuel</Text>
             <Message {...metricRanks} retry={metricRanks.reload} />
             {scheduledTeams.map(({ number }) => {
               const team = lineup.teams.find(row => row.team === number);
               const rate = metricRanks.data?.fuelPerSecond?.find(row => row.team === number)?.value;
               return <StrategyTeamCard key={number} team={roster.get(number) ?? { number, name: '' }}
-                detail={pretty(team?.fuelScored)} subtitle={[
-                  'Avg. points ' + pretty(team?.averagePoints), rate == null ? undefined : pretty(rate) + ' bps',
+                detail={formatStatistic(team?.fuelScored)} subtitle={[
+                  'Avg. points ' + formatStatistic(team?.averagePoints), rate == null ? undefined : formatStatistic(rate) + ' bps',
                 ].filter(Boolean).join(' · ')} onPress={() => go({ name: 'team', number })} />;
             })}
           </>}

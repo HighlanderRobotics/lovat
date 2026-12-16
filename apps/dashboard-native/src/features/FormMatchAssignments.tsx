@@ -6,7 +6,7 @@ import { DialogContents, Field } from '../components/edit';
 import type { Match, Scout } from '../lib/api';
 import type { Form, FormShift } from './form-model';
 import { assignmentCoverage, describeShift, formSchedule, formStations, validateFormShifts } from './form-schedule';
-import { CheckboxRow } from './Settings';
+import { CheckboxRow } from '../components/CheckboxRow';
 
 const filters = ['All', 'Missing Submission', 'Unassigned'];
 type ScheduleRow = ReturnType<typeof formSchedule>[number];

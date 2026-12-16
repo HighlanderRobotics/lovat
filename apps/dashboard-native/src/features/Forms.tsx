@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
-import { Button, Dialog, IconButton, Message, Page, Row, Search, Segmented, colors, styles } from '../components/ui';
+import { Button, Dialog, IconButton, Message, Page, Row, Search, Segmented, styles } from '../components/ui';
 import { Field, DialogContents } from '../components/edit';
 import { request, resourcePath, workspacePage, type Resource } from '../lib/api';
 import { useLoad } from '../lib/load';
 import { usePagedRows } from '../lib/usePagedRows';
 import { useDashboard } from '../lib/navigation';
 import { targets, type Form, type FormTarget, type Question, type Template } from './form-model';
-import { CheckboxRow } from './Settings';
-import { TeamRow } from './Home';
+import { CheckboxRow } from '../components/CheckboxRow';
+import { TeamRow } from './competition/TeamRow';
 import type { Scout } from '../lib/api';
 import { QuestionEditor, QuestionPreview } from './FormQuestions';
 import { removeQuestionDefinitions, saveQuestionDefinition } from './form-questions';

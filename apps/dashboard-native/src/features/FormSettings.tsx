@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Switch } from '@highlanderrobotics/magnolia-react-native/v2';
 import { randomUUID } from 'expo-crypto';
-import { Button, Dialog, Message, Page, Row, colors, styles } from '../components/ui';
+import { Button, Dialog, Message, Page, Row, styles } from '../components/ui';
 import { Field } from '../components/edit';
 import { request, resourcePath, type Resource } from '../lib/api';
 import { useLoad } from '../lib/load';

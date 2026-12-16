@@ -5,7 +5,7 @@ import { Image } from 'expo-image';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { Checkbox, Radio, Slider, Stepper, Switch } from '@highlanderrobotics/magnolia-react-native/v2';
 import { randomUUID } from 'expo-crypto';
-import { Button, Dialog, IconButton, Message, Page, Row, Segmented, colors, styles } from '../components/ui';
+import { Button, Dialog, IconButton, Message, Page, Segmented, colors, styles } from '../components/ui';
 import { DialogContents, Field } from '../components/edit';
 import { types, type Question } from './form-model';
 import { ratingBounds, setQuestionType, setRatingBound, validateQuestion } from './form-questions';

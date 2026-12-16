@@ -5,7 +5,7 @@ import { request, type Event, type Team } from '../lib/api';
 import { useLoad } from '../lib/load';
 import { useCatalogPage } from '../lib/useCatalogPage';
 import { useDashboard } from '../lib/navigation';
-import { CheckboxRow } from './Settings';
+import { CheckboxRow } from '../components/CheckboxRow';
 import { describeSources, includesSource, sameSources, toggleSource, type SourceRule, type SourceRules } from './source-rules';
 
 const settingsPath = '/v1/manager/settings/sources';
