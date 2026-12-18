@@ -45,6 +45,7 @@ test('desktop Home uses the approved photo, real schedule slots, and match searc
 		.getByRole('region', { name: 'Qualification progress' })
 		.getByRole('img', { name: 'Highlander Robotics logo' });
 	await expect(logo).toBeVisible();
+	await expect(logo).toHaveCSS('width', '28px');
 	await expect
 		.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth))
 		.toBeGreaterThan(0);
@@ -95,6 +96,10 @@ test('desktop Home uses the approved photo, real schedule slots, and match searc
 	await expect(winner.locator('.score strong')).toHaveCSS(
 		'text-decoration-line',
 		'underline',
+	);
+	await expect(winner.locator('.team-slot button span').first()).toHaveCSS(
+		'font-size',
+		'11px',
 	);
 	for (const side of ['blue', 'red']) {
 		const neutral = await current

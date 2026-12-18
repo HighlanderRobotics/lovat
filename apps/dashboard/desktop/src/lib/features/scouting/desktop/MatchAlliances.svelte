@@ -214,7 +214,7 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 		font:
-			400 12px/14px Roboto,
+			400 var(--match-team-name-size, 12px)/14px Roboto,
 			sans-serif;
 	}
 	.team-slot button.selected strong {

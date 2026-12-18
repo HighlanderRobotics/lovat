@@ -200,8 +200,8 @@
 			class="event-team-logo"
 			src="/team-logos/8033.png"
 			alt="Highlander Robotics logo"
-			width="40"
-			height="40"
+			width="28"
+			height="28"
 		/>
 	{/if}
 {/snippet}
@@ -453,6 +453,21 @@
 		gap: 10px;
 		min-width: 0;
 	}
+	.progress {
+		max-inline-size: 340px;
+	}
+	.progress .panel {
+		padding: 8px 10px;
+	}
+	.progress .widget-heading {
+		gap: 8px;
+	}
+	.progress h3 {
+		font-size: 14px;
+	}
+	.progress .line {
+		padding-block: 6px 0;
+	}
 	.event-team-logo {
 		flex: none;
 		border-radius: 6px;
@@ -619,7 +634,7 @@
 		display: block;
 		width: 100%;
 		height: 5px;
-		margin: 12px 0 15px;
+		margin: 8px 0;
 		accent-color: var(--mg-primary, #b59aff);
 	}
 </style>

@@ -88,6 +88,7 @@
 <style>
 	.desktop-match-row {
 		--match-team-number-size: 16px;
+		--match-team-name-size: 11px;
 		--match-score-size: 20px;
 		display: grid;
 		grid-template-columns: clamp(144px, 14%, 172px) minmax(0, 1fr) 24px;
