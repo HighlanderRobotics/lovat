@@ -53,9 +53,8 @@
 			onclick={onopen}>{title}</button
 		>
 		<span class="secondary"
-			><span class="badge" class:live={status === 'LIVE'} class:next={ownNext}
-				>{status}</span
-			>{#if time}<small>{time}</small>{/if}</span
+			><span class="badge" class:live={status === 'LIVE'}>{status}</span
+			>{#if time}<small title={time}>{time}</small>{/if}</span
 		>
 	</div>
 	<MatchAlliances
@@ -84,7 +83,7 @@
 <style>
 	.desktop-match-row {
 		display: grid;
-		grid-template-columns: clamp(92px, 12%, 136px) minmax(0, 1fr) 24px;
+		grid-template-columns: clamp(144px, 14%, 172px) minmax(0, 1fr) 24px;
 		align-items: center;
 		gap: 8px;
 		padding: 8px 10px;
@@ -111,11 +110,14 @@
 	}
 	.secondary {
 		display: flex;
-		flex-wrap: wrap;
+		min-width: 0;
 		align-items: center;
 		gap: 4px;
 	}
 	.secondary small {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
 		font:
 			400 11px/14px Roboto,
 			sans-serif;
@@ -123,6 +125,7 @@
 		white-space: nowrap;
 	}
 	.badge {
+		flex: none;
 		padding: 2px 6px;
 		border-radius: 4px;
 		background: var(--mg-selected, #ffffff19);
@@ -134,10 +137,6 @@
 	}
 	.badge.live {
 		color: #ffb0a9;
-	}
-	.badge.next {
-		color: #ddcdff;
-		background: #483763;
 	}
 	.chevron {
 		display: grid;

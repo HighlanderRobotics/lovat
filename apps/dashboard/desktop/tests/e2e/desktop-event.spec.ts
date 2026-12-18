@@ -58,6 +58,25 @@ test('desktop Home uses the approved photo, real schedule slots, and match searc
 		expect(chevron!.x).toBeGreaterThan(red!.x + red!.width);
 	}
 
+	const styles = await page
+		.locator('[data-match-slot] .badge')
+		.evaluateAll((badges) =>
+			badges.map((badge) => {
+				const style = getComputedStyle(badge);
+				return { color: style.color, background: style.backgroundColor };
+			}),
+		);
+	expect(styles[2]).toEqual(styles[0]);
+	expect(styles[3]).toEqual(styles[0]);
+	expect(styles[1]).not.toEqual(styles[0]);
+	const nextStatus = page.locator('[data-match-slot="followed"] .secondary');
+	await expect(nextStatus.locator('small')).toBeVisible();
+	const [tag, time] = await Promise.all([
+		nextStatus.locator('.badge').boundingBox(),
+		nextStatus.locator('small').boundingBox(),
+	]);
+	expect(time!.x).toBeGreaterThan(tag!.x + tag!.width);
+	expect(time!.y + time!.height / 2).toBeCloseTo(tag!.y + tag!.height / 2, 0);
 	await page.getByRole('button', { name: 'Search teams or matches' }).click();
 	await page
 		.getByRole('combobox', { name: 'Search teams or matches' })
