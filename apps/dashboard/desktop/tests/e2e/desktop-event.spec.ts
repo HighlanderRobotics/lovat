@@ -11,14 +11,14 @@ test('desktop Home uses the approved photo, real schedule slots, and match searc
 	const hero = page.getByRole('button', {
 		name: /CA District San Francisco Event/,
 	});
-	await expect(hero.locator('img')).toHaveAttribute(
+	await expect(hero.locator('.event-photo')).toHaveAttribute(
 		'src',
 		'/design-assets/desktop-event/san-francisco.jpg',
 	);
 	await expect
 		.poll(() =>
 			hero
-				.locator('img')
+				.locator('.event-photo')
 				.evaluate((image: HTMLImageElement) => image.naturalWidth),
 		)
 		.toBeGreaterThan(0);
@@ -38,18 +38,21 @@ test('desktop Home uses the approved photo, real schedule slots, and match searc
 	await expect(
 		page.locator('[data-match-slot="followed"]').getByText('NEXT FOR 8033'),
 	).toBeVisible();
-	const logo = page.getByRole('img', { name: 'Highlander Robotics logo' });
+	const logo = hero.locator('img[alt="Highlander Robotics logo"]');
 	await expect(logo).toBeVisible();
 	await expect
 		.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth))
 		.toBeGreaterThan(0);
 	for (const width of [1440, 1050]) {
 		await page.setViewportSize({ width, height: 970 });
-		const [blue, red, chevron] = await Promise.all([
+		const [blue, red, chevron, row, banner] = await Promise.all([
 			last.locator('.alliance.blue').boundingBox(),
 			last.locator('.alliance.red').boundingBox(),
 			last.getByRole('button', { name: /^Open / }).boundingBox(),
+			last.locator('[data-desktop-match-row]').boundingBox(),
+			hero.boundingBox(),
 		]);
+		expect(row!.width).toBeCloseTo(banner!.width, 0);
 		expect(blue!.x + blue!.width).toBeLessThan(red!.x);
 		expect(Math.abs(blue!.width - red!.width)).toBeLessThan(1);
 		expect(chevron!.x).toBeGreaterThan(red!.x + red!.width);

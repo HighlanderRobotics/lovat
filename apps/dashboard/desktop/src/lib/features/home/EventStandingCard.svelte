@@ -28,20 +28,9 @@
 	class:inline
 	aria-label={`Team ${number} standing`}
 >
-	<div class="team">
-		{#if inline && number === 8033}
-			<img
-				class="team-logo"
-				src="/team-logos/8033.png"
-				alt="Highlander Robotics logo"
-				width="40"
-				height="40"
-			/>
-		{/if}
-		<div class="team-label">
-			<h2>Team {number}</h2>
-			{#if name && inline}<small title={name}>{name}</small>{/if}
-		</div>
+	<div>
+		<h2>Team {number}</h2>
+		{#if name && inline}<small title={name}>{name}</small>{/if}
 	</div>
 	<dl>
 		<div>
@@ -75,20 +64,6 @@
 		align-items: center;
 		gap: 24px;
 		padding: 12px 18px;
-	}
-	.team {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		min-width: 0;
-	}
-	.team-label {
-		min-width: 0;
-	}
-	.team-logo {
-		flex: none;
-		object-fit: contain;
-		border-radius: 6px;
 	}
 	h2 {
 		font:

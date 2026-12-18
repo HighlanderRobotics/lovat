@@ -196,19 +196,36 @@
 
 <button
 	class="event-hero"
+	aria-label={event.name}
 	class:photo={event.id.includes('casnf') || /san francisco/i.test(event.name)}
 	type="button"
 	onclick={() =>
 		onaction({ type: 'navigation.open', route: 'settings.tournament' })}
 >
 	{#if event.id.includes('casnf') || /san francisco/i.test(event.name)}
-		<img src="/design-assets/desktop-event/san-francisco.jpg" alt="" />
+		<img
+			class="event-photo"
+			src="/design-assets/desktop-event/san-francisco.jpg"
+			alt=""
+		/>
 	{/if}
-	<span class="caption"
-		><strong>{event.name}</strong>{#if quals.length || playoffs.length}<small
-				>{inPlayoffs ? 'Playoffs' : 'Qualifications'}</small
-			>{/if}</span
-	>
+	<span class="caption">
+		{#if event.team === 8033}
+			<img
+				class="event-team-logo"
+				src="/team-logos/8033.png"
+				alt="Highlander Robotics logo"
+				width="40"
+				height="40"
+			/>
+		{/if}
+		<span class="caption-text">
+			<strong>{event.name}</strong>
+			{#if quals.length || playoffs.length}
+				<small>{inPlayoffs ? 'Playoffs' : 'Qualifications'}</small>
+			{/if}
+		</span>
+	</span>
 </button>
 
 {#if event.team != null}
@@ -399,7 +416,7 @@
 	.event-hero.photo {
 		height: 226px;
 	}
-	.event-hero img {
+	.event-photo {
 		position: absolute;
 		inset: 0;
 		width: 100%;
@@ -409,10 +426,21 @@
 	}
 	.caption {
 		position: relative;
-		display: grid;
-		gap: 3px;
+		display: flex;
+		align-items: center;
+		gap: 12px;
 		color: #fff;
 		text-shadow: 0 1px 6px #000c;
+	}
+	.caption-text {
+		display: grid;
+		gap: 3px;
+		min-width: 0;
+	}
+	.event-team-logo {
+		flex: none;
+		border-radius: 6px;
+		object-fit: contain;
 	}
 	.caption strong {
 		font:

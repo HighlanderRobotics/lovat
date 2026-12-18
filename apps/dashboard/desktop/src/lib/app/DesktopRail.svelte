@@ -44,7 +44,11 @@
 			)}
 			{@const id = 'desktop-navigation-' + tab.route.replaceAll('.', '-')}
 			<div class="nav-group">
-				<div class="nav-row" class:active={active?.tab === tab.route}>
+				<div
+					class="nav-row"
+					class:active={active?.tab === tab.route}
+					class:home-row={tab.route === 'home'}
+				>
 					<button
 						type="button"
 						class="tab"
@@ -156,6 +160,9 @@
 	.nav-row.active {
 		background: var(--mg-selected, #ffffff29);
 		color: var(--mg-fg-primary, #e0e0e0);
+	}
+	.nav-row.active.home-row {
+		background: transparent;
 	}
 	button {
 		border: 0;

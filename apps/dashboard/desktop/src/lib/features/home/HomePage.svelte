@@ -379,6 +379,7 @@
 	}
 	:global(.desktop-layout) .home-native {
 		bottom: var(--keyboard-inset, 0px);
+		background: transparent;
 	}
 	:global(.desktop-layout) .home-body {
 		padding: 16px 0 24px;
