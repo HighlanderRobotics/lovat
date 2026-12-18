@@ -49,6 +49,12 @@ test('desktop Home uses the approved photo, real schedule slots, and match searc
 	await expect
 		.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth))
 		.toBeGreaterThan(0);
+	const progress = page.getByRole('region', { name: 'Qualification progress' });
+	await expect(progress.getByRole('progressbar')).toBeVisible();
+	await expect(progress.locator('.progress-count')).toHaveText(/^\d+\/\d+$/);
+	const bounds = await progress.boundingBox();
+	expect(bounds!.height).toBeLessThan(55);
+	expect(bounds!.width).toBeLessThanOrEqual(291);
 	for (const width of [1440, 1050]) {
 		await page.setViewportSize({ width, height: 970 });
 		const [blue, red, chevron, row, banner] = await Promise.all([

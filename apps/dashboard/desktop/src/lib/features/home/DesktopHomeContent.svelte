@@ -376,27 +376,22 @@
 					</div>{/if}
 			</section>
 		{:else if quals.length}
-			<section class="progress" aria-labelledby="home-qualification-progress">
-				<h2 id="home-qualification-progress">Qualification progress</h2>
-				<div class="panel">
-					<div class="subheading">
-						<div class="widget-heading">
-							{@render teamLogo()}
-							<h3>{qualsComplete} of {quals.length} complete</h3>
-						</div>
-						<small>{quals.length - qualsComplete} left</small>
+			<section
+				class="panel progress"
+				aria-labelledby="home-qualification-progress"
+			>
+				<div class="subheading">
+					<div class="widget-heading">
+						{@render teamLogo()}
+						<h2 id="home-qualification-progress">Qualification progress</h2>
 					</div>
-					<progress
-						value={qualsComplete}
-						max={quals.length}
-						aria-label="Qualification progress"
-					></progress>
-					{#if quals.at(-1)}<div class="line">
-							<span>Alliance selection</span><small
-								>After Qualification {quals.at(-1)?.number}</small
-							>
-						</div>{/if}
+					<small class="progress-count">{qualsComplete}/{quals.length}</small>
 				</div>
+				<progress
+					value={qualsComplete}
+					max={quals.length}
+					aria-labelledby="home-qualification-progress"
+				></progress>
 			</section>
 		{/if}
 	</div>
@@ -453,20 +448,21 @@
 		gap: 10px;
 		min-width: 0;
 	}
-	.progress {
-		max-inline-size: 340px;
-	}
-	.progress .panel {
-		padding: 8px 10px;
+	.panel.progress {
+		max-inline-size: 290px;
+		padding: 6px 9px;
 	}
 	.progress .widget-heading {
-		gap: 8px;
+		gap: 7px;
 	}
-	.progress h3 {
-		font-size: 14px;
+	.progress h2 {
+		font:
+			500 13px/17px Roboto,
+			sans-serif;
 	}
-	.progress .line {
-		padding-block: 6px 0;
+	.progress-count {
+		flex: none;
+		font-variant-numeric: tabular-nums;
 	}
 	.event-team-logo {
 		flex: none;
@@ -633,8 +629,8 @@
 	progress {
 		display: block;
 		width: 100%;
-		height: 5px;
-		margin: 8px 0;
+		height: 4px;
+		margin: 4px 0 0;
 		accent-color: var(--mg-primary, #b59aff);
 	}
 </style>
