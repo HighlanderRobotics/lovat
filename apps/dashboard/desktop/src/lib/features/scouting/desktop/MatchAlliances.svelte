@@ -115,8 +115,14 @@
 								role="img"
 								aria-label={`${bonusNames[index]}: ${earned ? 'earned' : 'not earned'}`}
 								title={`${bonusNames[index]}: ${earned ? 'earned' : 'not earned'}`}
-								>{earned ? '✓' : ''}</span
 							>
+								<img
+									src={`/design-assets/match-schedule/rp-${color}-${earned ? 'earned' : 'empty'}.svg`}
+									alt=""
+									width="9"
+									height="9"
+								/>
+							</span>
 						{/each}
 					</div>
 				{/if}
@@ -151,11 +157,9 @@
 	}
 	.alliance.blue {
 		--alliance: #364077;
-		--bonus: #aab5ee;
 	}
 	.alliance.red {
 		--alliance: #793f3e;
-		--bonus: #f3abaa;
 		flex-direction: row-reverse;
 		text-align: end;
 	}
@@ -266,22 +270,11 @@
 	}
 	.bonuses {
 		display: grid;
-		gap: 1px;
+		gap: 2px;
+		flex: none;
 	}
-	.bonus {
-		box-sizing: border-box;
-		display: grid;
-		place-items: center;
-		width: 8px;
-		height: 8px;
-		border: 1px solid var(--bonus);
-		border-radius: 50%;
-		color: #241f29;
-		font:
-			700 6px/1 Roboto,
-			sans-serif;
-	}
-	.bonus.earned {
-		background: var(--bonus);
+	.bonus,
+	.bonus img {
+		display: block;
 	}
 </style>

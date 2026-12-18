@@ -31,6 +31,41 @@ test('desktop Home uses the approved photo, real schedule slots, and match searc
 			),
 	).resolves.toEqual(['last', 'current', 'next', 'followed']);
 	const last = page.locator('[data-match-slot="last"]');
+	const blueRps = last.locator('.alliance.blue .bonuses img');
+	const redRps = last.locator('.alliance.red .bonuses img');
+	await expect(blueRps).toHaveCount(3);
+	await expect(redRps).toHaveCount(3);
+	const markers = await last.locator('.bonuses img').evaluateAll((images) =>
+		images.map((img) => {
+			const rect = img.getBoundingClientRect();
+			return { y: rect.y, width: rect.width, height: rect.height };
+		}),
+	);
+	expect(
+		markers.every(({ width, height }) => width === 9 && height === 9),
+	).toBe(true);
+	expect(markers[1].y - markers[0].y).toBe(11);
+	expect(markers[4].y - markers[3].y).toBe(11);
+	await expect
+		.poll(() =>
+			last
+				.locator('.bonuses img')
+				.evaluateAll((images) =>
+					images.every((img) => (img as HTMLImageElement).naturalWidth === 9),
+				),
+		)
+		.toBe(true);
+	const teamCard = page.getByRole('button', {
+		name: /1323 · MadTown Robotics/,
+	});
+	await expect(teamCard.locator('img')).toBeVisible();
+	await expect
+		.poll(() =>
+			teamCard
+				.locator('img')
+				.evaluate((img: HTMLImageElement) => img.naturalWidth),
+		)
+		.toBeGreaterThan(0);
 	const current = page.locator('[data-match-slot="current"]');
 	await expect(last.locator('[data-desktop-match-row]')).toBeVisible();
 	await expect(last.getByText('FINAL', { exact: true })).toBeVisible();

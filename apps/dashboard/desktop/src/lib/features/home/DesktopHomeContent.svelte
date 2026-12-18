@@ -9,6 +9,7 @@
 	} from '#lib/api/endpoints.ts';
 	import { demoHomeForecast } from '#lib/data/mock/home-forecast.ts';
 	import type { MatchSummary, ScheduledMatch } from '#lib/data/model.ts';
+	import TeamLogo from '#lib/shared/components/TeamLogo.svelte';
 	import MatchRow from '#lib/features/scouting/desktop/MatchRow.svelte';
 	import EventStandingCard from './EventStandingCard.svelte';
 	import {
@@ -370,12 +371,22 @@
 						type="button"
 						onclick={() => selectTeam(standing.team.number)}
 					>
-						<span
-							><strong>{standing.team.number} · {standing.team.name}</strong
-							><small
-								>{standing.rankingPoints ?? '—'} RP / {standing.played ?? '—'} QM</small
-							></span
-						><b>{standing.rank}</b>
+						<span class="leader-identity">
+							<TeamLogo
+								number={standing.team.number}
+								src={standing.team.branding.logo}
+								color={standing.team.branding.color}
+								size={32}
+								imageSize={26}
+							/>
+							<span class="leader-label">
+								<strong>{standing.team.number} · {standing.team.name}</strong>
+								<small
+									>{standing.rankingPoints ?? '—'} RP / {standing.played ?? '—'} QM</small
+								>
+							</span>
+						</span>
+						<b>{standing.rank}</b>
 					</button>
 				{:else}<div class="panel status" role="status">
 						No published rankings
@@ -562,7 +573,13 @@
 		background: #2e2637;
 		border-color: #534363;
 	}
-	.leader span {
+	.leader-identity {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+	}
+	.leader-label {
 		display: grid;
 		min-width: 0;
 		gap: 2px;
