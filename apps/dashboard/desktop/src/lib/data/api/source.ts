@@ -40,7 +40,7 @@ import type {
 
 /** The Lovat reads this adapter depends on; injectable so the mapping is testable offline. */
 export interface LovatReads {
-	tournament(): { key: string; name: string } | null;
+	tournament(): Pick<Tournament, 'key' | 'name' | 'week'> | null;
 	setTournament(tournament: Tournament | null): void;
 	teamNumber(): Promise<number | null>;
 	profile(): Promise<LovatUserProfile>;

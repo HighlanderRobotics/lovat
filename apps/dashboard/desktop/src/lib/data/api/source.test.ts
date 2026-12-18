@@ -176,6 +176,20 @@ describe('createApiDataSource', () => {
 		...overrides,
 	});
 
+	it('passes through a published one-based tournament week', async () => {
+		const source = createApiDataSource(
+			reads({
+				tournament: () => ({ key: '2026test', name: 'Test Regional', week: 2 }),
+			}),
+		);
+		await expect(source.currentEvent()).resolves.toEqual({
+			id: '2026test',
+			name: 'Test Regional',
+			team: 8033,
+			week: 2,
+		});
+	});
+
 	it('reads the selected tournament and the signed-in team', async () => {
 		const data = createApiDataSource(reads());
 		expect(await data.currentEvent()).toEqual({
