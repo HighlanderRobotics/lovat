@@ -404,9 +404,9 @@
 							<TeamLogo
 								number={standing.team.number}
 								src={standing.team.branding.logo}
-								color={standing.team.branding.color ?? '#49386a'}
+								color={standing.team.branding.color ?? '#383638'}
 								size={36}
-								imageSize={28}
+								imageSize={24}
 							/>
 							<span class="leader-label">
 								<strong>{standing.team.number} · {standing.team.name}</strong>
@@ -587,8 +587,8 @@
 		justify-content: space-between;
 		gap: 8px;
 		text-align: start;
-		padding: 8px 12px;
-		border: 1px solid var(--mg-line-edge, #3d3d3d);
+		padding: 6px 10px;
+		border: 1px solid #39363b;
 		border-radius: var(--mg-radius-sm, 7px);
 		background: var(--mg-surface, #292929);
 		min-height: 54px;
@@ -599,34 +599,35 @@
 		background: var(--mg-selected, #ffffff19);
 	}
 	.leader.followed {
-		background: #2e2637;
-		border-color: #534363;
+		background: #302837;
+		border-color: #5a486e;
 	}
 	.leader-identity {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: 12px;
 		min-width: 0;
-	}
-	.leader-identity :global(img) {
-		filter: drop-shadow(0 1px 1px #000) drop-shadow(0 0 1px #ffffff70);
 	}
 	.leader-label {
 		display: grid;
 		min-width: 0;
-		gap: 2px;
+		gap: 0;
 	}
 	.leader strong {
 		font:
-			500 14px/20px Roboto,
+			400 15px/22px Roboto,
 			sans-serif;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
+	.leader-label small {
+		font-size: 13px;
+		line-height: 18px;
+	}
 	.leader b {
 		font:
-			500 16px/20px Roboto,
+			400 15px/22px Roboto,
 			sans-serif;
 	}
 	.panel {
