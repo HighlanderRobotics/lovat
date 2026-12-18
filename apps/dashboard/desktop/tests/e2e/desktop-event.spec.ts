@@ -84,8 +84,9 @@ test('desktop Home uses the approved photo, real schedule slots, and match searc
 	expect(rowColors[2]).toBe(rowColors[0]);
 	expect(rowColors[3]).toBe(rowColors[0]);
 	expect(rowColors[1]).toBe(rowColors[0]);
-	const winner = last.locator('.alliance.winning');
-	const loser = last.locator('.alliance.losing');
+	const winner = last
+		.locator('.alliance')
+		.filter({ has: page.locator('.winning-score') });
 	await expect(winner.locator('.score strong')).toHaveCSS('font-size', '20px');
 	await expect(winner.locator('.team-slot strong').first()).toHaveCSS(
 		'font-size',
@@ -95,11 +96,15 @@ test('desktop Home uses the approved photo, real schedule slots, and match searc
 		'text-decoration-line',
 		'underline',
 	);
-	await expect(winner).toHaveCSS('--match-winner-lighten', '18%');
-	await expect(loser).toHaveCSS('--match-loser-alliance-weight', '65%');
-	await expect(
-		current.locator('.alliance.winning, .alliance.losing'),
-	).toHaveCount(0);
+	for (const side of ['blue', 'red']) {
+		const neutral = await current
+			.locator(`.alliance.${side}`)
+			.evaluate((alliance) => getComputedStyle(alliance).backgroundColor);
+		await expect(last.locator(`.alliance.${side}`)).toHaveCSS(
+			'background-color',
+			neutral,
+		);
+	}
 	const nextStatus = page.locator('[data-match-slot="followed"] .secondary');
 	await expect(nextStatus.locator('small')).toBeVisible();
 	const [tag, time] = await Promise.all([

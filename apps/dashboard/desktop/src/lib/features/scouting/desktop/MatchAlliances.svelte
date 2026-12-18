@@ -160,18 +160,10 @@
 		text-align: end;
 	}
 	.losing {
-		background: color-mix(
-			in srgb,
-			var(--alliance) var(--match-loser-alliance-weight, 84%),
-			#131313
-		);
+		background: color-mix(in srgb, var(--alliance) 84%, #131313);
 	}
 	.winning {
-		background: color-mix(
-			in srgb,
-			var(--alliance),
-			white var(--match-winner-lighten, 4%)
-		);
+		background: color-mix(in srgb, var(--alliance) 96%, white);
 	}
 	.desktop-team-roster {
 		display: grid;
