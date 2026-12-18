@@ -86,6 +86,10 @@
 
 <style>
 	.desktop-match-row {
+		--match-team-number-size: 16px;
+		--match-score-size: 20px;
+		--match-winner-lighten: 18%;
+		--match-loser-alliance-weight: 65%;
 		display: grid;
 		grid-template-columns: clamp(144px, 14%, 172px) minmax(0, 1fr) 24px;
 		align-items: center;

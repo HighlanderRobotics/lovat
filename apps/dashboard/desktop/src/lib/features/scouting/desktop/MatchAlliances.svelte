@@ -160,10 +160,18 @@
 		text-align: end;
 	}
 	.losing {
-		background: color-mix(in srgb, var(--alliance) 84%, #131313);
+		background: color-mix(
+			in srgb,
+			var(--alliance) var(--match-loser-alliance-weight, 84%),
+			#131313
+		);
 	}
 	.winning {
-		background: color-mix(in srgb, var(--alliance) 96%, white);
+		background: color-mix(
+			in srgb,
+			var(--alliance),
+			white var(--match-winner-lighten, 4%)
+		);
 	}
 	.desktop-team-roster {
 		display: grid;
@@ -206,7 +214,7 @@
 	}
 	.team-slot strong {
 		font:
-			500 18px/20px Heebo,
+			500 var(--match-team-number-size, 18px)/20px Heebo,
 			sans-serif;
 	}
 	.team-slot button span {
@@ -249,7 +257,7 @@
 	}
 	.score strong {
 		font:
-			500 24px/25px Heebo,
+			500 var(--match-score-size, 24px)/25px Heebo,
 			sans-serif;
 		font-variant-numeric: tabular-nums;
 	}
