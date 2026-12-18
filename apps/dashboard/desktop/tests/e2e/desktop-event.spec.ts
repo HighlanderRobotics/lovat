@@ -73,7 +73,9 @@ test('desktop Home uses the approved photo, real schedule slots, and match searc
 		);
 	expect(styles[2]).toEqual(styles[0]);
 	expect(styles[3]).toEqual(styles[0]);
-	expect(styles[1]).toEqual(styles[0]);
+	const [r, g, b] = styles[1].background.match(/\d+/g)!.map(Number);
+	expect(r).toBeGreaterThan(Math.max(g, b));
+	expect(styles[1].color).toBe('rgb(255, 255, 255)');
 	const rowColors = await page
 		.locator('[data-match-slot] [data-desktop-match-row]')
 		.evaluateAll((rows) =>
@@ -81,8 +83,7 @@ test('desktop Home uses the approved photo, real schedule slots, and match searc
 		);
 	expect(rowColors[2]).toBe(rowColors[0]);
 	expect(rowColors[3]).toBe(rowColors[0]);
-	const [r, g, b] = rowColors[1].match(/\d+/g)!.map(Number);
-	expect(r).toBeGreaterThan(Math.max(g, b));
+	expect(rowColors[1]).toBe(rowColors[0]);
 	const nextStatus = page.locator('[data-match-slot="followed"] .secondary');
 	await expect(nextStatus.locator('small')).toBeVisible();
 	const [tag, time] = await Promise.all([
