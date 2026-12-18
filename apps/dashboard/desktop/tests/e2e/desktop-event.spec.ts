@@ -77,6 +77,14 @@ test('desktop Home uses the approved photo, real schedule slots, and match searc
 	await expect(hero.locator('img[alt="Highlander Robotics logo"]')).toHaveCount(
 		0,
 	);
+	const upcoming = page.getByRole('region', { name: 'Upcoming matches' });
+	await expect(
+		upcoming.getByRole('button', { name: /Qualification 57.*Blue/ }),
+	).toBeVisible();
+	const upcomingRows = upcoming.getByRole('button');
+	await expect(upcomingRows).toHaveCount(3);
+	await expect(upcomingRows.filter({ hasText: /(?:Red|Blue)/ })).toHaveCount(3);
+
 	const standing = page.getByRole('region', { name: 'Team 8033 standing' });
 	await expect(
 		standing.getByText('Projected rank', { exact: true }),

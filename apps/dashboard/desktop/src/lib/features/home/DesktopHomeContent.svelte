@@ -367,12 +367,21 @@
 					<small>Scheduled time</small>
 				</div>
 				{#each inPlayoffs ? teamPlayoffs : upForTeam as match (match.key)}
+					{@const side =
+						event.team != null && match.red.includes(event.team)
+							? 'red'
+							: 'blue'}
 					<button
-						class="line"
+						class="line upcoming-match"
 						type="button"
 						onclick={() => onmatch(match, match.phase === 'completed')}
-						><span>{label(match)}</span><span>{clockTime(match)}</span></button
 					>
+						<span>{label(match)}</span>
+						<span class="upcoming-alliance" class:red={side === 'red'}>
+							{side === 'red' ? 'Red' : 'Blue'}
+						</span>
+						<span class="upcoming-time">{clockTime(match)}</span>
+					</button>
 				{/each}
 			</section>
 		{/if}
@@ -676,6 +685,27 @@
 			400 14px/19px Roboto,
 			sans-serif;
 		background: transparent;
+	}
+	.upcoming-match {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 47px 78px;
+	}
+	.upcoming-alliance {
+		border-radius: 4px;
+		background: #364077;
+		padding: 1px 4px;
+		text-align: center;
+		color: #fff;
+		font:
+			500 11px/17px Roboto,
+			sans-serif;
+	}
+	.upcoming-alliance.red {
+		background: #793f3e;
+	}
+	.upcoming-time {
+		text-align: end;
+		font-variant-numeric: tabular-nums;
 	}
 	.upcoming .subheading {
 		padding-block-end: 9px;
