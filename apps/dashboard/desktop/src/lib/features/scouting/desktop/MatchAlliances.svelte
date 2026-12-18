@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { MatchCardForecast } from './matchForecast.ts';
 	import type {
 		ScheduledMatch,
 		StationScouting,
@@ -23,7 +24,7 @@
 		eventId: string;
 		teams?: readonly TeamSummary[];
 		selectedTeam?: number;
-		prediction?: { blue: number | null; red: number | null };
+		prediction?: MatchCardForecast;
 		emphasizeWinner?: boolean;
 		onteam: (team: number) => void;
 	} = $props();
@@ -61,7 +62,9 @@
 	{#each colors as color}
 		{@const stations =
 			color === 'blue' ? match.blueStations : match.redStations}
-		{@const bonuses = official?.[color].bonuses}
+		{@const bonuses = final
+			? official?.[color].bonuses
+			: prediction?.bonuses?.[color]}
 		<div
 			class="alliance {color}"
 			class:losing={emphasizeWinner && winner !== null && winner !== color}
@@ -106,15 +109,25 @@
 				{#if bonuses?.length}
 					<div
 						class="bonuses"
-						aria-label={`${color === 'blue' ? 'Blue' : 'Red'} ranking bonuses`}
+						aria-label={`${color === 'blue' ? 'Blue' : 'Red'} ${final ? '' : 'projected '}ranking bonuses`}
 					>
 						{#each bonuses as earned, index (index)}
+							{@const stateLabel = final
+								? earned
+									? 'earned'
+									: 'not earned'
+								: earned === null
+									? 'not modeled'
+									: earned
+										? 'projected to earn'
+										: 'not projected to earn'}
 							<span
 								class="bonus"
 								class:earned
+								class:unknown={earned === null}
 								role="img"
-								aria-label={`${bonusNames[index]}: ${earned ? 'earned' : 'not earned'}`}
-								title={`${bonusNames[index]}: ${earned ? 'earned' : 'not earned'}`}
+								aria-label={`${bonusNames[index]}: ${stateLabel}`}
+								title={`${bonusNames[index]}: ${stateLabel}`}
 							>
 								<img
 									src={`/design-assets/match-schedule/rp-${color}-${earned ? 'earned' : 'empty'}.svg`}
@@ -130,7 +143,9 @@
 					<strong
 						>{score[color] == null ? '—' : Math.round(score[color])}</strong
 					>
-					{#if !final && score[color] != null}<small>Predicted</small>{/if}
+					{#if !final && score[color] != null}
+						<small class="prediction-label">Predicted</small>
+					{/if}
 				</div>
 			</div>
 		</div>
@@ -263,6 +278,9 @@
 			400 10px/12px Roboto,
 			sans-serif;
 	}
+	.prediction-label {
+		white-space: nowrap;
+	}
 	.winning-score strong {
 		font-weight: 700;
 		text-decoration: underline;
@@ -276,5 +294,14 @@
 	.bonus,
 	.bonus img {
 		display: block;
+	}
+	.bonus.unknown {
+		position: relative;
+	}
+	.bonus.unknown::after {
+		content: '';
+		position: absolute;
+		inset: 4px 3px;
+		background: currentColor;
 	}
 </style>

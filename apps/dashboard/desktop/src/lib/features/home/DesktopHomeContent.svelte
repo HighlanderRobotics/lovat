@@ -3,6 +3,7 @@
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import {
 		getAllianceSelections,
+		getTournaments,
 		matchPredictionQuery,
 		qualificationForecastQuery,
 		type AllianceSelection,
@@ -11,6 +12,11 @@
 	import type { MatchSummary, ScheduledMatch } from '#lib/data/model.ts';
 	import TeamLogo from '#lib/shared/components/TeamLogo.svelte';
 	import MatchRow from '#lib/features/scouting/desktop/MatchRow.svelte';
+	import {
+		matchCardForecast,
+		projectMatchCard,
+		type MatchCardForecast,
+	} from '#lib/features/scouting/desktop/matchForecast.ts';
 	import EventStandingCard from './EventStandingCard.svelte';
 	import {
 		desktopMatchSlots,
@@ -84,10 +90,10 @@
 			.slice(-4),
 	);
 	let alliances = $state<AllianceSelection[]>([]);
-	let forecasts = $state<
-		Record<string, { red: number | null; blue: number | null }>
-	>({});
+	let forecasts = $state<Record<string, MatchCardForecast>>({});
 	let projectedRank = $state<number | null>(null);
+	let catalogWeek = $state<number | null>(null);
+	const eventWeek = $derived(event.week ?? catalogWeek);
 	let scheduleError = $state(false);
 	let alliancesUnavailable = $state(false);
 	const ownAlliance = $derived(
@@ -165,6 +171,7 @@
 		};
 	});
 	$effect(() => {
+		const expectedEvent = event.id;
 		const candidates = new Map(
 			slots
 				.filter(
@@ -173,7 +180,7 @@
 						match.red.length === 3 &&
 						match.blue.length === 3,
 				)
-				.map(({ match }) => [match.key, match]),
+				.map((slot) => [slot.match.key, scheduledMatch(slot)]),
 		);
 		session.dataRevision;
 		let active = true;
@@ -181,9 +188,10 @@
 			forecasts = {};
 			if (session.data.kind === 'mock') {
 				forecasts = Object.fromEntries(
-					[...candidates.keys()].flatMap((key) => {
+					[...candidates].flatMap(([key, match]) => {
 						const score = demoHomeForecast.scores.get(key);
-						return score ? [[key, score]] : [];
+						if (!score) return [];
+						return [[key, projectMatchCard(expectedEvent, match.level, score)]];
 					}),
 				);
 				return;
@@ -193,10 +201,11 @@
 					.fn()
 					.then((result) => {
 						if (active)
-							forecasts[key] = {
-								red: result.redAlliance.totalPoints,
-								blue: result.blueAlliance.totalPoints,
-							};
+							forecasts[key] = matchCardForecast(
+								expectedEvent,
+								match.level,
+								result,
+							);
 					})
 					.catch(() => {});
 		});
@@ -227,6 +236,26 @@
 					},
 					() => {},
 				);
+		});
+		return () => {
+			active = false;
+		};
+	});
+	$effect(() => {
+		const eventId = event.id;
+		const week = event.week;
+		let active = true;
+		untrack(() => {
+			catalogWeek = null;
+			if (week != null || session.data.kind !== 'api') return;
+			void getTournaments({ take: 1, skip: 0, filter: eventId }).then(
+				({ tournaments }) => {
+					if (active)
+						catalogWeek =
+							tournaments.find((row) => row.key === eventId)?.week ?? null;
+				},
+				() => {},
+			);
 		});
 		return () => {
 			active = false;
@@ -264,8 +293,8 @@
 	<span class="caption">
 		<span class="caption-text">
 			<strong>{event.name}</strong>
-			{#if quals.length || playoffs.length}
-				<small>{inPlayoffs ? 'Playoffs' : 'Qualifications'}</small>
+			{#if eventWeek != null}
+				<small>Week {eventWeek}</small>
 			{/if}
 		</span>
 	</span>
@@ -375,9 +404,9 @@
 							<TeamLogo
 								number={standing.team.number}
 								src={standing.team.branding.logo}
-								color={standing.team.branding.color}
-								size={32}
-								imageSize={26}
+								color="transparent"
+								size={34}
+								imageSize={32}
 							/>
 							<span class="leader-label">
 								<strong>{standing.team.number} · {standing.team.name}</strong>
@@ -578,6 +607,9 @@
 		align-items: center;
 		gap: 8px;
 		min-width: 0;
+	}
+	.leader-identity :global(img) {
+		filter: drop-shadow(0 1px 1px #000) drop-shadow(0 0 1px #ffffff70);
 	}
 	.leader-label {
 		display: grid;

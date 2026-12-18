@@ -265,7 +265,12 @@ export function createApiDataSource(
 				'not-found',
 			);
 		const team = await reads.teamNumber();
-		return { id: tournament.key, name: tournament.name, team };
+		return {
+			id: tournament.key,
+			name: tournament.name,
+			team,
+			...(tournament.week != null ? { week: tournament.week } : {}),
+		};
 	}
 	// Bootstrap asks for names and the full directory together; share that read,
 	// but do not retain successful responses as an unbounded/stale event cache.

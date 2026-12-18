@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { MatchCardForecast } from './matchForecast.ts';
 	import type { ScheduledMatch, TeamSummary } from '#lib/data/model.ts';
 	import MatchAlliances from './MatchAlliances.svelte';
 
@@ -16,7 +17,7 @@
 		eventId: string;
 		teams?: readonly TeamSummary[];
 		selectedTeam?: number;
-		prediction?: { blue: number | null; red: number | null };
+		prediction?: MatchCardForecast;
 		ownNext?: boolean;
 		onopen: () => void;
 		onteam: (team: number) => void;

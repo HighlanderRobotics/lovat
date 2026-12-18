@@ -6,6 +6,8 @@ export interface Tournament {
 	date?: Date | null;
 	endDate?: Date | null;
 	location?: string | null;
+	/** One-based event week, when published. */
+	week?: number;
 	isParticipant?: boolean;
 }
 
@@ -28,6 +30,7 @@ export function tournamentFromJson(json: any): Tournament {
 		date: parseDate(json.startDate ?? json.date),
 		endDate: parseDate(json.endDate),
 		location: json.location ?? null,
+		...(Number.isSafeInteger(json.week) && json.week >= 0 ? { week: json.week + 1 } : {}),
 		isParticipant: json.isParticipant ?? false
 	};
 }
@@ -42,17 +45,21 @@ class CurrentTournament {
 	constructor() {
 		const key = prefs.getString('tournament');
 		const name = prefs.getString('tournament_localized');
-		if (key && name) this.value = { key, name };
+		const week = Number(prefs.getString('tournament_week'));
+		if (key && name) this.value = { key, name, ...(Number.isSafeInteger(week) && week > 0 ? { week } : {}) };
 	}
 
 	set(t: Tournament | null) {
 		if (t) {
 			prefs.setString('tournament', t.key);
 			prefs.setString('tournament_localized', tournamentLabel(t));
+			if (t.week != null) prefs.setString('tournament_week', String(t.week));
+			else prefs.remove('tournament_week');
 			this.value = { ...t, name: tournamentLabel(t), date: null };
 		} else {
 			prefs.remove('tournament');
 			prefs.remove('tournament_localized');
+			prefs.remove('tournament_week');
 			this.value = null;
 		}
 	}

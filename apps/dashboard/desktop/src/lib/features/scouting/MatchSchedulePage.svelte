@@ -3,6 +3,10 @@
 	import SkeletonRows from '#lib/shared/loading/SkeletonRows.svelte';
 	import RefreshButton from '#lib/shared/loading/RefreshButton.svelte';
 	import DesktopMatchRow from './desktop/MatchRow.svelte';
+	import {
+		matchCardForecast,
+		type MatchCardForecast,
+	} from './desktop/matchForecast.ts';
 	import { matchPredictionQuery } from '#lib/api/endpoints.ts';
 	import {
 		Button,
@@ -55,9 +59,7 @@
 	let failed = $state(false);
 	let body: HTMLDivElement;
 	let refreshingEvent: string | undefined;
-	let forecasts = $state<
-		Record<string, { blue: number | null; red: number | null }>
-	>({});
+	let forecasts = $state<Record<string, MatchCardForecast>>({});
 	const current = $derived(
 		schedule?.matches.find((match) => match.phase === 'in-progress'),
 	);
@@ -72,7 +74,8 @@
 		const targets = [current, next].filter(
 			(match): match is ScheduledMatch => !!match,
 		);
-		if (!wide || session.data.kind !== 'api') return;
+		const eventId = schedule?.eventId;
+		if (!eventId || !wide || session.data.kind !== 'api') return;
 		let active = true;
 		forecasts = {};
 		for (const match of new Map(
@@ -90,10 +93,7 @@
 					if (active)
 						forecasts = {
 							...forecasts,
-							[match.key]: {
-								blue: value.blueAlliance.totalPoints,
-								red: value.redAlliance.totalPoints,
-							},
+							[match.key]: matchCardForecast(eventId, match.level, value),
 						};
 				})
 				.catch(() => {});

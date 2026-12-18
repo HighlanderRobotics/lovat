@@ -11,6 +11,7 @@ test('desktop Home uses the approved photo, real schedule slots, and match searc
 	const hero = page.getByRole('button', {
 		name: /CA District San Francisco Event/,
 	});
+	await expect(hero.getByText('Week 2', { exact: true })).toBeVisible();
 	await expect(hero.locator('.event-photo')).toHaveAttribute(
 		'src',
 		'/design-assets/desktop-event/san-francisco.jpg',
@@ -85,6 +86,23 @@ test('desktop Home uses the approved photo, real schedule slots, and match searc
 	await expect(current.getByText('Predicted', { exact: true })).toHaveCount(2);
 	await expect(current.getByText('246', { exact: true })).toBeVisible();
 	await expect(current.getByText('284', { exact: true })).toBeVisible();
+
+	await expect(
+		current.getByRole('img', { name: 'Energized: projected to earn' }),
+	).toHaveCount(2);
+	await expect(
+		current.getByRole('img', { name: 'Supercharged: not projected to earn' }),
+	).toHaveCount(2);
+	await expect(
+		current.getByRole('img', { name: 'Traversal: not modeled' }),
+	).toHaveCount(2);
+	await expect(teamCard.locator('.logo')).toHaveCSS(
+		'background-color',
+		'rgba(0, 0, 0, 0)',
+	);
+	await expect(teamCard.locator('img')).toHaveCSS('width', '32px');
+
+	await expect(last.locator('.prediction-label')).toHaveCount(0);
 	await expect(last.getByText('Predicted', { exact: true })).toHaveCount(0);
 	for (const kind of ['next', 'followed'])
 		await expect(

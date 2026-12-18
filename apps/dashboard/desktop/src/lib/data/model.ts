@@ -9,6 +9,8 @@ export type FormTarget = 'team' | 'match' | 'alliance';
 export interface EventSummary {
 	id: string;
 	name: string;
+	/** One-based event week, when published. */
+	week?: number;
 	/** The signed-in team, whose matches Home and the Live Activity follow. */
 	team: TeamNumber | null;
 }

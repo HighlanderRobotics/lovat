@@ -107,6 +107,7 @@ function demoApiKeys(clock: number): ApiKeySummary[] {
 const EVENT: EventSummary = {
 	id: '2026casnf',
 	name: 'CA District San Francisco Event',
+	week: 2,
 	team: 8033,
 };
 
