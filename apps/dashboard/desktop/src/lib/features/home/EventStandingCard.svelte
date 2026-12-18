@@ -1,15 +1,20 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import type { TeamStanding } from '#lib/data/model.ts';
 	let {
 		number,
 		name,
 		standing,
 		inline = false,
+		logoSrc,
+		children,
 	}: {
 		number: number;
 		name?: string;
 		standing?: TeamStanding;
 		inline?: boolean;
+		logoSrc?: string;
+		children?: Snippet;
 	} = $props();
 	const rank = $derived.by(() => {
 		if (standing?.rank == null) return '—';
@@ -28,9 +33,19 @@
 	class:inline
 	aria-label={`Team ${number} standing`}
 >
-	<div>
-		<h2>Team {number}</h2>
-		{#if name && inline}<small title={name}>{name}</small>{/if}
+	<div class="standing-identity">
+		{#if logoSrc}
+			<img
+				src={logoSrc}
+				alt={name ? `${name} logo` : ''}
+				width="28"
+				height="28"
+			/>
+		{/if}
+		<div>
+			<h2>Team {number}</h2>
+			{#if name && inline}<small title={name}>{name}</small>{/if}
+		</div>
 	</div>
 	<dl>
 		<div>
@@ -46,6 +61,9 @@
 			<dd>{standing?.rankingPoints ?? '—'}</dd>
 		</div>
 	</dl>
+	{#if children}
+		<div class="standing-footer">{@render children()}</div>
+	{/if}
 </section>
 
 <style>
@@ -62,8 +80,26 @@
 		display: grid;
 		grid-template-columns: minmax(140px, 1fr) minmax(0, 1.15fr);
 		align-items: center;
-		gap: 24px;
+		gap: 7px 24px;
 		padding: 12px 18px;
+	}
+	.standing-identity {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+	}
+	.standing-identity > div {
+		min-width: 0;
+	}
+	.standing-identity img {
+		flex: none;
+		object-fit: contain;
+		border-radius: 4px;
+	}
+	.standing-footer {
+		grid-column: 1 / -1;
+		min-width: 0;
 	}
 	h2 {
 		font:

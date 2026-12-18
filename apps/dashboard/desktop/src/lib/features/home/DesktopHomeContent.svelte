@@ -194,16 +194,16 @@
 	});
 </script>
 
-{#snippet teamLogo()}
-	{#if event.team === 8033}
-		<img
-			class="event-team-logo"
-			src="/team-logos/8033.png"
-			alt="Highlander Robotics logo"
-			width="28"
-			height="28"
-		/>
-	{/if}
+{#snippet qualificationProgress()}
+	<div class="qualification-progress">
+		<small id="home-qualification-progress">Qualification progress</small>
+		<progress
+			value={qualsComplete}
+			max={quals.length}
+			aria-labelledby="home-qualification-progress"
+		></progress>
+		<small class="progress-count">{qualsComplete}/{quals.length}</small>
+	</div>
 {/snippet}
 
 <button
@@ -237,7 +237,11 @@
 		name={names.get(event.team) ?? session.user?.teamName ?? undefined}
 		standing={ownStanding}
 		inline
+		logoSrc={event.team === 8033 ? '/team-logos/8033.png' : undefined}
+		children={!inPlayoffs && quals.length ? qualificationProgress : undefined}
 	/>
+{:else if !inPlayoffs && quals.length}
+	<div class="panel">{@render qualificationProgress()}</div>
 {/if}
 
 <section class="home-matches" aria-labelledby="home-matches">
@@ -353,10 +357,7 @@
 				>
 				{#if ownAlliance}
 					<div class="panel">
-						<div class="widget-heading">
-							{@render teamLogo()}
-							<h3>Your alliance</h3>
-						</div>
+						<h3>Your alliance</h3>
 						<div class="alliance-roster">
 							{#each ownAlliance.teams as team, index (team)}
 								<button type="button" onclick={() => selectTeam(team)}
@@ -368,30 +369,11 @@
 							{/each}
 						</div>
 					</div>
-				{:else}<div class="panel status widget-heading" role="status">
-						{@render teamLogo()}
+				{:else}<div class="panel status" role="status">
 						{alliancesUnavailable
 							? 'Alliance rosters unavailable'
 							: 'No posted alliance for your team'}
 					</div>{/if}
-			</section>
-		{:else if quals.length}
-			<section
-				class="panel progress"
-				aria-labelledby="home-qualification-progress"
-			>
-				<div class="subheading">
-					<div class="widget-heading">
-						{@render teamLogo()}
-						<h2 id="home-qualification-progress">Qualification progress</h2>
-					</div>
-					<small class="progress-count">{qualsComplete}/{quals.length}</small>
-				</div>
-				<progress
-					value={qualsComplete}
-					max={quals.length}
-					aria-labelledby="home-qualification-progress"
-				></progress>
 			</section>
 		{/if}
 	</div>
@@ -442,32 +424,14 @@
 		gap: 3px;
 		min-width: 0;
 	}
-	.widget-heading {
-		display: flex;
+	.qualification-progress {
+		display: grid;
+		grid-template-columns: max-content minmax(0, 1fr) max-content;
 		align-items: center;
-		gap: 10px;
-		min-width: 0;
-	}
-	.panel.progress {
-		max-inline-size: 290px;
-		padding: 6px 9px;
-	}
-	.progress .widget-heading {
-		gap: 7px;
-	}
-	.progress h2 {
-		font:
-			500 13px/17px Roboto,
-			sans-serif;
+		gap: 9px;
 	}
 	.progress-count {
-		flex: none;
 		font-variant-numeric: tabular-nums;
-	}
-	.event-team-logo {
-		flex: none;
-		border-radius: 6px;
-		object-fit: contain;
 	}
 	.caption strong {
 		font:
@@ -586,7 +550,6 @@
 		color: var(--mg-fg-secondary, #b7b7b7);
 	}
 	.upcoming,
-	.progress,
 	.columns > div > section + section {
 		margin-block-start: 17px;
 	}
@@ -627,10 +590,24 @@
 		white-space: nowrap;
 	}
 	progress {
+		--progress-fill: var(--mg-primary, #b59aff);
+		appearance: none;
 		display: block;
 		width: 100%;
 		height: 4px;
-		margin: 4px 0 0;
-		accent-color: var(--mg-primary, #b59aff);
+		border: 0;
+		border-radius: 4px;
+		overflow: hidden;
+		background: var(--mg-line-edge, #3d3d3d);
+		accent-color: var(--progress-fill);
+	}
+	progress::-webkit-progress-bar {
+		background: transparent;
+	}
+	progress::-webkit-progress-value {
+		background: var(--progress-fill);
+	}
+	progress::-moz-progress-bar {
+		background: var(--progress-fill);
 	}
 </style>

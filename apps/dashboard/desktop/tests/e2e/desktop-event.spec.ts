@@ -41,20 +41,22 @@ test('desktop Home uses the approved photo, real schedule slots, and match searc
 	await expect(hero.locator('img[alt="Highlander Robotics logo"]')).toHaveCount(
 		0,
 	);
-	const logo = page
-		.getByRole('region', { name: 'Qualification progress' })
-		.getByRole('img', { name: 'Highlander Robotics logo' });
+	const standing = page.getByRole('region', { name: 'Team 8033 standing' });
+	const logo = standing.getByRole('img', { name: 'Highlander Robotics logo' });
 	await expect(logo).toBeVisible();
 	await expect(logo).toHaveCSS('width', '28px');
 	await expect
 		.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth))
 		.toBeGreaterThan(0);
-	const progress = page.getByRole('region', { name: 'Qualification progress' });
-	await expect(progress.getByRole('progressbar')).toBeVisible();
-	await expect(progress.locator('.progress-count')).toHaveText(/^\d+\/\d+$/);
-	const bounds = await progress.boundingBox();
-	expect(bounds!.height).toBeLessThan(55);
-	expect(bounds!.width).toBeLessThanOrEqual(291);
+	const progress = standing.getByRole('progressbar', {
+		name: 'Qualification progress',
+	});
+	await expect(progress).toBeVisible();
+	await expect(progress).toHaveCSS('accent-color', 'rgb(181, 154, 255)');
+	await expect(standing.locator('.progress-count')).toHaveText(/^\d+\/\d+$/);
+	await expect(
+		page.getByRole('progressbar', { name: 'Qualification progress' }),
+	).toHaveCount(1);
 	for (const width of [1440, 1050]) {
 		await page.setViewportSize({ width, height: 970 });
 		const [blue, red, chevron, row, banner] = await Promise.all([
