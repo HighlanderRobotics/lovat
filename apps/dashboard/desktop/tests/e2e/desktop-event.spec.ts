@@ -107,6 +107,13 @@ test('desktop Home uses the approved photo, real schedule slots, and match searc
 		page.getByRole('button', { name: /5940 · BREAD/ }).locator('.logo'),
 	).toHaveCSS('background-color', 'rgb(255, 224, 187)');
 
+	const breadCard = page.getByRole('button', { name: /5940 · BREAD/ });
+	await expect(breadCard).toHaveCSS(
+		'background-image',
+		/linear-gradient\(90deg, rgba\(255, 224, 187, 0\.25\),/,
+	);
+	await expect(teamCard).toHaveCSS('background-image', 'none');
+
 	await expect(last.locator('.prediction-label')).toHaveCount(0);
 	await expect(last.getByText('Predicted', { exact: true })).toHaveCount(0);
 	for (const kind of ['next', 'followed'])

@@ -396,6 +396,11 @@
 				{#each leaders as standing (standing.team.number)}
 					<button
 						class="leader"
+						class:tinted={!!(
+							standing.team.branding.tint || standing.team.branding.color
+						)}
+						style:--home-team-tint={standing.team.branding.tint}
+						style:--home-team-color={standing.team.branding.color}
 						class:followed={standing.team.number === event.team}
 						type="button"
 						onclick={() => selectTeam(standing.team.number)}
@@ -593,14 +598,29 @@
 		background: var(--mg-surface, #292929);
 		min-height: 54px;
 	}
-	.leader:hover,
+	.leader.tinted {
+		background-color: #292929;
+		background-image: linear-gradient(
+			90deg,
+			var(
+				--home-team-tint,
+				color-mix(in srgb, var(--home-team-color) 25%, transparent)
+			),
+			transparent
+		);
+	}
+	.leader:hover {
+		background-color: color-mix(in srgb, #292929 92%, white);
+	}
 	.line:is(button):hover,
 	.alliance-roster button:hover {
 		background: var(--mg-selected, #ffffff19);
 	}
 	.leader.followed {
-		background: #302837;
 		border-color: #5a486e;
+	}
+	.leader.followed:not(.tinted) {
+		background-color: #302837;
 	}
 	.leader-identity {
 		display: flex;
