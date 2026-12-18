@@ -67,13 +67,13 @@ test('desktop rankings retain team and metric controls beside the account team s
 	).toHaveAttribute('aria-selected', 'true');
 });
 
-test('desktop alliances and reports retain genuine empty states', async ({
+test('desktop alliances and reports display real status and empty timeline', async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 1280, height: 860 });
 	await page.goto('/dashboard/alliances');
 	await expect(
-		page.getByRole('heading', { name: 'No alliances yet' }),
+		page.getByRole('heading', { name: /^Alliance selection at / }),
 	).toBeVisible();
 	await page.getByRole('tab', { name: 'Bracket' }).click();
 	await expect(page).toHaveURL(/alliances\/bracket/);

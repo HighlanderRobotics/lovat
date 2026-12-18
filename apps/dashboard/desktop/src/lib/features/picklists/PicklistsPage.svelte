@@ -582,17 +582,21 @@
 				>
 					<thead
 						><tr
-							><th>Rank</th><th>Team</th><th
+							><th scope="col">Rank</th><th scope="col">Team</th><th scope="col"
 								>{desktop ? 'Pick score' : 'Score'}</th
 							>{#if desktop}
-								<th>Event rank</th><th>Record</th><th>RP</th><th>Avg. score</th
-								><th>Played</th>
+								<th scope="col">Event rank</th><th scope="col">Record</th><th
+									scope="col">RP</th
+								><th scope="col">Avg. score</th><th scope="col">Played</th>
 								{#each availableMetrics as metric (metric.path)}
-									<th title={metric.localizedName + ' (standardized)'}
+									<th
+										scope="col"
+										title={metric.localizedName + ' (standardized)'}
 										>{metric.localizedName} (z)</th
 									>
 								{/each}
-							{/if}{#if current.unlocked && admin}<th>Move</th>{/if}</tr
+							{/if}{#if current.unlocked && admin}<th scope="col">Move</th
+								>{/if}</tr
 						></thead
 					><tbody
 						>{#each rankedRows as { number, index } (number)}<tr
