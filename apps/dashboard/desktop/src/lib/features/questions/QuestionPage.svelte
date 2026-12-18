@@ -5,7 +5,12 @@
 	import type { QuestionDraft } from '#lib/features/questions/model.ts';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import QuestionEditor from '#lib/features/questions/QuestionEditor.svelte';
-	let { session, route, onaction }: FeaturePageProps = $props();
+	let {
+		session,
+		route,
+		onaction,
+		desktop = false,
+	}: FeaturePageProps = $props();
 	let ready = $state(false);
 	$effect(() => {
 		const id = session.forms.formId;
@@ -50,6 +55,8 @@
 {#if session.user?.role === 'admin'}
 	<QuestionEditor
 		runtime={session.questions}
+		{desktop}
+		formName={session.forms.current?.name}
 		phase={route === 'questions.type' ? 'Type' : 'Options'}
 		onphase={(phase) => onaction({ type: 'questions.phase', phase })}
 		onback={() => onaction({ type: 'navigation.back' })}

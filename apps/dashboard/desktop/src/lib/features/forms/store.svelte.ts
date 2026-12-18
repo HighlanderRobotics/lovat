@@ -24,10 +24,17 @@ export class FormsStore {
 	responseId = $state('');
 	draft = $state<{
 		name: string;
+		description?: string;
 		target: FormKind;
 		templateId: string | null;
 		source: 'own' | 'template';
-	}>({ name: '', target: 'team', templateId: null, source: 'own' });
+	}>({
+		name: '',
+		description: '',
+		target: 'team',
+		templateId: null,
+		source: 'own',
+	});
 	loaded = $state(false);
 	role: 'admin' | 'member' | null = null;
 	canManage = () => this.role === 'admin';
@@ -210,7 +217,7 @@ export class FormsStore {
 		const form: FormDefinition = {
 			id,
 			name: this.draft.name.trim(),
-			description: '',
+			description: this.draft.description?.trim() ?? '',
 			owner,
 			target: this.draft.target,
 			questions: template

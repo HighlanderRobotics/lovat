@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { searchTeams, leadingTeams, matchCards } from './model.ts';
+import {
+	searchTeams,
+	leadingTeams,
+	matchCards,
+	desktopMatchSlots,
+} from './model.ts';
 import type {
 	TeamSummary,
 	TeamStanding,
@@ -95,4 +100,46 @@ it('shows the last completed match when no scheduled matches remain', () => {
 	expect(matchCards(status, 'e')).toEqual([
 		{ match: status.last, label: 'Last match', confirmed: false },
 	]);
+});
+
+it('projects the desktop slots without guessing a live match or a result', () => {
+	const played = {
+		...match(3),
+		level: 'qualification' as const,
+		phase: 'completed' as const,
+		blueStations: [],
+		redStations: [],
+	};
+	const upcoming = {
+		...match(5),
+		level: 'qualification' as const,
+		phase: 'upcoming' as const,
+		blueStations: [],
+		redStations: [],
+	};
+	const context: MatchStatus = {
+		eventId: 'e',
+		team: 8033,
+		now: match(4),
+		nowConfirmed: true,
+		next: match(7),
+	};
+	expect(
+		desktopMatchSlots(
+			context,
+			{ eventId: 'e', matches: [played, upcoming], breaks: [] },
+			'e',
+		).map(({ kind, match }) => [kind, match.number]),
+	).toEqual([
+		['last', 3],
+		['current', 4],
+		['next', 5],
+		['followed', 7],
+	]);
+	expect(
+		desktopMatchSlots({ ...context, nowConfirmed: false }, undefined, 'e').map(
+			({ kind }) => kind,
+		),
+	).toEqual(['next', 'followed']);
+	expect(desktopMatchSlots(context, undefined, 'other')).toEqual([]);
 });

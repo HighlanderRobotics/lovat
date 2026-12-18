@@ -9,8 +9,11 @@
 	import { Button, IconButton } from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import Page from '#lib/shared/workspace/Page.svelte';
+	import DesktopReportBody from './DesktopReportBody.svelte';
 	import {
 		getScoutReportAnalysis,
+		getScoutReportsByLongMatchKey,
+		type MinimalScoutReportInfo,
 		getEventsForScoutReport,
 		getScoutReportFlag,
 		setScoutReportFlag,
@@ -23,10 +26,26 @@
 		type ScoutReportEvent,
 	} from '#lib/models/scoutReport.ts';
 	import { loadDraft, saveDraft } from '#lib/shared/workspace/storage.ts';
-	let { session, route, onaction }: FeaturePageProps = $props();
+	let {
+		session,
+		route,
+		onaction,
+		desktop = false,
+	}: FeaturePageProps = $props();
 	const params = $derived((page.shallow?.url ?? page.url).searchParams);
 	const id = $derived(params.get('report') ?? '');
 	const team = $derived(params.get('team') ?? '');
+	const matchKey = $derived(params.get('match') ?? '');
+	const qualified = $derived(/_qm(\d+)$/.exec(matchKey)?.[1]);
+	const matchLabel = $derived(
+		session.schedule?.eventId === session.event?.id
+			? (session.schedule?.matches.find((match) => match.key === matchKey)
+					?.label ?? (qualified ? `Q${qualified}` : ''))
+			: qualified
+				? `Q${qualified}`
+				: '',
+	);
+	let metadata = $state<MinimalScoutReportInfo>();
 	let analysis = $state<SingleScoutReportAnalysis>(),
 		events = $state<ScoutReportEvent[]>([]),
 		error = $state(''),
@@ -113,6 +132,23 @@
 			flagSaving = false;
 		}
 	}
+	$effect(() => {
+		const report = id,
+			key = matchKey,
+			hasDesktop = desktop;
+		session.dataRevision;
+		let active = true;
+		metadata = undefined;
+		if (report && key && hasDesktop && session.data.kind !== 'mock')
+			void getScoutReportsByLongMatchKey(key)
+				.then((items) => {
+					if (active) metadata = items.find((item) => item.uuid === report);
+				})
+				.catch(() => {});
+		return () => {
+			active = false;
+		};
+	});
 	function tab(timeline: boolean) {
 		onaction({
 			type: 'navigation.open',
@@ -128,23 +164,35 @@
 </script>
 
 <Page
-	title={`${team ? team + ' · ' : ''}Scout Report`}
+	title={desktop
+		? `Scout report${team ? ' · ' + team : ''}${matchLabel ? ' in ' + matchLabel : ''}`
+		: `${team ? team + ' · ' : ''}Scout Report`}
 	back={() => onaction({ type: 'navigation.back' })}
 >
-	{#snippet actions()}<IconButton
-			variant="tertiary"
-			label={flagged ? 'Remove flag' : 'Flag report'}
-			aria-pressed={flagged ?? false}
-			disabled={!id || flagged === undefined || flagSaving}
-			onclick={toggleFlag}
-			>{#snippet icon()}{#if flagged}<Icon name="flag" fill />{:else}<img
-						src="/design-assets/feb58.svg"
-						width="24"
-						height="24"
-						alt=""
-					/>{/if}{/snippet}</IconButton
-		>{/snippet}
-	<div class="tabs" role="tablist" aria-label="Report sections">
+	{#snippet actions()}
+		{#if desktop}
+			<Button
+				variant="secondary"
+				disabled={!id || flagged === undefined || flagSaving}
+				onclick={toggleFlag}
+				>{#if flagged}<span class="flagged-icon"
+						><Icon name="flag" size={18} fill /></span
+					>{/if}{flagged ? 'Remove flag' : 'Flag report'}</Button
+			>
+		{:else}<IconButton
+				variant="tertiary"
+				label={flagged ? 'Remove flag' : 'Flag report'}
+				aria-pressed={flagged ?? false}
+				disabled={!id || flagged === undefined || flagSaving}
+				onclick={toggleFlag}
+				>{#snippet icon()}{#if flagged}<Icon name="flag" fill />{:else}<img
+							src="/design-assets/feb58.svg"
+							width="24"
+							height="24"
+							alt=""
+						/>{/if}{/snippet}</IconButton
+			>{/if}{/snippet}
+	<div class="tabs" class:desktop role="tablist" aria-label="Report sections">
 		{#each ['Overview', 'Timeline'] as tabName, i}<button
 				role="tab"
 				aria-selected={(route === 'raw.timeline') === (i === 1)}
@@ -155,7 +203,18 @@
 	{#if loading}<SkeletonRows label="Loading report" />{/if}
 	{#if error}<p class="notice" role="status">{error}</p>
 		<Button variant="secondary" onclick={load}>Retry</Button>{/if}
-	{#if route === 'raw.timeline'}
+	{#if desktop}
+		{#if !loading}<DesktopReportBody
+				timeline={route === 'raw.timeline'}
+				{analysis}
+				{events}
+				eventName={session.event?.name}
+				{matchLabel}
+				scouter={metadata?.scout.name}
+				sourceTeam={metadata?.sourceTeam}
+				{flagged}
+			/>{/if}
+	{:else if route === 'raw.timeline'}
 		{#if events.length}<ol>
 				{#each events
 					.slice()
@@ -222,6 +281,33 @@
 </Page>
 
 <style>
+	.tabs.desktop button {
+		flex: 0 0 auto;
+		min-width: 90px;
+		padding-inline: 12px;
+	}
+	.flagged-icon {
+		color: #f6938b;
+		display: inline-flex;
+		margin-inline-end: 5px;
+		animation: flag-in 0.18s ease-out;
+	}
+	@keyframes flag-in {
+		from {
+			transform: scale(0.65);
+			opacity: 0.65;
+		}
+		to {
+			transform: scale(1);
+			opacity: 1;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.flagged-icon {
+			animation: none;
+		}
+	}
+
 	h2 {
 		margin: 10px 0;
 		font:

@@ -125,6 +125,21 @@ describe('mock schedule', () => {
 		).toEqual({ title: 'End Of Day', detail: 'Matches resume at 8:00' });
 	});
 
+	it('supports desktop match labels and team names without changing team-prefix filtering', async () => {
+		const data = await schedule();
+		const filtered = (team: string) =>
+			scheduleRows(data, {
+				team,
+				levels: [],
+				names: new Map([[8033, 'Highlander Robotics']]),
+			});
+		expect(filtered(' q54 ')).toMatchObject([
+			{ kind: 'match', match: { number: 54 } },
+		]);
+		expect(filtered('Qualification 54')).toEqual(filtered('q54'));
+		expect(filtered('highlander')).toEqual(filtered('8033'));
+	});
+
 	it('filters by team prefix and level, and hides breaks while filtering', async () => {
 		const data = await schedule();
 		const rows = scheduleRows(data, { team: '8033', levels: [] });

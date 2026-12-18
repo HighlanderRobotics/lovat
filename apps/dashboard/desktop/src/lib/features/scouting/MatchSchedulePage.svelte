@@ -2,9 +2,13 @@
 	import { page } from '$app/state';
 	import SkeletonRows from '#lib/shared/loading/SkeletonRows.svelte';
 	import RefreshButton from '#lib/shared/loading/RefreshButton.svelte';
+	import DesktopMatchRow from './desktop/MatchRow.svelte';
+	import { matchPredictionQuery } from '#lib/api/endpoints.ts';
 	import {
+		Button,
 		IconButton,
 		MultiSelect,
+		SearchField,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import { onMount, tick, untrack } from 'svelte';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
@@ -18,11 +22,20 @@
 		scheduleRows,
 	} from '#lib/features/scouting/schedule.ts';
 
-	let { session, route, onaction }: FeaturePageProps = $props();
+	let {
+		session,
+		route,
+		onaction,
+		desktop: wide = false,
+	}: FeaturePageProps = $props();
 	const searchKey = 'search:scouting.matches';
 	const assets = '/design-assets/match-schedule';
 
 	const team = $derived(session.values[searchKey] ?? '');
+	const roster = $derived(session.roster ?? []);
+	const names = $derived(
+		new Map(roster.map((entry) => [entry.number, entry.name])),
+	);
 	const schedule = $derived(
 		session.schedule?.eventId === session.event?.id
 			? session.schedule
@@ -30,7 +43,11 @@
 	);
 	const rows = $derived(
 		schedule
-			? scheduleRows(schedule, { team, levels: session.scouting.matchLevels })
+			? scheduleRows(schedule, {
+					team,
+					levels: session.scouting.matchLevels,
+					names,
+				})
 			: [],
 	);
 	let now = $state(Math.floor(Date.now() / 1000));
@@ -38,6 +55,53 @@
 	let failed = $state(false);
 	let body: HTMLDivElement;
 	let refreshingEvent: string | undefined;
+	let forecasts = $state<
+		Record<string, { blue: number | null; red: number | null }>
+	>({});
+	const current = $derived(
+		schedule?.matches.find((match) => match.phase === 'in-progress'),
+	);
+	const next = $derived(
+		session.matchStatus?.eventId === schedule?.eventId
+			? schedule?.matches.find(
+					(match) => match.key === session.matchStatus?.next?.key,
+				)
+			: undefined,
+	);
+	$effect(() => {
+		const targets = [current, next].filter(
+			(match): match is ScheduledMatch => !!match,
+		);
+		if (!wide || session.data.kind !== 'api') return;
+		let active = true;
+		forecasts = {};
+		for (const match of new Map(
+			targets.map((item) => [item.key, item]),
+		).values()) {
+			if (
+				match.phase === 'completed' ||
+				match.red.length !== 3 ||
+				match.blue.length !== 3
+			)
+				continue;
+			void matchPredictionQuery(match.red, match.blue)
+				.fn()
+				.then((value) => {
+					if (active)
+						forecasts = {
+							...forecasts,
+							[match.key]: {
+								blue: value.blueAlliance.totalPoints,
+								red: value.redAlliance.totalPoints,
+							},
+						};
+				})
+				.catch(() => {});
+		}
+		return () => {
+			active = false;
+		};
+	});
 
 	async function refresh() {
 		const eventId = session.event?.id;
@@ -73,8 +137,10 @@
 	const matchTitle = (match: ScheduledMatch) =>
 		`${match.level === 'qualification' ? 'Qualification' : 'Elimination'} ${match.number}`;
 
-	function open(match: ScheduledMatch) {
-		const destination = matchDestination(match);
+	function open(match: ScheduledMatch, allowLive = false) {
+		const destination =
+			matchDestination(match) ??
+			(allowLive && match.phase === 'in-progress' ? 'prediction' : null);
 		if (!destination) return;
 		onaction({
 			type: 'navigation.open',
@@ -131,6 +197,13 @@
 {/snippet}
 
 <section class="schedule-page">
+	<div class="desktop-header">
+		<div>
+			<small>Event &amp; matches</small>
+			<h1>Match schedule</h1>
+		</div>
+		<Button disabled={refreshing} onclick={refresh}>Refresh</Button>
+	</div>
 	<header>
 		<IconButton
 			variant="tertiary"
@@ -154,6 +227,13 @@
 
 	<!-- Filters stay put while the long schedule scrolls beneath them. -->
 	<div class="filters">
+		<div class="desktop-filter">
+			<SearchField
+				label="Filter by team or match"
+				placeholder="Filter by team or match"
+				bind:value={() => team, (value) => (session.values[searchKey] = value)}
+			/>
+		</div>
 		<input
 			class="team-filter"
 			type="search"
@@ -209,6 +289,13 @@
 					{team ? `No matches with ${team}` : 'No matches with these filters'}
 				</h2>
 				<p>Try searching for another team or refining your filters</p>
+				<Button
+					variant="secondary"
+					onclick={() => {
+						session.values[searchKey] = '';
+						session.scouting.matchLevels = [];
+					}}>Clear filters</Button
+				>
 			</div>
 		{:else}
 			{#each rows as row (row.kind === 'match' ? row.match.key : `break:${row.item.kind}`)}
@@ -220,6 +307,19 @@
 						data-match-key={match.key}
 						data-phase={match.phase}
 					>
+						<div class="desktop-row">
+							<DesktopMatchRow
+								{match}
+								eventId={schedule.eventId}
+								teams={roster}
+								selectedTeam={session.event?.team ?? undefined}
+								ownNext={next?.key === match.key}
+								prediction={forecasts[match.key]}
+								onopen={() => open(match, true)}
+								onteam={(number) =>
+									onaction({ type: 'lookup.team', team: number })}
+							/>
+						</div>
 						<button
 							class="match-header"
 							disabled={!destination}
@@ -274,6 +374,55 @@
 </section>
 
 <style>
+	.desktop-header,
+	.desktop-filter,
+	.desktop-row {
+		display: none;
+	}
+	:global(.desktop-layout) .schedule-page {
+		background: var(--mg-base, #171717);
+	}
+	:global(.desktop-layout) .desktop-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 26px 6px 8px;
+		gap: 16px;
+	}
+	:global(.desktop-layout) .desktop-header small {
+		color: var(--mg-fg-secondary, #b7b7b7);
+	}
+	:global(.desktop-layout) .desktop-header h1 {
+		text-align: start;
+		font:
+			500 var(--mg-text-title-lg, 28px)/var(--mg-text-title-lg-lh, 36px) Roboto,
+			sans-serif;
+	}
+	:global(.desktop-layout) .desktop-filter {
+		display: block;
+		width: min(300px, 48%);
+	}
+	:global(.desktop-layout) .desktop-row {
+		display: block;
+	}
+	:global(.desktop-layout) .schedule-page > header,
+	:global(.desktop-layout) .team-filter,
+	:global(.desktop-layout) .match > .match-header,
+	:global(.desktop-layout) .match > .alliance {
+		display: none;
+	}
+	:global(.desktop-layout) .filters {
+		flex-direction: row;
+		align-items: center;
+		padding: 8px 6px 16px;
+	}
+	:global(.desktop-layout) .schedule-body {
+		padding: 0 6px 28px;
+	}
+	:global(.desktop-layout) .match {
+		background: transparent;
+		border-radius: 12px;
+	}
 	.schedule-retry {
 		color: var(--mg-primary, #b59aff);
 		padding: 12px;

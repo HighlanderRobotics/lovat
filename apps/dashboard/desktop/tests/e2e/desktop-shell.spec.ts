@@ -26,9 +26,9 @@ test('desktop Home uses a left rail and separates matches from teams', async ({
 	expect(matches!.x).toBeGreaterThan(nav!.x + nav!.width);
 	expect(teams!.x - matches!.x).toBeGreaterThan(300);
 	expect(Math.abs(matches!.y - teams!.y)).toBeLessThan(4);
-	await rail.getByLabel('Scouting pages').click();
 	await rail.getByRole('button', { name: 'Match schedule' }).click();
 	await expect(page).toHaveURL(/matches/);
+	await expect(page.locator('.design-viewport.wide-frame')).toBeVisible();
 	await expect(
 		rail.getByRole('button', { name: 'Match schedule' }),
 	).toHaveAttribute('aria-current', 'page');
@@ -39,4 +39,79 @@ test('desktop Home uses a left rail and separates matches from teams', async ({
 	await expect(
 		page.getByRole('navigation', { name: 'Dashboard navigation', exact: true }),
 	).toBeVisible();
+});
+
+const wideRoutes = [
+	'/dashboard/home',
+	'/dashboard/scouting/matches',
+	'/dashboard/scouting/rankings',
+	'/dashboard/alliances',
+	'/dashboard/scouting',
+	'/dashboard/scouting/scouters',
+	'/dashboard/scouting/scouters/archived',
+	'/dashboard/scouting/responses',
+	'/dashboard/scouting/shifts',
+	'/dashboard/team-lookup?team=8033',
+	'/dashboard/forms',
+	'/dashboard/picklists',
+	'/dashboard/strategy',
+	'/dashboard/strategy/predictor',
+	'/dashboard/strategy/plans',
+	'/dashboard/settings',
+	'/dashboard/settings/tournament',
+	'/dashboard/api-keys',
+];
+
+for (const width of [1050, 1440]) {
+	test(`primary desktop pages use the wide canvas at ${width}px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 860 });
+		for (const path of wideRoutes) {
+			await page.goto(path);
+			const viewport = page.locator('.design-viewport.wide-frame');
+			await expect(viewport, path).toBeVisible();
+			const [frame, rail] = await Promise.all([
+				viewport.locator('.design-frame').boundingBox(),
+				page
+					.getByRole('complementary', { name: 'Dashboard sidebar' })
+					.boundingBox(),
+			]);
+			expect(frame?.width, path).toBeGreaterThan(width * 0.65);
+			expect(frame!.x, path).toBeGreaterThanOrEqual(rail!.width + 24);
+			expect(frame!.x + frame!.width, path).toBeLessThanOrEqual(width - 23);
+		}
+	});
+}
+
+test('desktop dropdowns open independently and account opens settings', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1280, height: 820 });
+	await page.goto('/dashboard/forms');
+	const rail = page.getByRole('navigation', {
+		name: 'Desktop Dashboard navigation',
+	});
+	const forms = rail.getByRole('button', { name: 'Forms pages' });
+	await expect(forms).toHaveAttribute('aria-expanded', 'true');
+	await forms.click();
+	await expect(rail.getByRole('button', { name: 'Form library' })).toBeHidden();
+	await rail.getByRole('button', { name: 'Home pages' }).click();
+	await rail.getByRole('button', { name: 'Alliances' }).click();
+	await expect(page).toHaveURL(/\/dashboard\/alliances/);
+	await expect(rail.getByRole('button', { name: 'Alliances' })).toHaveAttribute(
+		'aria-current',
+		'page',
+	);
+	await page.getByRole('button', { name: 'Account settings' }).click();
+	await expect(page).toHaveURL(/\/dashboard\/settings/);
+});
+
+test('a narrow Match Schedule still has the phone frame', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/dashboard/scouting/matches');
+	await expect(page.locator('.design-frame')).toBeVisible();
+	await expect(page.locator('.design-viewport.wide-frame')).toHaveCount(0);
+	const frame = await page.locator('.design-frame').boundingBox();
+	expect(frame?.width).toBeLessThanOrEqual(393);
 });

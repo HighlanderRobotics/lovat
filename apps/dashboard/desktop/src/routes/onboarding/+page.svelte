@@ -1,5 +1,12 @@
 <script lang="ts">
 	import Welcome from '#lib/features/onboarding/Welcome.svelte';
+	import {
+		Button,
+		Card,
+		Icon as MagnoliaIcon,
+		SearchField,
+		TextField,
+	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import {
@@ -48,10 +55,63 @@
 	let signingIn = $state(false);
 	let choseTeam = false;
 	let error = $state<string | null>(null);
+	let viewportWidth = $state(0);
+	const desktop = $derived(viewportWidth >= 1000);
+	let selectedTeam = $state<Team | null>(null);
+	const desktopCopy: Record<Exclude<Phase, 'welcome'>, [string, string?]> = {
+		loading: ['Signing in', 'Connecting to your Lovat account.'],
+		username: [
+			'Add your name',
+			'Your teammates use this name to identify you.',
+		],
+		teamSelection: ['Join a team', 'Choose the workspace where you’ll scout.'],
+		registerTeamChoice: [
+			'Register this team?',
+			'This team has not registered for Lovat yet.',
+		],
+		teamEmail: [
+			'Add a team email',
+			'This address will receive the verification message.',
+		],
+		emailVerification: [
+			'Verify the team email',
+			'Open the verification link sent to the team address.',
+		],
+		teamWebsite: [
+			'Add your team website',
+			'The team website helps verify registration.',
+		],
+		teamVerification: [
+			'Team verification pending',
+			'Check the registration status after the team is verified.',
+		],
+		teamCode: [
+			'Enter your team code',
+			'Ask your lead for the code for this workspace.',
+		],
+		otherUserRegistering: [
+			'Team registration in progress',
+			'Another teammate started this registration.',
+		],
+		teamDataSettings: [
+			'Set up your data sources',
+			'Choose whose reports appear in the Dashboard.',
+		],
+		error: ['Couldn’t load your account'],
+	};
+	const desktopBack: Partial<Record<Phase, () => void>> = {
+		registerTeamChoice: () => {
+			team = null;
+			go('teamSelection');
+		},
+		teamEmail: () => go('registerTeamChoice'),
+		emailVerification: () => go('teamSelection'),
+	};
 
 	function go(next: Phase) {
 		error = null;
 		busy = false;
+		if (next === 'teamSelection') selectedTeam = null;
 		phase = next;
 	}
 
@@ -215,25 +275,67 @@
 {#snippet next(label: string, disabled: boolean, run: () => void)}
 	<!-- Pinned to the viewport so long lists never push it off screen. -->
 	<div class="actions">
-		{#if error}<p class="error">{error}</p>{/if}
-		<button class="btn btn-filled" disabled={disabled || busy} onclick={run}
-			>{busy ? '…' : label}</button
-		>
+		{#if error}<p class="error" role="alert">{error}</p>{/if}
+		{#if desktop}
+			<Button disabled={disabled || busy} loading={busy} onclick={run}
+				>{label}</Button
+			>
+		{:else}
+			<button class="btn btn-filled" disabled={disabled || busy} onclick={run}
+				>{busy ? '…' : label}</button
+			>
+		{/if}
 	</div>
 {/snippet}
 
-<div class="onboarding" class:welcome-page={phase === 'welcome'}>
+<svelte:window bind:innerWidth={viewportWidth} />
+
+{#snippet desktopHeader(step: Exclude<Phase, 'welcome'>)}
+	<header class="desktop-heading">
+		<div class="wordmark">Lovat</div>
+		{#if desktopBack[step]}<div class="desktop-back">
+				<Button variant="tertiary" onclick={desktopBack[step]}>
+					{#snippet icon()}<MagnoliaIcon
+							name="chevron-left"
+							size={16}
+						/>{/snippet}Back
+				</Button>
+			</div>{/if}
+		<h1>{desktopCopy[step][0]} <MagnoliaIcon name="lock" size={16} /></h1>
+		{#if desktopCopy[step][1]}<p>{desktopCopy[step][1]}</p>{/if}
+	</header>
+{/snippet}
+
+<div
+	class="onboarding"
+	class:welcome-page={phase === 'welcome'}
+	class:desktop-setup={desktop && phase !== 'welcome'}
+>
+	{#if desktop && phase !== 'welcome'}{@render desktopHeader(phase)}{/if}
+
 	{#if phase === 'loading'}
 		<div class="center fill"><Spinner /></div>
 	{:else if phase === 'error'}
-		<ErrorView
-			title="Couldn’t load your account"
-			message={error}
-			onRetry={() => toRegistrationStatus(team)}
-		/>
-		<button class="btn btn-text" onclick={() => go('welcome')}
-			>Back to sign in</button
-		>
+		{#if desktop}
+			<Card class="desktop-error">
+				{#if error}<p role="alert">{error}</p>{/if}
+				<div class="actions">
+					<Button variant="tertiary" onclick={() => go('welcome')}
+						>Back to sign in</Button
+					>
+					<Button onclick={() => toRegistrationStatus(team)}>Retry</Button>
+				</div>
+			</Card>
+		{:else}
+			<ErrorView
+				title="Couldn’t load your account"
+				message={error}
+				onRetry={() => toRegistrationStatus(team)}
+			/>
+			<button class="btn btn-text" onclick={() => go('welcome')}
+				>Back to sign in</button
+			>
+		{/if}
 	{:else if phase === 'welcome'}
 		<Welcome onlogin={login} {error} busy={signingIn} />
 	{:else if phase === 'username'}
@@ -248,22 +350,34 @@
 					)
 			)}
 		>
-			<div class="name-art"><img src="/design-assets/7a1ef.svg" alt="" /></div>
-			<h1 class="setup-title centered">Add your name</h1>
-			<!-- svelte-ignore a11y_autofocus -->
-			<label class="field"
-				><span class="sr-only">Username</span><input
-					class="input filled"
+			{#if desktop}
+				<!-- svelte-ignore a11y_autofocus -->
+				<TextField
+					label="Display name"
 					bind:value={username}
+					autocomplete="name"
 					autofocus
-					autocapitalize="words"
-				/></label
-			>
-			<p class="helper">
-				e.g., a first name and last initial. Your teammates will use this to
-				identify you.
-			</p>
-			{@render next('Next', !username, () =>
+				/>
+			{:else}
+				<div class="name-art">
+					<img src="/design-assets/7a1ef.svg" alt="" />
+				</div>
+				<h1 class="setup-title centered">Add your name</h1>
+				<!-- svelte-ignore a11y_autofocus -->
+				<label class="field"
+					><span class="sr-only">Username</span><input
+						class="input filled"
+						bind:value={username}
+						autofocus
+						autocapitalize="words"
+					/></label
+				>
+				<p class="helper">
+					e.g., a first name and last initial. Your teammates will use this to
+					identify you.
+				</p>
+			{/if}
+			{@render next(desktop ? 'Continue' : 'Next', !username, () =>
 				attempt(
 					async () => (await setUsername(username), go('teamSelection')),
 					'Error setting username',
@@ -272,15 +386,25 @@
 		</form>
 	{:else if phase === 'teamSelection'}
 		<div class="step fill">
-			{@render header('Join a team')}
-			<!-- svelte-ignore a11y_autofocus -->
-			<input
-				class="input filled"
-				placeholder="Search"
-				bind:value={teamFilter}
-				autofocus
-				aria-label="Search teams"
-			/>
+			{#if desktop}
+				<!-- svelte-ignore a11y_autofocus -->
+				<SearchField
+					label="Search teams"
+					placeholder="Search teams"
+					bind:value={teamFilter}
+					autofocus
+				/>
+			{:else}
+				{@render header('Join a team')}
+				<!-- svelte-ignore a11y_autofocus -->
+				<input
+					class="input filled"
+					placeholder="Search"
+					bind:value={teamFilter}
+					autofocus
+					aria-label="Search teams"
+				/>
+			{/if}
 			<div class="results">
 				{#if teamTotal === 0}
 					<p class="title-large center" style="padding: 32px">No teams found</p>
@@ -293,7 +417,15 @@
 					{#each teamResults as t (t.number)}
 						<button
 							class="list-item"
+							class:is-selected={desktop && selectedTeam?.number === t.number}
+							aria-pressed={desktop
+								? selectedTeam?.number === t.number
+								: undefined}
 							onclick={() => {
+								if (desktop) {
+									selectedTeam = t;
+									return;
+								}
 								choseTeam = true;
 								void toRegistrationStatus(t);
 							}}
@@ -319,6 +451,11 @@
 					{/if}
 				{/if}
 			</div>
+			{#if desktop && selectedTeam}<div class="desktop-summary">
+					<span>Selected team</span><strong
+						>{selectedTeam.number} · {selectedTeam.name}</strong
+					>
+				</div>{/if}
 			<div class="actions">
 				<button
 					class="btn btn-tonal"
@@ -330,21 +467,35 @@
 							go('teamDataSettings');
 						}, 'Error setting not on team')}>Skip</button
 				>
+				{#if desktop}<Button
+						disabled={!selectedTeam || busy}
+						onclick={() => {
+							if (!selectedTeam) return;
+							choseTeam = true;
+							void toRegistrationStatus(selectedTeam);
+						}}>Join team</Button
+					>{/if}
 			</div>
 		</div>
 	{:else if phase === 'registerTeamChoice'}
 		<div class="step fill">
 			{@render header('', () => ((team = null), go('teamSelection')))}
 			<span class="grow"></span>
-			<h2 class="headline-medium">Register<br />{team?.name}?</h2>
-			<p>
-				You are the first person on {team?.number} to sign up for Lovat. Would you
-				like to register on behalf of your team? You should only do this if you're
-				in charge of your team's scouting. You will only have to do this once.
-			</p>
+			{#if desktop}
+				<div class="desktop-summary">
+					<span>Team</span><strong>{team?.number} · {team?.name}</strong>
+				</div>
+			{:else}
+				<h2 class="headline-medium">Register<br />{team?.name}?</h2>
+				<p>
+					You are the first person on {team?.number} to sign up for Lovat. Would you
+					like to register on behalf of your team? You should only do this if you're
+					in charge of your team's scouting. You will only have to do this once.
+				</p>
+			{/if}
 			<span class="grow"></span>
 			<button class="btn btn-filled" onclick={() => go('teamEmail')}
-				>Register {team?.number}</button
+				>{desktop ? 'Register team' : 'Register ' + team?.number}</button
 			>
 			<button
 				class="btn btn-text"
@@ -354,39 +505,60 @@
 	{:else if phase === 'teamEmail'}
 		{@const valid = /^[a-zA-Z0-9.]+@[a-zA-Z0-9]+\.[a-zA-Z]+/.test(email)}
 		<div class="step">
-			{@render header("Enter your team's email address", () =>
-				go('registerTeamChoice'),
-			)}
-			<!-- svelte-ignore a11y_autofocus -->
-			<label class="field"
-				><span>Email</span><input
-					class="input filled"
+			{#if desktop}
+				<!-- svelte-ignore a11y_autofocus -->
+				<TextField
+					label="Team email"
 					type="email"
 					bind:value={email}
+					autocomplete="email"
 					autofocus
-					autocapitalize="none"
+					error={email && !valid ? 'Enter a valid email' : undefined}
 				/>
-				{#if email && !valid}<span class="error-text"
-						>Please enter a valid email</span
-					>{/if}</label
-			>
-			{@render next('Next', !email, () =>
-				attempt(async () => {
-					await registerTeam(team!.number, email);
-					teamEmail = email;
-					go('emailVerification');
-				}, 'Error setting email'),
+			{:else}
+				{@render header("Enter your team's email address", () =>
+					go('registerTeamChoice'),
+				)}
+				<!-- svelte-ignore a11y_autofocus -->
+				<label class="field"
+					><span>Email</span><input
+						class="input filled"
+						type="email"
+						bind:value={email}
+						autofocus
+						autocapitalize="none"
+					/>
+					{#if email && !valid}<span class="error-text"
+							>Please enter a valid email</span
+						>{/if}</label
+				>
+			{/if}
+			{@render next(
+				desktop ? 'Send verification' : 'Next',
+				desktop ? !valid : !email,
+				() =>
+					attempt(async () => {
+						await registerTeam(team!.number, email);
+						teamEmail = email;
+						go('emailVerification');
+					}, 'Error setting email'),
 			)}
 		</div>
 	{:else if phase === 'emailVerification'}
 		<div class="step fill">
 			{@render header('', () => go('teamSelection'))}
 			<span class="grow"></span>
-			<h2 class="headline-medium">Check your team's inbox</h2>
-			<p>
-				We've sent an email to {teamEmail ?? 'your team'} with a link to verify that
-				it belongs to your team.
-			</p>
+			{#if desktop}
+				<div class="desktop-summary">
+					<span>Sent to</span><strong>{teamEmail ?? 'Your team email'}</strong>
+				</div>
+			{:else}
+				<h2 class="headline-medium">Check your team's inbox</h2>
+				<p>
+					We've sent an email to {teamEmail ?? 'your team'} with a link to verify
+					that it belongs to your team.
+				</p>
+			{/if}
 			<button
 				class="btn btn-tonal"
 				style="align-self: flex-start"
@@ -394,15 +566,18 @@
 				><Icon name="edit" /> Change address</button
 			>
 			<span class="grow"></span>
-			{@render next("I've verified the email", false, () =>
-				attempt(async () => {
-					const status = await getRegistrationStatus(team!.number);
-					if (status.status === 'PENDING_EMAIL_VERIFICATION')
-						throw Object.assign(new Error("No, you haven't"), {
-							name: 'LovatAPIException',
-						});
-					await toRegistrationStatus(team);
-				}, "No, you haven't"),
+			{@render next(
+				desktop ? 'Check verification' : "I've verified the email",
+				false,
+				() =>
+					attempt(async () => {
+						const status = await getRegistrationStatus(team!.number);
+						if (status.status === 'PENDING_EMAIL_VERIFICATION')
+							throw Object.assign(new Error("No, you haven't"), {
+								name: 'LovatAPIException',
+							});
+						await toRegistrationStatus(team);
+					}, "No, you haven't"),
 			)}
 			<button
 				class="btn btn-text"
@@ -415,19 +590,30 @@
 		</div>
 	{:else if phase === 'teamWebsite'}
 		<div class="step">
-			{@render header("Enter your team's website")}
-			<!-- svelte-ignore a11y_autofocus -->
-			<label class="field"
-				><span>Website</span><input
-					class="input filled"
+			{#if desktop}
+				<!-- svelte-ignore a11y_autofocus -->
+				<TextField
+					label="Website"
 					type="url"
 					bind:value={website}
+					autocomplete="url"
 					autofocus
-					autocapitalize="none"
-				/><span class="helper-text">We'll use this to verify your team.</span
-				></label
-			>
-			{@render next('Next', !website, () =>
+				/>
+			{:else}
+				{@render header("Enter your team's website")}
+				<!-- svelte-ignore a11y_autofocus -->
+				<label class="field"
+					><span>Website</span><input
+						class="input filled"
+						type="url"
+						bind:value={website}
+						autofocus
+						autocapitalize="none"
+					/><span class="helper-text">We'll use this to verify your team.</span
+					></label
+				>
+			{/if}
+			{@render next(desktop ? 'Continue' : 'Next', !website, () =>
 				attempt(
 					async () => (
 						await setTeamWebsite(website),
@@ -439,33 +625,57 @@
 		</div>
 	{:else if phase === 'teamVerification'}
 		<div class="step fill center-col">
-			<img src="/images/awaiting_verification.png" alt="" class="art" />
-			<h2 class="headline-medium">Awaiting verification</h2>
-			<p>
-				Please wait while we verify your team. We'll send updates to {teamEmail}.
-				If we don't verify you soon, get help at {websiteBaseUrl}/support/.
-			</p>
+			{#if desktop}
+				<div class="desktop-summary">
+					<span>Status</span><strong>Pending verification</strong>
+				</div>
+				{@render next(
+					'Check status',
+					false,
+					() => void toRegistrationStatus(team),
+				)}
+			{:else}
+				<img src="/images/awaiting_verification.png" alt="" class="art" />
+				<h2 class="headline-medium">Awaiting verification</h2>
+				<p>
+					Please wait while we verify your team. We'll send updates to {teamEmail}.
+					If we don't verify you soon, get help at {websiteBaseUrl}/support/.
+				</p>
+			{/if}
 		</div>
 	{:else if phase === 'teamCode'}
 		<div class="step">
-			{@render header('Enter your team code')}
-			<!-- svelte-ignore a11y_autofocus -->
-			<label class="field"
-				><span class="sr-only">Code</span><input
-					class="input filled code"
+			{#if desktop}
+				<!-- svelte-ignore a11y_autofocus -->
+				<TextField
+					label="Team code"
 					bind:value={code}
 					oninput={() => (code = code.toUpperCase())}
 					autofocus
 					autocapitalize="characters"
 					autocomplete="off"
 					spellcheck="false"
-				/></label
-			>
-			<p class="helper">
-				{team?.number} already uses Lovat and has a code used to invite members. Try
-				asking around.
-			</p>
-			{@render next('Submit', !code, () =>
+				/>
+			{:else}
+				{@render header('Enter your team code')}
+				<!-- svelte-ignore a11y_autofocus -->
+				<label class="field"
+					><span class="sr-only">Code</span><input
+						class="input filled code"
+						bind:value={code}
+						oninput={() => (code = code.toUpperCase())}
+						autofocus
+						autocapitalize="characters"
+						autocomplete="off"
+						spellcheck="false"
+					/></label
+				>
+				<p class="helper">
+					{team?.number} already uses Lovat and has a code used to invite members.
+					Try asking around.
+				</p>
+			{/if}
+			{@render next(desktop ? 'Join team' : 'Submit', !code, () =>
 				attempt(async () => {
 					if (!(await joinTeamByCode(team!.number, code)))
 						throw Object.assign(new Error('Invalid code'), {
@@ -486,27 +696,44 @@
 	{:else if phase === 'otherUserRegistering'}
 		<div class="step fill">
 			<span class="grow"></span>
-			<h2 class="headline-medium">Another user is registering</h2>
-			<p>
-				Another user is currently registering this team. Please wait for them to
-				finish.
-			</p>
-			<span class="grow"></span>
-			<button class="btn btn-filled" onclick={() => go('teamSelection')}
-				>Back</button
-			>
+			{#if desktop}
+				<div class="desktop-summary">
+					<span>Team</span><strong>{team?.number} · {team?.name}</strong>
+				</div>
+				{@render next(
+					'Refresh status',
+					false,
+					() => void toRegistrationStatus(team),
+				)}
+			{:else}
+				<h2 class="headline-medium">Another user is registering</h2>
+				<p>
+					Another user is currently registering this team. Please wait for them
+					to finish.
+				</p>
+				<span class="grow"></span>
+				<button class="btn btn-filled" onclick={() => go('teamSelection')}
+					>Back</button
+				>
+			{/if}
 		</div>
 	{:else if phase === 'teamDataSettings'}
 		<div class="step fill">
-			<div class="setup-copy">
-				<h1 class="setup-title">Customize your data</h1>
-				<p class="helper">
-					By default, Lovat sources the data displayed here from all scouters
-					from all teams and tournaments. This can be changed at any time in
-					settings.
+			{#if desktop}
+				<p class="desktop-data-note">
+					You can set your report sources from Dashboard settings.
 				</p>
-			</div>
-			{@render next('Got it', false, complete)}
+			{:else}
+				<div class="setup-copy">
+					<h1 class="setup-title">Customize your data</h1>
+					<p class="helper">
+						By default, Lovat sources the data displayed here from all scouters
+						from all teams and tournaments. This can be changed at any time in
+						settings.
+					</p>
+				</div>
+			{/if}
+			{@render next(desktop ? 'Open Dashboard' : 'Got it', false, complete)}
 		</div>
 	{/if}
 </div>
@@ -762,5 +989,135 @@
 		height: 1px;
 		overflow: hidden;
 		clip-path: inset(50%);
+	}
+	@media (min-width: 1000px) {
+		.onboarding.welcome-page {
+			max-width: none;
+		}
+		.onboarding.desktop-setup {
+			max-width: none;
+			padding: clamp(36px, 16.44vh, 142px) 24px 36px;
+			align-items: center;
+			gap: 18px;
+			background: #171717;
+			font-family: Roboto, sans-serif;
+		}
+		.desktop-setup > :is(.desktop-heading, .step, .fill),
+		.desktop-setup > :global(.desktop-error) {
+			width: min(100%, 550px);
+		}
+		.desktop-heading {
+			flex: none;
+			position: relative;
+			display: grid;
+			align-content: start;
+			gap: 3px;
+		}
+		.wordmark {
+			margin-bottom: 15px;
+			color: var(--mg-purple, #b59aff);
+			font:
+				500 24px / 31px Roboto,
+				sans-serif;
+		}
+		.desktop-heading h1 {
+			display: flex;
+			align-items: center;
+			gap: 9px;
+			margin: 0;
+			font:
+				600 28px / 36px Roboto,
+				sans-serif;
+		}
+		.desktop-heading h1 :global(svg),
+		.desktop-heading p,
+		.desktop-summary span,
+		.desktop-data-note {
+			color: var(--mg-text-muted, #b8b8b8);
+			font-size: 14px;
+		}
+		.desktop-back {
+			position: absolute;
+			inset: -40px auto auto 0;
+		}
+		.desktop-setup > .step,
+		.desktop-setup > .center {
+			flex: none;
+			gap: 10px;
+			padding: 16px;
+			background: var(--mg-surface-1, #202020);
+			border: 1px solid var(--mg-line-subtle, #353535);
+			border-radius: 8px;
+		}
+		.desktop-setup .center-col {
+			text-align: left;
+			align-items: stretch;
+		}
+		.desktop-setup :is(.header, .step > .grow) {
+			display: none;
+		}
+		.desktop-setup .actions {
+			flex-direction: row;
+			flex-wrap: wrap;
+			justify-content: flex-end;
+			align-items: center;
+			gap: 8px;
+			padding-top: 2px;
+			background: transparent;
+		}
+		.desktop-setup .actions .error {
+			flex-basis: 100%;
+		}
+		.desktop-setup .btn {
+			width: fit-content;
+			min-height: 36px;
+			padding-block: 6px;
+		}
+		.desktop-setup .results {
+			flex: none;
+			max-block-size: min(42dvh, 410px);
+			gap: 4px;
+			padding-top: 0;
+		}
+		.desktop-setup .list-item {
+			min-height: 45px;
+			margin: 0;
+			padding: 8px 12px;
+			background: #242424;
+			outline: 1px solid transparent;
+			outline-offset: -1px;
+		}
+		.desktop-setup .list-item:hover {
+			background: #303030;
+		}
+		.desktop-setup .list-item.is-selected {
+			outline-color: #b59aff;
+		}
+		.desktop-setup .list-item .grow {
+			display: flex;
+			min-width: 0;
+			align-items: baseline;
+			gap: 8px;
+		}
+		.desktop-setup .team-number {
+			font:
+				600 15px / 23px Roboto,
+				sans-serif;
+		}
+		.desktop-setup .team-name {
+			font:
+				400 14px / 22px Roboto,
+				sans-serif;
+			overflow: hidden;
+			white-space: nowrap;
+			text-overflow: ellipsis;
+		}
+		.desktop-summary {
+			display: grid;
+			gap: 2px;
+		}
+		.desktop-summary strong {
+			font-weight: 500;
+		}
 	}
 </style>

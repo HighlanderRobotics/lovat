@@ -114,4 +114,51 @@
 			sans-serif;
 		margin: 0 0 8px;
 	}
+	@media (min-width: 1000px) {
+		.art {
+			width: min(1300px, 90.28vw);
+			height: auto;
+			aspect-ratio: 1;
+			left: 18.75%;
+			top: -28.35vh;
+			transform: none;
+		}
+		.content {
+			background: linear-gradient(
+				90deg,
+				#1f1f1f 9%,
+				rgb(31 31 31 / 98%) 20%,
+				rgb(31 31 31 / 78%) 39%,
+				transparent 63%
+			);
+		}
+		h1 {
+			left: clamp(48px, 9.17vw, 132px);
+			right: auto;
+			top: 43.5%;
+			font-size: clamp(42px, 4.03vw, 58px);
+		}
+		.intro {
+			font-size: clamp(26px, 2.42vw, 35px);
+			line-height: 1.32;
+		}
+		.title-text {
+			line-height: 1.25;
+			margin-top: 0;
+		}
+		.actions {
+			left: clamp(48px, 9.17vw, 132px);
+			right: auto;
+			width: 341px;
+			bottom: 9.38vh;
+		}
+	}
+	@media (min-width: 1000px) and (max-height: 540px) {
+		h1 {
+			top: 28%;
+		}
+		.actions {
+			bottom: 18px;
+		}
+	}
 </style>

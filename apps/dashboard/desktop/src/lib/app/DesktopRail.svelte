@@ -1,180 +1,243 @@
 <script lang="ts">
-	import { dashboardTabs, tabForRoute } from './desktop-navigation.ts';
+	import { Avatar, NavRail } from '@highlanderrobotics/magnolia-svelte/v2';
+	import {
+		dashboardTabs,
+		desktopNavigationForRoute,
+	} from './desktop-navigation.ts';
 	import type { RouteName } from './routing/routes.ts';
 
 	let {
 		route,
-		initials,
+		name,
+		team,
+		canManage,
 		disabled,
 		onselect,
 		onsettings,
 	}: {
 		route: RouteName;
-		initials: string;
+		name?: string;
+		team?: number | null;
+		canManage: boolean;
 		disabled: boolean;
 		onselect: (route: RouteName, tab: boolean) => void;
 		onsettings: () => void;
 	} = $props();
 
-	const active = $derived(tabForRoute(route));
+	const active = $derived(desktopNavigationForRoute(route));
+	let toggled = $state<Partial<Record<RouteName, boolean>>>({});
+	const assets = '/design-assets/desktop-rail';
+
+	function navigate(destination: RouteName, root = false) {
+		if (root) toggled = { ...toggled, [destination]: true };
+		onselect(destination, root);
+	}
 </script>
 
 <aside class="rail" aria-label="Dashboard sidebar" inert={disabled}>
-	<div class="brand">Lovat</div>
-	<nav aria-label="Desktop Dashboard navigation">
+	<NavRail label="Desktop Dashboard navigation">
+		{#snippet logo()}<span class="brand">Lovat</span>{/snippet}
 		{#each dashboardTabs as tab (tab.route)}
+			{@const expanded = toggled[tab.route] ?? active?.tab === tab.route}
+			{@const entries = tab.children.filter(
+				(child) => !child.admin || canManage,
+			)}
+			{@const id = 'desktop-navigation-' + tab.route.replaceAll('.', '-')}
 			<div class="nav-group">
-				<button
-					class:active={active === tab.label}
-					aria-current={route === tab.route ? 'page' : undefined}
-					onclick={() => onselect(tab.route, true)}
-				>
-					<img
-						src={`/design-assets/${tab.icon}.svg`}
-						width="20"
-						height="20"
-						alt=""
-					/>
-					{tab.label}
-				</button>
-				{#if tab.children}
-					<details>
-						<summary aria-label={`${tab.label} pages`}
-							><span aria-hidden="true" class="chevron"></span></summary
+				<div class="nav-row" class:active={active?.tab === tab.route}>
+					<button
+						type="button"
+						class="tab"
+						aria-current={route === tab.route ? 'page' : undefined}
+						onclick={() => navigate(tab.route, true)}
+					>
+						<span
+							class="glyph"
+							aria-hidden="true"
+							style:--icon={`url(${assets}/${tab.icon}.svg)`}
+						></span>
+						<span>{tab.label}</span>
+					</button>
+					<button
+						type="button"
+						class="toggle"
+						aria-label={`${tab.label} pages`}
+						aria-expanded={expanded}
+						aria-controls={id}
+						onclick={() => (toggled = { ...toggled, [tab.route]: !expanded })}
+					>
+						<img
+							src={`${assets}/${expanded ? 'collapse' : 'expand'}.svg`}
+							width="12"
+							height="12"
+							alt=""
+						/>
+					</button>
+				</div>
+				<div class="subnav" {id} hidden={!expanded}>
+					{#each entries as child (child.route)}
+						<button
+							type="button"
+							class:chosen={active?.entry === child.route}
+							aria-current={route === child.route && route !== tab.route
+								? 'page'
+								: undefined}
+							onclick={() => navigate(child.route)}>{child.label}</button
 						>
-						<div class="subnav">
-							{#each tab.children as child (child.route)}
-								<button
-									aria-current={route === child.route ? 'page' : undefined}
-									onclick={() => onselect(child.route, false)}
-									>{child.label}</button
-								>
-							{/each}
-						</div>
-					</details>
-				{/if}
+					{/each}
+				</div>
 			</div>
 		{/each}
-	</nav>
-	<button
-		class="account"
-		aria-label="Account settings"
-		aria-current={route.startsWith('settings.') ? 'page' : undefined}
-		onclick={onsettings}
-	>
-		<span class="initials" aria-hidden="true">{initials}</span> Settings
-	</button>
+	</NavRail>
+
+	<div class="account-block">
+		<button
+			type="button"
+			class="account"
+			aria-label="Account settings"
+			aria-current={route.startsWith('settings.') ? 'page' : undefined}
+			onclick={onsettings}
+		>
+			<Avatar name={name?.trim() || 'Lovat'} size={32} content="initials" />
+			<span class="account-text">
+				<span>{name?.trim() || 'Account'}</span>
+				{#if team != null}<small>FRC {team}</small>{/if}
+			</span>
+		</button>
+	</div>
 </aside>
 
 <style>
 	.rail {
-		width: var(--dashboard-rail-width);
+		inline-size: var(--dashboard-rail-width);
 		flex: 0 0 var(--dashboard-rail-width);
 		display: flex;
 		flex-direction: column;
-		gap: 18px;
-		padding: 20px 12px 12px;
-		box-sizing: border-box;
-		background: var(--mg-base, #1f1f1f);
-		border-inline-end: 1px solid var(--mg-line-subtle, #424242);
-		color: var(--mg-fg-primary, #e6e6e6);
+		min-block-size: 0;
+		padding: 26px 16px 24px;
+		background: var(--mg-desktop-rail, #242226);
+		color: var(--mg-fg-primary, #e0e0e0);
 		font:
-			400 14px/20px Roboto,
+			400 var(--mg-text-body, 15px)/var(--mg-text-body-lh, 22px) Roboto,
 			sans-serif;
 		overflow: auto;
 	}
+	.rail :global(.mg2-nav-rail) {
+		display: flex;
+		flex-direction: column;
+		align-items: stretch;
+		gap: 4px;
+		inline-size: 100%;
+		block-size: auto !important;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: inherit;
+		overflow: visible;
+	}
+	.rail :global(.mg2-nav-rail-spacer) {
+		display: none;
+	}
 	.brand {
-		padding-inline: 10px;
+		display: block;
+		margin-block-end: 21px;
 		color: var(--mg-primary, #b59aff);
 		font:
-			600 24px/34px Heebo,
+			500 26px/40px Heebo,
 			sans-serif;
 	}
-	nav,
-	.subnav {
+	.nav-row {
 		display: grid;
-		gap: 4px;
-	}
-	.nav-group {
-		position: relative;
-	}
-	button,
-	summary {
-		color: inherit;
-		background: transparent;
-		border: 0;
+		grid-template-columns: minmax(0, 1fr) 30px;
+		min-block-size: 36px;
 		border-radius: 8px;
-		cursor: pointer;
+		color: var(--mg-fg-secondary, #b7b7b7);
+	}
+	.nav-row.active {
+		background: var(--mg-selected, #ffffff29);
+		color: var(--mg-fg-primary, #e0e0e0);
 	}
 	button {
-		display: flex;
-		align-items: center;
-		gap: 10px;
+		border: 0;
+		border-radius: 8px;
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
 		text-align: start;
-		width: 100%;
-		min-height: 42px;
-		padding: 0 10px;
 	}
-	.nav-group:has(details) > button {
-		padding-inline-end: 38px;
+	button:hover {
+		background: var(--mg-hover, #ffffff0c);
 	}
-	button:hover,
-	summary:hover {
-		background: var(--mg-surface, #2a2a2a);
-	}
-	button.active,
-	button[aria-current='page'] {
-		color: var(--mg-primary, #b59aff);
-		font-weight: 600;
-	}
-	button:focus-visible,
-	summary:focus-visible {
+	button:focus-visible {
 		outline: 2px solid var(--mg-primary, #b59aff);
 		outline-offset: -2px;
 	}
-	summary {
-		list-style: none;
-		position: absolute;
-		inset-block-start: 1px;
-		inset-inline-end: 0;
-		inline-size: 40px;
-		block-size: 40px;
+	.tab,
+	.account {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		min-inline-size: 0;
+		padding-inline: 8px;
+	}
+	.glyph {
+		inline-size: 24px;
+		block-size: 24px;
+		flex: none;
+		background: currentColor;
+		mask: var(--icon) center / contain no-repeat;
+	}
+	.active .glyph {
+		color: var(--mg-primary, #b59aff);
+	}
+	.toggle {
 		display: grid;
 		place-items: center;
-	}
-	summary::-webkit-details-marker {
-		display: none;
-	}
-	.chevron {
-		inline-size: 7px;
-		block-size: 7px;
-		border-inline-end: 1px solid currentColor;
-		border-block-end: 1px solid currentColor;
-		transform: rotate(45deg);
-	}
-	details[open] .chevron {
-		transform: rotate(225deg);
 	}
 	.subnav {
-		margin: 3px 0 5px 20px;
-		border-inline-start: 1px solid var(--mg-line-subtle, #424242);
-		padding-inline-start: 5px;
+		display: grid;
+		gap: 2px;
+		padding: 2px 0 6px 34px;
+	}
+	.subnav[hidden] {
+		display: none;
 	}
 	.subnav button {
-		min-height: 37px;
-		font-size: 13px;
+		min-block-size: 22px;
+		padding: 2px 6px 2px 0;
+		color: var(--mg-fg-secondary, #b7b7b7);
+		font:
+			400 var(--mg-text-body-sm, 13px)/var(--mg-text-body-sm-lh, 18px) Roboto,
+			sans-serif;
+	}
+	.subnav button.chosen {
+		color: var(--mg-fg-primary, #e0e0e0);
+		font-weight: 500;
+	}
+	.account-block {
+		margin-block-start: auto;
+		padding-block-start: 12px;
+		border-block-start: 1px solid var(--mg-line-subtle, #383638);
 	}
 	.account {
-		margin-block-start: auto;
-		border-top: 1px solid var(--mg-line-subtle, #424242);
+		inline-size: 100%;
+		min-block-size: 40px;
+		padding-inline: 4px;
 	}
-	.initials {
+	.account-text {
 		display: grid;
-		place-items: center;
-		border: 1px solid var(--mg-line-subtle, #424242);
-		border-radius: 50%;
-		width: 26px;
-		height: 26px;
-		font-size: 11px;
+		min-inline-size: 0;
+	}
+	.account-text > span,
+	.account-text > small {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.account-text small {
+		color: var(--mg-fg-secondary, #b7b7b7);
+		font-size: 13px;
+		line-height: 18px;
 	}
 </style>

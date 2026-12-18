@@ -1,32 +1,49 @@
-import {
-	parentRoute,
-	routes,
-	type RouteName,
-} from '#lib/app/routing/routes.ts';
+import { parentRoute, type RouteName } from './routing/routes.ts';
 
-type Destination = { label: string; route: RouteName };
-type Tab = Destination & { icon: string; children?: readonly Destination[] };
+type Destination = { label: string; route: RouteName; admin?: true };
+type Tab = Destination & { icon: string; children: readonly Destination[] };
 
 export const dashboardTabs: readonly Tab[] = [
-	{ label: 'Home', route: 'home', icon: 'd6a53' },
+	{
+		label: 'Home',
+		route: 'home',
+		icon: 'house',
+		children: [
+			{ label: 'Overview', route: 'home' },
+			{ label: 'Match schedule', route: 'scouting.matches' },
+			{ label: 'Team rankings', route: 'scouting.rankings' },
+			{ label: 'Alliances', route: 'alliances.home' },
+		],
+	},
 	{
 		label: 'Scouting',
 		route: 'scouting.home',
-		icon: '9dbf8',
+		icon: 'scouting',
 		children: [
-			{ label: 'Match schedule', route: 'scouting.matches' },
-			{ label: 'Rankings', route: 'scouting.rankings' },
+			{ label: 'Coverage', route: 'scouting.home' },
 			{ label: 'Scouters', route: 'scouting.scouters' },
 			{ label: 'Responses', route: 'scouting.responses' },
+			{ label: 'Shifts', route: 'scouting.shifts', admin: true },
 		],
 	},
-	{ label: 'Forms', route: 'forms.list', icon: 'd5f5b' },
-	{ label: 'Picklists', route: 'picklists.list', icon: '3324a' },
+	{
+		label: 'Forms',
+		route: 'forms.list',
+		icon: 'forms',
+		children: [{ label: 'Form library', route: 'forms.list' }],
+	},
+	{
+		label: 'Picklists',
+		route: 'picklists.list',
+		icon: 'picklists',
+		children: [{ label: 'All picklists', route: 'picklists.list' }],
+	},
 	{
 		label: 'Strategy',
 		route: 'strategy.home',
-		icon: '5442b',
+		icon: 'strategy',
 		children: [
+			{ label: 'Overview', route: 'strategy.home' },
 			{ label: 'Match plans', route: 'strategy.plans' },
 			{ label: 'Match predictor', route: 'strategy.predictor' },
 			{ label: 'Alliance viewer', route: 'strategy.alliance' },
@@ -35,14 +52,30 @@ export const dashboardTabs: readonly Tab[] = [
 	},
 ];
 
-export function tabForRoute(route: RouteName) {
+function routeAlias(route: RouteName): RouteName {
+	if (route.startsWith('scouting.rankings')) return 'scouting.rankings';
+	if (route.startsWith('scouting.matches')) return 'scouting.matches';
+	if (route.startsWith('alliances.')) return 'alliances.home';
+	if (route.startsWith('lookup.')) return 'home';
+	return route;
+}
+
+export function desktopNavigationForRoute(route: RouteName) {
 	const visited = new Set<RouteName>();
 	while (!visited.has(route)) {
 		visited.add(route);
-		const tab = routes[route].tab;
-		if (tab) return tab;
+		const target = routeAlias(route);
+		for (const tab of dashboardTabs) {
+			const entry = tab.children.find((child) => child.route === target);
+			if (entry) return { tab: tab.route, entry: entry.route };
+		}
 		const parent = parentRoute(route);
-		if (parent === 'home') return route === 'home.search' ? 'Home' : undefined;
+		// Do not mistake an unrelated page that bottoms out at Home (e.g. Settings)
+		// for a Home view. Lookup, which is launched from Home, is explicit above.
+		if (parent === 'home')
+			return route === 'home.search'
+				? { tab: parent, entry: parent }
+				: undefined;
 		route = parent;
 	}
 }

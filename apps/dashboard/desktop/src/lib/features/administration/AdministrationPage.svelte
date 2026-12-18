@@ -17,6 +17,7 @@
 	import { onDestroy, untrack } from 'svelte';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import Page from '#lib/shared/workspace/Page.svelte';
+	import DesktopAccountPage from './DesktopAccountPage.svelte';
 	import type { SourcePreferences } from '#lib/contracts/sourceRules.ts';
 	import {
 		downloadText,
@@ -24,7 +25,12 @@
 		saveDraft,
 	} from '#lib/shared/workspace/storage.ts';
 	import { signOut } from '#lib/features/settings/signOut.ts';
-	let { session, route, onaction }: FeaturePageProps = $props();
+	let {
+		session,
+		route,
+		onaction,
+		desktop = false,
+	}: FeaturePageProps = $props();
 	const store = $derived(session.administration),
 		admin = $derived(session.user?.role === 'admin'),
 		keysPage = $derived(route.startsWith('apiKeys.')),
@@ -146,6 +152,81 @@
 										: 'Members'
 								: 'Settings',
 	);
+	const profilePage = $derived(
+		memberPage && route.startsWith('members.profile'),
+	);
+	const promotionPage = $derived(
+		memberPage && route.startsWith('members.promote'),
+	);
+	const desktopSection = $derived(
+		keysPage
+			? 'API keys'
+			: profilePage
+				? 'Members'
+				: memberPage
+					? undefined
+					: 'Settings',
+	);
+	const desktopTitle = $derived(
+		selfPage
+			? 'Your profile'
+			: promotionPage
+				? 'Promote analysts'
+				: teamPage
+					? 'Manage team'
+					: keysPage
+						? 'Manage API keys'
+						: sourcePage
+							? route.includes('team-source')
+								? 'Team sources'
+								: 'Tournament sources'
+							: contactPage
+								? 'Contact us'
+								: exportPage
+									? 'Export data'
+									: memberPage && !profilePage
+										? 'Members'
+										: title,
+	);
+	const panelTitle = $derived(
+		keysPage
+			? 'Workspace API keys'
+			: sourcePage
+				? 'Source selection'
+				: contactPage
+					? 'Send feedback'
+					: exportPage
+						? 'Export settings'
+						: teamPage
+							? 'Team profile'
+							: profilePage
+								? 'Member details'
+								: 'Team members',
+	);
+	const sideTitle = $derived(
+		sourcePage
+			? 'Selection'
+			: contactPage
+				? 'Message context'
+				: teamPage && admin
+					? 'Verification'
+					: profilePage && member
+						? 'Access'
+						: memberPage && !profilePage
+							? 'Workspace access'
+							: undefined,
+	);
+	const dateFormat = new Intl.DateTimeFormat(undefined, {
+		month: 'short',
+		day: 'numeric',
+	});
+	function roleName(role: 'admin' | 'member' | null) {
+		return role === 'admin'
+			? 'Admin'
+			: role === 'member'
+				? 'Member'
+				: 'Unknown';
+	}
 	const back = () => onaction({ type: 'navigation.back' });
 	async function run(action: () => void | Promise<void>) {
 		if (busy) return;
@@ -239,57 +320,74 @@
 	}
 </script>
 
-<Page
-	title={memberPage && route.startsWith('members.profile') ? '' : title}
-	{back}
-	wash={memberPage}
-	profileHeader={memberPage && route.startsWith('members.profile')}
->
-	{#snippet actions()}{#if memberPage && route.startsWith('members.profile') && member && (member.self || admin)}<IconButton
-				label="Rename"
-				variant="tertiary"
-				onclick={() => {
-					name = member!.name;
-					dialog = 'rename-member';
-				}}
-				>{#snippet icon()}<img
-						src="/design-assets/d943f.svg"
-						width="24"
-						height="24"
-						alt=""
-					/>{/snippet}</IconButton
-			>{:else if memberPage && !route.startsWith('members.profile')}<IconButton
-				label="Search members"
-				variant="tertiary"
-				onclick={() => (searchOpen = !searchOpen)}
-				>{#snippet icon()}<img
-						src="/design-assets/cc651.svg"
-						width="24"
-						height="24"
-						alt=""
-					/>{/snippet}</IconButton
-			>{:else if sourcePage}<IconButton
-				label="Search sources"
-				variant="tertiary"
-				onclick={() => (searchOpen = !searchOpen)}
-				>{#snippet icon()}<img
-						src="/design-assets/cc651.svg"
-						width="24"
-						height="24"
-						alt=""
-					/>{/snippet}</IconButton
-			>{:else if keysPage}<IconButton
-				label="Refresh keys"
-				variant="tertiary"
-				disabled={busy}
-				onclick={() => run(() => store.refreshKeys())}
-				>{#snippet icon()}<img
-						src="/design-assets/match-schedule/refresh.svg"
-						width="20"
-						height="20"
-						alt=""
-					/>{/snippet}</IconButton
-			>{/if}{/snippet}
+{#snippet pageActions()}{#if desktop && keysPage && admin}
+		<IconButton
+			label="Refresh keys"
+			variant="tertiary"
+			disabled={busy}
+			onclick={() => run(() => store.refreshKeys())}
+		>
+			{#snippet icon()}<img
+					src="/design-assets/match-schedule/refresh.svg"
+					width="20"
+					height="20"
+					alt=""
+				/>{/snippet}
+		</IconButton>
+		<Button onclick={() => showDialog('create')}>Create key</Button>
+	{:else if desktop && memberPage && !profilePage && !promotionPage && admin}
+		<Button
+			onclick={() =>
+				onaction({ type: 'navigation.open', route: 'members.promote' })}
+			>Promote analysts</Button
+		>
+	{:else if memberPage && route.startsWith('members.profile') && member && (member.self || admin)}<IconButton
+			label="Rename"
+			variant="tertiary"
+			onclick={() => {
+				name = member!.name;
+				dialog = 'rename-member';
+			}}
+			>{#snippet icon()}<img
+					src="/design-assets/d943f.svg"
+					width="24"
+					height="24"
+					alt=""
+				/>{/snippet}</IconButton
+		>{:else if !desktop && memberPage && !route.startsWith('members.profile')}<IconButton
+			label="Search members"
+			variant="tertiary"
+			onclick={() => (searchOpen = !searchOpen)}
+			>{#snippet icon()}<img
+					src="/design-assets/cc651.svg"
+					width="24"
+					height="24"
+					alt=""
+				/>{/snippet}</IconButton
+		>{:else if !desktop && sourcePage}<IconButton
+			label="Search sources"
+			variant="tertiary"
+			onclick={() => (searchOpen = !searchOpen)}
+			>{#snippet icon()}<img
+					src="/design-assets/cc651.svg"
+					width="24"
+					height="24"
+					alt=""
+				/>{/snippet}</IconButton
+		>{:else if keysPage}<IconButton
+			label="Refresh keys"
+			variant="tertiary"
+			disabled={busy}
+			onclick={() => run(() => store.refreshKeys())}
+			>{#snippet icon()}<img
+					src="/design-assets/match-schedule/refresh.svg"
+					width="20"
+					height="20"
+					alt=""
+				/>{/snippet}</IconButton
+		>{/if}{/snippet}
+
+{#snippet content()}
 	{#if error}<p role="alert" class="notice danger">
 			{error}
 		</p>{/if}{#if notice}<p role="status" class="notice">{notice}</p>{/if}
@@ -298,7 +396,7 @@
 				title="Admin access required"
 				body="API keys can only be managed by an Admin."
 			/>{:else}
-			<div class="key-table">
+			<div class="key-table" class:desktop-keys>
 				<div class="key-row heading">
 					<Checkbox
 						label="Select all keys"
@@ -308,7 +406,9 @@
 							(selected = (e.currentTarget as HTMLInputElement).checked
 								? store.keys.map((k) => k.id)
 								: [])}
-					/><span>Name</span><span>Last used</span><span>Requests</span>
+					/><span>Name</span>{#if desktop}<span>Created</span>{/if}<span
+						>Last used</span
+					><span>Requests</span>
 				</div>
 				{#each store.keys as key}<div class="key-row">
 						<Checkbox
@@ -316,14 +416,18 @@
 							checked={selected.includes(key.id)}
 							onchange={(e) =>
 								toggle(key.id, (e.currentTarget as HTMLInputElement).checked)}
-						/><span>{key.name}</span><small
+						/><span>{key.name}</span>{#if desktop}<span
+								>{key.createdAt > 0
+									? dateFormat.format(key.createdAt * 1000)
+									: '—'}</span
+							>{/if}<small
 							>{key.lastUsed ? lastUsed(key.lastUsed) : 'Never'}</small
 						><span>{key.requests.toLocaleString()}</span>
 					</div>{/each}
 			</div>
 			{#if !store.keys.length}<EmptyState
 					title="No keys"
-					body="Create a key for an integration."
+					body={desktop ? '' : 'Create a key for an integration.'}
 				/>{/if}{#if selected.length === 1}<Button
 					variant="secondary"
 					onclick={() => showDialog('rename')}>Rename key</Button
@@ -334,12 +438,14 @@
 				>{/if}
 		{/if}
 	{:else if sourcePage}
-		{#if searchOpen}<SearchField
-				label={route.includes('team-source')
-					? 'Search teams'
-					: 'Search tournaments'}
-				bind:value={query}
-			/>{/if}
+		{#if desktop || searchOpen}<div class:desktop-search={desktop}>
+				<SearchField
+					label={route.includes('team-source')
+						? 'Search teams'
+						: 'Search tournaments'}
+					bind:value={query}
+				/>
+			</div>{/if}
 		{#if route.includes('team-source')}
 			{#if sourceLoading}<SkeletonRows label="Searching sources" />{/if}
 			{#each sourceTeams as team}<label class="source-row"
@@ -511,7 +617,22 @@
 						>{/if}{/if}
 			</div>{/if}
 	{:else if memberPage && route.startsWith('members.profile')}
-		{#if member}<div class="profile">
+		{#if member && desktop}
+			<dl class="desktop-details">
+				<div>
+					<dt>Name</dt>
+					<dd>{member.name}</dd>
+				</div>
+				<div>
+					<dt>Team</dt>
+					<dd>{session.user?.team ? 'FRC ' + session.user.team : '—'}</dd>
+				</div>
+				<div>
+					<dt>Role</dt>
+					<dd>{roleName(member.role)}</dd>
+				</div>
+			</dl>
+		{:else if member}<div class="profile">
 				<span class="avatar"
 					>{member.name
 						.split(/\s+/)
@@ -533,145 +654,234 @@
 				body="This membership is no longer visible."
 			/>{/if}
 	{:else if memberPage}
-		{#if searchOpen}<SearchField
-				label="Search members"
-				placeholder="Search members"
-				bind:value={query}
-			/>{/if}{#each listedMembers as person}<button
-				class="list-row card"
-				onclick={() => {
-					store.selectedMember = person.id;
-					onaction({
-						type: 'navigation.open',
-						route: person.self
-							? 'members.profile.self'
-							: admin
-								? 'members.profile.admin'
-								: 'members.profile.viewer',
-					});
-				}}
-				><span class="avatar small"
-					>{person.name
-						.split(/\s+/)
-						.map((p) => p[0])
-						.slice(0, 2)
-						.join('')}</span
-				><span class="text"
-					><strong>{person.name}</strong><small>{person.email}</small></span
-				><small
-					>{person.role === 'admin'
-						? 'Admin'
-						: person.role === 'member'
-							? 'Member'
-							: 'Unknown'}</small
-				></button
-			>{#if route.startsWith('members.promote') && person.role === 'member' && admin}<Checkbox
-					label={`Promote ${person.name}`}
-					checked={selected.includes(person.id)}
-					onchange={(e) =>
-						toggle(person.id, (e.currentTarget as HTMLInputElement).checked)}
-				/>{/if}{/each}{#if !listedMembers.length}<EmptyState
+		{#if desktop || searchOpen}<div class:desktop-search={desktop}>
+				<SearchField
+					label="Search members"
+					placeholder="Search members"
+					bind:value={query}
+				/>
+			</div>{/if}{#each listedMembers as person (person.id)}
+			<div
+				class:desktop-member-row={desktop}
+				class:selectable={desktop && promotionPage && admin}
+			>
+				<button
+					class="list-row card"
+					onclick={() => {
+						store.selectedMember = person.id;
+						onaction({
+							type: 'navigation.open',
+							route: person.self
+								? 'members.profile.self'
+								: admin
+									? 'members.profile.admin'
+									: 'members.profile.viewer',
+						});
+					}}
+					>{#if !desktop}<span class="avatar small"
+							>{person.name
+								.split(/\s+/)
+								.map((p) => p[0])
+								.slice(0, 2)
+								.join('')}</span
+						>{/if}<span class="text"
+						><strong>{person.name}</strong><small>{person.email}</small></span
+					><small
+						>{person.role === 'admin'
+							? 'Admin'
+							: person.role === 'member'
+								? 'Member'
+								: 'Unknown'}</small
+					></button
+				>{#if route.startsWith('members.promote') && person.role === 'member' && admin}<Checkbox
+						label={`Promote ${person.name}`}
+						checked={selected.includes(person.id)}
+						onchange={(e) =>
+							toggle(person.id, (e.currentTarget as HTMLInputElement).checked)}
+					/>{/if}
+			</div>{/each}{#if !listedMembers.length}<EmptyState
 				title="No members found"
 				body="Try another search."
 			/>{/if}
 	{/if}
-	{#snippet footer()}{#if memberPage && route.startsWith('members.profile') && member}{#if member.self}<Button
-					onclick={() =>
-						run(() =>
-							session.data.kind === 'mock'
-								? onaction({ type: 'navigation.open', route: 'home' })
-								: signOut(),
-						)}>Log out</Button
-				><Button variant="danger" onclick={() => showDialog('delete-self')}
-					>Delete my Account</Button
-				>{:else if admin}{#if member.role === 'member'}<Button
-						onclick={() => {
-							selected = [member!.id];
-							dialog = 'promote';
-						}}>Promote to Admin</Button
-					>{/if}<Button variant="danger" onclick={() => showDialog('remove')}
-					>Remove from team</Button
-				>{/if}{:else if keysPage && admin}<Button
-				onclick={() => showDialog('create')}>Create a new key</Button
-			>{:else if sourcePage}<div class="source-actions">
-				<Button
-					variant="secondary"
+{/snippet}
+
+{#snippet pageFooter()}{#if memberPage && route.startsWith('members.profile') && member}{#if member.self}<Button
+				onclick={() =>
+					run(() =>
+						session.data.kind === 'mock'
+							? onaction({ type: 'navigation.open', route: 'home' })
+							: signOut(),
+					)}>Log out</Button
+			><Button variant="danger" onclick={() => showDialog('delete-self')}
+				>Delete my Account</Button
+			>{:else if admin}{#if member.role === 'member'}<Button
 					onclick={() => {
-						if (route.includes('team-source'))
-							rules.teamSourceRule = {
-								mode: 'INCLUDE',
-								items: session.user?.team ? [session.user.team] : [],
-							};
-						else
-							rules.tournamentSourceRule = {
-								mode: 'INCLUDE',
-								items: session.event ? [session.event.id] : [],
-							};
-					}}
-					>{route.includes('team-source')
-						? 'Just my team'
-						: 'Just this tournament'}</Button
-				>
-				<Button
-					variant="secondary"
-					onclick={() => {
-						if (route.includes('team-source'))
-							rules.teamSourceRule = { mode: 'EXCLUDE', items: [] };
-						else
-							rules.tournamentSourceRule = {
-								mode: 'INCLUDE',
-								items: sourceEvents.map((event) => event.key),
-							};
-					}}>Select all</Button
-				>
-			</div>
+						selected = [member!.id];
+						dialog = 'promote';
+					}}>Promote to Admin</Button
+				>{/if}<Button variant="danger" onclick={() => showDialog('remove')}
+				>Remove from team</Button
+			>{/if}{:else if !desktop && keysPage && admin}<Button
+			onclick={() => showDialog('create')}>Create a new key</Button
+		>{:else if sourcePage}<div class="source-actions">
 			<Button
-				disabled={busy}
-				onclick={() =>
-					run(async () => {
-						await store.applySources(
-							rules,
-							route.includes('team-source') ? 'team' : 'tournament',
-						);
-						session.sources = {
-							teams:
-								rules.teamSourceRule.mode === 'EXCLUDE'
-									? 'all-teams'
-									: rules.teamSourceRule.items,
-							tournaments: rules.tournamentSourceRule.items,
+				variant="secondary"
+				onclick={() => {
+					if (route.includes('team-source'))
+						rules.teamSourceRule = {
+							mode: 'INCLUDE',
+							items: session.user?.team ? [session.user.team] : [],
 						};
-						clearAnalysisCaches();
-						session.dataRevision++;
-						notice = 'Sources saved';
-						back();
-					})}>Apply changes</Button
-			>{:else if exportPage && admin}<Button
-				disabled={busy || !session.event}
-				onclick={() =>
-					run(async () => {
-						if (!session.event) return;
-						const text = await store.exportData(
-							session.event.id,
-							grain,
-							session.standings.map((row) => ({
-								team: row.team.number,
-								name: row.team.name,
-								rank: row.rank,
-							})),
-						);
-						downloadText(
-							`lovat-${session.event.id}-${grain}.csv`,
-							text,
-							'text/csv',
-						);
-						notice = 'Export downloaded';
-					})}>Export Data</Button
-			>{:else if route.startsWith('members.promote') && admin}<Button
-				disabled={!selected.length}
-				onclick={() => (dialog = 'promote')}
-				>Promote {selected.length} Members</Button
-			>{/if}{/snippet}
-</Page>
+					else
+						rules.tournamentSourceRule = {
+							mode: 'INCLUDE',
+							items: session.event ? [session.event.id] : [],
+						};
+				}}
+				>{route.includes('team-source')
+					? 'Just my team'
+					: 'Just this tournament'}</Button
+			>
+			<Button
+				variant="secondary"
+				onclick={() => {
+					if (route.includes('team-source'))
+						rules.teamSourceRule = { mode: 'EXCLUDE', items: [] };
+					else
+						rules.tournamentSourceRule = {
+							mode: 'INCLUDE',
+							items: sourceEvents.map((event) => event.key),
+						};
+				}}>Select all</Button
+			>
+		</div>
+		<Button
+			disabled={busy}
+			onclick={() =>
+				run(async () => {
+					await store.applySources(
+						rules,
+						route.includes('team-source') ? 'team' : 'tournament',
+					);
+					session.sources = {
+						teams:
+							rules.teamSourceRule.mode === 'EXCLUDE'
+								? 'all-teams'
+								: rules.teamSourceRule.items,
+						tournaments: rules.tournamentSourceRule.items,
+					};
+					clearAnalysisCaches();
+					session.dataRevision++;
+					notice = 'Sources saved';
+					back();
+				})}>Apply changes</Button
+		>{:else if exportPage && admin}<Button
+			disabled={busy || !session.event}
+			onclick={() =>
+				run(async () => {
+					if (!session.event) return;
+					const text = await store.exportData(
+						session.event.id,
+						grain,
+						session.standings.map((row) => ({
+							team: row.team.number,
+							name: row.team.name,
+							rank: row.rank,
+						})),
+					);
+					downloadText(
+						`lovat-${session.event.id}-${grain}.csv`,
+						text,
+						'text/csv',
+					);
+					notice = 'Export downloaded';
+				})}>Export Data</Button
+		>{:else if route.startsWith('members.promote') && admin}<Button
+			disabled={!selected.length}
+			onclick={() => (dialog = 'promote')}
+			>Promote {selected.length} Members</Button
+		>{/if}{/snippet}
+
+{#snippet panelAside()}
+	<dl class="desktop-details">
+		{#if sourcePage}
+			<div>
+				<dt>Mode</dt>
+				<dd>
+					{route.includes('team-source') &&
+					rules.teamSourceRule.mode === 'EXCLUDE'
+						? 'Include all other teams'
+						: 'Include selected sources'}
+				</dd>
+			</div>
+			<div>
+				<dt>Applied to</dt>
+				<dd>Dashboard analysis</dd>
+			</div>
+		{:else if contactPage}
+			<div>
+				<dt>App</dt>
+				<dd>Lovat Dashboard</dd>
+			</div>
+			<div>
+				<dt>Workspace</dt>
+				<dd>{session.user?.team ? 'FRC ' + session.user.team : 'Personal'}</dd>
+			</div>
+		{:else if teamPage}
+			<div>
+				<dt>Status</dt>
+				<dd>
+					{store.pendingEmail
+						? 'Pending confirmation'
+						: store.verified
+							? 'Verified'
+							: 'Not verified'}
+				</dd>
+			</div>
+		{:else if profilePage && member}
+			<div>
+				<dt>Email</dt>
+				<dd>{member.email || '—'}</dd>
+			</div>
+		{:else if memberPage}
+			<div>
+				<dt>Admin</dt>
+				<dd>Manage members and team settings</dd>
+			</div>
+			<div>
+				<dt>Member</dt>
+				<dd>Access team scouting data</dd>
+			</div>
+		{/if}
+	</dl>
+{/snippet}
+
+{#if desktop}
+	<DesktopAccountPage
+		title={desktopTitle}
+		section={desktopSection}
+		{panelTitle}
+		{sideTitle}
+		{back}
+		aside={sideTitle ? panelAside : undefined}
+		actions={pageActions}
+		footer={pageFooter}
+	>
+		<div class="desktop-panel-content">{@render content()}</div>
+	</DesktopAccountPage>
+{:else}
+	<Page
+		title={memberPage && route.startsWith('members.profile') ? '' : title}
+		{back}
+		wash={memberPage}
+		profileHeader={memberPage && route.startsWith('members.profile')}
+	>
+		{#snippet actions()}{@render pageActions()}{/snippet}
+		{@render content()}
+		{#snippet footer()}{@render pageFooter()}{/snippet}
+	</Page>
+{/if}
 <Dialog bind:open={changingTeamEmail} title="Change team email"
 	><TextField label="Team email" bind:value={email} />
 	<p class="notice">
@@ -794,6 +1004,83 @@
 </Dialog>
 
 <style>
+	.desktop-panel-content {
+		min-width: 0;
+	}
+	.desktop-panel-content .fields {
+		max-width: min(100%, 520px);
+	}
+	.desktop-search {
+		width: min(100%, 300px);
+		margin-bottom: 12px;
+	}
+	.desktop-keys .key-row {
+		grid-template-columns:
+			24px minmax(0, 2fr) minmax(64px, 1fr) minmax(76px, 1fr)
+			minmax(72px, 0.75fr);
+		padding-inline: 0;
+	}
+	.desktop-keys .key-row :global(.mg2-choice) {
+		min-height: 24px;
+	}
+	.desktop-member-row {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		border-bottom: 1px solid var(--mg-line-subtle, #353535);
+	}
+	.desktop-member-row:last-child {
+		border-bottom: 0;
+	}
+	.desktop-member-row .list-row {
+		display: flex;
+		align-items: center;
+		width: 100%;
+		min-height: 52px;
+		gap: 8px;
+		text-align: start;
+		background: transparent;
+		border: 0;
+		margin: 0;
+		padding: 8px;
+	}
+	.desktop-member-row .text {
+		display: grid;
+		flex: 1;
+		min-width: 0;
+	}
+	.desktop-member-row .list-row:hover {
+		background: var(--mg-hover, #343434);
+	}
+	.desktop-member-row.selectable .list-row {
+		flex: 1;
+		min-width: 0;
+	}
+	.desktop-member-row .list-row small {
+		color: var(--mg-fg-secondary, #b7b7b7);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.desktop-details,
+	.desktop-details dd {
+		margin: 0;
+	}
+	.desktop-details > div {
+		display: grid;
+		gap: 3px;
+		padding: 9px 0;
+	}
+	.desktop-details > div + div {
+		border-top: 1px solid var(--mg-line-subtle, #353535);
+	}
+	.desktop-details dt {
+		font-size: var(--mg-text-body-sm, 13px);
+		color: var(--mg-fg-secondary, #b7b7b7);
+	}
+	.desktop-details dd {
+		overflow-wrap: anywhere;
+	}
 	.key-description {
 		margin: 0;
 		color: #b8b8b8;

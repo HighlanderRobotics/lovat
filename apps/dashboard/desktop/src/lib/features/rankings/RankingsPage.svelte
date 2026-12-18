@@ -11,6 +11,8 @@
 	import type { QualificationRanking, TeamSummary } from '#lib/data/model.ts';
 	import { teamSummary } from '#lib/data/mock/fixtures.ts';
 	import SkeletonRows from '#lib/shared/loading/SkeletonRows.svelte';
+	import RefreshButton from '#lib/shared/loading/RefreshButton.svelte';
+	import EventStandingCard from '#lib/features/home/EventStandingCard.svelte';
 	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import {
 		rankingMode,
@@ -19,11 +21,30 @@
 		type RankingMode,
 	} from './model.ts';
 
-	let { session, route, onaction }: FeaturePageProps = $props();
+	let {
+		session,
+		route,
+		onaction,
+		desktop = false,
+	}: FeaturePageProps = $props();
 	const mode = $derived(rankingMode(route));
 	const eventId = $derived(session.event?.id);
 	const query = $derived(session.values['search:rankings'] ?? '');
-	const modes = rankingModes.map(({ mode, label }) => ({ value: mode, label }));
+	const desktopLabels: Record<RankingMode, string> = {
+		official: 'Ranking points',
+		score: 'Average score',
+		record: 'Win / loss / tie',
+	};
+	const modes = $derived(
+		rankingModes.map(({ mode, label }) => ({
+			value: mode,
+			label: desktop ? desktopLabels[mode] : label,
+		})),
+	);
+	const ownTeam = $derived(session.event?.team);
+	const ownStanding = $derived(
+		ownTeam != null ? standings.get(ownTeam) : undefined,
+	);
 
 	let searching = $state(false);
 	let header: HTMLElement;
@@ -178,54 +199,74 @@
 	}
 </script>
 
-<section class="rankings-page">
+<section class="rankings-page" class:desktop>
 	<header class:searchOpen bind:this={header}>
-		<IconButton variant="tertiary" label="Back" onclick={back}>
-			{#snippet icon()}<img
-					src="/design-assets/0ccbb.svg"
-					width="20"
-					height="20"
-					alt=""
-				/>{/snippet}
-		</IconButton>
-		{#if searchOpen}
-			<TextField
-				class="ranking-search"
-				label="Search teams"
-				placeholder="Search teams"
-				type="search"
-				value={query}
-				oninput={(event) => {
-					session.values['search:rankings'] = event.currentTarget.value;
-					if (body) body.scrollTop = 0;
-				}}
-				onkeydown={(event) => {
-					if (event.key === 'Escape') {
-						event.preventDefault();
-						stopSearch();
-					}
-				}}
+		{#if desktop}
+			<div>
+				<small class="eyebrow">Event &amp; matches</small>
+				<h1>Team rankings</h1>
+			</div>
+			<RefreshButton
+				label="Refresh rankings"
+				refreshing={!!loading[key]}
+				onclick={refresh}
 			/>
-			<IconButton variant="tertiary" label="Close search" onclick={stopSearch}>
-				{#snippet icon()}<img
-						src="/design-assets/4a41a.svg"
-						width="24"
-						height="24"
-						alt=""
-					/>{/snippet}
-			</IconButton>
 		{:else}
-			<h1>Teams</h1>
-			<IconButton variant="tertiary" label="Search teams" onclick={startSearch}>
+			<IconButton variant="tertiary" label="Back" onclick={back}>
 				{#snippet icon()}<img
-						src={mode === 'official'
-							? '/design-assets/1f35c.svg'
-							: '/design-assets/cc651.svg'}
-						width="24"
-						height="24"
+						src="/design-assets/0ccbb.svg"
+						width="20"
+						height="20"
 						alt=""
 					/>{/snippet}
 			</IconButton>
+			{#if searchOpen}
+				<TextField
+					class="ranking-search"
+					label="Search teams"
+					placeholder="Search teams"
+					type="search"
+					value={query}
+					oninput={(event) => {
+						session.values['search:rankings'] = event.currentTarget.value;
+						if (body) body.scrollTop = 0;
+					}}
+					onkeydown={(event) => {
+						if (event.key === 'Escape') {
+							event.preventDefault();
+							stopSearch();
+						}
+					}}
+				/>
+				<IconButton
+					variant="tertiary"
+					label="Close search"
+					onclick={stopSearch}
+				>
+					{#snippet icon()}<img
+							src="/design-assets/4a41a.svg"
+							width="24"
+							height="24"
+							alt=""
+						/>{/snippet}
+				</IconButton>
+			{:else}
+				<h1>Teams</h1>
+				<IconButton
+					variant="tertiary"
+					label="Search teams"
+					onclick={startSearch}
+				>
+					{#snippet icon()}<img
+							src={mode === 'official'
+								? '/design-assets/1f35c.svg'
+								: '/design-assets/cc651.svg'}
+							width="24"
+							height="24"
+							alt=""
+						/>{/snippet}
+				</IconButton>
+			{/if}
 		{/if}
 	</header>
 	<div class="mode">
@@ -267,71 +308,116 @@
 						}}
 						ontouchcancel={() => (pullStart = undefined)}
 					>
-						{#if pending}
-							<SkeletonRows label="Loading rankings" count={4} height={53} />
-						{:else}
-							{#if failures[key]}
-								<p role="alert">Couldn’t load rankings.</p>
-								<Button variant="secondary" onclick={refresh}>Retry</Button>
-							{/if}
-							{#if !available && !failures[key]}
-								<p role="status">
-									{mode === 'official'
-										? 'Official rankings have not been published.'
-										: mode === 'score'
-											? 'Average scores are unavailable for this event.'
-											: 'Records are unavailable for this event.'}
-								</p>
-							{:else if available && !rows.length}
-								<p role="status">No matching teams.</p>
-								<Button variant="secondary" onclick={stopSearch}
-									>Clear search</Button
-								>
-							{:else if available}
-								{#each rows as row (row.team.number)}
-									{@const standing = standings.get(row.team.number)}
-									<button
-										class="team-row"
-										use:teamColor={row.team.number}
-										style:--team-card-tint={row.team.branding.tint &&
-											teamGradientColor(row.team.branding.tint)}
-										onclick={() => openTeam(row.team)}
-									>
-										<span
-											class="logo"
-											class:light-logo={row.team.number === 840}
-											style:--logo-color={row.team.branding.color}
-										>
-											{#if row.team.branding.logo}<img
-													src={row.team.branding.logo}
-													width="38"
-													height="38"
-													alt=""
-												/>{/if}
-										</span>
-										<span class="identity">
-											<span class="name">
-												<span>{row.team.number} - {row.team.name}</span>
-												<img
-													src="/design-assets/a620f.svg"
-													width="16"
-													height="16"
-													alt=""
-												/>
-											</span>
-											<small
-												>{mode !== 'official' && standing?.rank != null
-													? `#${standing.rank} / `
-													: ''}{shown(standing?.rankingPoints)} RP / {shown(
-													standing?.played ?? row.played,
-												)} QM</small
-											>
-										</span>
-										<strong>{valueLabel(row)}</strong>
-									</button>
-								{/each}
-							{/if}
+						{#if desktop}
+							<div class="desktop-filter">
+								<TextField
+									class="ranking-search"
+									label="Search teams"
+									placeholder="Search teams"
+									type="search"
+									value={query}
+									oninput={(event) => {
+										session.values['search:rankings'] =
+											event.currentTarget.value;
+										if (body) body.scrollTop = 0;
+									}}
+									onkeydown={(event) => {
+										if (event.key === 'Escape') stopSearch();
+									}}
+								/>
+							</div>
 						{/if}
+						<div class="rankings-columns">
+							<section
+								class="rankings-list"
+								aria-label="Qualification rankings"
+							>
+								{#if desktop}<h2>
+										<img
+											src="/design-assets/desktop-event/trophy.svg"
+											alt=""
+										/>Qualification rankings
+									</h2>{/if}
+								{#if pending}
+									<SkeletonRows
+										label="Loading rankings"
+										count={4}
+										height={53}
+									/>
+								{:else}
+									{#if failures[key]}
+										<p role="alert">Couldn’t load rankings.</p>
+										<Button variant="secondary" onclick={refresh}>Retry</Button>
+									{/if}
+									{#if !available && !failures[key]}
+										<p role="status">
+											{mode === 'official'
+												? 'Official rankings have not been published.'
+												: mode === 'score'
+													? 'Average scores are unavailable for this event.'
+													: 'Records are unavailable for this event.'}
+										</p>
+									{:else if available && !rows.length}
+										<p role="status">No matching teams.</p>
+										<Button variant="secondary" onclick={stopSearch}
+											>Clear search</Button
+										>
+									{:else if available}
+										{#each rows as row (row.team.number)}
+											{@const standing = standings.get(row.team.number)}
+											<button
+												class="team-row"
+												use:teamColor={row.team.number}
+												style:--team-card-tint={row.team.branding.tint &&
+													teamGradientColor(row.team.branding.tint)}
+												onclick={() => openTeam(row.team)}
+											>
+												<span
+													class="logo"
+													class:light-logo={row.team.number === 840}
+													style:--logo-color={row.team.branding.color}
+												>
+													{#if row.team.branding.logo}<img
+															src={row.team.branding.logo}
+															width="38"
+															height="38"
+															alt=""
+														/>{/if}
+												</span>
+												<span class="identity">
+													<span class="name">
+														<span>{row.team.number} - {row.team.name}</span>
+														<img
+															src={desktop
+																? '/design-assets/desktop-event/row-arrow.svg'
+																: '/design-assets/a620f.svg'}
+															width="16"
+															height="16"
+															alt=""
+														/>
+													</span>
+													<small
+														>{desktop && standing?.record
+															? `${standing.record.replaceAll('-', '–')} · `
+															: ''}{mode !== 'official' &&
+														standing?.rank != null
+															? `#${standing.rank} / `
+															: ''}{shown(standing?.rankingPoints)} RP / {shown(
+															standing?.played ?? row.played,
+														)} QM</small
+													>
+												</span>
+												<strong>{valueLabel(row)}</strong>
+											</button>
+										{/each}
+									{/if}
+								{/if}
+							</section>
+							{#if desktop && ownTeam != null}<EventStandingCard
+									number={ownTeam}
+									standing={ownStanding}
+								/>{/if}
+						</div>
 					</div>
 				{/if}
 			{/snippet}
@@ -340,6 +426,109 @@
 </section>
 
 <style>
+	.rankings-columns,
+	.rankings-list {
+		display: contents;
+	}
+	.desktop header,
+	.desktop header.searchOpen {
+		box-sizing: border-box;
+		height: auto;
+		min-height: 76px;
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 16px;
+		padding: 20px 0 10px;
+	}
+	.desktop .eyebrow {
+		display: block;
+		font:
+			400 13px/18px Roboto,
+			sans-serif;
+		color: var(--mg-fg-secondary, #b7b7b7);
+	}
+	.desktop h1 {
+		font:
+			500 28px/36px Roboto,
+			sans-serif;
+		text-align: start;
+	}
+	.desktop .mode :global(.mg-tab-list) {
+		margin: 4px 0 16px;
+		width: max-content;
+		align-self: flex-start;
+	}
+	.desktop .mode :global(.mg-tab-list button) {
+		flex: 0 0 auto;
+		padding-inline: 16px;
+	}
+	.desktop .rankings-body {
+		padding: 0 0 24px;
+	}
+	.desktop-filter {
+		width: min(100%, 300px);
+		margin-block-end: 16px;
+	}
+	.desktop-filter :global(.ranking-search label) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	.desktop .rankings-columns {
+		display: grid;
+		grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+		align-items: start;
+		gap: 20px;
+	}
+	.desktop .rankings-list {
+		display: block;
+		padding: 14px;
+		border: 1px solid var(--mg-line-edge, #3d3d3d);
+		border-radius: var(--mg-radius-md, 12px);
+		background: var(--mg-surface, #262626);
+	}
+	.rankings-list h2 {
+		margin: 0 0 10px;
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		font:
+			500 19px/26px Roboto,
+			sans-serif;
+	}
+	.desktop .team-row {
+		height: 53px;
+		margin-block-end: 7px;
+		background: linear-gradient(
+			90deg,
+			color-mix(
+				in srgb,
+				var(--team-card-tint, var(--team-primary, #292929)) 30%,
+				#262626
+			),
+			#262626
+		);
+	}
+	.desktop .team-row:last-child {
+		margin-block-end: 0;
+	}
+	.desktop .team-row:hover {
+		border-color: var(--mg-line-default, #555);
+	}
+	.desktop .name img {
+		width: 16px;
+		height: 16px;
+	}
+	@media (max-width: 1120px) {
+		.desktop .rankings-columns {
+			grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+			gap: 12px;
+		}
+	}
+
 	.rankings-page {
 		position: absolute;
 		inset: 0 0 var(--keyboard-inset, 0px);

@@ -117,20 +117,27 @@ export function reportsLabel(count: number) {
 }
 
 export interface ScheduleFilter {
-	/** Digits typed into the team filter. */
+	/** A team number, a team name or a match label. */
 	team: string;
 	/** Selected match levels; none selected shows every level. */
 	levels: readonly string[];
+	names?: ReadonlyMap<number, string>;
 }
 
 function matchesFilter(match: ScheduledMatch, filter: ScheduleFilter) {
 	const level = match.level === 'qualification' ? 'Quals' : 'Elims';
 	if (filter.levels.length && !filter.levels.includes(level)) return false;
-	const team = filter.team.trim();
+	const term = filter.team.trim().toLowerCase();
+	if (!term) return true;
+	const type =
+		match.level === 'qualification' ? 'qualification' : 'elimination';
 	return (
-		!team ||
-		[...match.red, ...match.blue].some((number) =>
-			String(number).startsWith(team),
+		match.label.toLowerCase() === term ||
+		(`${type} ${match.number}`.includes(term) && /[a-z]/.test(term)) ||
+		[...match.red, ...match.blue].some(
+			(number) =>
+				String(number).startsWith(term) ||
+				filter.names?.get(number)?.toLowerCase().includes(term),
 		)
 	);
 }

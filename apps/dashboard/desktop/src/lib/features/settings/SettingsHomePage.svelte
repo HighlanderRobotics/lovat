@@ -1,6 +1,7 @@
 <script lang="ts">
 	import {
 		Button,
+		Card,
 		Dialog,
 		IconButton,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
@@ -9,7 +10,12 @@
 	import type { DataSources } from '#lib/data/model.ts';
 	import { signOut } from '#lib/features/settings/signOut.ts';
 
-	let { session, route, onaction }: FeaturePageProps = $props();
+	let {
+		session,
+		route,
+		onaction,
+		desktop = false,
+	}: FeaturePageProps = $props();
 	const user = $derived(session.user);
 	const admin = $derived(user?.role === 'admin');
 	let confirmingLogout = $state(false);
@@ -99,75 +105,134 @@
 	</button>
 {/snippet}
 
-<section class="settings-page">
+{#snippet profile()}
+	{#if user}
+		<button class="profile" onclick={() => open('members.profile.self')}>
+			<span class="avatar" aria-hidden="true">{initials(user.name)}</span>
+			<span class="identity">
+				<span class="name">{user.name}</span>
+				<span class="email">{user.email}</span>
+			</span>
+			<img src="/design-assets/111c6.svg" width="16" height="16" alt="" />
+		</button>
+	{/if}
+{/snippet}
+
+<section class="settings-page" class:desktop>
 	<header>
-		<IconButton
-			variant="tertiary"
-			label="Back"
-			onclick={() => onaction({ type: 'navigation.back' })}
-		>
-			{#snippet icon()}<img
-					src="/design-assets/match-schedule/back.svg"
-					width="20"
-					height="20"
-					alt=""
-				/>{/snippet}
-		</IconButton>
+		{#if !desktop}<IconButton
+				variant="tertiary"
+				label="Back"
+				onclick={() => onaction({ type: 'navigation.back' })}
+			>
+				{#snippet icon()}<img
+						src="/design-assets/match-schedule/back.svg"
+						width="20"
+						height="20"
+						alt=""
+					/>{/snippet}
+			</IconButton>{/if}
 		<h1>Settings</h1>
-		<span></span>
+		{#if !desktop}<span></span>{/if}
 	</header>
 
-	<div class="settings-body" data-layout-role="body">
-		{#if user}
-			<button class="profile" onclick={() => open('members.profile.self')}>
-				<span class="avatar" aria-hidden="true">{initials(user.name)}</span>
-				<span class="identity">
-					<span class="name">{user.name}</span>
-					<span class="email">{user.email}</span>
-				</span>
-				<img src="/design-assets/111c6.svg" width="16" height="16" alt="" />
-			</button>
-		{/if}
+	{#if desktop}
+		<div class="settings-body desktop-settings-grid" data-layout-role="body">
+			<div class="settings-column">
+				<Card title="Workspace">
+					{@render row(
+						'At tournament',
+						session.event?.name ?? 'None selected',
+						'settings.tournament',
+					)}
+				</Card>
+				<Card title="Data sourcing">
+					{@render row(
+						'Team source',
+						teamSummary(session.sources),
+						'settings.team-source',
+					)}
+					{@render row(
+						'Tournament source',
+						tournamentSummary(session.sources),
+						'settings.tournament-source',
+					)}
+				</Card>
+				{#if admin}<Card title="Team">
+						{@render row(
+							'Manage my team',
+							user?.team
+								? [user.team, user.teamName].filter(Boolean).join(' · ')
+								: '',
+							'settings.team',
+						)}
+						{@render row('Members', '', 'members.list')}
+					</Card>{/if}
+			</div>
+			<div class="settings-column">
+				<Card title="Account">
+					{@render profile()}
+					{@render row('Contact us', '', 'settings.contact')}
+					{#if route === 'settings.message-sent'}<p role="status">
+							Message sent
+						</p>{/if}
+					<div class="account-actions">
+						<Button
+							variant="secondary"
+							onclick={() => (confirmingLogout = true)}>Sign out</Button
+						>
+					</div>
+				</Card>
+				{#if admin}<Card title="Integrations">
+						{@render row('Lovat API', keys, 'apiKeys.list')}
+						{@render row('Export data', '', 'settings.export')}
+					</Card>{/if}
+			</div>
+		</div>
+	{:else}
+		<div class="settings-body" data-layout-role="body">
+			{@render profile()}
 
-		{@render row(
-			'At tournament',
-			session.event?.name ?? 'None selected',
-			'settings.tournament',
-		)}
-
-		<h2>Data Sourcing</h2>
-		{@render row(
-			'Team Source',
-			teamSummary(session.sources),
-			'settings.team-source',
-		)}
-		{@render row(
-			'Tournament Source',
-			tournamentSummary(session.sources),
-			'settings.tournament-source',
-		)}
-
-		<h2>Integrations</h2>
-		{@render row('Lovat API', keys, admin ? 'apiKeys.list' : null)}
-
-		{#if admin}
-			<h2>Team</h2>
 			{@render row(
-				'Manage my Team',
-				user?.team ? String(user.team) : '',
-				'settings.team',
+				'At tournament',
+				session.event?.name ?? 'None selected',
+				'settings.tournament',
 			)}
-		{/if}
 
-		<h2>Account</h2>
-		{@render row('Contact us', '', 'settings.contact')}
-		{#if route === 'settings.message-sent'}<p role="status">
-				Message sent
-			</p>{/if}
-		<button class="row" onclick={() => (confirmingLogout = true)}>
-			<span class="title">Log out</span>
-		</button>
-	</div>
+			<h2>Data Sourcing</h2>
+			{@render row(
+				'Team Source',
+				teamSummary(session.sources),
+				'settings.team-source',
+			)}
+			{@render row(
+				'Tournament Source',
+				tournamentSummary(session.sources),
+				'settings.tournament-source',
+			)}
+
+			<h2>Integrations</h2>
+			{@render row('Lovat API', keys, admin ? 'apiKeys.list' : null)}
+
+			{#if admin}
+				<h2>Team</h2>
+				{@render row(
+					'Manage my Team',
+					user?.team ? String(user.team) : '',
+					'settings.team',
+				)}
+			{/if}
+
+			<h2>Account</h2>
+			{@render row('Contact us', '', 'settings.contact')}
+			{#if route === 'settings.message-sent'}<p role="status">
+					Message sent
+				</p>{/if}
+			<button class="row" onclick={() => (confirmingLogout = true)}>
+				<span class="title">Log out</span>
+			</button>
+		</div>
+	{/if}
 </section>
 
 <Dialog bind:open={confirmingLogout} title="Log out of Lovat?">
@@ -291,6 +356,56 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	.desktop {
+		background: var(--mg-background, #171717);
+	}
+	.desktop header {
+		display: block;
+		padding: 28px clamp(20px, 2.5vw, 32px) 16px;
+	}
+	.desktop h1 {
+		text-align: start;
+		font-size: var(--mg-text-title-lg, 28px);
+		line-height: var(--mg-text-title-lg-lh, 36px);
+	}
+	.desktop-settings-grid {
+		display: grid;
+		align-content: start;
+		grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+		gap: 20px;
+		padding: 0 clamp(20px, 2.5vw, 32px) 32px;
+	}
+	.settings-column {
+		min-width: 0;
+		display: grid;
+		align-content: start;
+		gap: 16px;
+	}
+	.settings-column :global(.mg2-card) {
+		display: grid;
+		gap: 8px;
+		min-width: 0;
+		background: var(--mg-surface, #252525);
+	}
+	.settings-column :global(.mg2-card-header) {
+		margin: 0;
+	}
+	.settings-column :global(.mg2-card-header h3) {
+		font-size: var(--mg-text-title-sm, 18px);
+	}
+	.desktop .row,
+	.desktop .profile {
+		background: var(--mg-surface-raised, #2c2c2c);
+	}
+	.desktop .row img,
+	.desktop .profile img {
+		width: 16px;
+		height: 16px;
+	}
+	.account-actions {
+		display: flex;
+		justify-content: flex-end;
 	}
 	.dialog-copy {
 		margin: 0;

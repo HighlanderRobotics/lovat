@@ -383,7 +383,7 @@
 	function choose(group: string, value: string) {
 		choices[group] = value;
 	}
-	const desktopRailWidth = 192;
+	const desktopRailWidth = 208;
 	const desktopLayout = $derived(
 		windowWidth >= 1000 &&
 			!reference &&
@@ -396,20 +396,11 @@
 				? docks.filter((dock) => !dock.key.startsWith('nav:'))
 				: docks,
 	);
-	const desktopHome = $derived(
-		desktopLayout && (id === 'home' || id === 'home.search'),
-	);
+	// Keep Figma-derived fallback scenes at their intrinsic size; only the
+	// implemented screens may participate in the responsive desktop grid.
+	const wideFrame = $derived(desktopLayout && !!Screen);
 	const frameWidth = $derived(
-		desktopHome ? Math.min(1160, windowWidth - desktopRailWidth - 48) : 393,
-	);
-	const accountInitials = $derived(
-		runtime.user?.name
-			?.trim()
-			.split(/\s+/)
-			.slice(0, 2)
-			.map((name) => name[0])
-			.join('')
-			.toUpperCase() || 'L',
+		wideFrame ? Math.min(1168, windowWidth - desktopRailWidth - 64) : 393,
 	);
 	const scale = $derived(Math.min(width / 393, 1));
 	const displayHeight = $derived(
@@ -778,6 +769,7 @@
 		class="design-viewport"
 		class:reference-mode={reference}
 		class:desktop-layout={desktopLayout}
+		class:wide-frame={wideFrame}
 		class:profile-page={routes[id].profile ||
 			routes[id].feature === 'members' ||
 			routes[id].feature === 'strategy'}
@@ -792,7 +784,9 @@
 		{#if desktopLayout}
 			<DesktopRail
 				route={id}
-				initials={accountInitials}
+				name={runtime.user?.name}
+				team={runtime.user?.team}
+				canManage={runtime.user?.role === 'admin'}
 				disabled={!!page.state.modalOrigin}
 				onselect={(route, navbar) =>
 					act({ type: 'navigation.open', route, navbar })}
@@ -823,11 +817,17 @@
 						{#if BackgroundScreen && page.state.modalOrigin}<div inert>
 								<BackgroundScreen
 									session={runtime}
+									desktop={wideFrame}
 									route={page.state.modalOrigin}
 									onaction={act}
 								/>
 							</div>{/if}
-						{#if Screen}<Screen session={runtime} route={id} onaction={act} />
+						{#if Screen}<Screen
+								session={runtime}
+								route={id}
+								onaction={act}
+								desktop={wideFrame}
+							/>
 						{:else}{#key id}<NodeView
 									node={view.page}
 									{reference}

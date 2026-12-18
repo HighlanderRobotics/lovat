@@ -21,6 +21,7 @@
 	import type { Scout } from '#lib/models/types.ts';
 	import SkeletonRows from '#lib/shared/loading/SkeletonRows.svelte';
 	import Page from '#lib/shared/workspace/Page.svelte';
+	import ScoutingDesktop from './desktop/ScoutingDesktop.svelte';
 	import ScouterActionIcon from './ScouterActionIcon.svelte';
 	import {
 		listScouterDirectory,
@@ -29,7 +30,7 @@
 		setDemoScouterArchived,
 	} from './scouterProfiles.ts';
 
-	let { session, onaction }: FeaturePageProps = $props();
+	let { session, onaction, desktop = false }: FeaturePageProps = $props();
 	const params = $derived((page.shallow?.url ?? page.url).searchParams);
 	const id = $derived(params.get('scouter') ?? '');
 	const archiveOrigin = $derived(params.get('archived') === 'true');
@@ -170,6 +171,13 @@
 				replace: true,
 			});
 	}
+	function openReport(report: ScouterReportInfo) {
+		onaction({
+			type: 'navigation.open',
+			route: 'raw.overview',
+			params: { report: report.reportId, team: String(report.teamNumber) },
+		});
+	}
 	function reportDate(value?: string | null) {
 		if (!value) return '';
 		const date = new Date(value);
@@ -177,100 +185,185 @@
 	}
 </script>
 
-<Page
-	title={profile
-		? profile.name + (archived ? ' · Archived' : '')
-		: 'Scouter profile'}
-	{back}
-	centeredActions
-	contentInset={5}
->
-	{#snippet actions()}
-		{#if profile && admin}
-			<IconButton
-				label="Rename scouter"
-				variant="tertiary"
-				disabled={saving}
-				onclick={() => openModal('rename')}
-			>
-				{#snippet icon()}<ScouterActionIcon action="rename" />{/snippet}
-			</IconButton>
-			<IconButton
-				label={archived ? 'Restore scouter' : 'Archive scouter'}
-				variant="tertiary"
-				disabled={saving}
-				onclick={() =>
-					archived ? void update('restore') : openModal('archive')}
-			>
-				{#snippet icon()}<ScouterActionIcon
-						action={archived ? 'restore' : 'archive'}
-					/>{/snippet}
-			</IconButton>
-		{/if}
-	{/snippet}
-	{#if error}<p role="alert" class="notice">{error}</p>
-		<Button variant="secondary" onclick={load}>Retry</Button>
-	{:else}
-		<h2>All reports</h2>
-		<SearchField
-			label="Search reports"
-			placeholder="Search reports"
-			bind:value={query}
-		/>
-		{#if mutationError && !modal}<p role="alert" class="notice">
-				{mutationError}
-			</p>{/if}
-		{#if loading}<SkeletonRows label="Loading reports" />
-		{:else if historyError}
-			<p role="alert" class="notice">{historyError}</p>
+{#snippet profileActions()}
+	{#if profile && admin}
+		<IconButton
+			label="Rename scouter"
+			variant="tertiary"
+			disabled={saving}
+			onclick={() => openModal('rename')}
+		>
+			{#snippet icon()}<ScouterActionIcon action="rename" />{/snippet}
+		</IconButton>
+		<IconButton
+			label={archived ? 'Restore scouter' : 'Archive scouter'}
+			variant="tertiary"
+			disabled={saving}
+			onclick={() => (archived ? void update('restore') : openModal('archive'))}
+		>
+			{#snippet icon()}<ScouterActionIcon
+					action={archived ? 'restore' : 'archive'}
+				/>{/snippet}
+		</IconButton>
+	{/if}
+{/snippet}
+
+{#if desktop}
+	<ScoutingDesktop
+		title={profile
+			? profile.name + (archived ? ' · Archived' : '')
+			: 'Scouter profile'}
+		active="Scouters"
+		{onaction}
+		actions={profileActions}
+	>
+		<div class="scout-tools">
+			<div class="scout-search">
+				<SearchField
+					label="Search reports"
+					placeholder="Search reports"
+					bind:value={query}
+				/>
+			</div>
+		</div>
+		<div class="scout-columns">
+			<section class="scout-panel">
+				<h2><Icon name="description" size={16} />All reports</h2>
+				{#if mutationError && !modal}<p role="alert" class="notice">
+						{mutationError}
+					</p>{/if}
+				{#if error || historyError}
+					<p role="alert" class="notice">{error || historyError}</p>
+					<Button variant="secondary" onclick={load}>Retry</Button>
+				{:else if loading}<SkeletonRows label="Loading reports" />
+				{:else if rows.length}
+					{#if reports.length === 500}<p role="status" class="notice">
+							Showing the latest 500 reports.
+						</p>{/if}
+					<!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users can scroll this named region.) -->
+					<div
+						class="scout-table-scroll"
+						tabindex="0"
+						role="region"
+						aria-label="Scouter report history"
+					>
+						<table class="scout-table">
+							<thead
+								><tr
+									>{#each ['Match', 'Team', 'Event', 'Flag'] as column (column)}<th
+											scope="col">{column}</th
+										>{/each}</tr
+								></thead
+							>
+							<tbody>
+								{#each rows as report (report.reportId)}
+									<tr>
+										<td
+											><button
+												class="scout-link"
+												onclick={() => openReport(report)}
+												aria-label={'Open ' +
+													report.matchIdentity.getShortLocalizedDescription() +
+													' report for team ' +
+													report.teamNumber}
+												>{report.matchIdentity.getShortLocalizedDescription()}</button
+											></td
+										>
+										<td>{report.teamNumber}</td>
+										<td>{report.matchIdentity.localizedTournament}</td>
+										<td
+											>{#if report.flagged}<span
+													class="report-flag"
+													role="img"
+													aria-label="Flagged report"
+													><Icon name="flag" size={18} fill /></span
+												>{:else}—{/if}</td
+										>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					</div>
+				{:else}<EmptyState
+						title={query.trim() ? 'No matching reports' : 'No reports yet'}
+					/>{/if}
+			</section>
+		</div>
+	</ScoutingDesktop>
+{:else}
+	<Page
+		title={profile
+			? profile.name + (archived ? ' · Archived' : '')
+			: 'Scouter profile'}
+		{back}
+		centeredActions
+		contentInset={5}
+		actions={profileActions}
+	>
+		{#if error}<p role="alert" class="notice">{error}</p>
 			<Button variant="secondary" onclick={load}>Retry</Button>
 		{:else}
-			{#if reports.length === 500}<p role="status" class="notice">
-					Showing the latest 500 reports.
+			<h2>All reports</h2>
+			<SearchField
+				label="Search reports"
+				placeholder="Search reports"
+				bind:value={query}
+			/>
+			{#if mutationError && !modal}<p role="alert" class="notice">
+					{mutationError}
 				</p>{/if}
-			{#each rows as report (report.reportId)}
-				{@const date = reportDate(report.startTime)}
-				<button
-					type="button"
-					class="list-row"
-					onclick={() =>
-						onaction({
-							type: 'navigation.open',
-							route: 'raw.overview',
-							params: {
-								report: report.reportId,
-								team: String(report.teamNumber),
-							},
-						})}
-				>
-					<span class="text">
-						<strong
-							>{report.teamNumber} in {report.matchIdentity.getShortLocalizedDescription()}</strong
-						>
-						<small
-							>{report.matchIdentity.localizedTournament}{date
-								? ' · ' + date
-								: ''}</small
-						>
-					</span>
-					{#if report.flagged}
-						<span
-							class="report-flag"
-							role="img"
-							aria-label="Flagged report"
-							title="Flagged report"
-						>
-							<Icon name="flag" size={18} fill />
+			{#if loading}<SkeletonRows label="Loading reports" />
+			{:else if historyError}
+				<p role="alert" class="notice">{historyError}</p>
+				<Button variant="secondary" onclick={load}>Retry</Button>
+			{:else}
+				{#if reports.length === 500}<p role="status" class="notice">
+						Showing the latest 500 reports.
+					</p>{/if}
+				{#each rows as report (report.reportId)}
+					{@const date = reportDate(report.startTime)}
+					<button
+						type="button"
+						class="list-row"
+						onclick={() =>
+							onaction({
+								type: 'navigation.open',
+								route: 'raw.overview',
+								params: {
+									report: report.reportId,
+									team: String(report.teamNumber),
+								},
+							})}
+					>
+						<span class="text">
+							<strong
+								>{report.teamNumber} in {report.matchIdentity.getShortLocalizedDescription()}</strong
+							>
+							<small
+								>{report.matchIdentity.localizedTournament}{date
+									? ' · ' + date
+									: ''}</small
+							>
 						</span>
-					{/if}
-					<img src="/design-assets/111c6.svg" width="16" height="16" alt="" />
-				</button>
-			{:else}<EmptyState
-					title={query.trim() ? 'No matching reports' : 'No reports yet'}
-				/>{/each}
+						{#if report.flagged}
+							<span
+								class="report-flag"
+								role="img"
+								aria-label="Flagged report"
+								title="Flagged report"
+							>
+								<Icon name="flag" size={18} fill />
+							</span>
+						{/if}
+						<img src="/design-assets/111c6.svg" width="16" height="16" alt="" />
+					</button>
+				{:else}<EmptyState
+						title={query.trim() ? 'No matching reports' : 'No reports yet'}
+					/>{/each}
+			{/if}
 		{/if}
-	{/if}
-</Page>
+	</Page>
+{/if}
 
 <Dialog
 	open={!!modal}

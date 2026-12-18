@@ -2,6 +2,7 @@
 	import { onDestroy, untrack } from 'svelte';
 	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import DesktopLiveDraft from './DesktopLiveDraft.svelte';
 	import {
 		Button,
 		Dialog,
@@ -16,7 +17,12 @@
 	import { tickSelection } from './selectionHaptics.ts';
 	import { downloadText, csvCell } from '#lib/shared/workspace/storage.ts';
 	import { copy } from '#lib/features/forms/domain.ts';
-	let { session, route, onaction }: FeaturePageProps = $props();
+	let {
+		session,
+		route,
+		onaction,
+		desktop = false,
+	}: FeaturePageProps = $props();
 	const store = $derived(session.picklists),
 		current = $derived(store.picklist),
 		admin = $derived(session.user?.role === 'admin'),
@@ -140,7 +146,9 @@
 		dragX = e.clientX;
 		dragY = e.clientY;
 		const handle = e.currentTarget as HTMLButtonElement;
-		dragBody = handle.closest<HTMLElement>('.workspace-body');
+		dragBody = handle.closest<HTMLElement>(
+			desktop ? '.picklist-table-region' : '.workspace-body',
+		);
 		handle.closest('table')!.setPointerCapture(e.pointerId);
 		scrollFrame = requestAnimationFrame(scrollWhileDragging);
 	}
@@ -209,6 +217,56 @@
 			});
 		});
 	}
+	const standingByTeam = $derived(
+		new Map(session.standings.map((row) => [row.team.number, row])),
+	);
+	let teamQuery = $state('');
+	let liveDraft = $state(false);
+	const showLiveDraft = $derived(
+		desktop &&
+			session.data.kind === 'mock' &&
+			!library &&
+			!editing &&
+			!teamPage &&
+			!!current &&
+			liveDraft,
+	);
+	$effect(() => {
+		current?.id;
+		untrack(() => {
+			teamQuery = '';
+			liveDraft = false;
+		});
+	});
+	const rankedRows = $derived(
+		(current?.teams ?? [])
+			.map((number, index) => ({ number, index }))
+			.filter(
+				({ number }) =>
+					!desktop ||
+					!teamQuery.trim() ||
+					[number, teamName(number)].some((part) =>
+						String(part).toLowerCase().includes(teamQuery.trim().toLowerCase()),
+					),
+			),
+	);
+	const availableMetrics = $derived(
+		desktop
+			? picklistWeights.filter((metric) =>
+					current?.contributions?.some((team) =>
+						team.zScoresUnweighted.some((item) => item.type === metric.path),
+					),
+				)
+			: [],
+	);
+	const contributionsByTeam = $derived(
+		new Map(
+			current?.contributions?.map((row) => [
+				row.teamNumber,
+				new Map(row.zScoresUnweighted.map((item) => [item.type, item.result])),
+			]),
+		),
+	);
 	const teamName = (number: number) =>
 		session.roster?.find((team) => team.number === number)?.name ??
 		`Team ${number}`;
@@ -219,6 +277,11 @@
 					minimumFractionDigits: 1,
 					maximumFractionDigits: 1,
 				});
+	const saveOrder = () =>
+		run(async () => {
+			await store.saveOrder(session.data, session.user?.role);
+			notice = 'Order saved';
+		});
 	function exportList() {
 		if (!current) return;
 		downloadText(
@@ -237,21 +300,48 @@
 </script>
 
 <Page
-	title={library
-		? 'Picklists'
-		: editing
-			? store.editingPicklist
-				? 'Edit Picklist'
-				: 'Create Picklist'
-			: teamPage
-				? `${current?.name ?? 'Picklist'} - ${store.picklistTeam}`
-				: (current?.name ?? 'Picklist')}
-	large={library}
+	title={showLiveDraft
+		? (current?.name ?? 'Picklist') + ' · Live draft'
+		: library
+			? 'Picklists'
+			: editing
+				? store.editingPicklist
+					? 'Edit Picklist'
+					: 'Create Picklist'
+				: teamPage
+					? `${current?.name ?? 'Picklist'} - ${store.picklistTeam}`
+					: (current?.name ?? 'Picklist')}
+	large={library || desktop}
+	titleRowActions={desktop}
 	{library}
 	docked={library}
 	back={library ? undefined : back}
 >
-	{#snippet actions()}{#if library && admin}<IconButton
+	{#snippet actions()}{#if desktop && library && admin}<Button onclick={create}
+				>Create picklist</Button
+			>
+		{:else if showLiveDraft}<Button
+				variant="secondary"
+				onclick={() => (liveDraft = false)}>Back to picklist</Button
+			>
+		{:else if desktop && !editing && !teamPage && current}
+			<div class="picklist-actions">
+				{#if admin && !current.unlocked}<Button
+						variant="secondary"
+						onclick={() => (confirmation = 'unlock')}>Unlock</Button
+					>{/if}
+				{#if admin && current.unlocked}<Button
+						disabled={busy}
+						onclick={saveOrder}>Save order</Button
+					>{/if}
+				{#if session.data.kind === 'mock'}<Button
+						onclick={() => (liveDraft = true)}>Live draft</Button
+					>{/if}
+				<Button variant="secondary" onclick={() => (settings = true)}
+					>Picklist settings</Button
+				>
+			</div>
+		{:else if library && admin}<IconButton
 				label="Create picklist"
 				variant="tertiary"
 				onclick={create}
@@ -272,286 +362,368 @@
 						alt=""
 					/>{/snippet}</IconButton
 			>{/if}{/snippet}
-	{#if error}<p role="alert" class="notice danger">
-			{error}
-		</p>{/if}{#if notice}<p role="status" class="notice">{notice}</p>{/if}
-	{#if library}
-		<SearchField
-			label="Search picklists"
-			placeholder="Search picklists"
-			bind:value={query}
-		/>{#each rows as item}<button
-				class="list-row"
-				onclick={() => choose(item.id)}
-				><span class="text"
-					><strong>{item.name}</strong><small>{item.byline}</small></span
-				><img
-					src="/design-assets/111c6.svg"
-					width="16"
-					height="16"
-					alt=""
-				/></button
-			>{/each}{#if !rows.length}<EmptyState
-				title={query ? 'No matching picklists' : 'No picklists yet'}
-				body={admin
-					? 'Create a picklist to compare your event teams.'
-					: 'Picklists shared with your team appear here.'}
-			/>{/if}
-	{:else if editing}
-		{#if !admin}<EmptyState
-				title="Read-only access"
-				body="An Admin creates or changes picklists."
-			/>{:else}<div class="fields">
-				<div class="picklist-name">
-					<TextField label="Name" bind:value={name} />
-				</div>
-				<h2>Metric weights</h2>
-				{#each picklistWeights as metric (metric.path)}
-					{@const weight = weights[metric.localizedName] ?? 3}
-					<label class="weight">
-						<span>{metric.localizedName}</span>
-						<output>{weight}</output>
-						<span
-							class="weight-control"
-							class:platform-appearance={appleNativeAppearance}
-							style:--weight-progress={weightPosition(weight)}
-						>
-							<input
-								type="range"
-								min={minWeight}
-								max={maxWeight}
-								step="1"
-								aria-label={metric.localizedName}
-								value={weight}
-								oninput={(event) => {
-									const next = event.currentTarget.valueAsNumber;
-									if (next === weight) return;
-									weights = { ...weights, [metric.localizedName]: next };
-									if (event.isTrusted) tickSelection();
-								}}
-							/>
-							{#if !appleNativeAppearance}
-								<span class="weight-rail" aria-hidden="true">
-									<span class="weight-fill"></span>
-									<span class="weight-thumb"></span>
-								</span>
-							{/if}
-						</span>
-					</label>
-				{/each}
-				<section class="ranking-preview" aria-label="Weighted ranking preview">
-					<h2>Weighted ranking preview</h2>
-					{#if store.editingPicklist && current?.unlocked}
-						<small>Saving weights won’t change your manual order.</small>
-					{/if}
-					{#if preview?.rankings.teams.length}
-						<!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users can scroll the ranking list.) -->
-						<ol aria-label="Ranked teams" tabindex="0">
-							{#each preview.rankings.teams as number (number)}
-								<li data-team={number}>
-									<span>{number}</span>
-									<strong>{shown(preview.rankings.scores[number])}</strong>
-								</li>
-							{/each}
-						</ol>
-					{:else}
-						<p role="status">
-							{!hasWeight
-								? 'Set at least one weight above zero.'
-								: previewStatus === 'loading'
-									? 'Recalculating…'
-									: previewStatus === 'error'
-										? 'Ranking preview unavailable.'
-										: 'No team data to rank.'}
-						</p>
-					{/if}
-				</section>
-			</div>{/if}
-	{:else if teamPage && current}
-		{@const selectedTeam = session.roster?.find(
-			(team) => team.number === store.picklistTeam,
-		)}
-		{@const standing = session.standings.find(
-			(row) => row.team.number === store.picklistTeam,
-		)}
-		{@const contribution = current.contributions?.find(
-			(row) => row.teamNumber === store.picklistTeam,
-		)}
-		<div class="picked-team" use:teamColor={selectedTeam?.number ?? 0}>
-			{#if selectedTeam?.branding.logo}<img
-					src={selectedTeam.branding.logo}
-					width="38"
-					height="38"
-					alt=""
-				/>{/if}
-			<h2>
-				<strong>{store.picklistTeam}</strong><span
-					>{teamName(store.picklistTeam)}</span
-				>
-			</h2>
-			{#if standing}<span class="picked-standing"
-					><strong>#{standing.rank ?? '—'}</strong><small
-						>{standing.record ?? '—'}</small
-					></span
-				>{/if}
-		</div>
-		<section class="weighted-summary">
-			<div>
-				<span>Weighted Score</span><strong
-					>{shown(current.scores?.[store.picklistTeam])}</strong
-				>
+	<div class="picklists-view" class:desktop>
+		{#if error}<p role="alert" class="notice danger">
+				{error}
+			</p>{/if}{#if notice}<p role="status" class="notice">{notice}</p>{/if}
+		{#if library}
+			<div class="picklist-search">
+				<SearchField
+					label="Search picklists"
+					placeholder="Search picklists"
+					bind:value={query}
+				/>
 			</div>
-			{#if contribution}<div class="weighted-parts">
-					{#each contribution.zScoresWeighted as item}<span
-							><strong>{shown(item.result)}</strong><small
-								>{picklistWeights.find((metric) => metric.path === item.type)
-									?.localizedName ?? item.type}</small
-							></span
-						>{/each}
-				</div>{/if}
-		</section>
-		<h2 class="breakdowns-title">Breakdowns</h2>
-		{#if contribution}{#each contribution.zScoresWeighted as item}<button
-					class="contribution-row"
-					onclick={() =>
-						onaction({ type: 'lookup.team', team: store.picklistTeam })}
-					><span
-						>{picklistWeights.find((metric) => metric.path === item.type)
-							?.localizedName ?? item.type}</span
-					><strong>{shown(item.result)}</strong><img
-						src="/design-assets/ee233.svg"
-						width="16"
-						height="16"
-						alt=""
-					/></button
-				>{/each}{:else}<p class="notice">
-				Per-metric contribution details are unavailable for this snapshot.
-			</p>{/if}
-	{:else if current}
-		<table
-			class:unlocked={current?.unlocked}
-			onpointermove={moveDrag}
-			onpointerup={(e) => finishDrag(e)}
-			onpointercancel={(e) => finishDrag(e, true)}
-			onlostpointercapture={(e) => finishDrag(e, true)}
-		>
-			<thead
-				><tr
-					><th>Rank</th><th>Team</th><th>Score</th
-					>{#if current.unlocked && admin}<th>Move</th>{/if}</tr
-				></thead
-			><tbody
-				>{#each current.teams as number, index (number)}<tr
-						data-team={number}
-						class:dragging={dragged === number}
-						draggable={!!current.unlocked && admin}
-						ondragstart={(e) => {
-							if (!admin || !current.unlocked) {
-								e.preventDefault();
-								return;
-							}
-							dragged = number;
-							e.dataTransfer?.setData('text/plain', String(number));
-							if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
-						}}
-						ondragend={() => {
-							if (pointerId === null) dragged = undefined;
-						}}
-						ondragover={(e) => {
-							if (admin && current.unlocked) e.preventDefault();
-						}}
-						ondrop={() => {
-							if (admin && dragged) {
-								store.moveTeam(dragged, number);
-								store.persist();
-							}
-							dragged = undefined;
-						}}
-						onkeydown={(e) => {
-							if (
-								admin &&
-								current.unlocked &&
-								e.altKey &&
-								['ArrowUp', 'ArrowDown'].includes(e.key)
-							) {
-								e.preventDefault();
-								const target =
-									current.teams[index + (e.key === 'ArrowUp' ? -1 : 1)];
-								if (target !== undefined) store.moveTeam(number, target);
-							}
-						}}
-						tabindex={current.unlocked && admin ? 0 : undefined}
-						><td>{index + 1}</td><td
-							><button
-								class="team-button"
-								use:teamColor={number}
-								onclick={() => {
-									store.picklistTeam = number;
-									onaction({
-										type: 'navigation.open',
-										route: 'picklists.team',
-									});
-								}}
-								>{#if session.roster?.find((team) => team.number === number)?.branding.logo}<img
-										src={session.roster?.find((team) => team.number === number)
-											?.branding.logo}
-										width="38"
-										height="38"
-										alt=""
-									/>{/if}<span>{number}<small>{teamName(number)}</small></span
-								></button
-							></td
-						><td class="score"
-							>{shown(current.scores?.[number])}<img
-								src="/design-assets/ef89b.svg"
+			<div class="picklist-split">
+				<section class="picklist-panel" aria-label="Workspace picklists">
+					{#if desktop}<h2>Workspace picklists</h2>{/if}
+					{#each rows as item (item.id)}
+						<button class="list-row" onclick={() => choose(item.id)}>
+							<span class="text"
+								><strong>{item.name}</strong><small>{item.byline}</small></span
+							>
+							{#if desktop && item.unlocked === false}<small>Locked</small>{/if}
+							<img
+								src="/design-assets/111c6.svg"
 								width="16"
 								height="16"
 								alt=""
-							/></td
-						>{#if current.unlocked && admin}<td
-								><div class="move-controls">
-									<button
-										class="drag-handle"
-										aria-label={`Drag team ${number} to reorder`}
-										aria-pressed={dragged === number}
-										onpointerdown={(e) => startDrag(number, e)}
-										ondragstart={(e) => {
-											e.preventDefault();
-											e.stopPropagation();
-										}}><span aria-hidden="true">⠿</span></button
-									><button
-										aria-label={`Move ${number} up`}
-										disabled={index === 0}
-										onclick={() =>
-											store.moveTeam(number, current.teams[index - 1])}
-										>↑</button
-									><button
-										aria-label={`Move ${number} down`}
-										disabled={index === current.teams.length - 1}
-										onclick={() =>
-											store.moveTeam(number, current.teams[index + 1])}
-										>↓</button
+							/>
+						</button>
+					{/each}
+					{#if !rows.length}<EmptyState
+							title={query ? 'No matching picklists' : 'No picklists yet'}
+							body={desktop
+								? undefined
+								: admin
+									? 'Create a picklist to compare your event teams.'
+									: 'Picklists shared with your team appear here.'}
+						/>{/if}
+				</section>
+				{#if desktop}
+					<aside
+						class="picklist-panel picklist-context"
+						aria-label="Tournament and workspace"
+					>
+						<h2>{session.event?.name ?? 'Tournament'}</h2>
+						<dl>
+							<div>
+								<dt>Workspace</dt>
+								<dd>
+									{session.user?.team ? 'Team ' + session.user.team : 'No team'}
+								</dd>
+							</div>
+						</dl>
+					</aside>
+				{/if}
+			</div>
+		{:else if editing}
+			{#if !admin}<EmptyState
+					title="Read-only access"
+					body="An Admin creates or changes picklists."
+				/>{:else}<div class="fields picklist-edit">
+					<div class="picklist-name">
+						<TextField label="Name" bind:value={name} />
+					</div>
+					<h2>Metric weights</h2>
+					{#each picklistWeights as metric (metric.path)}
+						{@const weight = weights[metric.localizedName] ?? 3}
+						<label class="weight">
+							<span>{metric.localizedName}</span>
+							<output>{weight}</output>
+							<span
+								class="weight-control"
+								class:platform-appearance={appleNativeAppearance}
+								style:--weight-progress={weightPosition(weight)}
+							>
+								<input
+									type="range"
+									min={minWeight}
+									max={maxWeight}
+									step="1"
+									aria-label={metric.localizedName}
+									value={weight}
+									oninput={(event) => {
+										const next = event.currentTarget.valueAsNumber;
+										if (next === weight) return;
+										weights = { ...weights, [metric.localizedName]: next };
+										if (event.isTrusted) tickSelection();
+									}}
+								/>
+								{#if !appleNativeAppearance}
+									<span class="weight-rail" aria-hidden="true">
+										<span class="weight-fill"></span>
+										<span class="weight-thumb"></span>
+									</span>
+								{/if}
+							</span>
+						</label>
+					{/each}
+					<section
+						class="ranking-preview"
+						aria-label="Weighted ranking preview"
+					>
+						<h2>Weighted ranking preview</h2>
+						{#if store.editingPicklist && current?.unlocked}
+							<small>Saving weights won’t change your manual order.</small>
+						{/if}
+						{#if preview?.rankings.teams.length}
+							<!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users can scroll the ranking list.) -->
+							<ol aria-label="Ranked teams" tabindex="0">
+								{#each preview.rankings.teams as number (number)}
+									<li data-team={number}>
+										<span>{number}</span>
+										<strong>{shown(preview.rankings.scores[number])}</strong>
+									</li>
+								{/each}
+							</ol>
+						{:else}
+							<p role="status">
+								{!hasWeight
+									? 'Set at least one weight above zero.'
+									: previewStatus === 'loading'
+										? 'Recalculating…'
+										: previewStatus === 'error'
+											? 'Ranking preview unavailable.'
+											: 'No team data to rank.'}
+							</p>
+						{/if}
+					</section>
+				</div>{/if}
+		{:else if teamPage && current}
+			{@const selectedTeam = session.roster?.find(
+				(team) => team.number === store.picklistTeam,
+			)}
+			{@const standing = session.standings.find(
+				(row) => row.team.number === store.picklistTeam,
+			)}
+			{@const contribution = current.contributions?.find(
+				(row) => row.teamNumber === store.picklistTeam,
+			)}
+			<div class="picklist-team-layout">
+				<div class="picked-team" use:teamColor={selectedTeam?.number ?? 0}>
+					{#if selectedTeam?.branding.logo}<img
+							src={selectedTeam.branding.logo}
+							width="38"
+							height="38"
+							alt=""
+						/>{/if}
+					<h2>
+						<strong>{store.picklistTeam}</strong><span
+							>{teamName(store.picklistTeam)}</span
+						>
+					</h2>
+					{#if standing}<span class="picked-standing"
+							><strong>#{standing.rank ?? '—'}</strong><small
+								>{standing.record ?? '—'}</small
+							></span
+						>{/if}
+				</div>
+				<section class="weighted-summary">
+					<div>
+						<span>Weighted Score</span><strong
+							>{shown(current.scores?.[store.picklistTeam])}</strong
+						>
+					</div>
+					{#if contribution}<div class="weighted-parts">
+							{#each contribution.zScoresWeighted as item}<span
+									><strong>{shown(item.result)}</strong><small
+										>{picklistWeights.find(
+											(metric) => metric.path === item.type,
+										)?.localizedName ?? item.type}</small
+									></span
+								>{/each}
+						</div>{/if}
+				</section>
+				<section class="picklist-team-breakdowns">
+					<h2 class="breakdowns-title">Breakdowns</h2>
+					{#if contribution}{#each contribution.zScoresWeighted as item}<button
+								class="contribution-row"
+								onclick={() =>
+									onaction({ type: 'lookup.team', team: store.picklistTeam })}
+								><span
+									>{picklistWeights.find((metric) => metric.path === item.type)
+										?.localizedName ?? item.type}</span
+								><strong>{shown(item.result)}</strong><img
+									src="/design-assets/ee233.svg"
+									width="16"
+									height="16"
+									alt=""
+								/></button
+							>{/each}{:else}<p class="notice">
+							Per-metric contribution details are unavailable for this snapshot.
+						</p>{/if}
+				</section>
+			</div>
+		{:else if showLiveDraft}
+			<DesktopLiveDraft />
+		{:else if current}
+			{#if desktop}<div class="picklist-results-toolbar">
+					<div class="picklist-search">
+						<SearchField
+							label="Search teams"
+							placeholder="Search teams"
+							bind:value={teamQuery}
+						/>
+					</div>
+					<small
+						>{current.unlocked ? 'Editing order' : 'Locked order'} · {current
+							.teams.length}
+						{current.teams.length === 1 ? 'team' : 'teams'}</small
+					>
+				</div>{/if}
+			<div class="picklist-table-region">
+				<table
+					class:unlocked={current?.unlocked}
+					onpointermove={moveDrag}
+					onpointerup={(e) => finishDrag(e)}
+					onpointercancel={(e) => finishDrag(e, true)}
+					onlostpointercapture={(e) => finishDrag(e, true)}
+				>
+					<thead
+						><tr
+							><th>Rank</th><th>Team</th><th
+								>{desktop ? 'Pick score' : 'Score'}</th
+							>{#if desktop}
+								<th>Event rank</th><th>Record</th><th>RP</th><th>Avg. score</th
+								><th>Played</th>
+								{#each availableMetrics as metric (metric.path)}
+									<th title={metric.localizedName + ' (standardized)'}
+										>{metric.localizedName} (z)</th
 									>
-								</div></td
-							>{/if}</tr
-					>{/each}</tbody
-			>
-		</table>
-		{#if !current.teams.length}<EmptyState
-				title="No team data"
-				body="Teams appear when observations are available for this event."
-			/>{/if}{#if current.unlocked && admin}<Button
-				disabled={busy}
-				onclick={() =>
-					run(async () => {
-						await store.saveOrder(session.data, session.user?.role);
-						notice = 'Order saved';
-					})}>Save order</Button
-			>{/if}
-	{:else}<EmptyState
-			title="Picklist unavailable"
-			body="It may have been removed or is no longer shared."
-		/>{/if}
+								{/each}
+							{/if}{#if current.unlocked && admin}<th>Move</th>{/if}</tr
+						></thead
+					><tbody
+						>{#each rankedRows as { number, index } (number)}<tr
+								class:own-team={desktop && number === session.user?.team}
+								data-team={number}
+								class:dragging={dragged === number}
+								draggable={!!current.unlocked && admin}
+								ondragstart={(e) => {
+									if (!admin || !current.unlocked) {
+										e.preventDefault();
+										return;
+									}
+									dragged = number;
+									e.dataTransfer?.setData('text/plain', String(number));
+									if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+								}}
+								ondragend={() => {
+									if (pointerId === null) dragged = undefined;
+								}}
+								ondragover={(e) => {
+									if (admin && current.unlocked) e.preventDefault();
+								}}
+								ondrop={() => {
+									if (admin && dragged) {
+										store.moveTeam(dragged, number);
+										store.persist();
+									}
+									dragged = undefined;
+								}}
+								onkeydown={(e) => {
+									if (
+										admin &&
+										current.unlocked &&
+										e.altKey &&
+										['ArrowUp', 'ArrowDown'].includes(e.key)
+									) {
+										e.preventDefault();
+										const target =
+											current.teams[index + (e.key === 'ArrowUp' ? -1 : 1)];
+										if (target !== undefined) store.moveTeam(number, target);
+									}
+								}}
+								tabindex={current.unlocked && admin ? 0 : undefined}
+								><td>{index + 1}</td><td
+									><button
+										class="team-button"
+										use:teamColor={number}
+										onclick={() => {
+											store.picklistTeam = number;
+											onaction({
+												type: 'navigation.open',
+												route: 'picklists.team',
+											});
+										}}
+										>{#if session.roster?.find((team) => team.number === number)?.branding.logo}<img
+												src={session.roster?.find(
+													(team) => team.number === number,
+												)?.branding.logo}
+												width="38"
+												height="38"
+												alt=""
+											/>{/if}<span
+											>{number}<small>{teamName(number)}</small></span
+										></button
+									></td
+								><td class="score"
+									>{shown(current.scores?.[number])}{#if !desktop}<img
+											src="/design-assets/ef89b.svg"
+											width="16"
+											height="16"
+											alt=""
+										/>{/if}</td
+								>{#if desktop}
+									{@const standing = standingByTeam.get(number)}
+									<td>{standing?.rank ?? '—'}</td>
+									<td>{standing?.record ?? '—'}</td>
+									<td>{standing?.rankingPoints ?? '—'}</td>
+									<td>{shown(standing?.averageScore ?? undefined)}</td>
+									<td>{standing?.played ?? '—'}</td>
+									{#each availableMetrics as metric (metric.path)}
+										<td
+											>{shown(
+												contributionsByTeam.get(number)?.get(metric.path),
+											)}</td
+										>
+									{/each}
+								{/if}{#if current.unlocked && admin}<td
+										><div class="move-controls">
+											<button
+												class="drag-handle"
+												aria-label={`Drag team ${number} to reorder`}
+												aria-pressed={dragged === number}
+												onpointerdown={(e) => startDrag(number, e)}
+												ondragstart={(e) => {
+													e.preventDefault();
+													e.stopPropagation();
+												}}><span aria-hidden="true">⠿</span></button
+											><button
+												aria-label={`Move ${number} up`}
+												disabled={index === 0}
+												onclick={() =>
+													store.moveTeam(number, current.teams[index - 1])}
+												>↑</button
+											><button
+												aria-label={`Move ${number} down`}
+												disabled={index === current.teams.length - 1}
+												onclick={() =>
+													store.moveTeam(number, current.teams[index + 1])}
+												>↓</button
+											>
+										</div></td
+									>{/if}</tr
+							>{/each}</tbody
+					>
+				</table>
+			</div>
+			{#if desktop && teamQuery && current.teams.length && !rankedRows.length}
+				<EmptyState title="No matching teams" />
+			{/if}
+			{#if !current.teams.length}<EmptyState
+					title="No team data"
+					body="Teams appear when observations are available for this event."
+				/>{/if}{#if !desktop && current.unlocked && admin}<Button
+					disabled={busy}
+					onclick={saveOrder}>Save order</Button
+				>{/if}
+		{:else}<EmptyState
+				title="Picklist unavailable"
+				body="It may have been removed or is no longer shared."
+			/>{/if}
+	</div>
 	{#snippet footer()}{#if teamPage && current}<Button
 				onclick={() =>
 					onaction({ type: 'lookup.team', team: store.picklistTeam })}
@@ -1103,5 +1275,192 @@
 	}
 	tr[draggable='true'] {
 		cursor: grab;
+	}
+
+	.picklist-actions {
+		display: flex;
+		gap: 8px;
+	}
+	.desktop .picklist-search {
+		max-width: 300px;
+	}
+	.desktop .picklist-split,
+	.desktop .picklist-team-layout {
+		display: grid;
+		align-items: start;
+		grid-template-columns: minmax(0, 2fr) minmax(195px, 1fr);
+		gap: 20px;
+		margin-top: 18px;
+	}
+	.desktop .picklist-panel,
+	.desktop .picklist-team-breakdowns,
+	.desktop .picklist-edit,
+	.desktop .weighted-summary {
+		padding: 16px;
+		border: 1px solid var(--mg-line-subtle, #424242);
+		border-radius: 12px;
+		background: var(--mg-surface, #252525);
+	}
+	.desktop .picklist-panel h2,
+	.desktop .picklist-team-breakdowns h2 {
+		margin: 0 0 12px;
+		font:
+			500 20px/28px Roboto,
+			sans-serif;
+	}
+	.desktop .picklist-panel .list-row {
+		min-height: 48px;
+	}
+	.desktop .picklist-panel .list-row:hover,
+	.desktop .contribution-row:hover {
+		background: var(--mg-control-selected, #373737);
+	}
+	.desktop .picklist-context dl {
+		margin: 0;
+	}
+	.desktop .picklist-context dd {
+		margin: 4px 0 0;
+	}
+	.desktop .picklist-context dt {
+		color: var(--mg-fg-secondary, #b7b7b7);
+		font-size: 13px;
+	}
+	.desktop .picklist-results-toolbar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin: 0 0 18px;
+	}
+	.desktop .picklist-table-region {
+		overflow-x: auto;
+		max-height: calc(100dvh - 214px);
+		border: 1px solid var(--mg-line-subtle, #424242);
+		border-radius: 10px;
+		background: var(--mg-surface, #252525);
+		scrollbar-width: thin;
+	}
+	.desktop table {
+		width: 100%;
+		min-width: 690px;
+		border-collapse: separate;
+		border-spacing: 0;
+	}
+	.desktop table th {
+		z-index: 2;
+		top: 0;
+		position: sticky;
+		background: #2b2a30;
+	}
+	.desktop table :is(th, td) {
+		height: 38px;
+		border: 0;
+		border-bottom: 1px solid var(--mg-line-subtle, #353535);
+		border-radius: 0;
+		padding: 4px 10px;
+		text-align: start;
+		white-space: nowrap;
+		font:
+			400 13px/18px Roboto,
+			sans-serif;
+		font-variant-numeric: tabular-nums;
+	}
+	.desktop tbody tr {
+		--picklist-row: #242427;
+	}
+	.desktop tbody tr:nth-child(even) {
+		--picklist-row: #26262a;
+	}
+	.desktop tbody tr.own-team {
+		--picklist-row: #2d2936;
+	}
+	.desktop tbody tr:hover {
+		--picklist-row: #323237;
+	}
+	.desktop tbody td,
+	.desktop tbody td.score {
+		background: var(--picklist-row);
+	}
+	.desktop tbody td.score {
+		font-weight: 600;
+		color: #ded4ee;
+	}
+	.desktop table :is(td, th):first-child {
+		position: sticky;
+		left: 0;
+		min-width: 58px;
+		width: 58px;
+	}
+	.desktop table :is(td, th):nth-child(2) {
+		position: sticky;
+		left: 58px;
+	}
+	.desktop table :is(th):nth-child(-n + 2) {
+		z-index: 3;
+	}
+	.desktop tbody td:nth-child(-n + 2) {
+		z-index: 1;
+	}
+	.desktop .team-button {
+		min-height: 29px;
+		padding: 0;
+		background: transparent;
+	}
+	.desktop .team-button span {
+		display: flex;
+		align-items: baseline;
+		gap: 8px;
+	}
+	.desktop .team-button img {
+		width: 21px;
+		height: 21px;
+	}
+	.desktop .team-button small {
+		max-width: 170px;
+		font:
+			400 12px/18px Roboto,
+			sans-serif;
+	}
+	.desktop .move-controls {
+		display: flex;
+		align-items: center;
+		width: auto;
+	}
+	.desktop .drag-handle {
+		min-height: 30px;
+		font-size: 20px;
+	}
+	.desktop .picklist-edit {
+		display: grid;
+		grid-template-columns: minmax(0, 2fr) minmax(190px, 1fr);
+		column-gap: 24px;
+	}
+	.desktop .picklist-edit > :not(.ranking-preview) {
+		grid-column: 1;
+		margin-block: 0;
+	}
+	.desktop .ranking-preview {
+		grid-column: 2;
+		grid-row: 1 / span 4;
+		align-self: start;
+		order: 0;
+	}
+	.desktop .ranking-preview ol {
+		max-height: 280px;
+	}
+	.desktop .picked-team {
+		grid-column: 1 / -1;
+		margin: 0;
+	}
+	.desktop .picklist-team-breakdowns {
+		grid-column: 1;
+		grid-row: 2;
+	}
+	.desktop .weighted-summary {
+		grid-column: 2;
+		grid-row: 2;
+	}
+	.desktop .weighted-parts {
+		flex-wrap: wrap;
 	}
 </style>

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import TeamLogo from '#lib/shared/components/TeamLogo.svelte';
 	import AllianceNotes from './AllianceNotes.svelte';
+	import DesktopStrategy from './DesktopStrategy.svelte';
+	import DesktopMatchStrip from './DesktopMatchStrip.svelte';
 	import PredictionBar from '#lib/components/PredictionBar.svelte';
 	import { numToStringRounded as fixed } from '#lib/metrics.ts';
 	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
@@ -36,7 +38,12 @@
 	} from '#lib/features/reports/matchScoreboard.ts';
 	import { formatAnalysisValue, allianceAnalysisParams } from './analysis.ts';
 	import { toast } from '#lib/toast.svelte.ts';
-	let { session, route, onaction }: FeaturePageProps = $props();
+	let {
+		session,
+		route,
+		onaction,
+		desktop = false,
+	}: FeaturePageProps = $props();
 	const store = $derived(session.strategy),
 		admin = $derived(session.user?.role === 'admin'),
 		plan = $derived(store.plan),
@@ -46,6 +53,25 @@
 		),
 		allianceOnly = $derived(route === 'strategy.alliance');
 	const event = $derived(session.event);
+	const desktopView = $derived(
+		!desktop
+			? undefined
+			: home
+				? 'home'
+				: route === 'strategy.plans'
+					? 'plans'
+					: route === 'strategy.rankings'
+						? 'rankings'
+						: route === 'strategy.predictor'
+							? 'predictor'
+							: route === 'strategy.alliance'
+								? 'alliance'
+								: undefined,
+	);
+	const teamNames = $derived(
+		new Map((session.roster ?? []).map((team) => [team.number, team.name])),
+	);
+	let forecastRevision = $state(0);
 	const canViewPlan = $derived(!!plan && (!plan.private || admin));
 	const strategyOverview = $derived(
 		route === 'strategy.match' && canViewPlan && store.tab === 'Overview',
@@ -229,19 +255,25 @@
 			),
 	);
 	const title = $derived(
-		home
-			? 'Strategy'
-			: route === 'strategy.plans'
-				? 'Match Plans'
-				: route === 'strategy.predictor'
-					? 'Match Predictor'
-					: route === 'strategy.alliance'
-						? 'Alliance Viewer'
-						: route === 'strategy.rankings'
-							? 'Predicted Rankings'
-							: route === 'strategy.board'
-								? `${plan?.label ?? 'Whiteboard'} · ${store.phase}`
-								: `${event?.name ?? 'Strategy'} - ${plan?.label ?? ''}`,
+		desktop && route === 'strategy.match' && plan
+			? 'Match strategy · ' + plan.label
+			: desktop && route === 'strategy.board'
+				? 'Match whiteboard'
+				: desktop && route === 'strategy.rankings'
+					? 'Predicted qualification rankings'
+					: home
+						? 'Strategy'
+						: route === 'strategy.plans'
+							? 'Match Plans'
+							: route === 'strategy.predictor'
+								? 'Match Predictor'
+								: route === 'strategy.alliance'
+									? 'Alliance Viewer'
+									: route === 'strategy.rankings'
+										? 'Predicted Rankings'
+										: route === 'strategy.board'
+											? `${plan?.label ?? 'Whiteboard'} · ${store.phase}`
+											: `${event?.name ?? 'Strategy'} - ${plan?.label ?? ''}`,
 	);
 	const ownAlliance = $derived(
 		plan
@@ -348,6 +380,26 @@
 				type: 'navigation.open',
 				route: 'strategy.match',
 				params: { plan: store.planId },
+			});
+		});
+	}
+	function openPlan(item: NonNullable<typeof plan>) {
+		store.planId = item.id;
+		store.tab = 'Overview';
+		onaction({
+			type: 'navigation.open',
+			route: 'strategy.match',
+			params: { plan: item.id },
+		});
+	}
+	function openQuickBoard() {
+		run(() => {
+			store.quick(event?.id);
+			store.phase = 'auto';
+			onaction({
+				type: 'navigation.open',
+				route: 'strategy.board',
+				params: { plan: store.planId, phase: store.phase },
 			});
 		});
 	}
@@ -458,6 +510,7 @@
 	});
 	$effect(() => {
 		if (route !== 'strategy.rankings' || !event) return;
+		forecastRevision;
 		const eventId = event.id;
 		const id = ++request;
 		untrack(() => {
@@ -500,14 +553,27 @@
 
 <Page
 	{title}
-	large={home}
+	large={home || desktop}
+	titleRowActions={desktop}
 	back={home ? undefined : back}
-	wash={home || route === 'strategy.plans'}
+	wash={!desktop && (home || route === 'strategy.plans')}
 	docked={home}
-	fullscreen={route === 'strategy.board'}
+	fullscreen={!desktop && route === 'strategy.board'}
 >
 	{#snippet actions()}
-		{#if route === 'strategy.rankings'}
+		{#if desktop && route === 'strategy.plans' && admin && (session.matchStatus?.next || ownMatches[0])}
+			<Button
+				onclick={() => openMatch(session.matchStatus?.next ?? ownMatches[0])}
+				>Create match plan</Button
+			>
+		{:else if desktop && route === 'strategy.home' && admin}
+			<Button
+				variant="secondary"
+				onclick={() =>
+					onaction({ type: 'navigation.open', route: 'settings.export' })}
+				>Export data</Button
+			>
+		{:else if !desktop && route === 'strategy.rankings'}
 			<IconButton
 				label={rankingSearch ? 'Close search' : 'Search rankings'}
 				variant="tertiary"
@@ -533,7 +599,31 @@
 		>
 			{#each [0, 1, 2] as item (item)}<div class="skeleton"></div>{/each}
 		</div>{/if}
-	{#if home}
+	{#if desktopView}
+		{#key desktopView}
+			<DesktopStrategy
+				view={desktopView}
+				{session}
+				{plans}
+				matches={ownMatches}
+				forecast={forecastRows}
+				{prediction}
+				{loading}
+				onopenmatch={openMatch}
+				onopenplan={openPlan}
+				ontool={(target) =>
+					onaction({ type: 'navigation.open', route: target })}
+				onpick={(index) => {
+					picker = index;
+					query = '';
+				}}
+				onrun={() =>
+					desktopView === 'rankings' ? forecastRevision++ : void predict()}
+				onlookup={(team) => onaction({ type: 'lookup.team', team })}
+				onquick={admin ? openQuickBoard : undefined}
+			/>
+		{/key}
+	{:else if home}
 		<div class="strategy-menu">
 			<p class="section-label">Match Strategy</p>
 			<button
@@ -662,27 +752,38 @@
 				title="No match plans"
 			/>{/if}
 	{:else if route === 'strategy.board'}
-		{#if plan && (!plan.private || admin)}<Whiteboard
-				teams={session.roster ?? []}
-				redTeams={plan.participants.slice(0, 3)}
-				blueTeams={plan.participants.slice(3, 6)}
-				markers={boardParticipants.map(
-					(team, index) =>
-						plan.markers?.[store.phase]?.find(
-							(marker) => marker.team === team,
-						) ?? {
-							team,
-							x: 0.25 + (index % 3) * 0.25,
-							y: index < 3 ? 0.8 : 0.2,
-						},
-				)}
-				onmarkers={(markers) => store.saveMarkers(markers)}
-				strokes={phaseStrokes(store.phase)}
-				editable={admin}
-				temporary={plan.private && plan.matchKey === null}
-				onsave={(strokes) => store.saveBoard(strokes)}
-				onclose={back}
-			/>{:else}<EmptyState
+		{#if plan && (!plan.private || admin)}{#key desktop ? store.phase : 'narrow'}<Whiteboard
+					teams={session.roster ?? []}
+					redTeams={plan.participants.slice(0, 3)}
+					blueTeams={plan.participants.slice(3, 6)}
+					markers={boardParticipants.map(
+						(team, index) =>
+							plan.markers?.[store.phase]?.find(
+								(marker) => marker.team === team,
+							) ?? {
+								team,
+								x: 0.25 + (index % 3) * 0.25,
+								y: index < 3 ? 0.8 : 0.2,
+							},
+					)}
+					onmarkers={(markers) => store.saveMarkers(markers)}
+					strokes={phaseStrokes(store.phase)}
+					editable={admin}
+					{desktop}
+					phase={store.phase}
+					matchLabel={plan.label}
+					onphase={(phase) => {
+						store.phase = phase;
+						onaction({
+							type: 'navigation.open',
+							route: 'strategy.board',
+							params: { plan: store.planId, phase },
+						});
+					}}
+					temporary={plan.private && plan.matchKey === null}
+					onsave={(strokes) => store.saveBoard(strokes)}
+					onclose={back}
+				/>{/key}{:else}<EmptyState
 				title="Board unavailable"
 				body="This board is not shared with your current role."
 			/>{/if}
@@ -747,289 +848,346 @@
 				/>{/each}
 		{/if}
 	{:else if tool || route === 'strategy.match'}
-		{#if route === 'strategy.match'}
-			{#if !plan || (plan.private && !admin)}<EmptyState
-					title="No strategy plan yet"
-				/>{:else}
-				{#each [{ label: 'Your alliance', teams: ownAlliance }, { label: 'Opponents', teams: opponents.length === 3 ? opponents : [] }] as group, index (group.label)}
-					{#if group.teams.length}
-						{#if index && ownAlliance.length}<div class="strategy-versus">
-								vs
-							</div>{/if}
-						<div class="alliance-chips" aria-label={group.label}>
-							{#each group.teams as number (number)}
-								{@const team = session.roster?.find(
-									(entry) => entry.number === number,
-								)}
-								<button
-									class:lovat-team={group.label === 'Your alliance' &&
-										registeredTeams.has(number)}
-									use:teamColor={{ number, flat: !allianceOnly }}
-									onclick={() =>
-										onaction({ type: 'lookup.team', team: number })}
+		<div class="match-strategy" class:desktop>
+			{#if route === 'strategy.match'}
+				{#if !plan || (plan.private && !admin)}<EmptyState
+						title="No strategy plan yet"
+					/>{:else}
+					{#if desktop && plannedMatch}
+						<DesktopMatchStrip
+							match={plannedMatch}
+							names={teamNames}
+							onopen={() =>
+								onaction({
+									type: 'navigation.open',
+									route:
+										plannedMatch?.phase === 'completed'
+											? 'match.post.blue'
+											: 'match.pre.blue',
+									params: { match: plannedMatch!.key },
+								})}
+						/>
+					{/if}
+					{#if !desktop || !plannedMatch}
+						{#each [{ label: 'Your alliance', teams: ownAlliance }, { label: 'Opponents', teams: opponents.length === 3 ? opponents : [] }] as group, index (group.label)}
+							{#if group.teams.length}
+								{#if index && ownAlliance.length}<div class="strategy-versus">
+										vs
+									</div>{/if}
+								<div class="alliance-chips" aria-label={group.label}>
+									{#each group.teams as number (number)}
+										{@const team = session.roster?.find(
+											(entry) => entry.number === number,
+										)}
+										<button
+											class:lovat-team={group.label === 'Your alliance' &&
+												registeredTeams.has(number)}
+											use:teamColor={{ number, flat: !allianceOnly }}
+											onclick={() =>
+												onaction({ type: 'lookup.team', team: number })}
+										>
+											{#if team}<TeamIdentity {team} stacked />{:else}<strong
+													>{number}</strong
+												>{/if}
+										</button>
+									{/each}
+								</div>{/if}
+						{/each}
+					{/if}
+					<div
+						class="tabs"
+						use:tabFocus={{ key: 'strategy', active: tab, variant: 'tabs' }}
+					>
+						{#each ['Overview', 'Whiteboards', 'Notes'] as value}<button
+								data-motion-tab={value}
+								aria-pressed={tab === value}
+								onclick={() => (store.tab = value)}>{value}</button
+							>{/each}
+					</div>
+					{#if tab === 'Whiteboards'}<div class="board-grid">
+							{#each phases as phase}<button
+									class="phase-board"
+									aria-label={phase.accessible}
+									onclick={() => {
+										store.phase = phase.id;
+										onaction({
+											type: 'navigation.open',
+											route: 'strategy.board',
+											params: { plan: store.planId, phase: phase.id },
+										});
+									}}
 								>
-									{#if team}<TeamIdentity {team} stacked />{:else}<strong
-											>{number}</strong
-										>{/if}
-								</button>
-							{/each}
-						</div>{/if}
-				{/each}
-				<div
-					class="tabs"
-					use:tabFocus={{ key: 'strategy', active: tab, variant: 'tabs' }}
-				>
-					{#each ['Overview', 'Whiteboards', 'Notes'] as value}<button
-							data-motion-tab={value}
-							aria-pressed={tab === value}
-							onclick={() => (store.tab = value)}>{value}</button
-						>{/each}
-				</div>
-				{#if tab === 'Whiteboards'}<div class="board-grid">
-						{#each phases as phase}<button
-								class="phase-board"
-								aria-label={phase.accessible}
+									<span class="board-surface"
+										><span class="field-miniature"
+											><img
+												src="/design-assets/fcd7d.svg"
+												width="748"
+												height="367.628"
+												alt=""
+											/><svg viewBox="0 0 368 748" aria-hidden="true"
+												>{#each phaseStrokes(phase.id) as stroke}<path
+														d={strokePath(stroke)}
+														fill="none"
+														stroke={stroke.color}
+														stroke-width={stroke.width}
+														stroke-linecap="round"
+													/>{/each}</svg
+											></span
+										></span
+									><span>{phase.label}</span>
+								</button>{/each}
+						</div>
+					{/if}
+				{/if}
+			{/if}
+			{#if tool || strategyOverview}
+				{#if allianceOnly}
+					<div class="alliance-summary">
+						<h2>Lineup</h2>
+						<section
+							class="alliance-totals"
+							aria-label="Alliance totals"
+							aria-live="polite"
+							aria-busy={loading}
+						>
+							<span class="analysis-value">
+								<small>Avg. fuel output</small>
+								<strong
+									>{formatAnalysisValue(
+										allianceStats?.totalFuelOutputted,
+									)}</strong
+								>
+							</span>
+							<span class="analysis-value">
+								<small>Avg. points</small>
+								<strong
+									>{formatAnalysisValue(allianceStats?.totalPoints)}</strong
+								>
+							</span>
+							{#if loading}<span class="alliance-loading" role="status"
+									>Loading alliance metrics…</span
+								>{/if}
+						</section>
+					</div>
+				{/if}
+				{#if tool}<div class="alliances" class:single={allianceOnly}>
+						{#each [0, ...(allianceOnly ? [] : [1])] as alliance}<div>
+								{#each [0, 1, 2] as station}{@const index =
+										alliance * 3 + station}{@const team = session.roster?.find(
+										(team) => team.number === store.slots[index],
+									)}<button
+										class="slot"
+										class:empty-slot={!team}
+										use:teamColor={{
+											number: team?.number ?? 0,
+											flat: !allianceOnly,
+										}}
+										aria-label={`${alliance === 0 ? 'R' : 'B'}${station + 1}: ${team?.number ?? 'Choose team'}`}
+										onclick={() => {
+											picker = index;
+											query = '';
+										}}
+										>{#if team}<TeamLogo
+												number={team.number}
+												src={team.branding.logo}
+												color={team.branding.color}
+												imageSize={38}
+											/><span class="slot-label"
+												><strong>{team.number}</strong><small>{team.name}</small
+												></span
+											>{:else}Choose team{/if}</button
+									>{/each}
+							</div>
+							{#if alliance === 0 && !allianceOnly}<span class="versus">vs</span
+								>{/if}{/each}
+					</div>{/if}
+				{#if !allianceOnly}<PredictionBar
+						red={prediction?.redAlliance.totalPoints ?? null}
+						blue={prediction?.blueAlliance.totalPoints ?? null}
+						probability={prediction?.redWinning ?? null}
+					/>
+					<div class="tabs">
+						{#each ['red', 'blue'] as alliance}<button
+								aria-pressed={store.selectedAlliance === alliance}
+								onclick={() =>
+									(store.selectedAlliance = alliance as 'red' | 'blue')}
+								>{alliance === 'red' ? 'Red' : 'Blue'}</button
+							>{/each}
+					</div>{/if}
+				{#if strategyOverview}
+					<section
+						class="alliance-analysis analysis-breakdown"
+						aria-label="Alliance breakdown"
+					>
+						<div class="analysis-heading">
+							<h2>
+								{store.selectedAlliance === 'red' ? 'Red' : 'Blue'} alliance
+							</h2>
+							<span class="analysis-value"
+								><small>Fuel output</small><strong
+									>{formatAnalysisValue(
+										allianceStats?.totalFuelOutputted,
+									)}</strong
+								></span
+							>
+						</div>
+						{#if loading}<p role="status">Loading predictions…</p>{/if}
+						{#each analysisTeams as number (number)}
+							{@const team = session.roster?.find(
+								(entry) => entry.number === number,
+							)}
+							{@const stats = allianceStats?.teams.find(
+								(entry) => entry.team === number,
+							)}
+							<button
+								class="analysis-team list-row card"
+								onclick={() => onaction({ type: 'lookup.team', team: number })}
+							>
+								<span class="analysis-team-identity">
+									<TeamLogo
+										{number}
+										src={team?.branding.logo}
+										color={team?.branding.color}
+										size={32}
+										imageSize={27}
+									/>
+									<span class="text"
+										><strong>{number}</strong><small
+											>{team?.name ?? 'Team'}</small
+										></span
+									>
+								</span>
+								<span class="analysis-team-stats">
+									<span class="analysis-value"
+										><small>Avg. points</small><strong
+											>{formatAnalysisValue(stats?.averagePoints)}</strong
+										></span
+									>
+									<span class="analysis-value"
+										><small>Scoring rate</small><strong
+											>{formatAnalysisValue(
+												scoringRates[number],
+												' bps',
+											)}</strong
+										></span
+									>
+								</span>
+							</button>
+						{/each}
+					</section>
+					{#if desktop && plan}
+						<aside
+							class="alliance-analysis desktop-board-preview"
+							aria-label="Whiteboard preview"
+						>
+							<h2>Whiteboard</h2>
+							<img
+								src="/design-assets/fcd7d.svg"
+								width="748"
+								height="367.628"
+								alt="2026 competition field"
+							/>
+							<Button
 								onclick={() => {
-									store.phase = phase.id;
+									store.phase = 'auto';
 									onaction({
 										type: 'navigation.open',
 										route: 'strategy.board',
-										params: { plan: store.planId, phase: phase.id },
+										params: { plan: store.planId, phase: store.phase },
 									});
-								}}
+								}}>Open whiteboard</Button
 							>
-								<span class="board-surface"
-									><span class="field-miniature"
-										><img
-											src="/design-assets/fcd7d.svg"
-											width="748"
-											height="367.628"
-											alt=""
-										/><svg viewBox="0 0 368 748" aria-hidden="true"
-											>{#each phaseStrokes(phase.id) as stroke}<path
-													d={strokePath(stroke)}
-													fill="none"
-													stroke={stroke.color}
-													stroke-width={stroke.width}
-													stroke-linecap="round"
-												/>{/each}</svg
-										></span
-									></span
-								><span>{phase.label}</span>
-							</button>{/each}
-					</div>
-				{/if}
-			{/if}
-		{/if}
-		{#if tool || strategyOverview}
-			{#if allianceOnly}
-				<div class="alliance-summary">
-					<h2>Lineup</h2>
-					<section
-						class="alliance-totals"
-						aria-label="Alliance totals"
-						aria-live="polite"
-						aria-busy={loading}
-					>
-						<span class="analysis-value">
-							<small>Avg. fuel output</small>
-							<strong
-								>{formatAnalysisValue(
-									allianceStats?.totalFuelOutputted,
-								)}</strong
-							>
-						</span>
-						<span class="analysis-value">
-							<small>Avg. points</small>
-							<strong>{formatAnalysisValue(allianceStats?.totalPoints)}</strong>
-						</span>
-						{#if loading}<span class="alliance-loading" role="status"
-								>Loading alliance metrics…</span
-							>{/if}
-					</section>
-				</div>
-			{/if}
-			{#if tool}<div class="alliances" class:single={allianceOnly}>
-					{#each [0, ...(allianceOnly ? [] : [1])] as alliance}<div>
-							{#each [0, 1, 2] as station}{@const index =
-									alliance * 3 + station}{@const team = session.roster?.find(
-									(team) => team.number === store.slots[index],
-								)}<button
-									class="slot"
-									class:empty-slot={!team}
-									use:teamColor={{
-										number: team?.number ?? 0,
-										flat: !allianceOnly,
-									}}
-									aria-label={`${alliance === 0 ? 'R' : 'B'}${station + 1}: ${team?.number ?? 'Choose team'}`}
-									onclick={() => {
-										picker = index;
-										query = '';
-									}}
-									>{#if team}<TeamLogo
-											number={team.number}
-											src={team.branding.logo}
-											color={team.branding.color}
-											imageSize={38}
-										/><span class="slot-label"
-											><strong>{team.number}</strong><small>{team.name}</small
-											></span
-										>{:else}Choose team{/if}</button
-								>{/each}
-						</div>
-						{#if alliance === 0 && !allianceOnly}<span class="versus">vs</span
-							>{/if}{/each}
-				</div>{/if}
-			{#if !allianceOnly}<PredictionBar
-					red={prediction?.redAlliance.totalPoints ?? null}
-					blue={prediction?.blueAlliance.totalPoints ?? null}
-					probability={prediction?.redWinning ?? null}
-				/>
-				<div class="tabs">
-					{#each ['red', 'blue'] as alliance}<button
-							aria-pressed={store.selectedAlliance === alliance}
-							onclick={() =>
-								(store.selectedAlliance = alliance as 'red' | 'blue')}
-							>{alliance === 'red' ? 'Red' : 'Blue'}</button
-						>{/each}
-				</div>{/if}
-			{#if strategyOverview}
-				<section class="alliance-analysis" aria-label="Alliance breakdown">
-					<div class="analysis-heading">
-						<h2>
-							{store.selectedAlliance === 'red' ? 'Red' : 'Blue'} alliance
-						</h2>
-						<span class="analysis-value"
-							><small>Fuel output</small><strong
-								>{formatAnalysisValue(
-									allianceStats?.totalFuelOutputted,
-								)}</strong
-							></span
+						</aside>
+					{/if}
+					{#if showMatchBonuses}
+						<section
+							class="alliance-analysis"
+							aria-label="Qualification bonuses"
 						>
-					</div>
-					{#if loading}<p role="status">Loading predictions…</p>{/if}
+							<h2>Qualification bonuses</h2>
+							{#if !officialBonuses}
+								<p>Official bonuses are available after the match.</p>
+							{:else}
+								<div class="analysis-bonuses">
+									{#each bonusNames as name, i (name)}
+										<span>{name}</span>
+										{#each ['red', 'blue'] as side}
+											{@const earned =
+												side === 'red'
+													? officialBonuses.red.bonuses?.[i]
+													: officialBonuses.blue.bonuses?.[i]}
+											<span class:earned class="bonus-{side}"
+												>{side === 'red' ? 'Red' : 'Blue'}: {earned == null
+													? '—'
+													: earned
+														? 'Earned'
+														: 'Not earned'}</span
+											>
+										{/each}
+									{/each}
+								</div>
+							{/if}
+						</section>
+					{/if}
+				{/if}
+				{#each strategyOverview ? [] : allianceOnly ? [averagePoints] : [fuel] as section (section.field)}
+					<h2>{section.title}</h2>
 					{#each analysisTeams as number (number)}
-						{@const team = session.roster?.find(
-							(entry) => entry.number === number,
-						)}
-						{@const stats = allianceStats?.teams.find(
-							(entry) => entry.team === number,
-						)}
+						{@const team = session.roster?.find((row) => row.number === number)}
+						{@const value = allianceStats?.teams.find(
+							(row) => row.team === number,
+						)?.[section.field]}
 						<button
-							class="analysis-team list-row card"
+							class="list-row card predicted-team"
+							use:teamColor={{ number, flat: !allianceOnly }}
 							onclick={() => onaction({ type: 'lookup.team', team: number })}
 						>
-							<span class="analysis-team-identity">
-								<TeamLogo
-									{number}
-									src={team?.branding.logo}
-									color={team?.branding.color}
-									size={32}
-									imageSize={27}
-								/>
-								<span class="text"
-									><strong>{number}</strong><small>{team?.name ?? 'Team'}</small
-									></span
-								>
-							</span>
-							<span class="analysis-team-stats">
-								<span class="analysis-value"
-									><small>Avg. points</small><strong
-										>{formatAnalysisValue(stats?.averagePoints)}</strong
-									></span
-								>
-								<span class="analysis-value"
-									><small>Scoring rate</small><strong
-										>{formatAnalysisValue(scoringRates[number], ' bps')}</strong
-									></span
-								>
-							</span>
+							<TeamLogo
+								{number}
+								src={team?.branding.logo}
+								color={team?.branding.color}
+								imageSize={38}
+							/>
+							<span class="text"
+								><strong>{number}</strong><small>{team?.name ?? 'Team'}</small
+								></span
+							>
+							<strong
+								>{value == null ? '—' : fixed(value) + section.unit}</strong
+							>
 						</button>
 					{/each}
-				</section>
-				{#if showMatchBonuses}
-					<section class="alliance-analysis" aria-label="Qualification bonuses">
-						<h2>Qualification bonuses</h2>
-						{#if !officialBonuses}
-							<p>Official bonuses are available after the match.</p>
-						{:else}
-							<div class="analysis-bonuses">
-								{#each bonusNames as name, i (name)}
-									<span>{name}</span>
-									{#each ['red', 'blue'] as side}
-										{@const earned =
-											side === 'red'
-												? officialBonuses.red.bonuses?.[i]
-												: officialBonuses.blue.bonuses?.[i]}
-										<span class:earned class="bonus-{side}"
-											>{side === 'red' ? 'Red' : 'Blue'}: {earned == null
-												? '—'
-												: earned
-													? 'Earned'
-													: 'Not earned'}</span
-										>
-									{/each}
-								{/each}
-							</div>
-						{/if}
-					</section>
-				{/if}
-			{/if}
-			{#each strategyOverview ? [] : allianceOnly ? [averagePoints] : [fuel] as section (section.field)}
-				<h2>{section.title}</h2>
-				{#each analysisTeams as number (number)}
-					{@const team = session.roster?.find((row) => row.number === number)}
-					{@const value = allianceStats?.teams.find(
-						(row) => row.team === number,
-					)?.[section.field]}
-					<button
-						class="list-row card predicted-team"
-						use:teamColor={{ number, flat: !allianceOnly }}
-						onclick={() => onaction({ type: 'lookup.team', team: number })}
-					>
-						<TeamLogo
-							{number}
-							src={team?.branding.logo}
-							color={team?.branding.color}
-							imageSize={38}
-						/>
-						<span class="text"
-							><strong>{number}</strong><small>{team?.name ?? 'Team'}</small
-							></span
-						>
-						<strong>{value == null ? '—' : fixed(value) + section.unit}</strong>
-					</button>
 				{/each}
-			{/each}
-		{/if}
-		{#if route === 'strategy.match' && canViewPlan && plan}
-			<!-- Keep the shared-note draft and its save queue mounted across tabs. -->
-			<section
-				class="alliance-analysis"
-				aria-label={strategyOverview
-					? 'Alliance notes summary'
-					: 'Alliance notes'}
-				hidden={tab === 'Whiteboards' ||
-					(strategyOverview && !ownAlliance.length)}
-			>
-				{#if strategyOverview}
-					<div class="analysis-heading">
-						<h2>Alliance notes</h2>
-						<Button variant="tertiary" onclick={() => (store.tab = 'Notes')}
-							>View notes</Button
-						>
-					</div>
-				{/if}
-				<AllianceNotes
-					{session}
-					match={plan.matchKey}
-					teams={ownAlliance}
-					local={plan.notes}
-					summary={strategyOverview}
-					onsave={(team, value) => store.saveNote(team, value)}
-				/>
-			</section>
-		{/if}
+			{/if}
+			{#if route === 'strategy.match' && canViewPlan && plan}
+				<!-- Keep the shared-note draft and its save queue mounted across tabs. -->
+				<section
+					class="alliance-analysis"
+					aria-label={strategyOverview
+						? 'Alliance notes summary'
+						: 'Alliance notes'}
+					hidden={tab === 'Whiteboards' ||
+						(strategyOverview && !ownAlliance.length)}
+				>
+					{#if strategyOverview}
+						<div class="analysis-heading">
+							<h2>Alliance notes</h2>
+							<Button variant="tertiary" onclick={() => (store.tab = 'Notes')}
+								>View notes</Button
+							>
+						</div>
+					{/if}
+					<AllianceNotes
+						{session}
+						match={plan.matchKey}
+						teams={ownAlliance}
+						local={plan.notes}
+						summary={strategyOverview}
+						onsave={(team, value) => store.saveNote(team, value)}
+					/>
+				</section>
+			{/if}
+		</div>
 	{/if}
 </Page>
 <Dialog
@@ -1447,5 +1605,60 @@
 	}
 	p {
 		overflow-wrap: anywhere;
+	}
+
+	.match-strategy.desktop {
+		display: grid;
+		gap: 14px;
+		grid-template-columns: minmax(0, 2fr) minmax(215px, 1fr);
+	}
+	.match-strategy.desktop > :global(*) {
+		grid-column: 1 / -1;
+	}
+	.match-strategy.desktop > .alliance-analysis {
+		grid-column: auto;
+		margin: 0;
+		padding: 16px;
+		border: 1px solid var(--mg-line-subtle, #424242);
+		border-radius: 12px;
+		background: var(--mg-surface, #252525);
+	}
+	.match-strategy.desktop > .analysis-breakdown {
+		grid-column: 1;
+	}
+	.match-strategy.desktop > .desktop-board-preview {
+		grid-column: 2;
+		align-self: start;
+	}
+	.desktop-board-preview img {
+		display: block;
+		width: 100%;
+		height: auto;
+		margin: 10px 0;
+	}
+	.match-strategy.desktop > .alliance-analysis:only-of-type {
+		grid-column: 1 / -1;
+	}
+	.match-strategy.desktop .tabs {
+		justify-content: start;
+		gap: 8px;
+		margin: 0;
+	}
+	.match-strategy.desktop .tabs button {
+		flex: 0 0 auto;
+		padding-inline: 14px;
+	}
+	.match-strategy.desktop .board-grid {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 20px;
+	}
+	.match-strategy.desktop .phase-board:last-child {
+		grid-column: auto;
+	}
+	.match-strategy.desktop .alliance-chips {
+		margin: 0;
+	}
+	.match-strategy.desktop .analysis-team {
+		min-height: 44px;
 	}
 </style>

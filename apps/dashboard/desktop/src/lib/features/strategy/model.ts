@@ -63,3 +63,19 @@ export function competitionRanks<T>(
 		return { row, rank };
 	});
 }
+
+/** The board is persisted in portrait coordinates. Wide screens rotate the displayed field counter-clockwise. */
+export function displayBoardPoint(
+	point: [number, number],
+	landscape: boolean,
+): [number, number] {
+	return landscape ? [point[1], 1 - point[0]] : point;
+}
+
+/** Convert pointer or keyboard positions back to the shared persisted orientation. */
+export function portraitBoardPoint(
+	point: [number, number],
+	landscape: boolean,
+): [number, number] {
+	return landscape ? [1 - point[1], point[0]] : point;
+}

@@ -8,15 +8,24 @@
 		form,
 		matches,
 		loading,
-	}: { form: FormDefinition; matches: ScheduledMatch[]; loading: boolean } =
-		$props();
+		desktop = false,
+	}: {
+		form: FormDefinition;
+		matches: ScheduledMatch[];
+		loading: boolean;
+		desktop?: boolean;
+	} = $props();
 	type Filter = 'All' | 'Missing Submission' | 'Unassigned';
 	let filter = $state<Filter>('All');
 	const filters: Filter[] = ['All', 'Missing Submission', 'Unassigned'];
 	const stations = $derived(
 		form.target === 'alliance'
-			? ['red', 'blue']
-			: ['R1', 'R2', 'R3', 'B1', 'B2', 'B3'],
+			? desktop
+				? ['blue', 'red']
+				: ['red', 'blue']
+			: desktop
+				? ['B1', 'B2', 'B3', 'R1', 'R2', 'R3']
+				: ['R1', 'R2', 'R3', 'B1', 'B2', 'B3'],
 	);
 	const shifts = $derived(
 		form.shifts
@@ -141,7 +150,7 @@
 		style="height: 90px"
 	></div>
 {:else if shifts.length}
-	<details open>
+	<details open class:desktop-coverage={desktop}>
 		<summary>Coverage</summary>
 		{#each coverage as row (row.label)}
 			<div class="coverage-summary">
@@ -172,7 +181,7 @@
 			</div>
 		{/each}
 	</details>
-	<details open>
+	<details open class:desktop-coverage={desktop}>
 		<summary>Schedule</summary>
 		<div class="schedule-filters" aria-label="Schedule filter">
 			{#each filters as option (option)}
@@ -233,6 +242,28 @@
 {/if}
 
 <style>
+	.desktop-coverage {
+		margin-bottom: 14px;
+		border: 1px solid var(--mg-line-subtle, #424242);
+		border-radius: var(--mg-radius-card, 12px);
+		background: var(--mg-surface, #262626);
+		padding: 0 14px 8px;
+	}
+	.desktop-coverage > summary {
+		padding-inline: 0;
+	}
+	.desktop-coverage .coverage-summary {
+		display: inline-flex;
+		vertical-align: top;
+		width: calc(100% / 3 - 8px);
+		margin-inline-end: 8px;
+	}
+	.desktop-coverage .matrix {
+		width: 100%;
+	}
+	.desktop-coverage table {
+		width: 100%;
+	}
 	summary {
 		display: flex;
 		justify-content: space-between;

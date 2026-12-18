@@ -1,0 +1,555 @@
+<script lang="ts">
+	import { untrack } from 'svelte';
+	import type { FeaturePageProps } from '#lib/app/screens.ts';
+	import {
+		getAllianceSelections,
+		matchPredictionQuery,
+		type AllianceSelection,
+	} from '#lib/api/endpoints.ts';
+	import type { MatchSummary, ScheduledMatch } from '#lib/data/model.ts';
+	import DesktopHomeMatchCard from './DesktopHomeMatchCard.svelte';
+	import EventStandingCard from './EventStandingCard.svelte';
+	import { desktopMatchSlots, leadingTeams } from './model.ts';
+
+	let {
+		session,
+		onaction,
+		onmatch,
+		onschedule,
+	}: Pick<FeaturePageProps, 'session' | 'onaction'> & {
+		onmatch: (match: MatchSummary, completed: boolean) => void;
+		onschedule: () => void;
+	} = $props();
+	const event = $derived(session.event!);
+	const schedule = $derived(
+		session.schedule?.eventId === event?.id ? session.schedule : undefined,
+	);
+	const slots = $derived(
+		desktopMatchSlots(session.matchStatus, schedule, event?.id ?? ''),
+	);
+	const leaders = $derived(leadingTeams(session.standings, event?.id ?? ''));
+	const ownStanding = $derived(
+		session.standings.find(
+			(row) => row.eventId === event?.id && row.team.number === event.team,
+		),
+	);
+	const names = $derived(
+		new Map([
+			...session.standings
+				.filter((row) => row.eventId === event?.id)
+				.map(({ team }) => [team.number, team.name] as const),
+			...(session.roster ?? []).map(
+				({ number, name }) => [number, name] as const,
+			),
+		]),
+	);
+	const quals = $derived(
+		schedule?.matches.filter(({ level }) => level === 'qualification') ?? [],
+	);
+	const qualsComplete = $derived(
+		quals.filter(({ phase }) => phase === 'completed').length,
+	);
+	const playoffs = $derived(
+		schedule?.matches.filter(({ level }) => level === 'elimination') ?? [],
+	);
+	const inPlayoffs = $derived(
+		playoffs.some(({ phase }) => phase !== 'upcoming') ||
+			(playoffs.length > 0 &&
+				quals.length > 0 &&
+				qualsComplete === quals.length),
+	);
+	const upForTeam = $derived(
+		(schedule?.matches ?? [])
+			.filter(
+				(match) =>
+					match.phase === 'upcoming' &&
+					event?.team != null &&
+					[...match.blue, ...match.red].includes(event.team),
+			)
+			.slice(0, 3),
+	);
+	const teamPlayoffs = $derived(
+		playoffs
+			.filter(
+				(match) =>
+					event?.team != null &&
+					[...match.blue, ...match.red].includes(event.team),
+			)
+			.slice(-4),
+	);
+	let alliances = $state<AllianceSelection[]>([]);
+	let forecasts = $state<
+		Record<string, { red: number | null; blue: number | null }>
+	>({});
+	let scheduleError = $state(false);
+	let alliancesUnavailable = $state(false);
+	const ownAlliance = $derived(
+		alliances.find(
+			({ teams }) => event?.team != null && teams.includes(event.team),
+		),
+	);
+	const clockTime = (match: MatchSummary) =>
+		match.startTime == null
+			? '—'
+			: new Date(match.startTime * 1000).toLocaleTimeString([], {
+					hour: 'numeric',
+					minute: '2-digit',
+				});
+	const label = (match: ScheduledMatch) =>
+		match.level === 'qualification'
+			? `Qualification ${match.number}`
+			: `Playoff ${match.label}`;
+	const selectTeam = (team: number) => onaction({ type: 'lookup.team', team });
+	const openAlliances = () =>
+		onaction({ type: 'navigation.open', route: 'alliances.home' });
+
+	$effect(() => {
+		const id = event?.id;
+		session.dataRevision;
+		let active = true;
+		untrack(() => {
+			scheduleError = false;
+			if (id && !schedule)
+				void session.loadSchedule().catch(() => {
+					if (active) scheduleError = true;
+				});
+		});
+		return () => {
+			active = false;
+		};
+	});
+	$effect(() => {
+		const expected = event?.id;
+		const ready = inPlayoffs;
+		session.dataRevision;
+		let active = true;
+		untrack(() => {
+			alliances = [];
+			alliancesUnavailable = false;
+			if (expected && ready && session.data.kind !== 'mock')
+				void getAllianceSelections(expected)
+					.then((values) => {
+						if (active) alliances = values;
+					})
+					.catch(() => {
+						if (active) alliancesUnavailable = true;
+					});
+		});
+		return () => {
+			active = false;
+		};
+	});
+	$effect(() => {
+		const candidates = new Map(
+			slots
+				.filter(
+					({ kind, match }) =>
+						kind !== 'last' &&
+						match.red.length === 3 &&
+						match.blue.length === 3,
+				)
+				.map(({ match }) => [match.key, match]),
+		);
+		session.dataRevision;
+		let active = true;
+		untrack(() => {
+			forecasts = {};
+			if (session.data.kind === 'mock') return;
+			for (const [key, match] of candidates)
+				void matchPredictionQuery(match.red, match.blue)
+					.fn()
+					.then((result) => {
+						if (active)
+							forecasts[key] = {
+								red: result.redAlliance.totalPoints,
+								blue: result.blueAlliance.totalPoints,
+							};
+					})
+					.catch(() => {});
+		});
+		return () => {
+			active = false;
+		};
+	});
+</script>
+
+<button
+	class="event-hero"
+	class:photo={event.id.includes('casnf') || /san francisco/i.test(event.name)}
+	type="button"
+	onclick={() =>
+		onaction({ type: 'navigation.open', route: 'settings.tournament' })}
+>
+	{#if event.id.includes('casnf') || /san francisco/i.test(event.name)}
+		<img src="/design-assets/desktop-event/san-francisco.jpg" alt="" />
+	{/if}
+	<span class="caption"
+		><strong>{event.name}</strong>{#if quals.length || playoffs.length}<small
+				>{inPlayoffs ? 'Playoffs' : 'Qualifications'}</small
+			>{/if}</span
+	>
+</button>
+
+{#if event.team != null}
+	<EventStandingCard
+		number={event.team}
+		name={names.get(event.team) ?? session.user?.teamName ?? undefined}
+		standing={ownStanding}
+		inline
+	/>
+{/if}
+
+<div class="columns">
+	<div>
+		<section aria-labelledby="home-matches">
+			<button
+				class="heading"
+				aria-label="Matches"
+				type="button"
+				onclick={onschedule}
+				><h2 id="home-matches">Matches</h2>
+				<img
+					src="/design-assets/desktop-event/section-arrow.svg"
+					alt=""
+				/></button
+			>
+			{#if slots.length}
+				<div class="matches">
+					{#each slots as slot (slot.kind)}
+						<DesktopHomeMatchCard
+							{slot}
+							eventId={event.id}
+							{names}
+							followedTeam={event.team}
+							estimate={forecasts[slot.match.key]}
+							{onmatch}
+							onteam={selectTeam}
+						/>
+					{/each}
+				</div>
+			{:else}
+				<div class="panel status" role="status">
+					{scheduleError
+						? 'Match schedule unavailable'
+						: 'No matches scheduled'}
+				</div>
+			{/if}
+		</section>
+
+		{#if (inPlayoffs ? teamPlayoffs : upForTeam).length && event.team != null}
+			<section
+				class="panel upcoming"
+				aria-label={inPlayoffs ? 'Playoff path' : 'Upcoming matches'}
+			>
+				<div class="subheading">
+					<h3>
+						{inPlayoffs
+							? `${event.team}’s playoff path`
+							: `Upcoming for ${event.team}`}
+					</h3>
+					<small>Scheduled time</small>
+				</div>
+				{#each inPlayoffs ? teamPlayoffs : upForTeam as match (match.key)}
+					<button
+						class="line"
+						type="button"
+						onclick={() => onmatch(match, match.phase === 'completed')}
+						><span>{label(match)}</span><span>{clockTime(match)}</span></button
+					>
+				{/each}
+			</section>
+		{/if}
+	</div>
+
+	<div>
+		<section aria-labelledby="home-teams">
+			<button
+				class="heading"
+				aria-label="Teams"
+				type="button"
+				onclick={() =>
+					onaction({ type: 'navigation.open', route: 'scouting.rankings' })}
+				><h2 id="home-teams">Teams</h2>
+				<img
+					src="/design-assets/desktop-event/section-arrow.svg"
+					alt=""
+				/></button
+			>
+			<div class="leaders">
+				{#each leaders as standing (standing.team.number)}
+					<button
+						class="leader"
+						class:followed={standing.team.number === event.team}
+						type="button"
+						onclick={() => selectTeam(standing.team.number)}
+					>
+						<span
+							><strong>{standing.team.number} · {standing.team.name}</strong
+							><small
+								>{standing.rankingPoints ?? '—'} RP / {standing.played ?? '—'} QM</small
+							></span
+						><b>{standing.rank}</b>
+					</button>
+				{:else}<div class="panel status" role="status">
+						No published rankings
+					</div>{/each}
+			</div>
+		</section>
+		{#if inPlayoffs}
+			<section aria-labelledby="home-alliances">
+				<button
+					class="heading"
+					aria-label="Alliances"
+					type="button"
+					onclick={openAlliances}
+					><h2 id="home-alliances">Alliances</h2>
+					<img
+						src="/design-assets/desktop-event/section-arrow.svg"
+						alt=""
+					/></button
+				>
+				{#if ownAlliance}
+					<div class="panel">
+						<h3>Your alliance</h3>
+						<div class="alliance-roster">
+							{#each ownAlliance.teams as team, index (team)}
+								<button type="button" onclick={() => selectTeam(team)}
+									><small>{index === 0 ? 'Captain' : `Pick ${index}`}</small
+									><strong>{team}</strong><small title={names.get(team)}
+										>{names.get(team) ?? '—'}</small
+									></button
+								>
+							{/each}
+						</div>
+					</div>
+				{:else}<div class="panel status" role="status">
+						{alliancesUnavailable
+							? 'Alliance rosters unavailable'
+							: 'No posted alliance for your team'}
+					</div>{/if}
+			</section>
+		{:else if quals.length}
+			<section class="progress">
+				<h2>Qualification progress</h2>
+				<div class="panel">
+					<div class="subheading">
+						<h3>{qualsComplete} of {quals.length} complete</h3>
+						<small>{quals.length - qualsComplete} left</small>
+					</div>
+					<progress
+						value={qualsComplete}
+						max={quals.length}
+						aria-label="Qualification progress"
+					></progress>
+					{#if quals.at(-1)}<div class="line">
+							<span>Alliance selection</span><small
+								>After Qualification {quals.at(-1)?.number}</small
+							>
+						</div>{/if}
+				</div>
+			</section>
+		{/if}
+	</div>
+</div>
+
+<style>
+	button {
+		color: inherit;
+	}
+	button:focus-visible {
+		outline: 2px solid var(--mg-primary, #b59aff);
+		outline-offset: -2px;
+	}
+	.event-hero {
+		position: relative;
+		width: 100%;
+		min-height: 146px;
+		margin-block-end: 20px;
+		overflow: hidden;
+		border-radius: var(--mg-radius-sm, 7px);
+		display: flex;
+		align-items: end;
+		padding: 22px 24px;
+		text-align: start;
+		background: var(--mg-surface, #262626);
+	}
+	.event-hero.photo {
+		height: 226px;
+	}
+	.event-hero img {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		object-position: center;
+	}
+	.caption {
+		position: relative;
+		display: grid;
+		gap: 3px;
+		color: #fff;
+		text-shadow: 0 1px 6px #000c;
+	}
+	.caption strong {
+		font:
+			500 28px/36px Roboto,
+			sans-serif;
+	}
+	small {
+		color: var(--mg-fg-secondary, #b7b7b7);
+		font:
+			400 12px/17px Roboto,
+			sans-serif;
+	}
+	.caption small {
+		color: #fff;
+	}
+	.columns {
+		display: grid;
+		grid-template-columns: minmax(0, 1.56fr) minmax(0, 1fr);
+		gap: 20px;
+		margin-block-start: 16px;
+	}
+	.heading,
+	.subheading {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 12px;
+	}
+	.heading {
+		width: 100%;
+		padding: 0 2px 0 0;
+		margin: 0 0 12px;
+		min-height: 31px;
+		background: transparent;
+		text-align: start;
+	}
+	.heading:hover {
+		color: var(--mg-fg-strong, #fff);
+	}
+	h2 {
+		font:
+			500 19px/28px Roboto,
+			sans-serif;
+		margin: 0;
+	}
+	h3 {
+		font:
+			500 15px/21px Roboto,
+			sans-serif;
+		margin: 0;
+	}
+	.matches {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 14px 16px;
+	}
+	.leaders {
+		display: grid;
+		gap: 8px;
+	}
+	.leader {
+		width: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		text-align: start;
+		padding: 8px 12px;
+		border: 1px solid var(--mg-line-edge, #3d3d3d);
+		border-radius: var(--mg-radius-sm, 7px);
+		background: var(--mg-surface, #292929);
+		min-height: 54px;
+	}
+	.leader:hover,
+	.line:is(button):hover,
+	.alliance-roster button:hover {
+		background: var(--mg-selected, #ffffff19);
+	}
+	.leader.followed {
+		background: #2e2637;
+		border-color: #534363;
+	}
+	.leader span {
+		display: grid;
+		min-width: 0;
+		gap: 2px;
+	}
+	.leader strong {
+		font:
+			500 14px/20px Roboto,
+			sans-serif;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.leader b {
+		font:
+			500 16px/20px Roboto,
+			sans-serif;
+	}
+	.panel {
+		border: 1px solid var(--mg-line-edge, #3d3d3d);
+		border-radius: var(--mg-radius-sm, 7px);
+		background: var(--mg-base, #222);
+		padding: 13px 14px;
+	}
+	.status {
+		color: var(--mg-fg-secondary, #b7b7b7);
+	}
+	.upcoming,
+	.progress,
+	.columns > div > section + section {
+		margin-block-start: 17px;
+	}
+	.line {
+		width: 100%;
+		display: flex;
+		justify-content: space-between;
+		gap: 12px;
+		align-items: center;
+		padding: 9px 0;
+		border-block-start: 1px solid var(--mg-line-edge, #3d3d3d);
+		text-align: start;
+		font:
+			400 14px/19px Roboto,
+			sans-serif;
+		background: transparent;
+	}
+	.upcoming .subheading {
+		padding-block-end: 9px;
+	}
+	.alliance-roster {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 6px;
+		margin-block-start: 6px;
+	}
+	.alliance-roster button {
+		display: grid;
+		min-width: 0;
+		gap: 2px;
+		padding: 6px 4px;
+		background: transparent;
+		text-align: start;
+	}
+	.alliance-roster small {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	progress {
+		display: block;
+		width: 100%;
+		height: 5px;
+		margin: 12px 0 15px;
+		accent-color: var(--mg-primary, #b59aff);
+	}
+	@media (max-width: 1220px) {
+		.matches {
+			grid-template-columns: 1fr;
+		}
+	}
+</style>

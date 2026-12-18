@@ -7,12 +7,29 @@
 	import { untrack } from 'svelte';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import TeamSearch from '#lib/features/home/TeamSearch.svelte';
+	import DesktopHomeContent from './DesktopHomeContent.svelte';
 	import type { MatchSummary } from '#lib/data/model.ts';
 	import { leadingTeams, matchCards } from '#lib/features/home/model.ts';
-	let { session, route, onaction }: FeaturePageProps = $props();
+	let {
+		session,
+		route,
+		onaction,
+		desktop = false,
+	}: FeaturePageProps = $props();
 	const event = $derived(session.event);
 	const leaders = $derived(leadingTeams(session.standings, event?.id ?? ''));
 	const cards = $derived(matchCards(session.matchStatus, event?.id ?? ''));
+	$effect(() => {
+		if (
+			desktop &&
+			searchOpen &&
+			event &&
+			session.schedule?.eventId !== event.id
+		)
+			untrack(() => {
+				void session.loadSchedule().catch(() => {});
+			});
+	});
 	let searchOpen = $state(false);
 	let query = $state('');
 	let refreshing = $state(false);
@@ -83,7 +100,43 @@
 
 <section class="home-native">
 	<header>
-		{#if searchOpen}
+		{#if desktop}
+			<h1>Home</h1>
+			{#if searchOpen}
+				<div class="desktop-search">
+					<TeamSearch
+						account={session.user?.email ?? 'demo'}
+						teams={session.roster}
+						standings={session.standings}
+						matches={session.schedule?.eventId === event?.id
+							? session.schedule?.matches
+							: undefined}
+						bind:query
+						failed={session.rosterFailed}
+						onclose={closeSearch}
+						onretry={refresh}
+						onselect={(team) => {
+							closeSearch();
+							onaction({ type: 'lookup.team', team: team.number });
+						}}
+						onmatchselect={(match) => {
+							closeSearch();
+							viewMatch(match, match.phase === 'completed');
+						}}
+					/>
+				</div>
+			{:else}
+				<button
+					type="button"
+					class="desktop-search-button"
+					aria-label="Search teams or matches"
+					onclick={() => (searchOpen = true)}
+					><img src="/design-assets/desktop-event/search.svg" alt="" /><span
+						>Search teams or matches</span
+					></button
+				>
+			{/if}
+		{:else if searchOpen}
 			<TeamSearch
 				account={session.user?.email ?? 'demo'}
 				teams={session.roster}
@@ -163,6 +216,13 @@
 							})}>Choose tournament</Button
 					>{/snippet}
 			</EmptyState>
+		{:else if desktop}
+			<DesktopHomeContent
+				{session}
+				{onaction}
+				onmatch={viewMatch}
+				onschedule={openSchedule}
+			/>
 		{:else}
 			<button
 				class="event-header"
@@ -325,6 +385,33 @@
 	}
 	:global(.desktop-layout) header {
 		padding-inline: 0;
+		padding-block-start: 16px;
+		height: 62px;
+		gap: 16px;
+	}
+	:global(.desktop-layout) h1 {
+		color: var(--mg-fg-primary, #e0e0e0);
+		font:
+			500 28px/36px Roboto,
+			sans-serif;
+	}
+	.desktop-search,
+	.desktop-search-button {
+		max-width: 625px;
+		width: 54%;
+		position: relative;
+	}
+	.desktop-search-button {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 44px;
+		padding: 8px 12px;
+		border: 1px solid var(--mg-line-edge, #555);
+		border-radius: var(--mg-radius-sm, 7px);
+		background: var(--mg-field, #171717);
+		color: var(--mg-fg-secondary, #b7b7b7);
+		text-align: start;
 	}
 	:global(.desktop-layout) .avatar {
 		display: none;

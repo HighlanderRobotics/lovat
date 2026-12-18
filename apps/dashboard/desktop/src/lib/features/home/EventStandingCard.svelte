@@ -1,0 +1,110 @@
+<script lang="ts">
+	import type { TeamStanding } from '#lib/data/model.ts';
+	let {
+		number,
+		name,
+		standing,
+		inline = false,
+	}: {
+		number: number;
+		name?: string;
+		standing?: TeamStanding;
+		inline?: boolean;
+	} = $props();
+	const rank = $derived.by(() => {
+		if (standing?.rank == null) return '—';
+		const place = standing.rank;
+		const remainder = place % 100;
+		const suffix =
+			remainder >= 11 && remainder <= 13
+				? 'th'
+				: (['th', 'st', 'nd', 'rd'][place % 10] ?? 'th');
+		return place + suffix;
+	});
+</script>
+
+<section
+	class="standing-card"
+	class:inline
+	aria-label={`Team ${number} standing`}
+>
+	<div>
+		<h2>Team {number}</h2>
+		{#if name && inline}<small title={name}>{name}</small>{/if}
+	</div>
+	<dl>
+		<div>
+			<dt>Rank</dt>
+			<dd>{rank}</dd>
+		</div>
+		<div>
+			<dt>Record</dt>
+			<dd>{standing?.record?.replaceAll('-', '–') ?? '—'}</dd>
+		</div>
+		<div>
+			<dt>Ranking points</dt>
+			<dd>{standing?.rankingPoints ?? '—'}</dd>
+		</div>
+	</dl>
+</section>
+
+<style>
+	.standing-card {
+		min-width: 0;
+		border: 1px solid var(--mg-line-edge, #3d3d3d);
+		border-radius: var(--mg-radius-md, 12px);
+		background: var(--mg-surface, #262626);
+		padding: 16px;
+		color: inherit;
+	}
+	.standing-card.inline {
+		background: var(--mg-base, #202020);
+		display: grid;
+		grid-template-columns: minmax(140px, 1fr) minmax(0, 1.15fr);
+		align-items: center;
+		gap: 24px;
+		padding: 12px 18px;
+	}
+	h2 {
+		font:
+			500 19px/26px Roboto,
+			sans-serif;
+		margin: 0;
+	}
+	.inline h2 {
+		font-size: 16px;
+	}
+	small {
+		display: block;
+		color: var(--mg-fg-secondary, #b7b7b7);
+		font:
+			400 13px/18px Roboto,
+			sans-serif;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	dl {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		column-gap: 8px;
+		margin: 16px 0 0;
+	}
+	.inline dl {
+		margin: 0;
+	}
+	dt {
+		font:
+			400 13px/18px Roboto,
+			sans-serif;
+		color: var(--mg-fg-secondary, #b7b7b7);
+	}
+	dd {
+		margin: 5px 0 0;
+		font:
+			500 clamp(20px, 2.1vw, 32px)/1.18 Roboto,
+			sans-serif;
+		white-space: nowrap;
+		font-variant-numeric: tabular-nums;
+	}
+</style>

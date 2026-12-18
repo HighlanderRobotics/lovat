@@ -5,6 +5,7 @@
 	import { Button } from '@highlanderrobotics/magnolia-svelte/v2';
 	import { officialMatchScores } from '#lib/features/team-lookup/public-results.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import DesktopMatchRow from './desktop/MatchRow.svelte';
 	import type { ScheduledMatch } from '#lib/data/model.ts';
 	let {
 		session,
@@ -26,6 +27,13 @@
 				)
 			: [],
 	);
+	function open(match: ScheduledMatch) {
+		onaction({
+			type: 'navigation.open',
+			route: match.phase === 'completed' ? 'match.post.blue' : 'match.pre.blue',
+			params: { match: match.key },
+		});
+	}
 	function matchStatus(match: ScheduledMatch) {
 		if (match.phase === 'completed') {
 			return [...match.blueStations, ...match.redStations].some(
@@ -78,17 +86,17 @@
 			{@const red = match.scores?.red.score ?? fallback?.red}
 			{@const blue = match.scores?.blue.score ?? fallback?.blue}
 			<article class="team-lookup-match" aria-label="Team lookup match card">
-				<button
-					class="match-heading"
-					onclick={() =>
-						onaction({
-							type: 'navigation.open',
-							route:
-								match.phase === 'completed'
-									? 'match.post.blue'
-									: 'match.pre.blue',
-							params: { match: match.key },
-						})}
+				<div class="desktop-row">
+					<DesktopMatchRow
+						{match}
+						eventId={session.event!.id}
+						teams={session.roster}
+						selectedTeam={team}
+						onopen={() => open(match)}
+						onteam={(number) => onaction({ type: 'lookup.team', team: number })}
+					/>
+				</div>
+				<button class="match-heading" onclick={() => open(match)}
 					><span class="match-title"
 						><span
 							>{match.level === 'qualification'
@@ -151,6 +159,20 @@
 </div>
 
 <style>
+	.desktop-row {
+		display: none;
+	}
+	:global(.desktop-layout) .desktop-row {
+		display: block;
+	}
+	:global(.desktop-layout) .team-lookup-match {
+		background: transparent;
+		border-radius: 12px;
+	}
+	:global(.desktop-layout) .team-lookup-match > .match-heading,
+	:global(.desktop-layout) .team-lookup-match > .alliance {
+		display: none;
+	}
 	.team-match-schedule {
 		display: grid;
 		gap: 10px;

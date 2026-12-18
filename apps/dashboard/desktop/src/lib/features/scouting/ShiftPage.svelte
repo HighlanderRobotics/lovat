@@ -11,8 +11,11 @@
 		Dialog,
 		TextField,
 		NumberField,
+		SearchField,
+		Select,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
+	import ScoutingDesktop from './desktop/ScoutingDesktop.svelte';
 	import Page from '#lib/shared/workspace/Page.svelte';
 	import {
 		copy,
@@ -26,7 +29,7 @@
 		getScouts,
 		scouterScheduleQuery,
 	} from '#lib/api/endpoints.ts';
-	let { session, onaction }: FeaturePageProps = $props();
+	let { session, onaction, desktop = false }: FeaturePageProps = $props();
 	let shifts = $state<FormShift[]>([]),
 		editing = $state<FormShift>(),
 		people = $state<{ id: string; name: string }[]>([]),
@@ -46,6 +49,53 @@
 	const peopleById = $derived(
 		new Map(people.map((person) => [person.id, person])),
 	);
+	const desktopStations = ['B1', 'B2', 'B3', 'R1', 'R2', 'R3'];
+	const stationLabels = [
+		'Blue 1',
+		'Blue 2',
+		'Blue 3',
+		'Red 1',
+		'Red 2',
+		'Red 3',
+	];
+	let shiftQuery = $state('');
+	let shiftFilter = $state<'all' | 'gaps'>('all');
+	const shiftOptions = [
+		{ value: 'all', label: 'All matches' },
+		{ value: 'gaps', label: 'Unassigned positions' },
+	];
+	const matchedShifts = $derived(
+		shifts.filter((shift) => {
+			const search = shiftQuery.trim().toLowerCase();
+			return (
+				(shiftFilter === 'all' ||
+					desktopStations.some((station) => !shift.slots[station]?.length)) &&
+				(!search ||
+					[
+						shift.name,
+						'Q' + shift.start,
+						'Q' + shift.end,
+						...Object.values(shift.slots)
+							.flat()
+							.map((id) => peopleById.get(id)?.name ?? ''),
+					].some((term) => term.toLowerCase().includes(search)))
+			);
+		}),
+	);
+	const openPositions = $derived(
+		matchedShifts.reduce(
+			(count, shift) =>
+				count +
+				desktopStations.filter((station) => !shift.slots[station]?.length)
+					.length,
+			0,
+		),
+	);
+	function shiftRange(shift: FormShift) {
+		return (
+			'Q' + shift.start + (shift.end === shift.start ? '' : '–Q' + shift.end)
+		);
+	}
 	let pickerStation = $state<string>();
 	let picker = $state<HTMLDivElement>();
 
@@ -251,6 +301,50 @@
 			slots: {},
 		};
 	}
+	function duplicate(shift: FormShift) {
+		const start = Math.max(0, ...shifts.map((row) => row.end)) + 1;
+		editing = {
+			...copy(shift),
+			id: crypto.randomUUID(),
+			name: shift.name + ' copy',
+			start,
+			end: start + shift.end - shift.start,
+		};
+	}
+
+	function fillOpenStations() {
+		if (!editable || !people.length) return;
+		const counts = new Map(people.map((person) => [person.id, 0]));
+		for (const shift of shifts) {
+			for (const id of Object.values(shift.slots).flat()) {
+				counts.set(id, (counts.get(id) ?? 0) + shift.end - shift.start + 1);
+			}
+		}
+		const next = shifts.map((shift) => {
+			const result = copy(shift);
+			const used = new Set(Object.values(result.slots).flat());
+			for (const station of stations) {
+				if (result.slots[station]?.length) continue;
+				const person = people
+					.filter(({ id }) => !used.has(id))
+					.sort(
+						(a, b) =>
+							(counts.get(a.id) ?? 0) - (counts.get(b.id) ?? 0) ||
+							a.name.localeCompare(b.name),
+					)[0];
+				if (!person) continue;
+				result.slots[station] = [person.id];
+				used.add(person.id);
+				counts.set(
+					person.id,
+					(counts.get(person.id) ?? 0) + shift.end - shift.start + 1,
+				);
+			}
+			return result;
+		});
+		stage(next);
+	}
+
 	function autoAssign() {
 		if (!editable || !people.length) return;
 		const counts = new Map(people.map((person) => [person.id, 0]));
@@ -330,96 +424,255 @@
 	}
 </script>
 
-<Page
-	title="Scouting assignments"
-	fullscreen
-	back={() => onaction({ type: 'navigation.back' })}
->
-	<div class="assignment-toolbar">
-		<IconButton
-			label="Exit assignments"
-			variant="tertiary"
-			onclick={() => onaction({ type: 'navigation.back' })}
-			>{#snippet icon()}<Icon name="close" />{/snippet}</IconButton
-		>
-		<h1>Scouting assignments</h1>
-		<IconButton
-			label="Auto assignment"
-			variant="tertiary"
-			disabled={!editable || !people.length}
-			onclick={autoAssign}
-			>{#snippet icon()}<Icon name="auto_fix_high" />{/snippet}</IconButton
-		>
-	</div>
-
-	{#if loading}<SkeletonRows label="Loading shifts" />{/if}{#if error}<p
-			role="alert"
-			class="notice danger"
-		>
-			{error}
-		</p>{/if}{#if notice}<p role="status" class="notice">{notice}</p>{/if}
-	{#each shifts as shift (shift.id)}
-		<div class="card shift-summary">
-			<h2>{shift.name || 'Shift'} · Q{shift.start}–Q{shift.end}</h2>
-			<div class="shift-pairs">
-				{#each stationPairs as pair (pair[0])}
-					<div class="shift-pair">
-						{#each pair as station (station)}
-							<div class="shift-station" data-overview-station={station}>
-								<span class="station-label">{station}</span>
-								<div class="station-cards">
-									{#each shift.slots[station] ?? [] as id (id)}
-										{@const name =
-											peopleById.get(id)?.name ?? 'Archived scouter'}
-										<div class="shift-scout">
-											<span class="shift-avatar" aria-hidden="true"
-												><Avatar {name} size={32} /></span
-											>
-											<span class="shift-scout-name" title={name}>{name}</span>
-										</div>
+{#if desktop}
+	<ScoutingDesktop
+		title="Manage scouting assignments"
+		active="Schedule"
+		{onaction}
+	>
+		{#snippet actions()}
+			{#if admin}
+				<IconButton
+					label="Auto assignment"
+					variant="tertiary"
+					disabled={!editable || !people.length}
+					onclick={fillOpenStations}
+				>
+					{#snippet icon()}<Icon name="auto_fix_high" />{/snippet}
+				</IconButton>
+				<Button disabled={!editable || !dirty || saving} onclick={save}
+					>{saving ? 'Saving…' : 'Save assignments'}</Button
+				>
+			{/if}
+		{/snippet}
+		<div class="scout-tools">
+			<div class="scout-search">
+				<SearchField
+					label="Search shifts"
+					placeholder="All shifts"
+					bind:value={shiftQuery}
+				/>
+			</div>
+			<Select
+				label="Match filter"
+				items={shiftOptions}
+				bind:value={
+					() => shiftFilter,
+					(value) => (shiftFilter = value === 'gaps' ? 'gaps' : 'all')
+				}
+			/>
+		</div>
+		{#if error}<p role="alert" class="notice danger">{error}</p>{/if}
+		{#if notice}<p role="status" class="notice">{notice}</p>{/if}
+		<section class="scout-panel assignments-panel">
+			<h2><Icon name="group" size={16} />Assign scouters by station</h2>
+			{#if loading}<SkeletonRows label="Loading shifts" />
+			{:else if matchedShifts.length}
+				<!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users can scroll this named region.) -->
+				<div
+					class="scout-table-scroll"
+					tabindex="0"
+					role="region"
+					aria-label="Scouting shift assignments"
+				>
+					<table class="scout-table">
+						<thead
+							><tr
+								><th scope="col">Match</th
+								>{#each stationLabels as label (label)}<th scope="col"
+										>{label}</th
+									>{/each}{#if editable}<th scope="col" aria-label="Actions"
+									></th>{/if}</tr
+							></thead
+						>
+						<tbody>
+							{#each matchedShifts as shift (shift.id)}
+								<tr>
+									<td
+										>{#if editable}<button
+												class="scout-link"
+												onclick={() => (editing = copy(shift))}
+												aria-label={'Edit ' + shift.name}
+												>{shiftRange(shift)}</button
+											>{:else}{shiftRange(shift)}{/if}</td
+									>
+									{#each desktopStations as station (station)}
+										<td>
+											<div class="assigned-list">
+												{#each shift.slots[station] ?? [] as id (id)}
+													{@const name =
+														peopleById.get(id)?.name ?? 'Archived scouter'}
+													{#if editable}
+														<button
+															class="assigned-person"
+															class:blue={station.startsWith('B')}
+															aria-label={'Edit ' +
+																station +
+																' of ' +
+																shift.name +
+																', ' +
+																name}
+															onclick={() => (editing = copy(shift))}
+														>
+															<Avatar {name} size={32} /><span title={name}
+																>{name}</span
+															>
+														</button>
+													{:else}
+														<div
+															class="assigned-person"
+															class:blue={station.startsWith('B')}
+														>
+															<Avatar {name} size={32} /><span title={name}
+																>{name}</span
+															>
+														</div>
+													{/if}
+												{/each}
+											</div>
+										</td>
 									{/each}
-								</div>
-							</div>
-						{/each}
+									{#if editable}
+										<td class="assignment-actions">
+											<IconButton
+												label={'Duplicate ' + shift.name}
+												variant="tertiary"
+												onclick={() => duplicate(shift)}
+											>
+												{#snippet icon()}<Icon
+														name="content_copy"
+														size={17}
+													/>{/snippet}
+											</IconButton>
+											<IconButton
+												label={'Delete ' + shift.name}
+												variant="tertiary"
+												onclick={() =>
+													stage(shifts.filter((row) => row.id !== shift.id))}
+											>
+												{#snippet icon()}<Icon
+														name="delete"
+														size={17}
+													/>{/snippet}
+											</IconButton>
+										</td>
+									{/if}
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			{:else}
+				<EmptyState
+					title={shifts.length ? 'No matching shifts' : 'No shifts'}
+				/>
+			{/if}
+		</section>
+		<section class="scout-panel summary-desk">
+			<h2>Shift details</h2>
+			<div class="summary-desk-items">
+				{#each matchedShifts as shift (shift.id)}
+					<div>
+						<div class="scout-meta">{shift.name}</div>
+						<div>{shiftRange(shift)}</div>
 					</div>
 				{/each}
+				{#if matchedShifts.length}<div>
+						<div class="scout-meta">Unassigned</div>
+						<div>
+							{openPositions}
+							{openPositions === 1 ? 'position' : 'positions'}
+						</div>
+					</div>{/if}
 			</div>
-			{#if editable}
-				<div class="shift-actions">
-					<Button variant="tertiary" onclick={() => (editing = copy(shift))}
-						>Edit shift</Button
-					>
-					<Button
-						variant="tertiary"
-						onclick={() => {
-							const start = Math.max(0, ...shifts.map((s) => s.end)) + 1;
-							editing = {
-								...copy(shift),
-								id: crypto.randomUUID(),
-								name: shift.name + ' copy',
-								start,
-								end: start + (shift.end - shift.start),
-							};
-						}}>Duplicate</Button
-					>
-					<Button
-						variant="danger"
-						onclick={() => stage(shifts.filter((s) => s.id !== shift.id))}
-						>Delete shift</Button
-					>
-				</div>
-			{/if}
+			{#if editable}<Button variant="secondary" onclick={create}
+					>Add shift</Button
+				>{/if}
+		</section>
+	</ScoutingDesktop>
+{:else}
+	<Page
+		title="Scouting assignments"
+		fullscreen
+		back={() => onaction({ type: 'navigation.back' })}
+	>
+		<div class="assignment-toolbar">
+			<IconButton
+				label="Exit assignments"
+				variant="tertiary"
+				onclick={() => onaction({ type: 'navigation.back' })}
+				>{#snippet icon()}<Icon name="close" />{/snippet}</IconButton
+			>
+			<h1>Scouting assignments</h1>
+			<IconButton
+				label="Auto assignment"
+				variant="tertiary"
+				disabled={!editable || !people.length}
+				onclick={autoAssign}
+				>{#snippet icon()}<Icon name="auto_fix_high" />{/snippet}</IconButton
+			>
 		</div>
-	{:else}
-		{#if !loading}<EmptyState title="No shifts" />{/if}
-	{/each}
-	{#if editable}<Button variant="secondary" onclick={create}>Add shift</Button
-		>{/if}
-	{#snippet footer()}<Button
-			disabled={!editable || !dirty || saving}
-			onclick={save}>{saving ? 'Saving…' : 'Save assignments'}</Button
-		>{/snippet}
-</Page>
+
+		{#if loading}<SkeletonRows label="Loading shifts" />{/if}{#if error}<p
+				role="alert"
+				class="notice danger"
+			>
+				{error}
+			</p>{/if}{#if notice}<p role="status" class="notice">{notice}</p>{/if}
+		{#each shifts as shift (shift.id)}
+			<div class="card shift-summary">
+				<h2>{shift.name || 'Shift'} · Q{shift.start}–Q{shift.end}</h2>
+				<div class="shift-pairs">
+					{#each stationPairs as pair (pair[0])}
+						<div class="shift-pair">
+							{#each pair as station (station)}
+								<div class="shift-station" data-overview-station={station}>
+									<span class="station-label">{station}</span>
+									<div class="station-cards">
+										{#each shift.slots[station] ?? [] as id (id)}
+											{@const name =
+												peopleById.get(id)?.name ?? 'Archived scouter'}
+											<div class="shift-scout">
+												<span class="shift-avatar" aria-hidden="true"
+													><Avatar {name} size={32} /></span
+												>
+												<span class="shift-scout-name" title={name}>{name}</span
+												>
+											</div>
+										{/each}
+									</div>
+								</div>
+							{/each}
+						</div>
+					{/each}
+				</div>
+				{#if editable}
+					<div class="shift-actions">
+						<Button variant="tertiary" onclick={() => (editing = copy(shift))}
+							>Edit shift</Button
+						>
+						<Button variant="tertiary" onclick={() => duplicate(shift)}
+							>Duplicate</Button
+						>
+						<Button
+							variant="danger"
+							onclick={() => stage(shifts.filter((s) => s.id !== shift.id))}
+							>Delete shift</Button
+						>
+					</div>
+				{/if}
+			</div>
+		{:else}
+			{#if !loading}<EmptyState title="No shifts" />{/if}
+		{/each}
+		{#if editable}<Button variant="secondary" onclick={create}>Add shift</Button
+			>{/if}
+		{#snippet footer()}<Button
+				disabled={!editable || !dirty || saving}
+				onclick={save}>{saving ? 'Saving…' : 'Save assignments'}</Button
+			>{/snippet}
+	</Page>
+{/if}
 {#snippet editableScout(person: Scouter, station: string)}
 	<div class="shift-scout">
 		<button
@@ -461,7 +714,7 @@
 		scouterName = '';
 	}}
 	title="Edit shift"
-	><div class="fields shift-fields">
+	><div class="fields shift-fields" class:desktop-fields={desktop}>
 		{#if editing}<TextField label="Shift name" bind:value={editing.name} />
 			<div class="range">
 				<NumberField
@@ -593,6 +846,80 @@
 >
 
 <style>
+	.assignments-panel {
+		margin-bottom: 20px;
+	}
+	.assignments-panel table {
+		min-width: 720px;
+		table-layout: fixed;
+	}
+	.assignments-panel th:first-child {
+		width: 74px;
+	}
+	.assignments-panel th:last-child:empty {
+		width: 60px;
+	}
+	.assigned-list {
+		display: grid;
+		gap: 5px;
+		min-height: 32px;
+	}
+	.assigned-person {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		border: 1px solid #793f3e;
+		border-radius: 7px;
+		background: var(--mg-overlay, #292929);
+		color: inherit;
+		text-align: start;
+		min-width: 0;
+		min-height: 45px;
+		padding: 5px;
+	}
+	.assigned-person.blue {
+		border-color: #364077;
+	}
+	button.assigned-person:hover {
+		background: var(--mg-control-hover, #303030);
+	}
+	.assigned-person > span {
+		min-width: 0;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.assignment-actions :global(button) {
+		min-width: 24px;
+		width: 24px;
+		min-height: 28px;
+		height: 28px;
+		padding: 0;
+	}
+	.summary-desk {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+	}
+	.summary-desk h2 {
+		margin: 0;
+		flex: none;
+	}
+	.summary-desk-items {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 12px 24px;
+		flex: 1;
+	}
+	:global(
+		.design-viewport.desktop-layout dialog.mg2-dialog:has(.desktop-fields)
+	) {
+		width: min(780px, calc(100vw - 56px));
+	}
+	.desktop-fields .shift-pool .station-cards {
+		grid-template-columns: repeat(auto-fit, minmax(144px, 1fr));
+	}
 	.assignment-toolbar {
 		display: flex;
 		align-items: center;

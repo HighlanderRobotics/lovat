@@ -1,11 +1,19 @@
 <script lang="ts">
 	import Icon from '#lib/components/Icon.svelte';
-	import { Popover } from '@highlanderrobotics/magnolia-svelte/v2';
+	import { Button, Popover } from '@highlanderrobotics/magnolia-svelte/v2';
 	import { untrack } from 'svelte';
 	import { toast } from '#lib/toast.svelte.ts';
 	import type { TeamSummary } from '#lib/data/model.ts';
-	import type { Stroke, TeamMarker } from '#lib/features/strategy/model.ts';
-	import { pointInField } from '#lib/features/strategy/model.ts';
+	import type {
+		Phase,
+		Stroke,
+		TeamMarker,
+	} from '#lib/features/strategy/model.ts';
+	import {
+		displayBoardPoint,
+		portraitBoardPoint,
+		pointInField,
+	} from '#lib/features/strategy/model.ts';
 	let {
 		strokes,
 		teams = [],
@@ -15,6 +23,10 @@
 		onmarkers = () => {},
 		editable,
 		temporary = false,
+		desktop = false,
+		phase = 'auto',
+		matchLabel,
+		onphase,
 		onsave,
 		onclose,
 	}: {
@@ -26,6 +38,10 @@
 		onmarkers?: (markers: TeamMarker[]) => void;
 		editable: boolean;
 		temporary?: boolean;
+		desktop?: boolean;
+		phase?: Phase;
+		matchLabel?: string;
+		onphase?: (phase: Phase) => void;
 		onsave: (strokes: Stroke[]) => void;
 		onclose: () => void;
 	} = $props();
@@ -34,7 +50,11 @@
 		drawing = $state<Stroke>(),
 		color = $state('#dddddd'),
 		erase = $state(false),
-		dirty = $state(false);
+		arrow = $state(false),
+		dirty = $state(false),
+		history = $state<Stroke[][]>([]),
+		redoHistory = $state<Stroke[][]>([]);
+	let beforeStroke: Stroke[] | undefined;
 	let pointer: number | undefined;
 	let field: HTMLDivElement;
 	let positions = $state<TeamMarker[]>([]);
@@ -44,13 +64,16 @@
 	function moveMarker(event: PointerEvent, team: number) {
 		if (!editable || !event.buttons) return;
 		const rect = field.getBoundingClientRect();
-		const [x, y] = pointInField(
-			event.clientX,
-			event.clientY,
-			rect.left,
-			rect.top,
-			rect.width,
-			rect.height,
+		const [x, y] = portraitBoardPoint(
+			pointInField(
+				event.clientX,
+				event.clientY,
+				rect.left,
+				rect.top,
+				rect.width,
+				rect.height,
+			),
+			desktop,
 		);
 		positions = positions.map((marker) =>
 			marker.team === team ? { team, x, y } : marker,
@@ -72,37 +95,33 @@
 		)
 			return;
 		event.preventDefault();
-		positions = positions.map((m) =>
-			m.team === team
-				? {
-						...m,
-						x: Math.max(
-							0,
-							Math.min(
-								1,
-								m.x +
-									(event.key === 'ArrowRight'
-										? 0.02
-										: event.key === 'ArrowLeft'
-											? -0.02
-											: 0),
-							),
-						),
-						y: Math.max(
-							0,
-							Math.min(
-								1,
-								m.y +
-									(event.key === 'ArrowDown'
-										? 0.02
-										: event.key === 'ArrowUp'
-											? -0.02
-											: 0),
-							),
-						),
-					}
-				: m,
-		);
+		positions = positions.map((marker) => {
+			if (marker.team !== team) return marker;
+			const [x, y] = displayBoardPoint([marker.x, marker.y], desktop);
+			const clamp = (value: number) => Math.max(0, Math.min(1, value));
+			const [nextX, nextY] = portraitBoardPoint(
+				[
+					clamp(
+						x +
+							(event.key === 'ArrowRight'
+								? 0.02
+								: event.key === 'ArrowLeft'
+									? -0.02
+									: 0),
+					),
+					clamp(
+						y +
+							(event.key === 'ArrowDown'
+								? 0.02
+								: event.key === 'ArrowUp'
+									? -0.02
+									: 0),
+					),
+				],
+				desktop,
+			);
+			return { ...marker, x: nextX, y: nextY };
+		});
 		saveMarkers();
 	}
 	$effect(() => {
@@ -120,13 +139,16 @@
 	const colors = ['#dddddd', '#ff3b40', '#ffd500', '#22c45b', '#008cff'];
 	function point(event: PointerEvent): [number, number] {
 		const box = (event.currentTarget as SVGSVGElement).getBoundingClientRect();
-		return pointInField(
-			event.clientX,
-			event.clientY,
-			box.left,
-			box.top,
-			box.width,
-			box.height,
+		return portraitBoardPoint(
+			pointInField(
+				event.clientX,
+				event.clientY,
+				box.left,
+				box.top,
+				box.width,
+				box.height,
+			),
+			desktop,
 		);
 	}
 	function commit() {
@@ -136,6 +158,51 @@
 		} catch (e) {
 			toast.error(e instanceof Error ? e.message : 'Could not save the board.');
 		}
+	}
+	function remember(before: Stroke[]) {
+		history = [...history.slice(-39), before];
+		redoHistory = [];
+	}
+	function undo() {
+		const previous = history.at(-1);
+		if (!editable || !previous) return;
+		redoHistory = [...redoHistory, draft];
+		history = history.slice(0, -1);
+		draft = previous;
+		dirty = true;
+		commit();
+	}
+	function redo() {
+		const next = redoHistory.at(-1);
+		if (!editable || !next) return;
+		history = [...history, draft];
+		redoHistory = redoHistory.slice(0, -1);
+		draft = next;
+		dirty = true;
+		commit();
+	}
+	function arrowPoints(
+		start: [number, number],
+		tip: [number, number],
+	): [number, number][] {
+		// Measure direction in field units so the arrowhead is not skewed by the field's aspect ratio.
+		const dx = (tip[0] - start[0]) * 368;
+		const dy = (tip[1] - start[1]) * 748;
+		const length = Math.hypot(dx, dy);
+		if (length < 2) return [start, tip];
+		const head = Math.min(12, length * 0.45);
+		const angle = Math.atan2(dy, dx);
+		const wing = (offset: number): [number, number] => [
+			Math.max(
+				0,
+				Math.min(1, tip[0] - (Math.cos(angle + offset) * head) / 368),
+			),
+			Math.max(
+				0,
+				Math.min(1, tip[1] - (Math.sin(angle + offset) * head) / 748),
+			),
+		];
+		return [start, tip, wing(0.55), tip, wing(-0.55)];
 	}
 	function eraseAt(pt: [number, number]) {
 		const near = (a: [number, number], b: [number, number]) => {
@@ -166,6 +233,7 @@
 		const target = event.currentTarget as SVGSVGElement;
 		target.setPointerCapture(event.pointerId);
 		pointer = event.pointerId;
+		beforeStroke = draft;
 		const pt = point(event);
 		if (erase) {
 			eraseAt(pt);
@@ -180,6 +248,13 @@
 			return;
 		}
 		if (!drawing) return;
+		if (arrow) {
+			drawing = {
+				...drawing,
+				points: arrowPoints(drawing.points[0]!, point(event)),
+			};
+			return;
+		}
 		const samples = event.getCoalescedEvents?.();
 		for (const sample of samples?.length ? samples : [event]) {
 			if (drawing.points.length >= 4096) break;
@@ -202,6 +277,8 @@
 			commit();
 		}
 		if (erase && dirty) commit();
+		if (beforeStroke && draft !== beforeStroke) remember(beforeStroke);
+		beforeStroke = undefined;
 		drawing = undefined;
 		pointer = undefined;
 	}
@@ -214,66 +291,149 @@
 			.join(' ');
 </script>
 
-<div class="whiteboard-editor">
-	<div class="field" role="presentation" bind:this={field}>
-		<img
-			class="field-image"
-			src="/design-assets/fcd7d.svg"
-			width="748"
-			height="367.628"
-			alt="2026 competition field"
-		/>
-		<svg
-			viewBox="0 0 368 748"
-			role="img"
-			aria-label="Match whiteboard"
-			onpointerdown={down}
-			onpointermove={move}
-			onpointerup={end}
-			onpointercancel={() => {
-				drawing = undefined;
-				pointer = undefined;
-			}}
-			style:touch-action={editable ? 'none' : 'auto'}
-			><rect
-				width="368"
-				height="748"
-				fill="transparent"
-				aria-hidden="true"
-			/>{#each [...draft, ...(drawing ? [drawing] : [])] as stroke}<path
-					d={path(stroke)}
-					fill="none"
-					stroke={stroke.color}
-					stroke-width={stroke.width}
-					stroke-linecap="round"
-					stroke-linejoin="round"
-				/>{/each}</svg
+<div class="whiteboard-editor" class:desktop>
+	{#if desktop}
+		<div
+			class="board-desktop-toolbar"
+			role="toolbar"
+			aria-label="Whiteboard editing tools"
 		>
-		{#each positions as marker}<button
-				class="team-marker"
-				class:blue={blueTeams.includes(marker.team)}
-				class:red={redTeams.includes(marker.team)}
-				style:left={`${marker.x * 100}%`}
-				style:top={`${marker.y * 100}%`}
-				aria-label={`Move team ${marker.team}`}
-				disabled={!editable}
-				onpointerdown={(event) => {
-					if (editable)
-						(event.currentTarget as HTMLElement).setPointerCapture(
-							event.pointerId,
-						);
+			{#if onphase}
+				<div class="phase-bar" aria-label="Whiteboard phase">
+					{#each [{ id: 'auto', text: 'Auto' }, { id: 'transition', text: 'Transition' }, { id: 'inactive', text: 'Inactive' }, { id: 'active', text: 'Active' }, { id: 'endgame', text: 'Endgame' }] as item (item.id)}
+						<button
+							aria-pressed={item.id === phase}
+							onclick={() => onphase?.(item.id as Phase)}>{item.text}</button
+						>
+					{/each}
+				</div>
+			{/if}
+			<div class="phase-bar">
+				<button
+					disabled={!editable}
+					aria-pressed={!arrow && !erase}
+					onclick={() => {
+						arrow = false;
+						erase = false;
+					}}>Pen</button
+				>
+				<button
+					disabled={!editable}
+					aria-pressed={arrow && !erase}
+					onclick={() => {
+						arrow = true;
+						erase = false;
+					}}>Arrow</button
+				>
+				<button
+					disabled={!editable}
+					aria-pressed={erase}
+					onclick={() => {
+						arrow = false;
+						erase = !erase;
+					}}>Eraser</button
+				>
+				<button disabled={!editable || !history.length} onclick={undo}
+					>Undo</button
+				>
+				<button disabled={!editable || !redoHistory.length} onclick={redo}
+					>Redo</button
+				>
+			</div>
+		</div>
+	{/if}
+	<div class="board-layout">
+		<div class="field" role="presentation" bind:this={field}>
+			<img
+				class="field-image"
+				src="/design-assets/fcd7d.svg"
+				width="748"
+				height="367.628"
+				alt="2026 competition field"
+			/>
+			<svg
+				viewBox={desktop ? '0 0 748 368' : '0 0 368 748'}
+				role="img"
+				aria-label="Match whiteboard"
+				onpointerdown={down}
+				onpointermove={move}
+				onpointerup={end}
+				onpointercancel={() => {
+					drawing = undefined;
+					pointer = undefined;
+					if (beforeStroke && erase) draft = beforeStroke;
+					beforeStroke = undefined;
 				}}
-				onpointermove={(event) => moveMarker(event, marker.team)}
-				onpointerup={saveMarkers}
-				onkeydown={(event) => markerKey(event, marker.team)}
-				>{#if teams.find((team) => team.number === marker.team)?.branding.logo}<img
-						src={teams.find((team) => team.number === marker.team)?.branding
-							.logo}
-						width="36"
-						height="36"
-						alt=""
-					/>{:else}{marker.team}{/if}</button
-			>{/each}
+				style:touch-action={editable ? 'none' : 'auto'}
+				><g transform={desktop ? 'translate(0 368) rotate(-90)' : undefined}
+					><rect
+						width="368"
+						height="748"
+						fill="transparent"
+						aria-hidden="true"
+					/>{#each [...draft, ...(drawing ? [drawing] : [])] as stroke (stroke.id)}<path
+							d={path(stroke)}
+							fill="none"
+							stroke={stroke.color}
+							stroke-width={stroke.width}
+							stroke-linecap="round"
+							stroke-linejoin="round"
+						/>{/each}</g
+				></svg
+			>
+			{#each positions as marker (marker.team)}
+				{@const position = displayBoardPoint([marker.x, marker.y], desktop)}
+				<button
+					class="team-marker"
+					class:blue={blueTeams.includes(marker.team)}
+					class:red={redTeams.includes(marker.team)}
+					style:left={`${position[0] * 100}%`}
+					style:top={`${position[1] * 100}%`}
+					aria-label={`Move team ${marker.team}`}
+					disabled={!editable}
+					onpointerdown={(event) => {
+						if (editable)
+							(event.currentTarget as HTMLElement).setPointerCapture(
+								event.pointerId,
+							);
+					}}
+					onpointermove={(event) => moveMarker(event, marker.team)}
+					onpointerup={saveMarkers}
+					onkeydown={(event) => markerKey(event, marker.team)}
+					>{#if teams.find((team) => team.number === marker.team)?.branding.logo}<img
+							src={teams.find((team) => team.number === marker.team)?.branding
+								.logo}
+							width="36"
+							height="36"
+							alt=""
+						/>{:else}{marker.team}{/if}</button
+				>{/each}
+		</div>
+		{#if desktop}
+			<aside class="board-info" aria-label="Active board">
+				<h2>Active board</h2>
+				<dl>
+					{#if matchLabel}<div>
+							<dt>Match</dt>
+							<dd>{matchLabel}</dd>
+						</div>{/if}
+					<div>
+						<dt>Layer</dt>
+						<dd>{phase}</dd>
+					</div>
+				</dl>
+				<div class="board-actions">
+					<Button
+						variant="secondary"
+						onclick={() => {
+							if (dirty && editable) commit();
+							onclose();
+						}}>Back to plan</Button
+					>
+					{#if editable}<Button onclick={commit}>Save board</Button>{/if}
+				</div>
+			</aside>
+		{/if}
 	</div>
 	<div class="palette" role="toolbar" aria-label="Whiteboard tools">
 		{#each colors as value}<button
@@ -322,24 +482,24 @@
 				>
 			</div>
 		</Popover>
-		<button
-			class="tool"
-			disabled={!editable}
-			aria-label="Eraser"
-			aria-pressed={erase}
-			onclick={() => {
-				erase = !erase;
-				paletteOpen = false;
-			}}><Icon name="ink_eraser" /></button
-		>
-		<button
-			class="close-board"
-			aria-label="Exit whiteboard"
-			onclick={() => {
-				if (dirty && editable) commit();
-				onclose();
-			}}><Icon name="close" /></button
-		>
+		{#if !desktop}<button
+				class="tool"
+				disabled={!editable}
+				aria-label="Eraser"
+				aria-pressed={erase}
+				onclick={() => {
+					erase = !erase;
+					paletteOpen = false;
+				}}><Icon name="ink_eraser" /></button
+			>
+			<button
+				class="close-board"
+				aria-label="Exit whiteboard"
+				onclick={() => {
+					if (dirty && editable) commit();
+					onclose();
+				}}><Icon name="close" /></button
+			>{/if}
 	</div>
 	{#if !temporary}
 		<p class="save-state" role="status">
@@ -484,5 +644,111 @@
 			400 12px/18px Roboto,
 			sans-serif;
 		color: var(--mg-fg-secondary, #b7b7b7);
+	}
+
+	.board-layout {
+		display: contents;
+	}
+	.whiteboard-editor.desktop {
+		position: relative;
+		display: flex;
+		align-items: stretch;
+		overflow: visible;
+		gap: 16px;
+	}
+	.desktop .board-layout {
+		display: grid;
+		grid-template-columns: minmax(0, 4fr) minmax(185px, 1fr);
+		align-items: start;
+		gap: 20px;
+		order: 2;
+	}
+	.desktop .field {
+		width: 100%;
+		height: auto;
+		aspect-ratio: 748 / 368;
+		border-radius: 8px;
+	}
+	.desktop .field-image {
+		left: 0;
+		top: 0;
+		transform: none;
+		width: 100%;
+		height: 100%;
+	}
+	.desktop .palette,
+	.board-desktop-toolbar,
+	.board-info {
+		border-radius: 8px;
+		border: 1px solid var(--mg-line-subtle, #424242);
+		background: var(--mg-surface, #252525);
+	}
+	.desktop .palette {
+		order: 1;
+		position: relative;
+		inset: auto;
+		justify-content: start;
+		gap: 10px;
+		width: 100%;
+		height: auto;
+		padding: 6px 12px;
+	}
+	.desktop .palette :is(.color, .tool) {
+		width: 26px;
+		height: 26px;
+	}
+	.board-desktop-toolbar {
+		display: flex;
+		gap: 16px;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		padding: 8px;
+	}
+	.phase-bar {
+		display: flex;
+		gap: 4px;
+		flex-wrap: wrap;
+	}
+	.phase-bar button {
+		padding: 7px 10px;
+		border-radius: 6px;
+		background: transparent;
+		color: inherit;
+	}
+	.phase-bar button:is(:hover, [aria-pressed='true']) {
+		background: var(--mg-control-selected, #373737);
+	}
+	.phase-bar button:disabled {
+		opacity: 0.55;
+	}
+	.board-info {
+		padding: 14px;
+	}
+	.board-info h2 {
+		margin: 0 0 12px;
+		font-size: 16px;
+	}
+	.board-info dl {
+		display: grid;
+		gap: 12px;
+		margin: 0 0 16px;
+	}
+	.board-info dt {
+		color: var(--mg-fg-secondary, #b7b7b7);
+	}
+	.board-info dd {
+		margin: 0;
+		text-transform: capitalize;
+	}
+	.board-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	.desktop .team-marker {
+		width: 44px;
+		height: 44px;
+		border-width: 3px;
+		box-shadow: none;
 	}
 </style>

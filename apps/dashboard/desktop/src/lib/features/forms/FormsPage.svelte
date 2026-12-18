@@ -1,4 +1,9 @@
 <script lang="ts">
+	import FormDesktopFrame from './desktop/FormDesktopFrame.svelte';
+	import FormDesktopSplit from './desktop/FormDesktopSplit.svelte';
+	import FormDesktopFacts from './desktop/FormDesktopFacts.svelte';
+	import DesktopFormsLibrary from './desktop/DesktopFormsLibrary.svelte';
+	import DesktopFormResponses from './desktop/DesktopFormResponses.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { page } from '$app/state';
 	import {
@@ -23,6 +28,8 @@
 		validateShifts,
 		copy,
 		type FormShift,
+		type FormDefinition,
+		type FormResponse,
 		type FormQuestion,
 	} from '#lib/features/forms/domain.ts';
 	import PreviewDialog from '#lib/features/questions/PreviewDialog.svelte';
@@ -30,6 +37,8 @@
 	import SavedQuestionPreview from '#lib/features/questions/SavedQuestionPreview.svelte';
 	import { questionIcons } from '#lib/features/questions/model.ts';
 	import { tabFocus } from '#lib/shared/motion/tabFocus.ts';
+	import DesktopTeamAssignments from '#lib/features/assignments/desktop/DesktopTeamAssignments.svelte';
+	import DesktopShiftSchedule from '#lib/features/assignments/desktop/DesktopShiftSchedule.svelte';
 	import TeamAssignments from '#lib/features/assignments/TeamAssignments.svelte';
 	import FormMatchAssignments from './FormMatchAssignments.svelte';
 	import {
@@ -37,7 +46,12 @@
 		saveDraft,
 		downloadText,
 	} from '#lib/shared/workspace/storage.ts';
-	let { session, route, onaction }: FeaturePageProps = $props();
+	let {
+		session,
+		route,
+		onaction,
+		desktop = false,
+	}: FeaturePageProps = $props();
 	const store = $derived(session.forms),
 		form = $derived(store.current),
 		admin = $derived(session.user?.role === 'admin');
@@ -78,13 +92,21 @@
 	const isPreview = $derived(route === 'forms.template');
 	const isResponse = $derived(route === 'forms.response.detail');
 	let managingShifts = $state(false);
+	const manageShifts = $derived(
+		managingShifts ||
+			(desktop && route.startsWith('assignments.') && route.includes('shift')),
+	);
+	const targetLabel = $derived(
+		formTargets.find((target) => target.value === form?.target)?.label ?? '—',
+	);
 	let scheduleError = $state('');
 	let scheduleRetry = $state(0);
 	const needsSchedule = $derived(
 		route.startsWith('forms.responses') ||
 			route === 'forms.response.detail' ||
 			route === 'forms.assignments.match' ||
-			route === 'forms.assignments.alliance',
+			route === 'forms.assignments.alliance' ||
+			manageShifts,
 	);
 	const hasSchedule = $derived(
 		!!session.event && session.schedule?.eventId === session.event.id,
@@ -189,6 +211,65 @@
 			},
 		});
 	}
+	function createForm() {
+		run(() => {
+			if (store.draft.source === 'template' && !store.draft.templateId) {
+				open({ type: 'navigation.open', route: 'forms.templates' });
+				return;
+			}
+			const created = store.createDefinition(
+				session.user?.name ?? 'Me',
+				session.data.kind === 'api',
+			);
+			choose(created.id);
+		});
+	}
+	function createQuestion(form: FormDefinition) {
+		session.questions.savedQuestions = copy(form.questions);
+		onaction({ type: 'questions.create' });
+	}
+	function openResponse(id: string) {
+		store.responseId = id;
+		open({ type: 'navigation.open', route: 'forms.response.detail' });
+	}
+	function desktopResponseLabel(response: FormResponse) {
+		const team = session.roster?.find(
+			(entry) => entry.number === response.team,
+		);
+		const target = team
+			? team.number + ' · ' + team.name
+			: String(responseTitle(response));
+		return response.match ? target + ' · ' + response.match : target;
+	}
+	const desktopTitle = $derived(
+		isLibrary
+			? 'Forms'
+			: route === 'forms.create'
+				? 'Create form'
+				: isTemplates
+					? 'Find a template'
+					: isPreview
+						? (store.template?.name ?? 'Template')
+						: isResponse
+							? 'Response detail'
+							: route === 'forms.settings'
+								? 'Form settings'
+								: activeTab === 'Responses'
+									? form?.target
+										? form.target[0]!.toUpperCase() +
+											form.target.slice(1) +
+											' responses'
+										: 'Responses'
+									: activeTab === 'Assignments'
+										? manageShifts
+											? 'Manage shifts'
+											: form?.target
+												? form.target[0]!.toUpperCase() +
+													form.target.slice(1) +
+													' assignments'
+												: 'Assignments'
+										: (form?.name ?? 'Form unavailable') + ' · Questions',
+	);
 	function run(fn: () => void) {
 		error = '';
 		notice = '';
@@ -295,8 +376,64 @@
 			name: team.name,
 			logo: team.branding.logo,
 			assignee: assignmentDraft[String(team.number)]?.[0] ?? 'Unassigned',
+			submitted: form?.responses.some(
+				(response) => response.team === team.number && !response.voided,
+			),
 		})),
 	);
+	function moveTeam(id: string, person: string) {
+		const number = id.replace('team:', '');
+		assignmentDraft = {
+			...assignmentDraft,
+			[number]: person === 'Unassigned' ? [] : [person],
+		};
+	}
+	function addEligible(name: string) {
+		const person = availableScouters.find((entry) => entry.name === name);
+		if (person && form)
+			store.setEligibleScouters([
+				...(form.eligibleScouterIds ?? []),
+				person.id,
+			]);
+	}
+	function saveDesktopAssignments() {
+		run(() => {
+			if (form?.target === 'team' && !manageShifts)
+				store.saveAssignments(assignmentDraft);
+			else {
+				store.saveShifts(shiftDraft);
+				managingShifts = false;
+				if (route.startsWith('assignments.') && form)
+					open({
+						type: 'navigation.open',
+						route: ('forms.assignments.' + form.target) as
+							| 'forms.assignments.team'
+							| 'forms.assignments.match'
+							| 'forms.assignments.alliance',
+					});
+			}
+			notice = 'Assignments saved';
+		});
+	}
+	function shiftStations(alliance: boolean) {
+		if (alliance) return desktop ? ['blue', 'red'] : ['red', 'blue'];
+		return desktop
+			? ['B1', 'R1', 'B2', 'R2', 'B3', 'R3']
+			: ['R1', 'R2', 'R3', 'B1', 'B2', 'B3'];
+	}
+	function duplicateShift(item: FormShift) {
+		const duplicate = copy(item);
+		const last = Math.max(
+			...shiftDraft
+				.filter((shift) => shift.level === item.level)
+				.map((shift) => shift.end),
+			item.end,
+		);
+		duplicate.id = crypto.randomUUID();
+		duplicate.start = last + 1;
+		duplicate.end = last + 1 + item.end - item.start;
+		shift = duplicate;
+	}
 	function autoAssign() {
 		run(() => {
 			if (!people.length) throw new Error('Choose eligible scouters first.');
@@ -335,77 +472,259 @@
 	}
 </script>
 
-<Page
-	title={isLibrary
-		? 'Forms'
-		: route === 'forms.create'
-			? 'Create a form'
-			: isTemplates
-				? 'Find a template'
-				: isPreview
-					? `${store.template?.name ?? 'Template'} - ${store.template?.creator ?? ''}`
-					: isResponse
-						? (form?.name ?? 'Response')
-						: route === 'forms.settings'
-							? (form?.name ?? 'Form Settings')
-							: (form?.name ?? 'Form unavailable')}
-	large={isLibrary}
-	library={isLibrary}
-	docked={isLibrary}
-	contentInset={route === 'forms.create' ? 20 : 0}
-	back={isLibrary ? undefined : back}
->
-	{#snippet actions()}{#if isLibrary && admin}<IconButton
+{#snippet formTabs()}
+	<div
+		class="form-tabs"
+		use:tabFocus={{ key: 'form-native', active: activeTab, variant: 'tabs' }}
+	>
+		{#each ['Questions', 'Assignments', 'Responses'] as title}<button
+				data-motion-tab={title}
+				aria-pressed={activeTab === title}
+				onclick={() => tab(title as 'Questions' | 'Assignments' | 'Responses')}
+				>{title}</button
+			>{/each}
+	</div>
+{/snippet}
+
+{#snippet questionCards(form: FormDefinition)}
+	{#each form.questions as question}<div class="question-card">
+			{#if admin && selected.length}<Checkbox
+					label={`Select ${question.title}`}
+					checked={selected.includes(question.id)}
+					onchange={(e) =>
+						(selected = (e.currentTarget as HTMLInputElement).checked
+							? [...selected, question.id]
+							: selected.filter((id) => id !== question.id))}
+				/>{/if}<button
+				class="question-link"
+				title="Hold or press Shift+Space to select this question"
+				oncontextmenu={(event) => {
+					if (admin) {
+						event.preventDefault();
+						selected = [question.id];
+					}
+				}}
+				onpointerdown={() => {
+					if (admin)
+						holdTimer = setTimeout(() => {
+							selected = [question.id];
+							ignoreQuestionClick = true;
+						}, 500);
+				}}
+				onpointerup={() => clearTimeout(holdTimer)}
+				onpointercancel={() => clearTimeout(holdTimer)}
+				onkeydown={(event) => {
+					if (admin && event.shiftKey && event.code === 'Space') {
+						event.preventDefault();
+						selected = [question.id];
+					}
+				}}
+				onclick={() => {
+					if (ignoreQuestionClick) {
+						ignoreQuestionClick = false;
+						return;
+					}
+					if (selected.length) {
+						selected = selected.includes(question.id)
+							? selected.filter((id) => id !== question.id)
+							: [...selected, question.id];
+						return;
+					}
+					if (!admin) {
+						previewQuestion = question;
+						return;
+					}
+					session.questions.savedQuestions = copy(form.questions);
+					onaction({ type: 'questions.edit', id: question.id });
+				}}
+				><img
+					src={questionIcons[question.kind || 'Single select']}
+					alt=""
+					width="24"
+					height="24"
+				/><span
+					><strong>{question.title}</strong><small
+						>{question.kind}{desktop
+							? ''
+							: question.required
+								? ' · Required'
+								: ' · Optional'}</small
+					></span
+				>{#if desktop}<small
+						class="question-status"
+						class:required={question.required}
+					>
+						{question.required ? 'Required' : 'Optional'}<img
+							src="/design-assets/111c6.svg"
+							width="12"
+							height="12"
+							alt=""
+						/>
+					</small>{/if}</button
+			>
+		</div>{/each}
+	{#if !form.questions.length}<EmptyState
+			title="No questions yet"
+			body={admin
+				? 'Add a question to start this form.'
+				: 'This form has no questions yet.'}
+		/>{/if}{#if selected.length}<Button
+			variant="danger"
+			onclick={() => (confirmQuestions = true)}
+			>Delete {selected.length} questions</Button
+		>{/if}
+{/snippet}
+
+{#snippet responseCards(response: FormResponse)}
+	{#each response.questions as question}{@const answer =
+			response.answers[question.id]}
+		<div
+			class="response-card"
+			class:missing={answer === null || answer === undefined}
+		>
+			<div class="response-heading">
+				<img
+					src={questionIcons[question.kind || 'Single select']}
+					width="24"
+					height="24"
+					alt=""
+				/><strong>{question.title}</strong
+				>{#if question.kind === 'Rating' || question.kind === 'Single select'}<span
+						>{formatAnswer(answer, question)}{question.kind === 'Rating'
+							? `/${question.maximum}`
+							: ''}</span
+					>{/if}
+			</div>
+			{#if question.kind === 'Short Answer Text'}<p data-copyable>
+					{formatAnswer(answer, question)}
+				</p>{:else if question.kind === 'Multiple Select'}<div
+					class="response-chips"
+				>
+					{#each Array.isArray(answer) ? answer : [] as item}<span
+							>{question.options.find((option) => option.id === item)?.label ??
+								item}</span
+						>{/each}
+				</div>{:else if question.kind === 'Photo'}{#each Array.isArray(answer) ? (answer as string[]) : [] as url}{#if url.startsWith('/robot-photos/') || url.startsWith('/design-assets/')}<button
+							class="response-photo"
+							aria-label="Open response photo"
+							onclick={() => (photo = url)}
+							><img src={url} alt="Response attachment" /></button
+						>{/if}{/each}{/if}
+		</div>{/each}
+{/snippet}
+
+{#snippet mobileActions()}{#if isLibrary && admin}<IconButton
+			variant="tertiary"
+			label="Create form"
+			onclick={() => open({ type: 'navigation.open', route: 'forms.create' })}
+			>{#snippet icon()}<img
+					src="/design-assets/6a11d.svg"
+					width="20"
+					height="20"
+					alt=""
+				/>{/snippet}</IconButton
+		>{:else if route === 'forms.settings' && form && admin}<IconButton
+			variant="tertiary"
+			label="Duplicate form"
+			onclick={() =>
+				run(() => {
+					store.duplicate();
+					notice =
+						'Copied definition only. Responses and assignments were not copied.';
+				})}
+			>{#snippet icon()}<img
+					src="/design-assets/27a90.svg"
+					width="24"
+					height="24"
+					alt=""
+				/>{/snippet}</IconButton
+		>{:else if form && !route.startsWith('forms.create') && !isTemplates && !isPreview}
+		{#if !isLibrary && activeTab === 'Questions'}
+			<IconButton
 				variant="tertiary"
-				label="Create form"
-				onclick={() => open({ type: 'navigation.open', route: 'forms.create' })}
-				>{#snippet icon()}<img
-						src="/design-assets/6a11d.svg"
+				label="Preview form"
+				title="Preview form"
+				onclick={() => (previewForm = true)}
+			>
+				{#snippet icon()}<img
+						src="/design-assets/87068.svg"
 						width="20"
 						height="20"
 						alt=""
-					/>{/snippet}</IconButton
-			>{:else if route === 'forms.settings' && form && admin}<IconButton
-				variant="tertiary"
-				label="Duplicate form"
-				onclick={() =>
-					run(() => {
-						store.duplicate();
-						notice =
-							'Copied definition only. Responses and assignments were not copied.';
-					})}
-				>{#snippet icon()}<img
-						src="/design-assets/27a90.svg"
-						width="24"
-						height="24"
-						alt=""
-					/>{/snippet}</IconButton
-			>{:else if form && !route.startsWith('forms.create') && !isTemplates && !isPreview}
-			{#if !isLibrary && activeTab === 'Questions'}
-				<IconButton
-					variant="tertiary"
-					label="Preview form"
-					title="Preview form"
-					onclick={() => (previewForm = true)}
-				>
-					{#snippet icon()}<img
-							src="/design-assets/87068.svg"
-							width="20"
-							height="20"
-							alt=""
-						/>{/snippet}
-				</IconButton>
-			{/if}
-			<IconButton
-				variant="tertiary"
-				label="Form settings"
-				onclick={() =>
-					open({ type: 'navigation.open', route: 'forms.settings' })}
-				>{#snippet icon()}<span
-						class="material-symbols-outlined"
-						aria-hidden="true">settings</span
-					>{/snippet}</IconButton
-			>{/if}{/snippet}
+					/>{/snippet}
+			</IconButton>
+		{/if}
+		<IconButton
+			variant="tertiary"
+			label="Form settings"
+			onclick={() => open({ type: 'navigation.open', route: 'forms.settings' })}
+			>{#snippet icon()}<span
+					class="material-symbols-outlined"
+					aria-hidden="true">settings</span
+				>{/snippet}</IconButton
+		>{/if}{/snippet}
+{#snippet formFooter()}{#if route === 'forms.assignments.team' && admin}<Button
+			onclick={() =>
+				open({ type: 'navigation.open', route: 'assignments.teams' })}
+			>Manage assignments</Button
+		>
+	{:else if admin && (route === 'forms.assignments.match' || route === 'forms.assignments.alliance') && !manageShifts}<Button
+			onclick={() => (managingShifts = true)}>Manage assignments</Button
+		>{:else if route === 'forms.settings' && form && admin}<Button
+			variant="secondary"
+			onclick={() =>
+				downloadText(`${form.name}.json`, JSON.stringify(form, null, 2))}
+			>Export form data</Button
+		><Button
+			variant="secondary"
+			disabled={session.data.kind !== 'mock'}
+			onclick={() =>
+				run(() => {
+					store.publishTemplate();
+					notice = 'Template published in this demo workspace';
+				})}
+			><img
+				src="/design-assets/6fef1.svg"
+				width="24"
+				height="24"
+				alt=""
+			/>Publish form as a template</Button
+		><Button variant="danger" onclick={() => (confirmDelete = true)}
+			><img
+				src="/design-assets/534ef.svg"
+				width="24"
+				height="24"
+				alt=""
+			/>Delete form</Button
+		>{:else if form && activeTab === 'Questions' && route !== 'forms.settings' && !isLibrary && !isTemplates && !isPreview && route !== 'forms.create' && admin}<Button
+			onclick={() => {
+				session.questions.savedQuestions = copy(form.questions);
+				onaction({ type: 'questions.create' });
+			}}>Add new question</Button
+		>{:else if route === 'forms.create' && admin}<Button
+			onclick={() =>
+				run(() => {
+					if (store.draft.source === 'template' && !store.draft.templateId) {
+						open({ type: 'navigation.open', route: 'forms.templates' });
+						return;
+					}
+					const created = store.createDefinition(
+						session.user?.name ?? 'Me',
+						session.data.kind === 'api',
+					);
+					choose(created.id);
+				})}>Create form</Button
+		>{:else if isPreview && admin}<Button
+			onclick={() => {
+				if (store.template) {
+					store.draft.templateId = store.template.id;
+					store.draft.target = store.template.target;
+					store.draft.name ||= store.template.name;
+					open({ type: 'navigation.open', route: 'forms.create' });
+				}
+			}}>Use template</Button
+		>{/if}{/snippet}
+{#snippet formContents()}
 	{#if error}<p role="alert" class="notice danger">
 			{error}
 		</p>{/if}{#if notice}<p role="status" class="notice">
@@ -417,7 +736,213 @@
 				variant="secondary"
 				onclick={() => store.retrySync()}>Retry saving</Button
 			>{/if}{/if}
-	{#if isLibrary}
+	{#if desktop && isLibrary}
+		<DesktopFormsLibrary forms={rows} bind:query onopen={choose} />
+	{:else if desktop && route === 'forms.create' && admin}
+		<FormDesktopSplit title="Form details" sideTitle="Template preview">
+			<div class="desktop-fields">
+				<TextField
+					label="Form name"
+					placeholder="Form name"
+					bind:value={store.draft.name}
+				/>
+				<Select
+					label="Target"
+					items={formTargets.map(({ value, label }) => ({ value, label }))}
+					bind:value={
+						() => store.draft.target,
+						(value) => {
+							if (value !== 'team' && value !== 'match' && value !== 'alliance')
+								return;
+							store.draft.target = value;
+							if (
+								store.templates.find(
+									(entry) => entry.id === store.draft.templateId,
+								)?.target !== value
+							) {
+								store.draft.templateId = null;
+								store.draft.source = 'own';
+							}
+						}
+					}
+				/>
+				<TextArea
+					label="Description"
+					placeholder="Enter a description"
+					rows={3}
+					characterLimit={280}
+					bind:value={
+						() => store.draft.description ?? '',
+						(value) => (store.draft.description = value)
+					}
+				/>
+			</div>
+			<div class="desktop-submit">
+				<Button onclick={createForm}>Create form</Button>
+			</div>
+			{#snippet side()}
+				{@const template = store.templates.find(
+					(entry) => entry.id === store.draft.templateId,
+				)}
+				<FormDesktopFacts
+					facts={[
+						{ label: 'Selected', value: template?.name ?? 'None' },
+						{ label: 'Questions', value: template?.questions.length ?? 0 },
+						{
+							label: 'Assignments',
+							value:
+								formTargets.find(
+									(target) => target.value === store.draft.target,
+								)?.label ?? '—',
+						},
+					]}
+				/>
+				<Button
+					variant="secondary"
+					onclick={() => {
+						store.draft.source = 'template';
+						open({ type: 'navigation.open', route: 'forms.templates' });
+					}}>Find template</Button
+				>
+				{#if template || store.draft.source === 'template'}
+					<Button
+						variant="tertiary"
+						onclick={() => {
+							store.draft.source = 'own';
+							store.draft.templateId = null;
+						}}>Start from scratch</Button
+					>
+				{/if}
+			{/snippet}
+		</FormDesktopSplit>
+	{:else if desktop && form && isResponse && response}
+		{@render formTabs()}
+		<FormDesktopSplit title="Submitted answers" sideTitle="Response context">
+			<div class="desktop-answer-rows">{@render responseCards(response)}</div>
+			{#snippet side()}
+				<FormDesktopFacts
+					facts={[
+						{ label: 'Form', value: form.name },
+						{ label: 'Target', value: targetLabel },
+						{ label: 'Selected', value: desktopResponseLabel(response) },
+						{ label: 'Scouter', value: response.scouter },
+						{
+							label: 'Received',
+							value: displayResponseDate(response.receivedAt),
+						},
+					]}
+				/>
+			{/snippet}
+		</FormDesktopSplit>
+	{:else if desktop && form && activeTab === 'Responses' && route.startsWith('forms.responses')}
+		{@render formTabs()}
+		<DesktopFormResponses
+			formName={form.name}
+			target={targetLabel}
+			{responses}
+			describe={desktopResponseLabel}
+			bind:query
+			onopen={openResponse}
+		/>
+	{:else if desktop && form && route === 'forms.settings'}
+		<FormDesktopSplit title="Form settings" sideTitle="Form summary">
+			<div class="desktop-fields">
+				<TextField label="Name" bind:value={name} disabled={!admin} />
+				<TextArea
+					label="Description"
+					bind:value={description}
+					characterLimit={280}
+					rows={3}
+					disabled={!admin}
+				/>
+				<TextField label="Target" value={targetLabel} disabled />
+				<Switch
+					label="Accept responses"
+					bind:checked={accept}
+					disabled={!admin}
+				/>
+			</div>
+			{#if admin}
+				<div class="desktop-submit">
+					<Button
+						onclick={() =>
+							run(() => {
+								store.updateSettings(name, description, accept);
+								notice = 'Settings saved';
+							})}>Save settings</Button
+					>
+				</div>
+			{/if}
+			{#snippet side()}
+				<FormDesktopFacts
+					facts={[
+						{ label: 'Form', value: form.name },
+						{ label: 'Questions', value: form.questions.length },
+						{
+							label: 'Responses',
+							value: form.responses.filter((r) => !r.voided).length,
+						},
+					]}
+				/>
+			{/snippet}
+		</FormDesktopSplit>
+	{:else if desktop && form && activeTab === 'Assignments' && manageShifts}
+		{@render formTabs()}
+		<DesktopShiftSchedule
+			shifts={shiftDraft}
+			scouters={people}
+			alliance={form.target === 'alliance'}
+			editable={admin}
+			onadd={newShift}
+			onedit={(id) => {
+				const item = shiftDraft.find((entry) => entry.id === id);
+				if (item) shift = copy(item);
+			}}
+			onduplicate={(id) => {
+				const item = shiftDraft.find((entry) => entry.id === id);
+				if (item) duplicateShift(item);
+			}}
+			onremove={(id) => {
+				shiftDraft = shiftDraft.filter((item) => item.id !== id);
+			}}
+		/>
+	{:else if desktop && form?.target === 'team' && activeTab === 'Assignments'}
+		{@render formTabs()}
+		<DesktopTeamAssignments
+			teams={assignmentTeams}
+			scouters={people}
+			editable={admin && route !== 'forms.assignments.team'}
+			available={availableScouters.map((person) => person.name)}
+			onmove={moveTeam}
+			onadd={addEligible}
+			onmanage={admin && route === 'forms.assignments.team'
+				? () => open({ type: 'navigation.open', route: 'assignments.teams' })
+				: undefined}
+			onauto={admin && route !== 'forms.assignments.team'
+				? autoAssign
+				: undefined}
+		/>
+	{:else if desktop && form && route.startsWith('forms.questions')}
+		{@render formTabs()}
+		<FormDesktopSplit title="Questions" sideTitle="Form summary">
+			{@render questionCards(form)}
+			{#snippet side()}
+				<FormDesktopFacts
+					facts={[
+						{ label: 'Target', value: targetLabel },
+						{ label: 'Questions', value: form.questions.length },
+						{
+							label: 'Responses',
+							value: form.responses.filter((r) => !r.voided).length,
+						},
+					]}
+				/>
+				<Button variant="secondary" onclick={() => (previewForm = true)}
+					>Preview form</Button
+				>
+			{/snippet}
+		</FormDesktopSplit>
+	{:else if isLibrary}
 		<SearchField
 			label="Search forms"
 			placeholder="Search forms"
@@ -582,129 +1107,11 @@
 				</p>{/if}
 		</div>
 	{:else if isResponse && response}
-		{#each response.questions as question}{@const answer =
-				response.answers[question.id]}
-			<div
-				class="response-card"
-				class:missing={answer === null || answer === undefined}
-			>
-				<div class="response-heading">
-					<img
-						src={questionIcons[question.kind || 'Single select']}
-						width="24"
-						height="24"
-						alt=""
-					/><strong>{question.title}</strong
-					>{#if question.kind === 'Rating' || question.kind === 'Single select'}<span
-							>{formatAnswer(answer, question)}{question.kind === 'Rating'
-								? `/${question.maximum}`
-								: ''}</span
-						>{/if}
-				</div>
-				{#if question.kind === 'Short Answer Text'}<p data-copyable>
-						{formatAnswer(answer, question)}
-					</p>{:else if question.kind === 'Multiple Select'}<div
-						class="response-chips"
-					>
-						{#each Array.isArray(answer) ? answer : [] as item}<span
-								>{question.options.find((option) => option.id === item)
-									?.label ?? item}</span
-							>{/each}
-					</div>{:else if question.kind === 'Photo'}{#each Array.isArray(answer) ? (answer as string[]) : [] as url}{#if url.startsWith('/robot-photos/') || url.startsWith('/design-assets/')}<button
-								class="response-photo"
-								aria-label="Open response photo"
-								onclick={() => (photo = url)}
-								><img src={url} alt="Response attachment" /></button
-							>{/if}{/each}{/if}
-			</div>{/each}
+		{@render responseCards(response)}
 	{:else}
-		<div
-			class="form-tabs"
-			use:tabFocus={{ key: 'form-native', active: activeTab, variant: 'tabs' }}
-		>
-			{#each ['Questions', 'Assignments', 'Responses'] as title}<button
-					data-motion-tab={title}
-					aria-pressed={activeTab === title}
-					onclick={() =>
-						tab(title as 'Questions' | 'Assignments' | 'Responses')}
-					>{title}</button
-				>{/each}
-		</div>
+		{@render formTabs()}
 		{#if activeTab === 'Questions'}
-			{#each form.questions as question}<div class="question-card">
-					{#if admin && selected.length}<Checkbox
-							label={`Select ${question.title}`}
-							checked={selected.includes(question.id)}
-							onchange={(e) =>
-								(selected = (e.currentTarget as HTMLInputElement).checked
-									? [...selected, question.id]
-									: selected.filter((id) => id !== question.id))}
-						/>{/if}<button
-						class="question-link"
-						title="Hold or press Shift+Space to select this question"
-						oncontextmenu={(event) => {
-							if (admin) {
-								event.preventDefault();
-								selected = [question.id];
-							}
-						}}
-						onpointerdown={() => {
-							if (admin)
-								holdTimer = setTimeout(() => {
-									selected = [question.id];
-									ignoreQuestionClick = true;
-								}, 500);
-						}}
-						onpointerup={() => clearTimeout(holdTimer)}
-						onpointercancel={() => clearTimeout(holdTimer)}
-						onkeydown={(event) => {
-							if (admin && event.shiftKey && event.code === 'Space') {
-								event.preventDefault();
-								selected = [question.id];
-							}
-						}}
-						onclick={() => {
-							if (ignoreQuestionClick) {
-								ignoreQuestionClick = false;
-								return;
-							}
-							if (selected.length) {
-								selected = selected.includes(question.id)
-									? selected.filter((id) => id !== question.id)
-									: [...selected, question.id];
-								return;
-							}
-							if (!admin) {
-								previewQuestion = question;
-								return;
-							}
-							session.questions.savedQuestions = copy(form.questions);
-							onaction({ type: 'questions.edit', id: question.id });
-						}}
-						><img
-							src={questionIcons[question.kind || 'Single select']}
-							alt=""
-							width="24"
-							height="24"
-						/><span
-							><strong>{question.title}</strong><small
-								>{question.kind}{question.required
-									? ' · Required'
-									: ' · Optional'}</small
-							></span
-						></button
-					>
-				</div>{/each}
-			{#if !form.questions.length}<EmptyState
-					title="No questions yet"
-					body={admin
-						? 'Add a question to start this form.'
-						: 'This form has no questions yet.'}
-				/>{/if}{#if selected.length}<Button
-					variant="danger"
-					onclick={() => (confirmQuestions = true)}
-					>Delete {selected.length} questions</Button
-				>{/if}
+			{@render questionCards(form)}
 		{:else if activeTab === 'Responses'}
 			<SearchField
 				label="Search responses"
@@ -870,7 +1277,7 @@
 							></span
 						>
 					</div>{/each}{/if}
-		{:else if !managingShifts}
+		{:else if !manageShifts}
 			{#if scheduleError && session.event && !hasSchedule}
 				<p role="alert">{scheduleError}</p>
 				<Button variant="secondary" onclick={() => scheduleRetry++}
@@ -881,6 +1288,7 @@
 					{form}
 					matches={hasSchedule ? (session.schedule?.matches ?? []) : []}
 					loading={loadingSchedule}
+					{desktop}
 				/>
 			{/if}
 		{:else}
@@ -890,14 +1298,13 @@
 							`${item.level === 'qualification' ? 'Quals' : 'Eliminations'} ${item.start}–${item.end}`}</strong
 					>
 					<div class="shift-grid">
-						{#each form.target === 'alliance' ? ['red', 'blue'] : ['R1', 'R2', 'R3', 'B1', 'B2', 'B3'] as station}<div
-							>
+						{#each shiftStations(form.target === 'alliance') as station}<div>
 								<strong>{station}</strong><small
 									>{item.slots[station]?.join(', ') || 'Unassigned'}</small
 								>
 							</div>{/each}
 					</div>
-					{#if admin && managingShifts}<Button
+					{#if admin && manageShifts}<Button
 							variant="tertiary"
 							onclick={() => (shift = copy(item))}>Edit shift</Button
 						><Button
@@ -923,7 +1330,7 @@
 				</div>{/each}
 			{#if !shiftDraft.length}<EmptyState
 					title="No shifts yet"
-				/>{/if}{#if admin && managingShifts}<Button
+				/>{/if}{#if admin && manageShifts}<Button
 					variant="secondary"
 					onclick={newShift}>Add shift</Button
 				><Button
@@ -936,68 +1343,98 @@
 				>{/if}
 		{/if}
 	{/if}
-	{#snippet footer()}{#if route === 'forms.assignments.team' && admin}<Button
-				onclick={() =>
-					open({ type: 'navigation.open', route: 'assignments.teams' })}
-				>Manage assignments</Button
-			>
-		{:else if admin && (route === 'forms.assignments.match' || route === 'forms.assignments.alliance') && !managingShifts}<Button
-				onclick={() => (managingShifts = true)}>Manage assignments</Button
-			>{:else if route === 'forms.settings' && form && admin}<Button
-				variant="secondary"
-				onclick={() =>
-					downloadText(`${form.name}.json`, JSON.stringify(form, null, 2))}
-				>Export form data</Button
-			><Button
-				variant="secondary"
-				disabled={session.data.kind !== 'mock'}
-				onclick={() =>
-					run(() => {
-						store.publishTemplate();
-						notice = 'Template published in this demo workspace';
-					})}
-				><img
-					src="/design-assets/6fef1.svg"
-					width="24"
-					height="24"
-					alt=""
-				/>Publish form as a template</Button
-			><Button variant="danger" onclick={() => (confirmDelete = true)}
-				><img
-					src="/design-assets/534ef.svg"
-					width="24"
-					height="24"
-					alt=""
-				/>Delete form</Button
-			>{:else if form && activeTab === 'Questions' && route !== 'forms.settings' && !isLibrary && !isTemplates && !isPreview && route !== 'forms.create' && admin}<Button
-				onclick={() => {
-					session.questions.savedQuestions = copy(form.questions);
-					onaction({ type: 'questions.create' });
-				}}>Add new question</Button
-			>{:else if route === 'forms.create' && admin}<Button
-				onclick={() =>
-					run(() => {
-						if (store.draft.source === 'template' && !store.draft.templateId) {
-							open({ type: 'navigation.open', route: 'forms.templates' });
-							return;
-						}
-						const created = store.createDefinition(
-							session.user?.name ?? 'Me',
-							session.data.kind === 'api',
-						);
-						choose(created.id);
-					})}>Create form</Button
-			>{:else if isPreview && admin}<Button
-				onclick={() => {
-					if (store.template) {
-						store.draft.templateId = store.template.id;
-						store.draft.target = store.template.target;
-						store.draft.name ||= store.template.name;
-						open({ type: 'navigation.open', route: 'forms.create' });
-					}
-				}}>Use template</Button
-			>{/if}{/snippet}
-</Page>
+{/snippet}
+
+{#if desktop}
+	<FormDesktopFrame
+		title={desktopTitle}
+		section={isLibrary
+			? undefined
+			: activeTab === 'Responses'
+				? 'Form responses'
+				: activeTab === 'Assignments'
+					? 'Assignments'
+					: 'Forms & questions'}
+		subtitle={!isLibrary &&
+		!route.startsWith('forms.questions') &&
+		route !== 'forms.create'
+			? form?.name
+			: undefined}
+		back={isLibrary ? undefined : back}
+	>
+		{#snippet actions()}
+			{#if isLibrary}
+				<Button
+					variant="secondary"
+					onclick={() =>
+						open({ type: 'navigation.open', route: 'forms.templates' })}
+					>Templates</Button
+				>
+				{#if admin}<Button
+						onclick={() =>
+							open({ type: 'navigation.open', route: 'forms.create' })}
+						>Create form</Button
+					>{/if}
+			{:else if form && route.startsWith('forms.questions')}
+				<IconButton
+					variant="tertiary"
+					label="Form settings"
+					onclick={() =>
+						open({ type: 'navigation.open', route: 'forms.settings' })}
+				>
+					{#snippet icon()}<span
+							class="material-symbols-outlined"
+							aria-hidden="true">settings</span
+						>{/snippet}
+				</IconButton>
+				{#if admin}<Button onclick={() => createQuestion(form)}
+						>Add question</Button
+					>{/if}
+			{:else if form && admin && activeTab === 'Assignments'}
+				{#if manageShifts || (form.target === 'team' && route !== 'forms.assignments.team')}
+					<Button onclick={saveDesktopAssignments}>Save assignments</Button>
+				{:else if form.target !== 'team'}
+					<Button variant="secondary" onclick={() => (managingShifts = true)}
+						>Manage assignments</Button
+					>
+				{/if}
+			{:else if route === 'forms.settings'}
+				{@render mobileActions()}
+			{/if}
+		{/snippet}
+		<div class="desktop-forms-content">
+			{@render formContents()}
+			{#if !isLibrary && !route.startsWith('forms.questions') && route !== 'forms.create' && activeTab !== 'Assignments'}
+				<div class="desktop-footer">{@render formFooter()}</div>
+			{/if}
+		</div>
+	</FormDesktopFrame>
+{:else}
+	<Page
+		title={isLibrary
+			? 'Forms'
+			: route === 'forms.create'
+				? 'Create a form'
+				: isTemplates
+					? 'Find a template'
+					: isPreview
+						? `${store.template?.name ?? 'Template'} - ${store.template?.creator ?? ''}`
+						: isResponse
+							? (form?.name ?? 'Response')
+							: route === 'forms.settings'
+								? (form?.name ?? 'Form Settings')
+								: (form?.name ?? 'Form unavailable')}
+		large={isLibrary}
+		library={isLibrary}
+		docked={isLibrary}
+		contentInset={route === 'forms.create' ? 20 : 0}
+		back={isLibrary ? undefined : back}
+	>
+		{#snippet actions()}{@render mobileActions()}{/snippet}
+		{@render formContents()}
+		{#snippet footer()}{@render formFooter()}{/snippet}
+	</Page>
+{/if}
 <Dialog bind:open={confirmDelete} title="Delete form?"
 	><p>This removes this form and its local responses. This cannot be undone.</p>
 	{#snippet actions()}<Button
@@ -1024,7 +1461,7 @@
 		>{/snippet}</Dialog
 >
 <Dialog open={!!shift} onclose={() => (shift = undefined)} title="Edit shift"
-	>{#if shift}<div class="fields">
+	>{#if shift}<div class="fields" class:desktop-shift-editor={desktop}>
 			<TextField label="Shift name" bind:value={shift.name} /><NumberField
 				label="Start match"
 				value={shift.start}
@@ -1049,8 +1486,7 @@
 						if (shift) shift.level = value as 'qualification' | 'elimination';
 					}
 				}
-			/>{#each form?.target === 'alliance' ? ['red', 'blue'] : ['R1', 'R2', 'R3', 'B1', 'B2', 'B3'] as station}<fieldset
-				>
+			/>{#each shiftStations(form?.target === 'alliance') as station}<fieldset>
 					<legend>{station}</legend>{#each people as person}<Checkbox
 							label={person}
 							checked={shift.slots[station]?.includes(person) ?? false}
@@ -1114,6 +1550,64 @@
 	/>{/if}
 
 <style>
+	.desktop-forms-content .form-tabs {
+		gap: 4px;
+		margin-bottom: 16px;
+		width: max-content;
+	}
+	.desktop-forms-content .form-tabs button {
+		flex: none;
+		padding: 7px 14px;
+	}
+	.desktop-forms-content .question-card {
+		margin-bottom: 8px;
+	}
+	.question-status {
+		margin-left: auto;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		white-space: nowrap;
+		color: var(--mg-fg-secondary, #b7b7b7);
+	}
+	.question-status.required {
+		color: var(--mg-primary, #b59aff);
+	}
+	.desktop-fields {
+		display: grid;
+		gap: 14px;
+		max-width: 490px;
+	}
+	.desktop-submit {
+		display: flex;
+		justify-content: flex-end;
+		margin-top: 14px;
+	}
+	.desktop-footer {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: 8px;
+		margin-top: 14px;
+	}
+	.desktop-answer-rows .response-card {
+		margin: 0;
+		padding: 12px 0;
+		border: 0;
+		border-bottom: 1px solid var(--mg-line-subtle, #424242);
+		border-radius: 0;
+		background: transparent;
+	}
+	.desktop-answer-rows .response-card:last-child {
+		border: 0;
+	}
+	.desktop-shift-editor {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		align-items: start;
+	}
+	.desktop-shift-editor fieldset {
+		min-width: 0;
+	}
 	.question-link img,
 	.response-heading img {
 		filter: brightness(0) invert(0.92);

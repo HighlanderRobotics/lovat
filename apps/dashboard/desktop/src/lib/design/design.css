@@ -224,7 +224,7 @@ body { touch-action:pan-x pan-y; }
 .design-question-hint,.design-question-optional {font:400 13px/18px Roboto,sans-serif;color:#b7b7b7;}
 .design-frame .design-button[aria-label^="Promote "]:not([aria-label="Promote Analysts"]) {text-align:center;justify-content:center;font:500 15px/20px Roboto,sans-serif;}
 .design-frame .design-button[aria-label^="Promote "]:not([aria-label="Promote Analysts"]) .mg2-button-content {justify-content:center;text-align:center;font:inherit;color:inherit;}
-.design-viewport.home-page:not(.reference-mode) [data-layout-role="body"] {overflow-y:hidden !important;overscroll-behavior:none;padding-bottom:8px;}
+.design-viewport.home-page:not(.reference-mode):not(.desktop-layout) [data-layout-role="body"] {overflow-y:hidden !important;overscroll-behavior:none;padding-bottom:8px;}
 
 .preview-option-row {position:relative;min-height:44px;}
 .preview-option-row:has(.preview-option-hint) {min-height:54px;height:auto !important;}
@@ -302,3 +302,7 @@ html[data-alliance] [data-layout-role="body"] {
 @media (prefers-reduced-motion: reduce) {
 	html[data-alliance] { transition: none; animation: none; }
 }
+
+/* The desktop frame is independent from the reference artboard. */
+.design-viewport.desktop-layout.wide-frame { background: var(--mg-surface-base, #171717); }
+.design-viewport.desktop-layout.wide-frame .design-frame [data-layout-role="body"]::-webkit-scrollbar { display: initial; }

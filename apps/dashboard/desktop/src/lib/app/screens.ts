@@ -23,6 +23,8 @@ import { routes } from '#lib/app/routing/routes.ts';
 import TeamCoveragePage from '#lib/features/assignments/TeamCoveragePage.svelte';
 import MatchSchedulePage from '#lib/features/scouting/MatchSchedulePage.svelte';
 export interface FeaturePageProps {
+	/** The desktop shell grants the feature a wide canvas. */
+	desktop?: boolean;
 	session: DashboardSession;
 	route: RouteName;
 	onaction: (action: AppAction) => void;

@@ -1,4 +1,5 @@
 import type {
+	EventSchedule,
 	MatchStatus,
 	MatchSummary,
 	TeamStanding,
@@ -63,4 +64,52 @@ export function matchCards(
 	if (!status.now && !status.next && status.last)
 		cards.push({ match: status.last, label: 'Last match', confirmed: false });
 	return cards;
+}
+
+export type DesktopMatchKind = 'last' | 'current' | 'next' | 'followed';
+export interface DesktopMatchSlot {
+	kind: DesktopMatchKind;
+	match: MatchSummary;
+}
+
+/** These positions have different meanings: next on the field may also be next for our team. */
+export function desktopMatchSlots(
+	status: MatchStatus | undefined,
+	schedule: EventSchedule | undefined,
+	eventId: string,
+): DesktopMatchSlot[] {
+	const context = status?.eventId === eventId ? status : undefined;
+	const matches = schedule?.eventId === eventId ? schedule.matches : [];
+	const current = context?.nowConfirmed ? context.now : null;
+	const last =
+		context?.last ??
+		matches.filter(({ phase }) => phase === 'completed').at(-1);
+	const upcoming = matches.filter(
+		({ phase, key }) => phase === 'upcoming' && key !== current?.key,
+	);
+	const next = upcoming[0] ?? (!current ? context?.now : null);
+	const followed =
+		context?.team != null
+			? context.next?.key !== current?.key
+				? (context.next ??
+					upcoming.find(({ red, blue }) =>
+						[...red, ...blue].includes(context.team!),
+					))
+				: upcoming.find(({ red, blue }) =>
+						[...red, ...blue].includes(context.team!),
+					)
+			: undefined;
+	const resolve = (
+		kind: DesktopMatchKind,
+		match: MatchSummary | null | undefined,
+	) =>
+		match
+			? [{ kind, match: matches.find(({ key }) => key === match.key) ?? match }]
+			: [];
+	return [
+		...resolve('last', last),
+		...resolve('current', current),
+		...resolve('next', next),
+		...resolve('followed', followed),
+	];
 }

@@ -13,6 +13,10 @@
 	import { untrack, onDestroy } from 'svelte';
 	import { scheduleGroups } from './scheduleGroups.ts';
 	import CoverageMarkers from './CoverageMarkers.svelte';
+	import TrainingPreview from './desktop/TrainingPreview.svelte';
+	import ScoutingDesktop from './desktop/ScoutingDesktop.svelte';
+	import CoverageDesk from './desktop/CoverageDesk.svelte';
+	import ResponsesDesk from './desktop/ResponsesDesk.svelte';
 	import ScouterDirectory from './ScouterDirectory.svelte';
 	import ScouterActionIcon from './ScouterActionIcon.svelte';
 	import MatchPreview from './MatchPreview.svelte';
@@ -40,8 +44,14 @@
 		scouter: string;
 		station: string;
 		receivedAt: string | null;
+		flagged?: boolean;
 	};
-	let { session, route, onaction }: FeaturePageProps = $props();
+	let {
+		session,
+		route,
+		onaction,
+		desktop = false,
+	}: FeaturePageProps = $props();
 	const tab = $derived(
 		route === 'scouting.scouters' || route === 'scouting.archived'
 			? 'Scouters'
@@ -50,6 +60,10 @@
 				: 'Schedule',
 	);
 	let addingScouter = $state(false);
+	let trainingOpen = $state(false);
+	$effect(() => {
+		if (route !== 'scouting.home') trainingOpen = false;
+	});
 	let query = $state(''),
 		roster = $state<Scout[]>([]),
 		reports = $state<Response[]>([]),
@@ -246,6 +260,9 @@
 							Array<{
 								uuid: string;
 								scouter: { uuid: string; name: string };
+								createdAt?: string | null;
+								flagged?: boolean;
+								reliability?: string | null;
 								teamMatchData: {
 									teamNumber: number;
 									matchNumber: number;
@@ -260,7 +277,10 @@
 							scouterId: r.scouter.uuid,
 							scouter: r.scouter.name,
 							station: '',
-							receivedAt: null,
+							receivedAt: r.createdAt ?? null,
+							flagged:
+								r.flagged === true ||
+								(r.reliability?.startsWith('FLAGGED') ?? false),
 						}));
 				}
 			}
@@ -306,180 +326,302 @@
 	}
 </script>
 
-<Page
-	title={route === 'scouting.archived' ? 'Archived scouters' : 'Scouting'}
-	large={route !== 'scouting.archived'}
-	docked={route !== 'scouting.archived'}
-	titleRowActions={route === 'scouting.scouters'}
-	back={route === 'scouting.archived'
-		? () => onaction({ type: 'navigation.back' })
-		: undefined}
->
-	{#snippet actions()}
-		{#if route === 'scouting.home'}
+{#if desktop && trainingOpen && route === 'scouting.home' && session.data.kind === 'mock'}
+	<ScoutingDesktop
+		title="Training"
+		active="Schedule"
+		hideTabs
+		breadcrumb="Scouting / Training"
+		{onaction}
+	>
+		{#snippet actions()}
 			<IconButton
-				label="Scan QR code"
+				label="Back to scouting schedule"
 				variant="tertiary"
-				onclick={() => goto('/scan_qr_codes')}
+				onclick={() => (trainingOpen = false)}
 			>
-				{#snippet icon()}<Icon name="qr_code_scanner" />{/snippet}
+				{#snippet icon()}<Icon name="arrow_back" />{/snippet}
 			</IconButton>
-		{/if}
-		{#if route === 'scouting.scouters' && session.user?.team}
-			<IconButton
-				label="Archived scouters"
-				variant="tertiary"
-				onclick={() =>
-					onaction({ type: 'navigation.open', route: 'scouting.archived' })}
-			>
-				{#snippet icon()}<ScouterActionIcon action="archive" />{/snippet}
-			</IconButton>
-		{/if}
-	{/snippet}
-	{#if route !== 'scouting.archived'}
-		<div
-			class="tabs"
-			use:tabFocus={{ key: 'scouting-native', active: tab, variant: 'tabs' }}
-		>
-			{#each ['Schedule', 'Scouters', 'Responses'] as title}<button
-					data-motion-tab={title}
-					aria-pressed={tab === title}
-					onclick={() => selectTab(title)}>{title}</button
-				>{/each}
-		</div>
-	{/if}
-
-	{#if !session.user?.team}<EmptyState
-			title="Join a team to view scouting"
-			body="Scouting schedules and received reports belong to your team."
-		/>{:else}
-		{#if error}<p role="alert" class="notice">{error}</p>
-			<Button variant="secondary" onclick={load}>Retry</Button
-			>{/if}{#if loading && tab !== 'Scouters'}<div
-				role="status"
-				aria-label="Loading scouting"
-				class="skeleton"
-				style="height:52px"
-			></div>{/if}
-		{#if tab === 'Schedule'}
-			{#each coverageGroups as group}<div class="coverage-card">
-					<div class="coverage-heading">
-						<h2>{group.label}</h2>
-						<CoverageLegend />
-					</div>
-					{#if matches.length}<div class="coverage-scroll">
-							<table>
-								<thead class="sr-only"
-									><tr
-										><th>Match</th>{#each stations as station}<th>{station}</th
-											>{/each}</tr
-									></thead
-								><tbody
-									>{#each group.matches as match}<tr
-											onpointerdown={(e) => startHold(e, match)}
-											onpointermove={moveHold}
-											onpointerup={cancelHold}
-											onpointercancel={cancelHold}
-											oncontextmenu={(e) => {
-												e.preventDefault();
-												cancelHold();
-												openPreview(match);
-											}}
-											><th
-												>{match.identity.type === MatchType.qualifier
-													? 'Q'
-													: 'E'}{match.identity.number}</th
-											>{#each [...match.red, ...match.blue] as slot, i}<td
-													class:red={i < 3 &&
-														slot.scouters.length > 0 &&
-														slot.scouters.every((s) => s.isScouted)}
-													class:blue={i >= 3 &&
-														slot.scouters.length > 0 &&
-														slot.scouters.every((s) => s.isScouted)}
-													class:submitted={slot.scouters.length > 0 &&
-														slot.scouters.every((s) => s.isScouted)}
-													><button
-														aria-label={`${match.identity.type === MatchType.qualifier ? 'Q' : 'E'}${match.identity.number}, ${stations[i]}, team ${slot.teamNumber}: ${stateLabel(slot, match.isFinished)}`}
-														onclick={() => openPreview(match)}
-														><CoverageMarkers
-															scouters={slot.scouters}
-															blue={i >= 3}
-														/></button
-													></td
-												>{/each}</tr
-										>{/each}</tbody
-								>
-							</table>
-						</div>{:else if !loading}<EmptyState
-							title="Schedule not available"
-							body="Match coverage appears once the schedule is published."
-						/>{/if}
-				</div>{/each}
-			{#if !coverageGroups.length && !loading}<EmptyState
-					title="Schedule not available"
-					body="Match coverage appears once the schedule is published."
-				/>{/if}
-		{:else if tab === 'Scouters'}
-			<ScouterDirectory
-				{session}
-				bind:adding={addingScouter}
-				archived={route === 'scouting.archived'}
-				select={(person) =>
-					onaction({
-						type: 'navigation.open',
-						route: 'scouting.scouter',
-						params: {
-							scouter: person.id,
-							...(route === 'scouting.archived' ? { archived: 'true' } : {}),
-						},
-					})}
-			/>
-		{:else}
-			<SearchField
-				label="Search responses"
-				placeholder="Search responses"
-				bind:value={query}
-			/>{#if session.scouting.responseScouter}<Button
-					variant="secondary"
-					onclick={() => (session.scouting.responseScouter = null)}
-					>Clear scouter filter</Button
-				>{/if}{#each rows as report}<button
-					class="list-row"
+		{/snippet}
+		<TrainingPreview />
+	</ScoutingDesktop>
+{:else if desktop}
+	<ScoutingDesktop
+		title={route === 'scouting.archived'
+			? 'Archived scouters'
+			: tab === 'Schedule'
+				? 'Scouting'
+				: tab}
+		active={tab}
+		{onaction}
+	>
+		{#snippet actions()}
+			{#if tab === 'Schedule'}
+				{#if session.data.kind === 'mock'}<Button
+						variant="secondary"
+						onclick={() => (trainingOpen = true)}>Training</Button
+					>{/if}
+				<IconButton
+					label="Scan QR code"
+					variant="tertiary"
+					onclick={() => goto('/scan_qr_codes')}
+				>
+					{#snippet icon()}<Icon name="qr_code_scanner" />{/snippet}
+				</IconButton>
+			{:else if route === 'scouting.scouters' && session.user?.team}
+				<IconButton
+					label="Archived scouters"
+					variant="tertiary"
 					onclick={() =>
+						onaction({ type: 'navigation.open', route: 'scouting.archived' })}
+				>
+					{#snippet icon()}<ScouterActionIcon action="archive" />{/snippet}
+				</IconButton>
+				{#if admin}<Button onclick={() => (addingScouter = true)}
+						>Add scouter</Button
+					>{/if}
+			{/if}
+		{/snippet}
+		{#if !session.user?.team}
+			<EmptyState title="Join a team to view scouting" />
+		{:else}
+			{#if error}<p role="alert" class="notice">{error}</p>
+				<Button variant="secondary" onclick={load}>Retry</Button>{/if}
+			{#if loading && tab !== 'Scouters'}<div
+					role="status"
+					aria-label="Loading scouting"
+					class="skeleton"
+					style="height:52px"
+				></div>{/if}
+			{#if tab === 'Schedule'}
+				{#key session.event?.id}
+					<CoverageDesk
+						groups={coverageGroups}
+						{loading}
+						preview={openPreview}
+						manage={admin
+							? () =>
+									onaction({
+										type: 'navigation.open',
+										route: 'scouting.shifts',
+									})
+							: undefined}
+					/>
+				{/key}
+			{:else if tab === 'Scouters'}
+				<ScouterDirectory
+					{session}
+					{desktop}
+					bind:adding={addingScouter}
+					archived={route === 'scouting.archived'}
+					select={(person) =>
+						onaction({
+							type: 'navigation.open',
+							route: 'scouting.scouter',
+							params: {
+								scouter: person.id,
+								...(route === 'scouting.archived' ? { archived: 'true' } : {}),
+							},
+						})}
+				/>
+			{:else}
+				<ResponsesDesk
+					{rows}
+					{roster}
+					event={session.event?.name}
+					{loading}
+					bind:query
+					bind:scouter={
+						() => session.scouting.responseScouter,
+						(value) => (session.scouting.responseScouter = value)
+					}
+					open={(report) =>
 						onaction({
 							type: 'navigation.open',
 							route: 'raw.overview',
 							params: { report: report.id, team: String(report.team) },
 						})}
-					><span class="text"
-						><strong
-							>{report.team}
-							{report.station ? `(${report.station}) ` : ''}in {report.match}</strong
-						><small>{report.scouter} · Upload time unavailable</small></span
-					><img
-						src="/design-assets/111c6.svg"
-						width="16"
-						height="16"
-						alt=""
-					/></button
-				>{/each}{#if !rows.length && !loading}<EmptyState
-					title="No responses"
-					body="Received reports matching your filters appear here."
-				/>{/if}
-		{/if}{/if}
-	{#snippet footer()}
-		{#if admin && tab === 'Schedule'}
-			<Button
-				onclick={() =>
-					onaction({ type: 'navigation.open', route: 'scouting.shifts' })}
-			>
-				Manage assignments
-			</Button>
-		{:else if admin && route === 'scouting.scouters'}
-			<Button onclick={() => (addingScouter = true)}>Add scouter</Button>
+				/>
+			{/if}
 		{/if}
-	{/snippet}
-</Page>
+	</ScoutingDesktop>
+{:else}
+	<Page
+		title={route === 'scouting.archived' ? 'Archived scouters' : 'Scouting'}
+		large={route !== 'scouting.archived'}
+		docked={route !== 'scouting.archived'}
+		titleRowActions={route === 'scouting.scouters'}
+		back={route === 'scouting.archived'
+			? () => onaction({ type: 'navigation.back' })
+			: undefined}
+	>
+		{#snippet actions()}
+			{#if route === 'scouting.home'}
+				<IconButton
+					label="Scan QR code"
+					variant="tertiary"
+					onclick={() => goto('/scan_qr_codes')}
+				>
+					{#snippet icon()}<Icon name="qr_code_scanner" />{/snippet}
+				</IconButton>
+			{/if}
+			{#if route === 'scouting.scouters' && session.user?.team}
+				<IconButton
+					label="Archived scouters"
+					variant="tertiary"
+					onclick={() =>
+						onaction({ type: 'navigation.open', route: 'scouting.archived' })}
+				>
+					{#snippet icon()}<ScouterActionIcon action="archive" />{/snippet}
+				</IconButton>
+			{/if}
+		{/snippet}
+		{#if route !== 'scouting.archived'}
+			<div
+				class="tabs"
+				use:tabFocus={{ key: 'scouting-native', active: tab, variant: 'tabs' }}
+			>
+				{#each ['Schedule', 'Scouters', 'Responses'] as title}<button
+						data-motion-tab={title}
+						aria-pressed={tab === title}
+						onclick={() => selectTab(title)}>{title}</button
+					>{/each}
+			</div>
+		{/if}
+
+		{#if !session.user?.team}<EmptyState
+				title="Join a team to view scouting"
+				body="Scouting schedules and received reports belong to your team."
+			/>{:else}
+			{#if error}<p role="alert" class="notice">{error}</p>
+				<Button variant="secondary" onclick={load}>Retry</Button
+				>{/if}{#if loading && tab !== 'Scouters'}<div
+					role="status"
+					aria-label="Loading scouting"
+					class="skeleton"
+					style="height:52px"
+				></div>{/if}
+			{#if tab === 'Schedule'}
+				{#each coverageGroups as group}<div class="coverage-card">
+						<div class="coverage-heading">
+							<h2>{group.label}</h2>
+							<CoverageLegend />
+						</div>
+						{#if matches.length}<div class="coverage-scroll">
+								<table>
+									<thead class="sr-only"
+										><tr
+											><th>Match</th>{#each stations as station}<th
+													>{station}</th
+												>{/each}</tr
+										></thead
+									><tbody
+										>{#each group.matches as match}<tr
+												onpointerdown={(e) => startHold(e, match)}
+												onpointermove={moveHold}
+												onpointerup={cancelHold}
+												onpointercancel={cancelHold}
+												oncontextmenu={(e) => {
+													e.preventDefault();
+													cancelHold();
+													openPreview(match);
+												}}
+												><th
+													>{match.identity.type === MatchType.qualifier
+														? 'Q'
+														: 'E'}{match.identity.number}</th
+												>{#each [...match.red, ...match.blue] as slot, i}<td
+														class:red={i < 3 &&
+															slot.scouters.length > 0 &&
+															slot.scouters.every((s) => s.isScouted)}
+														class:blue={i >= 3 &&
+															slot.scouters.length > 0 &&
+															slot.scouters.every((s) => s.isScouted)}
+														class:submitted={slot.scouters.length > 0 &&
+															slot.scouters.every((s) => s.isScouted)}
+														><button
+															aria-label={`${match.identity.type === MatchType.qualifier ? 'Q' : 'E'}${match.identity.number}, ${stations[i]}, team ${slot.teamNumber}: ${stateLabel(slot, match.isFinished)}`}
+															onclick={() => openPreview(match)}
+															><CoverageMarkers
+																scouters={slot.scouters}
+																blue={i >= 3}
+															/></button
+														></td
+													>{/each}</tr
+											>{/each}</tbody
+									>
+								</table>
+							</div>{:else if !loading}<EmptyState
+								title="Schedule not available"
+								body="Match coverage appears once the schedule is published."
+							/>{/if}
+					</div>{/each}
+				{#if !coverageGroups.length && !loading}<EmptyState
+						title="Schedule not available"
+						body="Match coverage appears once the schedule is published."
+					/>{/if}
+			{:else if tab === 'Scouters'}
+				<ScouterDirectory
+					{session}
+					bind:adding={addingScouter}
+					archived={route === 'scouting.archived'}
+					select={(person) =>
+						onaction({
+							type: 'navigation.open',
+							route: 'scouting.scouter',
+							params: {
+								scouter: person.id,
+								...(route === 'scouting.archived' ? { archived: 'true' } : {}),
+							},
+						})}
+				/>
+			{:else}
+				<SearchField
+					label="Search responses"
+					placeholder="Search responses"
+					bind:value={query}
+				/>{#if session.scouting.responseScouter}<Button
+						variant="secondary"
+						onclick={() => (session.scouting.responseScouter = null)}
+						>Clear scouter filter</Button
+					>{/if}{#each rows as report}<button
+						class="list-row"
+						onclick={() =>
+							onaction({
+								type: 'navigation.open',
+								route: 'raw.overview',
+								params: { report: report.id, team: String(report.team) },
+							})}
+						><span class="text"
+							><strong
+								>{report.team}
+								{report.station ? `(${report.station}) ` : ''}in {report.match}</strong
+							><small>{report.scouter} · Upload time unavailable</small></span
+						><img
+							src="/design-assets/111c6.svg"
+							width="16"
+							height="16"
+							alt=""
+						/></button
+					>{/each}{#if !rows.length && !loading}<EmptyState
+						title="No responses"
+						body="Received reports matching your filters appear here."
+					/>{/if}
+			{/if}{/if}
+		{#snippet footer()}
+			{#if admin && tab === 'Schedule'}
+				<Button
+					onclick={() =>
+						onaction({ type: 'navigation.open', route: 'scouting.shifts' })}
+				>
+					Manage assignments
+				</Button>
+			{:else if admin && route === 'scouting.scouters'}
+				<Button onclick={() => (addingScouter = true)}>Add scouter</Button>
+			{/if}
+		{/snippet}
+	</Page>
+{/if}
 <FocusDialog
 	open={!!preview}
 	onclose={() => (preview = undefined)}
