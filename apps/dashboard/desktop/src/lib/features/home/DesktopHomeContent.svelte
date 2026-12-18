@@ -4,8 +4,10 @@
 	import {
 		getAllianceSelections,
 		matchPredictionQuery,
+		qualificationForecastQuery,
 		type AllianceSelection,
 	} from '#lib/api/endpoints.ts';
+	import { demoHomeForecast } from '#lib/data/mock/home-forecast.ts';
 	import type { MatchSummary, ScheduledMatch } from '#lib/data/model.ts';
 	import MatchRow from '#lib/features/scouting/desktop/MatchRow.svelte';
 	import EventStandingCard from './EventStandingCard.svelte';
@@ -84,6 +86,7 @@
 	let forecasts = $state<
 		Record<string, { red: number | null; blue: number | null }>
 	>({});
+	let projectedRank = $state<number | null>(null);
 	let scheduleError = $state(false);
 	let alliancesUnavailable = $state(false);
 	const ownAlliance = $derived(
@@ -175,7 +178,15 @@
 		let active = true;
 		untrack(() => {
 			forecasts = {};
-			if (session.data.kind === 'mock') return;
+			if (session.data.kind === 'mock') {
+				forecasts = Object.fromEntries(
+					[...candidates.keys()].flatMap((key) => {
+						const score = demoHomeForecast.scores.get(key);
+						return score ? [[key, score]] : [];
+					}),
+				);
+				return;
+			}
 			for (const [key, match] of candidates)
 				void matchPredictionQuery(match.red, match.blue)
 					.fn()
@@ -187,6 +198,34 @@
 							};
 					})
 					.catch(() => {});
+		});
+		return () => {
+			active = false;
+		};
+	});
+	$effect(() => {
+		const eventId = event?.id;
+		const team = event?.team;
+		const canProject = quals.length > qualsComplete && !inPlayoffs;
+		session.dataRevision;
+		let active = true;
+		untrack(() => {
+			projectedRank = null;
+			if (!eventId || team == null || !canProject) return;
+			if (session.data.kind === 'mock') {
+				if (eventId === demoHomeForecast.eventId)
+					projectedRank = demoHomeForecast.ranks.get(team) ?? null;
+				return;
+			}
+			void qualificationForecastQuery(eventId)
+				.fn()
+				.then(
+					(rows) => {
+						const index = rows.findIndex((row) => row.teamNumber === team);
+						if (active && index !== -1) projectedRank = index + 1;
+					},
+					() => {},
+				);
 		});
 		return () => {
 			active = false;
@@ -236,6 +275,7 @@
 		number={event.team}
 		name={names.get(event.team) ?? session.user?.teamName ?? undefined}
 		standing={ownStanding}
+		{projectedRank}
 		inline
 		logoSrc={event.team === 8033 ? '/team-logos/8033.png' : undefined}
 		children={!inPlayoffs && quals.length ? qualificationProgress : undefined}

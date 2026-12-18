@@ -5,6 +5,7 @@
 		number,
 		name,
 		standing,
+		projectedRank = null,
 		inline = false,
 		logoSrc,
 		children,
@@ -12,20 +13,20 @@
 		number: number;
 		name?: string;
 		standing?: TeamStanding;
+		projectedRank?: number | null;
 		inline?: boolean;
 		logoSrc?: string;
 		children?: Snippet;
 	} = $props();
-	const rank = $derived.by(() => {
-		if (standing?.rank == null) return '—';
-		const place = standing.rank;
+	function ordinal(place: number | null | undefined) {
+		if (place == null) return '—';
 		const remainder = place % 100;
 		const suffix =
 			remainder >= 11 && remainder <= 13
 				? 'th'
 				: (['th', 'st', 'nd', 'rd'][place % 10] ?? 'th');
 		return place + suffix;
-	});
+	}
 </script>
 
 <section
@@ -47,10 +48,10 @@
 			{#if name && inline}<small title={name}>{name}</small>{/if}
 		</div>
 	</div>
-	<dl>
+	<dl class:has-projection={projectedRank != null}>
 		<div>
 			<dt>Rank</dt>
-			<dd>{rank}</dd>
+			<dd>{ordinal(standing?.rank)}</dd>
 		</div>
 		<div>
 			<dt>Record</dt>
@@ -60,6 +61,12 @@
 			<dt>Ranking points</dt>
 			<dd>{standing?.rankingPoints ?? '—'}</dd>
 		</div>
+		{#if projectedRank != null}
+			<div>
+				<dt>Projected rank</dt>
+				<dd>{ordinal(projectedRank)}</dd>
+			</div>
+		{/if}
 	</dl>
 	{#if children}
 		<div class="standing-footer">{@render children()}</div>
@@ -125,6 +132,9 @@
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		column-gap: 8px;
 		margin: 16px 0 0;
+	}
+	dl.has-projection {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
 	}
 	.inline dl {
 		margin: 0;

@@ -939,6 +939,26 @@ export function matchPredictionQuery(red: number[], blue: number[]): CachedQuery
 	});
 }
 
+export interface QualificationForecastRow {
+	teamNumber: number;
+	rankingPoints: number | null;
+	matchesPlayed: number;
+	wins: number;
+	losses: number;
+	ties: number;
+}
+
+/** Server rows arrive in projected rank order. */
+export function qualificationForecastQuery(eventId: string): CachedQuery<QualificationForecastRow[]> {
+	return cachedQuery(
+		['qualificationForecast', eventId],
+		'qualification forecast',
+		'/v1/analysis/qualrankingprediction',
+		{ tournamentKey: eventId },
+		(json) => Array.isArray(json) ? json : []
+	);
+}
+
 // ── Picklists ────────────────────────────────────────────────────────────
 
 export interface PicklistWeight {

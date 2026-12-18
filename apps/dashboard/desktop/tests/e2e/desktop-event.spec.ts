@@ -42,6 +42,21 @@ test('desktop Home uses the approved photo, real schedule slots, and match searc
 		0,
 	);
 	const standing = page.getByRole('region', { name: 'Team 8033 standing' });
+	await expect(
+		standing.getByText('Projected rank', { exact: true }),
+	).toBeVisible();
+	await expect(standing.getByText('4th', { exact: true })).toBeVisible();
+	await expect(standing.getByText('5th', { exact: true })).toBeVisible();
+	await expect(current.getByText('Predicted', { exact: true })).toHaveCount(2);
+	await expect(current.getByText('246', { exact: true })).toBeVisible();
+	await expect(current.getByText('284', { exact: true })).toBeVisible();
+	await expect(last.getByText('Predicted', { exact: true })).toHaveCount(0);
+	for (const kind of ['next', 'followed'])
+		await expect(
+			page
+				.locator(`[data-match-slot="${kind}"]`)
+				.getByText('Predicted', { exact: true }),
+		).toHaveCount(2);
 	const logo = standing.getByRole('img', { name: 'Highlander Robotics logo' });
 	await expect(logo).toBeVisible();
 	await expect(logo).toHaveCSS('width', '28px');

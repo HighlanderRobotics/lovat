@@ -28,6 +28,8 @@
 	import {
 		categoryMetricsQuery,
 		matchPredictionQuery,
+		qualificationForecastQuery,
+		type QualificationForecastRow,
 		type MatchPrediction,
 	} from '#lib/api/endpoints.ts';
 	import { lovatAPI as api, raise } from '#lib/api/client.ts';
@@ -101,16 +103,7 @@
 		error = $state(''),
 		loading = $state(false),
 		prediction = $state<MatchPrediction>(),
-		forecast = $state<
-			{
-				teamNumber: number;
-				rankingPoints: number | null;
-				matchesPlayed: number;
-				wins: number;
-				losses: number;
-				ties: number;
-			}[]
-		>([]),
+		forecast = $state<QualificationForecastRow[]>([]),
 		request = 0;
 	$effect(() => {
 		const message = store.storageNotice;
@@ -528,13 +521,7 @@
 							ties: Number(row.record?.split('-')[2] ?? 0),
 						}));
 					} else {
-						const response = await api.get(
-							'/v1/analysis/qualrankingprediction',
-							{ tournamentKey: eventId },
-						);
-						if (!response.ok)
-							raise(response, 'Qualification forecast unavailable.');
-						const rows = response.json<typeof forecast>();
+						const rows = await qualificationForecastQuery(eventId).fn();
 						if (id === request) forecast = rows;
 					}
 				} catch (e) {
