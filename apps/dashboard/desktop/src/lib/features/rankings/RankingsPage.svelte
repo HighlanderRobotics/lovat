@@ -42,9 +42,6 @@
 		})),
 	);
 	const ownTeam = $derived(session.event?.team);
-	const ownStanding = $derived(
-		ownTeam != null ? standings.get(ownTeam) : undefined,
-	);
 
 	let searching = $state(false);
 	let header: HTMLElement;
@@ -61,6 +58,10 @@
 				.map((row) => [row.team.number, row]),
 		),
 	);
+	const ownStanding = $derived(
+		ownTeam != null ? standings.get(ownTeam) : undefined,
+	);
+
 	const roster = $derived(
 		new Map(session.roster?.map((team) => [team.number, team])),
 	);

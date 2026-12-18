@@ -396,7 +396,7 @@
 				title="Admin access required"
 				body="API keys can only be managed by an Admin."
 			/>{:else}
-			<div class="key-table" class:desktop-keys>
+			<div class="key-table" class:desktop-keys={desktop}>
 				<div class="key-row heading">
 					<Checkbox
 						label="Select all keys"
