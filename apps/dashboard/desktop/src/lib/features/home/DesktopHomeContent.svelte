@@ -404,9 +404,9 @@
 							<TeamLogo
 								number={standing.team.number}
 								src={standing.team.branding.logo}
-								color="transparent"
-								size={34}
-								imageSize={32}
+								color={standing.team.branding.color ?? '#49386a'}
+								size={36}
+								imageSize={28}
 							/>
 							<span class="leader-label">
 								<strong>{standing.team.number} · {standing.team.name}</strong>
