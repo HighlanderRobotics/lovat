@@ -38,7 +38,12 @@ test('desktop Home uses the approved photo, real schedule slots, and match searc
 	await expect(
 		page.locator('[data-match-slot="followed"]').getByText('NEXT FOR 8033'),
 	).toBeVisible();
-	const logo = hero.locator('img[alt="Highlander Robotics logo"]');
+	await expect(hero.locator('img[alt="Highlander Robotics logo"]')).toHaveCount(
+		0,
+	);
+	const logo = page
+		.getByRole('region', { name: 'Qualification progress' })
+		.getByRole('img', { name: 'Highlander Robotics logo' });
 	await expect(logo).toBeVisible();
 	await expect
 		.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth))
@@ -68,7 +73,16 @@ test('desktop Home uses the approved photo, real schedule slots, and match searc
 		);
 	expect(styles[2]).toEqual(styles[0]);
 	expect(styles[3]).toEqual(styles[0]);
-	expect(styles[1]).not.toEqual(styles[0]);
+	expect(styles[1]).toEqual(styles[0]);
+	const rowColors = await page
+		.locator('[data-match-slot] [data-desktop-match-row]')
+		.evaluateAll((rows) =>
+			rows.map((row) => getComputedStyle(row).backgroundColor),
+		);
+	expect(rowColors[2]).toBe(rowColors[0]);
+	expect(rowColors[3]).toBe(rowColors[0]);
+	const [r, g, b] = rowColors[1].match(/\d+/g)!.map(Number);
+	expect(r).toBeGreaterThan(Math.max(g, b));
 	const nextStatus = page.locator('[data-match-slot="followed"] .secondary');
 	await expect(nextStatus.locator('small')).toBeVisible();
 	const [tag, time] = await Promise.all([

@@ -194,6 +194,18 @@
 	});
 </script>
 
+{#snippet teamLogo()}
+	{#if event.team === 8033}
+		<img
+			class="event-team-logo"
+			src="/team-logos/8033.png"
+			alt="Highlander Robotics logo"
+			width="40"
+			height="40"
+		/>
+	{/if}
+{/snippet}
+
 <button
 	class="event-hero"
 	aria-label={event.name}
@@ -210,15 +222,6 @@
 		/>
 	{/if}
 	<span class="caption">
-		{#if event.team === 8033}
-			<img
-				class="event-team-logo"
-				src="/team-logos/8033.png"
-				alt="Highlander Robotics logo"
-				width="40"
-				height="40"
-			/>
-		{/if}
 		<span class="caption-text">
 			<strong>{event.name}</strong>
 			{#if quals.length || playoffs.length}
@@ -350,7 +353,10 @@
 				>
 				{#if ownAlliance}
 					<div class="panel">
-						<h3>Your alliance</h3>
+						<div class="widget-heading">
+							{@render teamLogo()}
+							<h3>Your alliance</h3>
+						</div>
 						<div class="alliance-roster">
 							{#each ownAlliance.teams as team, index (team)}
 								<button type="button" onclick={() => selectTeam(team)}
@@ -362,18 +368,22 @@
 							{/each}
 						</div>
 					</div>
-				{:else}<div class="panel status" role="status">
+				{:else}<div class="panel status widget-heading" role="status">
+						{@render teamLogo()}
 						{alliancesUnavailable
 							? 'Alliance rosters unavailable'
 							: 'No posted alliance for your team'}
 					</div>{/if}
 			</section>
 		{:else if quals.length}
-			<section class="progress">
-				<h2>Qualification progress</h2>
+			<section class="progress" aria-labelledby="home-qualification-progress">
+				<h2 id="home-qualification-progress">Qualification progress</h2>
 				<div class="panel">
 					<div class="subheading">
-						<h3>{qualsComplete} of {quals.length} complete</h3>
+						<div class="widget-heading">
+							{@render teamLogo()}
+							<h3>{qualsComplete} of {quals.length} complete</h3>
+						</div>
 						<small>{quals.length - qualsComplete} left</small>
 					</div>
 					<progress
@@ -435,6 +445,12 @@
 	.caption-text {
 		display: grid;
 		gap: 3px;
+		min-width: 0;
+	}
+	.widget-heading {
+		display: flex;
+		align-items: center;
+		gap: 10px;
 		min-width: 0;
 	}
 	.event-team-logo {

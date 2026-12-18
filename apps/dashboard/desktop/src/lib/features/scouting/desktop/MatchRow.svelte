@@ -44,7 +44,11 @@
 	);
 </script>
 
-<div class="desktop-match-row" data-desktop-match-row>
+<div
+	class="desktop-match-row"
+	class:live={status === 'LIVE'}
+	data-desktop-match-row
+>
 	<div class="metadata">
 		<button
 			class="match-title"
@@ -53,8 +57,9 @@
 			onclick={onopen}>{title}</button
 		>
 		<span class="secondary"
-			><span class="badge" class:live={status === 'LIVE'}>{status}</span
-			>{#if time}<small title={time}>{time}</small>{/if}</span
+			><span class="badge">{status}</span>{#if time}<small title={time}
+					>{time}</small
+				>{/if}</span
 		>
 	</div>
 	<MatchAlliances
@@ -90,6 +95,10 @@
 		border: 1px solid var(--mg-line-subtle, #424242);
 		border-radius: 12px;
 		background: var(--mg-surface, #262626);
+	}
+	.desktop-match-row.live {
+		background: #542c2e;
+		border-color: #81474a;
 	}
 	.metadata {
 		display: grid;
@@ -134,9 +143,6 @@
 			500 10px/13px Roboto,
 			sans-serif;
 		white-space: nowrap;
-	}
-	.badge.live {
-		color: #ffb0a9;
 	}
 	.chevron {
 		display: grid;
