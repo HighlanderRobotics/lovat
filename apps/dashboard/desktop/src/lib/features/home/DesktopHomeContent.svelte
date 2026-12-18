@@ -7,9 +7,13 @@
 		type AllianceSelection,
 	} from '#lib/api/endpoints.ts';
 	import type { MatchSummary, ScheduledMatch } from '#lib/data/model.ts';
-	import DesktopHomeMatchCard from './DesktopHomeMatchCard.svelte';
+	import MatchRow from '#lib/features/scouting/desktop/MatchRow.svelte';
 	import EventStandingCard from './EventStandingCard.svelte';
-	import { desktopMatchSlots, leadingTeams } from './model.ts';
+	import {
+		desktopMatchSlots,
+		leadingTeams,
+		type DesktopMatchSlot,
+	} from './model.ts';
 
 	let {
 		session,
@@ -33,15 +37,14 @@
 			(row) => row.eventId === event?.id && row.team.number === event.team,
 		),
 	);
+	const teams = $derived([
+		...session.standings
+			.filter((row) => row.eventId === event?.id)
+			.map(({ team }) => team),
+		...(session.roster ?? []),
+	]);
 	const names = $derived(
-		new Map([
-			...session.standings
-				.filter((row) => row.eventId === event?.id)
-				.map(({ team }) => [team.number, team.name] as const),
-			...(session.roster ?? []).map(
-				({ number, name }) => [number, name] as const,
-			),
-		]),
+		new Map(teams.map(({ number, name }) => [number, name])),
 	);
 	const quals = $derived(
 		schedule?.matches.filter(({ level }) => level === 'qualification') ?? [],
@@ -88,6 +91,24 @@
 			({ teams }) => event?.team != null && teams.includes(event.team),
 		),
 	);
+	function scheduledMatch({ kind, match }: DesktopMatchSlot): ScheduledMatch {
+		const scheduled = schedule?.matches.find(({ key }) => key === match.key);
+		return {
+			...match,
+			level:
+				scheduled?.level ??
+				(match.label.startsWith('Q') ? 'qualification' : 'elimination'),
+			phase:
+				kind === 'last'
+					? 'completed'
+					: kind === 'current'
+						? 'in-progress'
+						: 'upcoming',
+			redStations: scheduled?.redStations ?? [],
+			blueStations: scheduled?.blueStations ?? [],
+		};
+	}
+
 	const clockTime = (match: MatchSummary) =>
 		match.startTime == null
 			? '—'
@@ -199,43 +220,45 @@
 	/>
 {/if}
 
-<div class="columns">
-	<div>
-		<section aria-labelledby="home-matches">
-			<button
-				class="heading"
-				aria-label="Matches"
-				type="button"
-				onclick={onschedule}
-				><h2 id="home-matches">Matches</h2>
-				<img
-					src="/design-assets/desktop-event/section-arrow.svg"
-					alt=""
-				/></button
-			>
-			{#if slots.length}
-				<div class="matches">
-					{#each slots as slot (slot.kind)}
-						<DesktopHomeMatchCard
-							{slot}
-							eventId={event.id}
-							{names}
-							followedTeam={event.team}
-							estimate={forecasts[slot.match.key]}
-							{onmatch}
-							onteam={selectTeam}
-						/>
-					{/each}
+<section class="home-matches" aria-labelledby="home-matches">
+	<button
+		class="heading"
+		aria-label="Matches"
+		type="button"
+		onclick={onschedule}
+		><h2 id="home-matches">Matches</h2>
+		<img src="/design-assets/desktop-event/section-arrow.svg" alt="" /></button
+	>
+	{#if slots.length}
+		<div class="matches">
+			{#each slots as slot (slot.kind)}
+				<div data-match-slot={slot.kind}>
+					<MatchRow
+						match={scheduledMatch(slot)}
+						eventId={event.id}
+						{teams}
+						selectedTeam={event.team ?? undefined}
+						prediction={forecasts[slot.match.key]}
+						ownNext={slot.kind === 'followed'}
+						onopen={() => onmatch(slot.match, slot.kind === 'last')}
+						onteam={selectTeam}
+					/>
 				</div>
-			{:else}
-				<div class="panel status" role="status">
-					{scheduleError
-						? 'Match schedule unavailable'
-						: 'No matches scheduled'}
-				</div>
-			{/if}
-		</section>
+			{/each}
+		</div>
+	{:else}
+		<div class="panel status" role="status">
+			{scheduleError ? 'Match schedule unavailable' : 'No matches scheduled'}
+		</div>
+	{/if}
+</section>
 
+<div class="columns">
+	<div
+		class:empty={!(
+			(inPlayoffs ? teamPlayoffs : upForTeam).length && event.team != null
+		)}
+	>
 		{#if (inPlayoffs ? teamPlayoffs : upForTeam).length && event.team != null}
 			<section
 				class="panel upcoming"
@@ -441,10 +464,18 @@
 			sans-serif;
 		margin: 0;
 	}
+	.home-matches {
+		margin-block-start: 16px;
+	}
 	.matches {
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 14px 16px;
+		gap: 8px;
+	}
+	.columns:has(> .empty) {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.columns > .empty {
+		display: none;
 	}
 	.leaders {
 		display: grid;
@@ -546,10 +577,5 @@
 		height: 5px;
 		margin: 12px 0 15px;
 		accent-color: var(--mg-primary, #b59aff);
-	}
-	@media (max-width: 1220px) {
-		.matches {
-			grid-template-columns: 1fr;
-		}
 	}
 </style>

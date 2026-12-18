@@ -32,11 +32,29 @@ test('desktop Home uses the approved photo, real schedule slots, and match searc
 	).resolves.toEqual(['last', 'current', 'next', 'followed']);
 	const last = page.locator('[data-match-slot="last"]');
 	const current = page.locator('[data-match-slot="current"]');
-	const [lastBox, currentBox] = await Promise.all([
-		last.boundingBox(),
-		current.boundingBox(),
-	]);
-	expect(lastBox?.height).toBeCloseTo(currentBox!.height, 0);
+	await expect(last.locator('[data-desktop-match-row]')).toBeVisible();
+	await expect(last.getByText('FINAL', { exact: true })).toBeVisible();
+	await expect(current.getByText('LIVE', { exact: true })).toBeVisible();
+	await expect(
+		page.locator('[data-match-slot="followed"]').getByText('NEXT FOR 8033'),
+	).toBeVisible();
+	const logo = page.getByRole('img', { name: 'Highlander Robotics logo' });
+	await expect(logo).toBeVisible();
+	await expect
+		.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth))
+		.toBeGreaterThan(0);
+	for (const width of [1440, 1050]) {
+		await page.setViewportSize({ width, height: 970 });
+		const [blue, red, chevron] = await Promise.all([
+			last.locator('.alliance.blue').boundingBox(),
+			last.locator('.alliance.red').boundingBox(),
+			last.getByRole('button', { name: /^Open / }).boundingBox(),
+		]);
+		expect(blue!.x + blue!.width).toBeLessThan(red!.x);
+		expect(Math.abs(blue!.width - red!.width)).toBeLessThan(1);
+		expect(chevron!.x).toBeGreaterThan(red!.x + red!.width);
+	}
+
 	await page.getByRole('button', { name: 'Search teams or matches' }).click();
 	await page
 		.getByRole('combobox', { name: 'Search teams or matches' })
