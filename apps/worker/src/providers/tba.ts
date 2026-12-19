@@ -102,12 +102,15 @@ const tbaMatchEventSchema = z.object({
 
 export type TbaMatch = z.infer<typeof tbaMatchSchema>;
 
-export const tbaSelectionsSchema = z.array(
-  z.object({
-    picks: z.array(z.string().min(1)),
-    backup: z.object({ in: z.string(), out: z.string() }).nullish(),
-  }),
-);
+// The event details API returns null when alliance selections are unavailable.
+export const tbaSelectionsSchema = z
+  .array(
+    z.object({
+      picks: z.array(z.string().min(1)),
+      backup: z.object({ in: z.string(), out: z.string() }).nullish(),
+    }),
+  )
+  .nullable();
 
 export const tbaAwardsSchema = z.array(
   z.object({
@@ -141,6 +144,30 @@ export class TbaHttpError extends Error {
   ) {
     super(`TBA request failed: ${resourceKey} (HTTP ${status})`);
     this.name = "TbaHttpError";
+  }
+}
+
+export class TbaSchemaError extends Error {
+  constructor(resourceKey: string, issues: readonly z.core.$ZodIssue[]) {
+    // Keep field paths and issue codes; never log payload values or Zod messages.
+    const fields = issues.slice(0, 5).map(({ path, code }) => {
+      const field = path
+        .slice(0, 8)
+        .map((part) =>
+          typeof part === "number"
+            ? "[]"
+            : typeof part === "string" &&
+                /^[a-zA-Z_][a-zA-Z_0-9]{0,39}$/.test(part)
+              ? part
+              : "?",
+        )
+        .join(".");
+      return `${field || "<root>"}:${code}`;
+    });
+    super(
+      `TBA schema mismatch: ${resourceKey.split("?")[0]} (${fields.join(", ")})`,
+    );
+    this.name = "TbaSchemaError";
   }
 }
 
@@ -217,9 +244,13 @@ export function createTbaClient({
       );
     }
 
+    const parsed = schema.safeParse(await response.json());
+    if (!parsed.success)
+      throw new TbaSchemaError(resourceKey, parsed.error.issues);
+
     return {
       modified: true,
-      data: schema.parse(await response.json()),
+      data: parsed.data,
       etag,
       lastModified,
     };

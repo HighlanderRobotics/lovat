@@ -70,7 +70,7 @@ export async function importTournamentDetails(
   ]);
 
   await db.$transaction(async (tx) => {
-    if (selections.modified) {
+    if (selections.modified && selections.data !== null) {
       const allianceSelections = selections.data.map((alliance) => ({
         teams: alliance.picks.map(number),
         backup: alliance.backup
@@ -82,8 +82,10 @@ export async function importTournamentDetails(
         where: { key: eventKey },
         data: { allianceSelections },
       });
-      await saveHeaders(tx, selectionsKey, selections);
     }
+
+    // A null response means unavailable, not an explicit withdrawal.
+    if (selections.modified) await saveHeaders(tx, selectionsKey, selections);
 
     if (awards.modified) {
       if (awards.data.some((award) => award.event_key !== eventKey))

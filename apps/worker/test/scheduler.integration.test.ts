@@ -4,10 +4,11 @@ import {
   claimJob,
   enqueueImport,
   reconcileSchedule,
+  retryPausedImport,
   runNextJob,
 } from "../src/scheduler";
 import { day, minute } from "../src/schedule";
-import { TbaHttpError } from "../src/providers/tba";
+import { TbaHttpError, TbaSchemaError } from "../src/providers/tba";
 
 const enabled = process.env.LOVAT_DB_TEST === "1";
 const fixture = crypto.randomUUID();
@@ -293,5 +294,80 @@ test.skipIf(!enabled)(
     });
     await runNextJob(db, async () => {}, { id: job.id, cutoff: new Date() });
     expect(await db.importJob.findUnique({ where: { id: job.id } })).toBeNull();
+  },
+);
+
+test.skipIf(!enabled)(
+  "pauses previously looping event-detail validation without leasing it again, then permits targeted recovery",
+  async () => {
+    const target = `${fixture}-schema-pause`;
+    const job = await enqueueImport(
+      db,
+      "tournament-details",
+      target,
+      new Date(0),
+    );
+    await db.importJob.update({
+      where: { id: job.id },
+      data: { attempts: 1075, lastError: "ZodError" },
+    });
+
+    await runNextJob(
+      db,
+      async () => {
+        throw new TbaSchemaError(`event/${target}/awards`, []);
+      },
+      { id: job.id, cutoff: new Date() },
+    );
+
+    const paused = await db.importJob.findUniqueOrThrow({
+      where: { id: job.id },
+    });
+    expect(paused.attempts).toBe(1076);
+    expect(paused.lastError).toContain(`event/${target}/awards`);
+    expect(paused.leaseToken).toBeNull();
+    expect(await claimJob(db, new Date(), job.id)).toBeNull();
+    await enqueueImport(db, "tournament-details", target, new Date(0));
+    expect(await claimJob(db, new Date(), job.id)).toBeNull();
+
+    expect(await retryPausedImport(db, target)).toBe(true);
+    expect(await retryPausedImport(db, target)).toBe(false);
+    const resumed = await claimJob(db, new Date(), job.id);
+    expect(resumed?.id).toBe(job.id);
+    expect(resumed?.attempts).toBe(0);
+    expect(resumed?.lastError).toBeNull();
+  },
+);
+
+test.skipIf(!enabled)(
+  "new event-detail schema failures get a retry but match jobs keep their normal backoff",
+  async () => {
+    const target = `${fixture}-schema-retry`;
+    const validation = new TbaSchemaError("event/example", []);
+    for (const kind of ["tournament-details", "matches"] as const) {
+      const job = await enqueueImport(db, kind, target);
+      for (let i = 1; i <= 3; i++) {
+        await db.importJob.update({
+          where: { id: job.id },
+          data: { runAt: new Date(0) },
+        });
+        await runNextJob(
+          db,
+          async () => {
+            throw validation;
+          },
+          { id: job.id, cutoff: new Date() },
+        );
+        const stored = await db.importJob.findUniqueOrThrow({
+          where: { id: job.id },
+        });
+        expect(stored.attempts).toBe(i);
+        expect(stored.runAt.getUTCFullYear()).toBe(
+          kind === "tournament-details" && i === 3
+            ? 9999
+            : new Date().getUTCFullYear(),
+        );
+      }
+    }
   },
 );
