@@ -6,7 +6,7 @@
 	<div class="content">
 		<div class="phone">
 			<Phone
-				src="/assets/img/collection-main-page.png"
+				src="/assets/img/2026/collection-teleop.png"
 				alt="Screenshot of Lovat Collection's game screen."
 				orientation="landscape-left"
 			/>
