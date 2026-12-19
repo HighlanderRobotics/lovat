@@ -27,7 +27,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "AGPL-3.0-only",
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^9.1.0",
     "@lovat/db": "file:../../packages/db",

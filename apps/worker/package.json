@@ -22,5 +22,6 @@
     "@lovat/db": "file:../../packages/db",
     "hono": "^4.13.13",
     "zod": "4.6.5"
-  }
+  },
+  "license": "AGPL-3.0-only"
 }

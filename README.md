@@ -60,3 +60,7 @@ The version badges show the public iOS App Store release. Google Play versions c
 ## History
 
 [Changelog](CHANGELOG.md) · [Retained commit archive](docs/history/README.md) · [Monorepo migration and source maps](docs/migration/README.md)
+
+## Licensing
+
+First-party Lovat software is licensed under the [GNU Affero General Public License, version 3 only](LICENSE). See [license scope](LICENSE-SCOPE.md) and [licensing and distribution](docs/licensing/README.md) for exceptions, third-party notices, and release source requirements.

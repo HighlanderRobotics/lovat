@@ -96,5 +96,6 @@
   "resolutions": {
     "react-refresh": "~0.14.0"
   },
-  "packageManager": "npm@11.5.1"
+  "packageManager": "npm@11.5.1",
+  "license": "AGPL-3.0-only"
 }

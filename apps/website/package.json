@@ -67,5 +67,6 @@
 	},
 	"overrides": {
 		"playwright-core": "1.56.1"
-	}
+	},
+	"license": "AGPL-3.0-only"
 }
