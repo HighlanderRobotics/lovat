@@ -4,6 +4,7 @@ import { addScoutReport } from "../../handler/collection/addScoutReport.js";
 import { deleteScoutReport } from "../../handler/manager/scoutreports/deleteScoutReport.js";
 import { getScoutReportFlag } from "../../handler/manager/scoutreports/getScoutReportFlag.js";
 import { getScoutReport } from "../../handler/manager/scoutreports/getScoutReport.js";
+import { getReportScreening } from "../../handler/manager/scoutreports/getReportScreening.js";
 import { setScoutReportFlag } from "../../handler/manager/scoutreports/setScoutReportFlag.js";
 import { registry } from "../../lib/openapi.js";
 import { z } from "zod";
@@ -171,6 +172,42 @@ registry.registerPath({
   },
 });
 
+registry.registerPath({
+  method: "get",
+  path: "/v1/manager/scoutreports/screening/{tournamentKey}",
+  tags: ["Manager - Scout Reports"],
+  security: [{ bearerAuth: [] }],
+  summary:
+    "List your team's system flags and review suggestions without casting votes",
+  request: { params: z.object({ tournamentKey: z.string().min(1) }) },
+  responses: {
+    200: {
+      description:
+        "Current screening reasons for visible reports from your own team",
+      content: {
+        "application/json": {
+          schema: z.object({
+            items: z.array(
+              z.object({
+                uuid: z.string(),
+                teamNumber: z.number().int(),
+                matchType: z.string(),
+                matchNumber: z.number().int(),
+                reliability: z.enum(["UNVERIFIED", "FLAGGED_SYSTEM"]),
+                recommendation: z.enum(["SYSTEM", "REVIEW"]),
+                reasons: z.array(z.string()),
+              }),
+            ),
+          }),
+        },
+      },
+    },
+    400: { description: "Missing tournament" },
+    401: { description: "Authentication required" },
+    403: { description: "Verified team and scouting lead required" },
+  },
+});
+
 const router = Router();
 
 router.post("/", addScoutReport);
@@ -178,6 +215,7 @@ router.post("/", addScoutReport);
 router.use(requireAuth, requireVerifiedTeam);
 
 router.post("/setflag/:report", setScoutReportFlag);
+router.get("/screening/:tournamentKey", getReportScreening);
 
 router.get("/:uuid/flag", getScoutReportFlag);
 router.get("/:uuid", getScoutReport);

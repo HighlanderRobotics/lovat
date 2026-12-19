@@ -4,7 +4,7 @@ import { importMatches } from "../src/jobs/matches";
 import type { TbaMatch } from "../src/providers/tba";
 
 const enabled = process.env.LOVAT_DB_TEST === "1";
-const eventKey = `match-fixture-${crypto.randomUUID()}`;
+const eventKey = `2026match-fixture-${crypto.randomUUID()}`;
 const teamNumber = 3_000_000 + Math.floor(Math.random() * 1_000_000);
 
 let db: PrismaClient;
@@ -334,9 +334,19 @@ test.skipIf(!enabled)(
       ["FLAGGED_USER", 1000, "FLAGGED_USER"],
       ["BAD_REPORT", 1000, "BAD_REPORT"],
       ["UNVERIFIED", 1000, "UNVERIFIED", true],
+      ["UNVERIFIED", 80, "FLAGGED_SYSTEM", false, 250],
+      ["UNVERIFIED", 80, "UNVERIFIED", false, 190],
+      ["FLAGGED", 1000, "FLAGGED"],
+      ["FLAGGED_SYSTEM", 80, "FLAGGED_SYSTEM"],
     ] as const;
     const reports = [];
-    for (const [reliability, balls, expected, training = false] of cases) {
+    for (const [
+      reliability,
+      balls,
+      expected,
+      training = false,
+      time = 10,
+    ] of cases) {
       const report = await db.scoutReport.create({
         data: {
           ...reportData,
@@ -345,7 +355,7 @@ test.skipIf(!enabled)(
           events: {
             create: [
               {
-                time: 10,
+                time,
                 action: "STOP_SCORING",
                 position: "HUB",
                 points: 50,

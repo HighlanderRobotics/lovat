@@ -4,6 +4,7 @@ import { Prisma } from "@lovat/db";
 import db from "../../prismaClient.js";
 import { ownedReport } from "./ownedReport.js";
 import { reportSchema } from "./reportSchema.js";
+import { classifyReportReliability } from "../manager/scoutreports/reportReliability.js";
 import { EventActionMap, PositionMap } from "../manager/managerConstants.js";
 import {
   checkForInvalidEvents,
@@ -118,6 +119,19 @@ export const submitReport = async (
 
     const training = draft.mode === "TRAINING";
     const submittedAt = new Date();
+    const events = (report.events as number[][]).map(
+      ([time, action, position, quantity]) => ({
+        time,
+        action: EventActionMap[action],
+        position: PositionMap[position],
+        points: EventActionMap[action] === "STOP_SCORING" ? quantity! : 0,
+        quantity: ["STOP_SCORING", "STOP_FEEDING"].includes(
+          EventActionMap[action],
+        )
+          ? quantity!
+          : 0,
+      }),
+    );
 
     // The final report, its events, and the draft state must commit together.
     const saved = await db.$transaction(async (tx) => {
@@ -156,6 +170,9 @@ export const submitReport = async (
           teamMatchKey: match.key,
           startTime: draft.startedAt,
           training,
+          reliability: training
+            ? undefined
+            : classifyReportReliability({ ...report, events }),
           trainingSessionUuid: training ? draft.trainingSessionUuid : null,
 
           notes: report.notes,
@@ -175,22 +192,7 @@ export const submitReport = async (
           climbSide: report.climbSide,
           disrupts: report.disrupts,
 
-          events: {
-            create: (report.events as number[][]).map(
-              ([time, action, position, quantity]) => ({
-                time,
-                action: EventActionMap[action],
-                position: PositionMap[position],
-                points:
-                  EventActionMap[action] === "STOP_SCORING" ? quantity! : 0,
-                quantity: ["STOP_SCORING", "STOP_FEEDING"].includes(
-                  EventActionMap[action],
-                )
-                  ? quantity!
-                  : 0,
-              }),
-            ),
-          },
+          events: { create: events },
         },
       });
 

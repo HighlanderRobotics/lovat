@@ -244,6 +244,18 @@ it("dashboard rejects overlapping event actions before creating a report", async
 });
 const native = (overrides = {}) =>
   invoke(addScoutReport, { body: { ...body(), ...overrides } });
+it.each([native, run])("%s screens elapsed time on upload", async (upload) => {
+  const result = await upload({
+    events: [
+      [10, 0, 2],
+      [250, 1, 2, 3],
+    ],
+  });
+  expect(result.statusCode).toBe(200);
+  expect(db.scoutReport.create).toHaveBeenCalledWith({
+    data: expect.objectContaining({ reliability: "FLAGGED_SYSTEM" }),
+  });
+});
 it.each(
   [native, run].flatMap((upload) =>
     (
