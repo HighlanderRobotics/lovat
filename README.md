@@ -63,4 +63,4 @@ The version badges show the public iOS App Store release. Google Play versions c
 
 ## Licensing
 
-See [Lovat licensing and distribution](docs/licensing/README.md) for the proposed AGPL-3.0-only scope, third-party notices, and release source requirements. The staging text is not a license grant.
+First-party Lovat software is licensed under the [GNU Affero General Public License, version 3 only](LICENSE). See [license scope](LICENSE-SCOPE.md) and [licensing and distribution](docs/licensing/README.md) for exceptions, third-party notices, and release source requirements.
