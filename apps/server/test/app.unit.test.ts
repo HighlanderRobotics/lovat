@@ -125,6 +125,18 @@ describe("Server HTTP routes", () => {
     expect(response.headers.ratelimit).toBeDefined();
   });
 
+  it("rejects a personal report flag read without a token", async () => {
+    const response = await request(app)
+      .get("/v1/manager/scoutreports/test-report/flag")
+      .set("X-Lovat-Error-Format", "json-v1");
+
+    expect(response.status).toBe(401);
+    expect(response.body).toMatchObject({
+      code: "UNAUTHORIZED",
+      displayError: "No authorization token provided",
+    });
+  });
+
   it("rejects report flagging without a token", async () => {
     const response = await request(app)
       .post("/v1/manager/scoutreports/setflag/test-report")

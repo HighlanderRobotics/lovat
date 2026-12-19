@@ -1,6 +1,6 @@
 import type { ImportJob, PrismaClient } from "@lovat/db";
 import { importAllTeams } from "./jobs/teams";
-import { importTournaments } from "./jobs/tournaments";
+import { importTournaments, TOURNAMENT_IMPORT_YEAR } from "./jobs/tournaments";
 import { importTeamSeasons } from "./jobs/team-seasons";
 import { importDistricts, importDistrictTeams } from "./jobs/districts";
 import { importTournamentTeams } from "./jobs/tournament-teams";
@@ -8,7 +8,7 @@ import { importTournamentDetails } from "./jobs/tournament-details";
 import { importMatches } from "./jobs/matches";
 import { refreshTournamentGaps } from "./jobs/gaps";
 import { validateSeason, validateTarget } from "./jobs/shared";
-import { TbaHttpError } from "./providers/tba";
+import { TbaHttpError, TbaSchemaError } from "./providers/tba";
 import { day, hour, minute, tournamentCadence } from "./schedule";
 
 export const jobKinds = [
@@ -26,6 +26,8 @@ export const jobKinds = [
 export type JobKind = (typeof jobKinds)[number];
 
 const leaseMs = 90_000;
+const schemaPauseRunAt = new Date("9999-01-01T00:00:00Z");
+const schemaPauseAfter = 3;
 
 export async function enqueueImport(
   db: PrismaClient,
@@ -39,6 +41,10 @@ export async function enqueueImport(
 
   if (["tournaments", "team-seasons", "districts"].includes(kind))
     validateSeason(Number(targetKey));
+  if (kind === "tournaments" && targetKey !== String(TOURNAMENT_IMPORT_YEAR))
+    throw new Error(
+      `Tournament imports are limited to ${TOURNAMENT_IMPORT_YEAR}`,
+    );
   if (["teams", "maintenance"].includes(kind) && targetKey !== "global")
     throw new Error("Team catalog target must be global");
 
@@ -48,6 +54,28 @@ export async function enqueueImport(
     update: {},
     create: { kind, targetKey, runAt },
   });
+}
+
+export async function retryPausedImport(
+  db: PrismaClient,
+  targetKey: string,
+  now = new Date(),
+) {
+  validateTarget(targetKey);
+
+  const result = await db.importJob.updateMany({
+    where: {
+      kind: "tournament-details",
+      targetKey,
+      runAt: schemaPauseRunAt,
+      lastError: { startsWith: "TBA schema mismatch: " },
+      leaseExpiresAt: null,
+      leaseToken: null,
+    },
+    data: { attempts: 0, lastError: null, runAt: now },
+  });
+
+  return result.count === 1;
 }
 
 async function ensureRecurring(
@@ -122,7 +150,8 @@ export async function reconcileSchedule(
   if (year === now.getUTCFullYear()) {
     await ensure("maintenance", "global", day);
     await ensure("teams", "global", 7 * day);
-    await ensure("tournaments", String(year), 6 * hour);
+    if (year === TOURNAMENT_IMPORT_YEAR)
+      await ensure("tournaments", String(year), 6 * hour);
     await ensure("team-seasons", String(year), 7 * day);
     await ensure("districts", String(year), day);
   }
@@ -187,6 +216,13 @@ export async function executeImport(
     return runMaintenance(db);
   }
 
+  // Older queue entries may predate the enqueue restriction.
+  if (
+    job.kind === "tournaments" &&
+    job.targetKey !== String(TOURNAMENT_IMPORT_YEAR)
+  )
+    return;
+
   const { tba } = await import("./tba");
   const dependencies = { db, tba };
   const year = Number(job.targetKey);
@@ -230,6 +266,11 @@ export async function executeImport(
 async function refreshInterval(db: PrismaClient, job: ImportJob, now: Date) {
   if (job.kind === "maintenance") return day;
   if (job.kind === "gaps") return null;
+  if (
+    job.kind === "tournaments" &&
+    job.targetKey !== String(TOURNAMENT_IMPORT_YEAR)
+  )
+    return null;
   if (
     ["tournaments", "team-seasons", "districts"].includes(job.kind) &&
     Number(job.targetKey) < now.getUTCFullYear()
@@ -364,34 +405,45 @@ export async function runNextJob(
   } catch (error) {
     const now = new Date();
     // Avoid persisting raw upstream bodies or database errors containing secrets.
+    const schemaFailure = error instanceof TbaSchemaError;
     const lastError =
-      error instanceof TbaHttpError
+      error instanceof TbaHttpError || schemaFailure
         ? error.message
         : error instanceof Error
           ? error.name
           : "Unknown import error";
+    // Protect optional event enrichment from permanent payload failures without
+    // altering retries for match results, catalogs, timeouts or HTTP failures.
+    const repeatable = schemaFailure && job.kind === "tournament-details";
+    const sameFailure =
+      job.lastError === lastError || job.lastError === "ZodError";
+    const attempts = repeatable && !sameFailure ? 1 : job.attempts + 1;
+    const paused = repeatable && attempts >= schemaPauseAfter;
+    const delay = retryDelay(attempts - 1, error, now);
 
     if (!lostLease) {
-      await db.importJob.updateMany({
+      const failed = await db.importJob.updateMany({
         where: {
           id: job.id,
           leaseToken: job.leaseToken,
           leaseExpiresAt: { gt: now },
         },
         data: {
-          runAt: new Date(now.getTime() + retryDelay(job.attempts, error, now)),
-          attempts: { increment: 1 },
+          runAt: paused ? schemaPauseRunAt : new Date(now.getTime() + delay),
+          attempts,
           lastError,
           leaseToken: null,
           leaseExpiresAt: null,
         },
       });
-    }
 
-    log("job.failed", {
-      error: lastError,
-      retryDelayMs: retryDelay(job.attempts, error, now),
-    });
+      if (failed.count === 1) {
+        log(paused ? "job.paused" : "job.failed", {
+          error: lastError,
+          ...(paused ? {} : { retryDelayMs: delay }),
+        });
+      }
+    }
   } finally {
     clearInterval(heartbeat);
     await renewal;
