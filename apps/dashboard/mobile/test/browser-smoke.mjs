@@ -42,6 +42,14 @@ try {
   const hero = await home.getByRole('button', { name: 'Choose tournament' }).boundingBox();
   assert.ok(photo && hero && Math.abs(hero.y - photo.y - hero.height * 0.065) < 2, 'use the Figma top-anchored bridge crop');
   assert.equal(await home.getByTestId('home-account-avatar').evaluate(el => getComputedStyle(el).borderTopWidth), '1px');
+  const searchButton = home.getByRole('button', { name: 'Search teams', exact: true });
+  const searchGlyph = await searchButton.locator('img').boundingBox();
+  const searchButtonBounds = await searchButton.boundingBox();
+  const avatarBounds = await home.getByTestId('home-account-avatar').boundingBox();
+  assert.ok(searchGlyph && searchButtonBounds && avatarBounds);
+  const centerY = ({ y, height }) => y + height / 2;
+  assert.ok(Math.abs(centerY(searchGlyph) - centerY(avatarBounds)) < 1, 'search glyph aligns with the account avatar');
+  assert.ok(searchButtonBounds.width >= 44 && searchButtonBounds.height >= 44, 'search retains its touch target');
   const logoTile = home.getByTestId('team-logo-9901').first();
   const logoArtwork = logoTile.locator('img');
   await logoArtwork.waitFor();

@@ -7,6 +7,8 @@ import { IconButton,Search,colors,styles } from '../../components/ui';
 import { teamSearch,useDashboard } from '../../lib/navigation/navigation';
 import { homeMatchCards } from '../../features/home/home-matches';
 
+const homeSearchButton = { alignSelf: 'center' } as const;
+
 export function Home() {
   const { event, profile, roster, standings, matches, favorites, scheduleState, rosterState, rankingsState, go, matchTracker } = useDashboard();
   const [query, setQuery] = useState('');
@@ -36,7 +38,7 @@ export function Home() {
           </View>
         </Pressable>
         <MagnoliaText style={[styles.title, { color: colors.accent, fontSize: 30, lineHeight: 38, fontWeight: '600' }]}>Lovat</MagnoliaText>
-        <MagnoliaIconButton label="Search teams" variant="tertiary"
+        <MagnoliaIconButton label="Search teams" variant="tertiary" style={homeSearchButton}
           icon={<MagnoliaIcon name="search" />} onPress={() => setSearch(true)} />
       </>}
     </View>
