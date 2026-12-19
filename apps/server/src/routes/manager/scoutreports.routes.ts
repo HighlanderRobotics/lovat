@@ -2,6 +2,7 @@ import { Router } from "express";
 import { requireAuth } from "../../lib/middleware/requireAuth.js";
 import { addScoutReport } from "../../handler/collection/addScoutReport.js";
 import { deleteScoutReport } from "../../handler/manager/scoutreports/deleteScoutReport.js";
+import { getScoutReportFlag } from "../../handler/manager/scoutreports/getScoutReportFlag.js";
 import { getScoutReport } from "../../handler/manager/scoutreports/getScoutReport.js";
 import { setScoutReportFlag } from "../../handler/manager/scoutreports/setScoutReportFlag.js";
 import { registry } from "../../lib/openapi.js";
@@ -115,6 +116,28 @@ registry.registerPath({
 });
 
 registry.registerPath({
+  method: "get",
+  path: "/v1/manager/scoutreports/{uuid}/flag",
+  security: [{ bearerAuth: [] }],
+  tags: ["Manager - Scout Reports"],
+  summary: "Get your flag on a scout report",
+  request: { params: z.object({ uuid: z.string().min(1) }) },
+  responses: {
+    200: {
+      description: "Whether the caller flagged the report",
+      content: {
+        "application/json": { schema: z.object({ flagged: z.boolean() }) },
+      },
+    },
+    400: { description: "Invalid report parameter" },
+    401: { description: "Authentication required or no team assigned" },
+    403: { description: "Team is not verified" },
+    404: { description: "Report not found or outside allowed sources" },
+    500: { description: "Server error" },
+  },
+});
+
+registry.registerPath({
   method: "post",
   path: "/v1/manager/scoutreports/setflag/{report}",
   security: [{ bearerAuth: [] }],
@@ -156,6 +179,7 @@ router.use(requireAuth, requireVerifiedTeam);
 
 router.post("/setflag/:report", setScoutReportFlag);
 
+router.get("/:uuid/flag", getScoutReportFlag);
 router.get("/:uuid", getScoutReport);
 router.delete("/:uuid", deleteScoutReport);
 

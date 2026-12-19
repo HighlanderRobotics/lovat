@@ -458,6 +458,11 @@ describe.sequential("authenticated report access", () => {
           .set("X-Lovat-Error-Format", "json-v1")
           .query({ flag: String(flag) })
           .set("Authorization", `Bearer ${tokens[index]}`);
+      const getFlag = (token: string) =>
+        request(app)
+          .get(`/v1/manager/scoutreports/${flaggedReportId}/flag`)
+          .set("X-Lovat-Error-Format", "json-v1")
+          .set("Authorization", `Bearer ${token}`);
       const storedUser = await db.user.findUniqueOrThrow({
         where: { id: userId },
       });
@@ -488,7 +493,14 @@ describe.sequential("authenticated report access", () => {
         _count: { flaggedBy: 2 },
       });
       expect(await ability()).toBe(5);
+      const personalFlag = await getFlag(tokens[0]);
+      expect(personalFlag.status).toBe(200);
+      expect(personalFlag.headers["cache-control"]).toBe("private, no-store");
+      expect(personalFlag.body).toEqual({ flagged: true });
+      expect((await getFlag(tokens[2])).body).toEqual({ flagged: false });
+
       expect((await setFlag(2, true)).status).toBe(200);
+      expect((await getFlag(tokens[2])).body).toEqual({ flagged: true });
       expect(await stored()).toMatchObject({
         reliability: "FLAGGED",
         _count: { flaggedBy: 3 },
@@ -496,6 +508,7 @@ describe.sequential("authenticated report access", () => {
       expect(await ability()).toBe(-1);
       expect((await setFlag(2, false)).status).toBe(200);
       expect((await setFlag(2, false)).status).toBe(200);
+      expect((await getFlag(tokens[2])).body).toEqual({ flagged: false });
       expect(await stored()).toMatchObject({
         reliability: "UNVERIFIED",
         _count: { flaggedBy: 2 },
@@ -512,6 +525,7 @@ describe.sequential("authenticated report access", () => {
         expect(await ability()).toBe(reliability === "VERIFIED" ? 5 : -1);
       }
       const forbiddenToken = await authFixture.signToken!(otherUserId);
+      expect((await getFlag(forbiddenToken)).status).toBe(404);
       const hidden = await request(app)
         .post(`/v1/manager/scoutreports/setflag/${flaggedReportId}?flag=true`)
         .set("X-Lovat-Error-Format", "json-v1")
