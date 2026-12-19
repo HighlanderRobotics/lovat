@@ -60,3 +60,7 @@ The version badges show the public iOS App Store release. Google Play versions c
 ## History
 
 [Changelog](CHANGELOG.md) · [Retained commit archive](docs/history/README.md) · [Monorepo migration and source maps](docs/migration/README.md)
+
+## Licensing
+
+See [Lovat licensing and distribution](docs/licensing/README.md) for the proposed AGPL-3.0-only scope, third-party notices, and release source requirements. The staging text is not a license grant.

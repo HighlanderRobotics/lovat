@@ -52,6 +52,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: ./scripts/check-structure.sh
+      - name: Verify license text and notices
+        run: node scripts/lovat-license.mjs check
       - name: Check workflow pins and permissions
         run: ruby scripts/check-workflow-policy.rb
       - name: Lint GitHub Actions workflows

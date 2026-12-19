@@ -31,6 +31,14 @@ The following are **not cleared for inclusion in the proposed first-party grant*
 
 Collection exposes its bundled font notices offline at **Settings → Third-Party Notices**. The text files above are canonical; run `node scripts/generate-third-party-notices.mjs` from `apps/collection` after editing them. A test checks that the imported JSON preserves both texts byte for byte.
 
+## Adoption and release procedure
+
+1. Record rights-holder and team/mentor approval, exclusions, and the disposition of the legacy ISC label in [LVT-392](https://linear.app/highlander-robotics/issue/LVT-392). Do not run activation until that is done.
+2. In a clean review checkout run `node scripts/lovat-license.mjs activate APPROVAL_URL`, with the actual approval record URL. Review the exact root text, scope, and first-party manifest/lockfile diff. The script deliberately excludes vendored packages such as `chips_input`; keep applicable local notices. Flutter does not use npm SPDX metadata.
+3. Run `node scripts/lovat-license.mjs check` and the affected builds. GitHub license detection is a separate check after adoption. Update the root README's draft wording before merging the adoption changes.
+4. Record the full Git commit actually used to build each artifact or deployment, including configuration and any local changes needed to rebuild. For an unmodified GitHub checkout, get a candidate source archive URL using `node scripts/lovat-license.mjs source-url FULL_SHA`. Confirm it opens without signing in and corresponds to the deployed commit. If the Git archive omits any required source, build/install scripts, or local changes, publish a complete corresponding source bundle instead. Never include credentials, signing keys, scouting data, or build output.
+5. Put a clearly labeled source link for the matching revision in the Website, Dashboard and Learn interfaces and the API's public entry point as applicable. Include the license, notices, and matching source/build instructions with distributed builds or their download location, as applicable to the distribution method. A branch URL or an unverified store listing is not evidence. Test the signed Apple/Android artifacts and deployment links before release; this PR does not ship them.
+
 ## Before applying the license
 
 - [ ] Confirm the choice, copyright holders, and authority to license existing contributions across the [imported repositories](../migration/source-revisions.md) and later monorepo work. Record team/mentor approval and any needed permissions or exclusions.
