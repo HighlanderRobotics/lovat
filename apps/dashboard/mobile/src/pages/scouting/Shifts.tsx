@@ -1,4 +1,4 @@
-import { DragCard } from '../../components/scouting/ShiftDragCard';
+import { DragCard,shiftTileScale } from '../../components/scouting/ShiftDragCard';
 import * as scouting from '../../lib/api/scouting';
 import { useRef,useState,type ComponentRef } from 'react';
 import { Text,View } from 'react-native';
@@ -88,7 +88,7 @@ export function ShiftEditor({ id }: { id?: string }) {
   const showEditor = !!result.data && (!id || !!original);
   const station = (index: number) => <View key={names[index]} testID={'shift-station-' + index}
     ref={view => { targets.current[index] = view; }} collapsable={false}
-    style={{ flex: 1, gap: 4, minWidth: 0, minHeight: 65, borderRadius: 7, borderWidth: 1, padding: 7,
+    style={{ flex: 1, gap: 4, minWidth: 0, minHeight: 65 * shiftTileScale, borderRadius: 7, borderWidth: 1, padding: 7,
       borderColor: landing === index ? colors.accent : index < 3 ? colors.red : index < 6 ? colors.blue : colors.border }}>
     <Text style={styles.caption}>{names[index]}</Text>
     {shift.stations[index].map(scout => <DragCard key={scout.uuid} scout={scout} begin={() => {

@@ -451,6 +451,12 @@ try {
   await desktop.getByRole('switch', { name: 'Required' }).click();
   await desktop.getByRole('button', { name: 'Preview question', exact: true }).click();
   await desktop.getByText('Rating · Optional', { exact: true }).waitFor();
+  const rating = desktop.getByRole('slider', { name: 'Rating', exact: true });
+  assert.ok(await rating.evaluate(track => {
+    const slot = track.parentElement.parentElement.getBoundingClientRect();
+    const bounds = track.getBoundingClientRect();
+    return bounds.width > 240 && Math.abs(bounds.left - slot.left) < 1 && Math.abs(bounds.right - slot.right) < 1;
+  }), 'rating slider fills the question card');
   assert.equal(await desktop.getByRole('heading', { name: 'Question preview', exact: true }).count(), 0);
   await desktop.getByRole('button', { name: 'Dismiss question preview', exact: true }).click({ position: { x: 8, y: 8 } });
   await desktop.getByText('Rating · Optional', { exact: true }).waitFor({ state: 'hidden' });
@@ -545,6 +551,14 @@ try {
   assert.equal(await blue2.getByRole('button').count(), 0);
   await desktop.setViewportSize({ width: 393, height: 852 });
   await paired();
+  assert.ok((await blue2.boundingBox()).height >= 78, 'empty station has a larger target');
+  const { tileHeight, avatarWidth, avatarHeight } = await sampleScout.evaluate(tile => {
+    const avatar = tile.firstElementChild.getBoundingClientRect();
+    return { tileHeight: tile.getBoundingClientRect().height, avatarWidth: avatar.width, avatarHeight: avatar.height };
+  });
+  assert.ok(tileHeight >= 55 && Math.abs(avatarWidth / tileHeight - 30 / 46) < 0.02,
+    'assignment cards and avatar scale together');
+  assert.equal(avatarWidth, avatarHeight, 'avatar stays round');
   assert.ok(await longName.evaluate(el => {
     const style = getComputedStyle(el);
     return style.whiteSpace === 'nowrap' && style.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth;
@@ -601,9 +615,13 @@ try {
   // Mobile Chromium can ignore mouse clicks on a touch responder.
   await weight.scrollIntoViewIfNeeded();
   const weightTrack = await weight.boundingBox();
-  assert.ok(weightTrack);
-  await phone.touchscreen.tap(weightTrack.x + weightTrack.width * 0.78, weightTrack.y + weightTrack.height / 2);
-  await phone.getByText(/^(?:[5-9]|10)x$/).waitFor();
+  const listName = await phone.getByRole('textbox', { name: 'Name', exact: true }).boundingBox();
+  assert.ok(weightTrack && listName);
+  assert.ok(weightTrack.width > 240 && Math.abs(weightTrack.x - listName.x) < 2
+    && Math.abs(weightTrack.x + weightTrack.width - listName.x - listName.width) < 2,
+  'picklist slider reaches both edges of the form');
+  await phone.touchscreen.tap(weightTrack.x + weightTrack.width * 0.98, weightTrack.y + weightTrack.height / 2);
+  await phone.getByText('10x', { exact: true }).waitFor();
   await phone.getByRole('button', { name: 'Back', exact: true }).last().click();
   await phone.getByText('Sample weighted ranking', { exact: true }).click();
   await phone.getByText('4.75', { exact: true }).waitFor();
