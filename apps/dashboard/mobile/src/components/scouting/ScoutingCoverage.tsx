@@ -120,7 +120,6 @@ const line = '#d9d9d9';
 const chipWidth = 40;
 const chipHeight = 22; // Figma's 21px beta button plus the grid border.
 const matrix = StyleSheet.create({
-  hidden: { display: 'none' },
   list: { paddingHorizontal: 26, paddingTop: 10, paddingBottom: 24 },
   listAboveFooter: { paddingBottom: 10 },
   sheet: { backgroundColor: colors.panel, borderColor: colors.border, borderLeftWidth: 1, borderRightWidth: 1, paddingHorizontal: 12 },
@@ -146,5 +145,3 @@ const matrix = StyleSheet.create({
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   legendSample: { width: chipWidth, height: chipHeight, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: line, borderRadius: 4 },
 });
-
-export { matrix as coverageLayout };

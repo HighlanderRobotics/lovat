@@ -1,10 +1,11 @@
-import { CoverageSchedule,coverageLayout as matrix } from '../../components/scouting/ScoutingCoverage';
+import { CoverageSchedule } from '../../components/scouting/ScoutingCoverage';
 import { Directory,DirectoryDialog,type DirectoryMode } from '../../components/scouting/ScouterDirectory';
 import { useState } from 'react';
-import { ScrollView,View } from 'react-native';
+import { ScrollView,StyleSheet,View } from 'react-native';
 import { Button,IconButton,Page,Segmented,styles } from '../../components/ui';
 import { useDashboard } from '../../lib/navigation/navigation';
 import { ScouterReports } from '../../components/scouting/ScouterReportList';
+import { SlidingTabContent } from '../../components/navigation/SlidingTabContent';
 
 const tabs = ['Schedule', 'Scouters', 'Responses'];
 export function Scouting({ current }: { current: boolean }) {
@@ -18,20 +19,24 @@ export function Scouting({ current }: { current: boolean }) {
       {tab === 'Scouters' && <IconButton label="Archived scouters" icon="Archive" onPress={() => go({ name: 'scouters', archived: true })} />}
       <IconButton label="Scan QR codes" icon="Scan" onPress={() => go({ name: 'report-scanner' })} />
     </View>}
-    sticky={<Segmented items={tabs} selected={tab} onSelect={setTab} />}
-    footerStyle={tab === 'Schedule' ? styles.assignmentFooter : undefined}
-    footer={admin && tab !== 'Responses' ? <View style={styles.flexText}>
-      <Button label={tab === 'Schedule' ? 'Manage assignments' : 'Add scouter'}
-        onPress={() => tab === 'Schedule' ? go({ name: 'shifts' }) : setDialog({ kind: 'add' })} />
-    </View> : undefined}>
-    <View style={[styles.flexText, tab !== 'Schedule' && matrix.hidden]}><CoverageSchedule current={current && tab === 'Schedule'} hasFooter={admin} /></View>
-    <ScrollView style={[styles.flexText, tab !== 'Scouters' && matrix.hidden]} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
-      <Directory archived={false} current={current && tab === 'Scouters'} revision={generation}
-        onArchive={admin ? person => setDialog({ kind: 'archive', person }) : undefined} />
-    </ScrollView>
-    <View style={[styles.flexText, { minHeight: 0 }, tab !== 'Responses' && matrix.hidden]}>
-      <ScouterReports current={current && tab === 'Responses'} stickySearch />
-    </View>
+    sticky={<Segmented items={tabs} selected={tab} onSelect={setTab} />}>
+    <SlidingTabContent keys={tabs} active={tab} focused={current} testIDPrefix="scouting-pane-" render={(pane, active) => {
+      if (pane === 'Responses') return <ScouterReports current={active} stickySearch />;
+      const schedule = pane === 'Schedule';
+      return <View style={styles.fill}>
+        {schedule ? <CoverageSchedule current={active} hasFooter={admin} /> :
+          <ScrollView style={styles.flexText} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+            <Directory archived={false} current={active} revision={generation}
+              onArchive={admin ? person => setDialog({ kind: 'archive', person }) : undefined} />
+          </ScrollView>}
+        {admin && <View style={[styles.footer, schedule ? styles.assignmentFooter : scoutingStyles.directoryFooter]}>
+          <View style={styles.flexText}>
+            <Button label={schedule ? 'Manage assignments' : 'Add scouter'}
+              onPress={() => schedule ? go({ name: 'shifts' }) : setDialog({ kind: 'add' })} />
+          </View>
+        </View>}
+      </View>;
+    }} />
     {!!dialog && <DirectoryDialog mode={dialog} archived={false} close={() => setDialog(undefined)} saved={() => {
       setDialog(undefined); setGeneration(value => value + 1);
     }} />}
@@ -50,3 +55,5 @@ export function Scouters({ archived, current }: { archived: boolean; current: bo
     }} />}
   </Page>;
 }
+
+const scoutingStyles = StyleSheet.create({ directoryFooter: { paddingBottom: 16 } });

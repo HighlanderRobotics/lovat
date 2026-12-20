@@ -1,6 +1,7 @@
 import { NavigationContainer, DarkTheme, StackActions, useIsFocused, useNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useImperativeHandle, type ReactNode } from 'react';
+import { Platform } from 'react-native';
 import { colors } from '../../components/ui';
 import { routeKey } from './route-scenes';
 import type { Route } from './navigation';
@@ -55,11 +56,14 @@ export function NativeSceneStack({ ref, reduceMotion, renderRoot, renderDetail, 
   }}>
     <Stack.Navigator screenOptions={{
       headerShown: false, contentStyle: screenStyle,
-      animation: reduceMotion ? 'none' : 'default',
+      animation: reduceMotion ? 'none' : Platform.OS === 'android' ? 'slide_from_right' : 'default',
       gestureEnabled: true, fullScreenGestureEnabled: false,
     }}>
       <Stack.Screen name="Dashboard">{() => <Scene render={renderRoot} />}</Stack.Screen>
-      <Stack.Screen name="Detail">{({ route }) => <Scene render={focused => renderDetail(route.params.route, focused)} />}</Stack.Screen>
+      <Stack.Screen name="Detail" options={({ route }) => ({
+        // Settings used a vertical entrance before native navigation. Keep the native edge-back gesture.
+        ...(route.params.route.name === 'settings' && !reduceMotion && { animation: 'slide_from_bottom' as const }),
+      })}>{({ route }) => <Scene render={focused => renderDetail(route.params.route, focused)} />}</Stack.Screen>
     </Stack.Navigator>
   </NavigationContainer>;
 }

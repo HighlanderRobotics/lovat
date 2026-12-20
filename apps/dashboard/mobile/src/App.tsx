@@ -2,7 +2,7 @@ import { tabs, type Tab } from './lib/navigation/dashboard-tabs';
 import * as accounts from './lib/api/accounts';
 import * as competition from './lib/api/competition';
 import { createContext, useContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, BackHandler, Easing, Keyboard, Platform, StatusBar, StyleSheet, Text, View, useWindowDimensions, type ViewStyle } from 'react-native';
+import { Animated, BackHandler, Easing, Keyboard, Platform, StatusBar, StyleSheet, Text, View, useWindowDimensions, type ViewStyle } from 'react-native';
 import { initialWindowMetrics, SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MagnoliaProvider } from '@highlanderrobotics/magnolia-react-native/v2';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -15,7 +15,8 @@ import { mountedScenes, rememberRootTab, routeKey } from './lib/navigation/route
 import { showWideNavigation, wideRailWidth } from './lib/navigation/wide-navigation';
 import { NativeSceneStack, usesNativeStack } from './lib/navigation/NativeSceneStack';
 import type { NativeSceneHandle } from './lib/navigation/native-scene-types';
-import { DashboardRootTabs } from './components/navigation/DashboardRootTabs';
+import { SlidingTabContent } from './components/navigation/SlidingTabContent';
+import { MotionPreference, useReduceMotion, useSystemReduceMotion } from './lib/navigation/motion';
 import { DashboardRail } from './components/DashboardRail';
 import { ScreenRecovery } from './components/ScreenRecovery';
 import { accessToken, observeSessionExpiry, signIn, signOut as clearAuth } from './lib/auth/auth';
@@ -51,6 +52,11 @@ const noop = () => {};
 
 const defaults: DashboardPreferences = { event: null, favorites: [] };
 const home: Route = { name: 'root', tab: 'Home' };
+const rootRoutes = new Map(tabs.map(tab => {
+  const route: Route = { name: 'root', tab };
+  return [routeKey(route), route] as const;
+}));
+const dashboardTabOrder = [...rootRoutes.keys()];
 type SceneMove = { from: Route; mode: 'push' | 'pop' | 'tab'; axis: 'x' | 'y'; direction: 1 | -1 };
 const settingsMotion = (from: Route, to: Route) =>
   (from.name === 'root' && to.name === 'settings') || (from.name === 'settings' && to.name === 'root');
@@ -75,6 +81,7 @@ function Gate({ children, ready }: { children?: ReactNode; ready?: () => void })
 
 export default function App() {
   const fontFamily = Platform.OS === 'ios' ? 'System' : Platform.OS === 'android' ? 'sans-serif' : 'system-ui';
+  const reduceMotion = useSystemReduceMotion();
   const [starting, setStarting] = useState(browserMode === 'native' || browserMode === 'authenticated');
   const ready = useCallback(() => setStarting(false), []);
   const artDrawn = useRef(false);
@@ -100,9 +107,9 @@ export default function App() {
         pointerEvents={starting ? 'none' : 'auto'} accessibilityElementsHidden={starting}
         importantForAccessibility={starting ? 'no-hide-descendants' : 'auto'} aria-hidden={starting}>
         <StatusBar barStyle="light-content" />
-        <DialogBackground><ScreenRecovery label="Dashboard" onFailureLayout={ready}>
+        <MotionPreference.Provider value={reduceMotion}><DialogBackground><ScreenRecovery label="Dashboard" onFailureLayout={ready}>
           {browserMode === 'native' || browserMode === 'authenticated' ? <Session reveal={ready} /> : <BrowserPreview />}
-        </ScreenRecovery></DialogBackground>
+        </ScreenRecovery></DialogBackground></MotionPreference.Provider>
       </SafeAreaView>
       {starting && <View style={[StyleSheet.absoluteFill, { backgroundColor: '#1f1f1f', alignItems: 'center', justifyContent: 'center' }]}
         testID="dashboard-cold-launch">
@@ -205,7 +212,7 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
   const [routes, setRoutes] = useState<Route[]>(routeStack.current);
   const [visitedTabs, setVisitedTabs] = useState<readonly Tab[]>(['Home']);
   const [move, setMove] = useState<SceneMove>();
-  const [reduceMotion, setReduceMotion] = useState(false);
+  const reduceMotion = useReduceMotion();
   const { width, height } = useWindowDimensions();
   const [toast, setToast] = useState<{ message: string; error: boolean; key: number }>();
   const toastSequence = useRef(0);
@@ -266,14 +273,9 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
     if (previewEvent) return;
     void AsyncStorage.setItem(storage, JSON.stringify(next)).catch(() => notice('Could not save your preferences.', true));
   }
-  useEffect(() => {
-    let active = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then(value => { if (active) setReduceMotion(value); }).catch(() => {});
-    const listener = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
-    return () => { active = false; listener.remove(); };
-  }, []);
   useLayoutEffect(() => {
     if (!move) return;
+    if (reduceMotion) { setMove(undefined); return; }
     transition.setValue(0);
     const animation = Animated.timing(transition, {
       toValue: 1, duration: move.mode === 'tab' ? 170 : 205, easing: Easing.out(Easing.cubic), useNativeDriver: true,
@@ -282,7 +284,7 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
       if (finished) setMove(current => current === move ? undefined : current);
     });
     return () => animation.stop();
-  }, [move, transition]);
+  }, [move, reduceMotion, transition]);
 
   const changeRoutes = useCallback((next: Route[], mode: SceneMove['mode'], direction: SceneMove['direction']) => {
     const from = routeStack.current[routeStack.current.length - 1];
@@ -338,9 +340,9 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
   const root = routes[0];
   const rootKey = routeKey(root);
   const scenes = mountedScenes(visitedTabs, routes, move?.from);
-  function renderPage(route: Route, focused: boolean) {
+  function renderPage(route: Route, focused: boolean, visible = focused) {
     return <ScreenRecovery label={route.name === 'root' ? route.tab : 'this screen'} onFailure={focused ? logScreenFailure : undefined}>
-      <DashboardPage route={route} current={focused} />
+      <DashboardPage route={route} current={visible} />
     </ScreenRecovery>;
   }
   function renderNativeFrame(route: Route, content: ReactNode) {
@@ -355,8 +357,12 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
     </View>;
   }
   function renderNativeRoot(focused: boolean) {
-    return renderNativeFrame(root, <DashboardRootTabs scenes={mountedScenes(visitedTabs, [root])}
-      active={rootKey} focused={focused} reduceMotion={reduceMotion} render={renderPage} />);
+    return renderNativeFrame(root, <SlidingTabContent keys={dashboardTabOrder}
+      active={rootKey} focused={focused}
+      render={(key, visible) => {
+        const route = rootRoutes.get(key);
+        return route?.name === 'root' && visitedTabs.includes(route.tab) ? renderPage(route, focused && key === rootKey, visible) : null;
+      }} />);
   }
   function onNativeDetailsChange(details: Route[]) {
     const next = [routeStack.current[0], ...details];
@@ -364,7 +370,8 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
     routeStack.current = next;
     setRoutes(next);
   }
-  const departingKey = move && routeKey(move.from);
+  const sceneMove = reduceMotion ? undefined : move;
+  const departingKey = sceneMove && routeKey(sceneMove.from);
   return <ToastContext.Provider value={toast ? { ...toast, opacity: toastOpacity, dismiss: () => {
     if (toastSequence.current !== toast.key) return;
     if (toastTimeout.current) clearTimeout(toastTimeout.current);
@@ -385,15 +392,15 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
             const active = key === activeKey;
             const departing = key === departingKey;
             let transforms;
-            if (move && (active || departing)) {
-              const distance = (move.axis === 'x' ? width - (wide ? wideRailWidth : 0) : height) * move.direction;
+            if (sceneMove && (active || departing)) {
+              const distance = (sceneMove.axis === 'x' ? width - (wide ? wideRailWidth : 0) : height) * sceneMove.direction;
               const offset = departing
-                ? [0, -distance * (move.mode === 'push' ? 0.25 : 1)]
-                : [distance * (move.mode === 'pop' ? 0.25 : 1), 0];
+                ? [0, -distance * (sceneMove.mode === 'push' ? 0.25 : 1)]
+                : [distance * (sceneMove.mode === 'pop' ? 0.25 : 1), 0];
               const travel = transition.interpolate({ inputRange: [0, 1], outputRange: offset });
-              transforms = { transform: move.axis === 'x' ? [{ translateX: travel }] : [{ translateY: travel }] };
+              transforms = { transform: sceneMove.axis === 'x' ? [{ translateX: travel }] : [{ translateY: travel }] };
             }
-            const raised = move?.mode === 'pop' ? departing : active;
+            const raised = sceneMove?.mode === 'pop' ? departing : active;
             return <Animated.View key={key} testID={route.name === 'root' ? 'dashboard-tab-scene-' + route.tab : undefined}
               pointerEvents={active ? 'auto' : 'none'} accessibilityElementsHidden={!active} aria-hidden={!active}
               importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}

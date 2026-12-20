@@ -48,6 +48,44 @@ try {
   await motionPhone.getByRole('button', { name: 'Back', exact: true }).click();
   await openSchedule.waitFor();
   assert.equal(await motionHome.evaluate(el => el.clientHeight), homeHeight);
+  const motionScouting = motionPhone.getByRole('tab', { name: 'Scouting', exact: true });
+  await motionScouting.click();
+  const scouters = motionPhone.getByRole('tab', { name: 'Scouters', exact: true });
+  await scouters.waitFor();
+  await motionPhone.waitForFunction(() => {
+    const scene = document.querySelector('[data-testid="dashboard-tab-scene-Scouting"]');
+    return scene && getComputedStyle(scene).transform === 'none';
+  });
+  const scoutingTitle = motionPhone.getByText('Scouting', { exact: true }).filter({ visible: true }).first();
+  const titleBounds = await scoutingTitle.boundingBox();
+  const dockBounds = await motionScouting.boundingBox();
+  const sampled = await scouters.evaluate(button => new Promise(resolve => {
+    button.click();
+    const pane = document.querySelector('[data-testid="scouting-pane-Scouters"]');
+    let frames = 0;
+    function sample() {
+      const transform = getComputedStyle(pane).transform;
+      const x = transform === 'none' ? 0 : new DOMMatrix(transform).m41;
+      const outgoing = document.querySelector('[data-testid="scouting-pane-Schedule"]');
+      if (x > 0.5 && getComputedStyle(outgoing).opacity === '1') resolve(true);
+      else if (++frames >= 20) resolve(false);
+      else requestAnimationFrame(sample);
+    }
+    requestAnimationFrame(sample);
+  }));
+  assert.equal(sampled, true, 'the new Scouting pane slides in above the opaque previous pane');
+  assert.deepEqual(await scoutingTitle.boundingBox(), titleBounds, 'Scouting header stays fixed');
+  assert.deepEqual(await motionScouting.boundingBox(), dockBounds, 'main dock stays fixed during the subtab motion');
+  const addScouter = motionPhone.getByRole('button', { name: 'Add scouter', exact: true });
+  await motionPhone.waitForFunction(() => getComputedStyle(document.querySelector('[data-testid="scouting-pane-Scouters"]')).transform === 'none');
+  const addBounds = await addScouter.boundingBox();
+  // Measure the dock's outer edge, not the tab button just inside its top border.
+  const dockTop = await motionScouting.evaluate(el => el.parentElement.getBoundingClientRect().top);
+  const clearance = addBounds && dockTop - addBounds.y - addBounds.height;
+  assert.ok(clearance !== null && Math.abs(clearance - 16) < 1,
+    'sticky Add scouter has 16px clearance above the dock; observed ' + clearance);
+  await addScouter.click();
+  await motionPhone.getByRole('heading', { name: 'Add scouter', exact: true }).waitFor();
   await motionPhone.close();
   const phoneHome = await browser.newPage({ viewport: { width: 393, height: 852 }, reducedMotion: 'reduce' });
   phoneHome.on('pageerror', error => errors.push(error.message));
@@ -117,6 +155,10 @@ try {
   await scoutingTab.click();
   assert.equal(await labelSize(), inactiveSize, 'active tab does not resize its title');
   assert.equal(await scoutingTab.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)', 'selected dock tab has no background tint');
+  await phoneHome.getByRole('tab', { name: 'Scouters', exact: true }).click();
+  assert.equal(await phoneHome.getByTestId('scouting-pane-Scouters').evaluate(el => getComputedStyle(el).transform), 'none',
+    'Reduce Motion skips the tab slide');
+  await phoneHome.getByRole('tab', { name: 'Schedule', exact: true }).click();
   const submittedCell = phoneHome.getByRole('button', { name: /^Q12, R1, team .*submitted/ });
   const emptyCell = phoneHome.getByRole('button', { name: /^Q12, R2, team .*Unassigned/ });
   await submittedCell.waitFor();

@@ -1,13 +1,14 @@
 import { tabs, type Tab } from '../lib/navigation/dashboard-tabs';
 import { stationCoverage } from '../features/scouting/coverage-markers';
 import type { ComponentProps, ComponentRef, ReactNode, RefObject } from 'react';
-import { createContext, useContext, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { Card as MagnoliaCard, Icon as MagnoliaIcon, Text as MagnoliaText, Toast as MagnoliaToast } from '@highlanderrobotics/magnolia-react-native/v2';
 import { BlurTargetView, BlurView } from 'expo-blur';
 import type { Match, Team } from '../lib/api';
 import { teamArtworkSize, teamLogoTile } from './team-logo-style';
+import { useReduceMotion } from '../lib/navigation/motion';
 
 export const colors = {
   bg: '#1f1f1f', panel: '#292929', field: '#171717', border: '#424242',
@@ -149,9 +150,21 @@ export function Segmented({ items, selected, onSelect }: { items: readonly strin
 }
 
 function SkeletonRows() {
-  return <View accessibilityLabel="Loading" style={{ gap: 8, opacity: 0.62 }}>
+  const reduceMotion = useReduceMotion();
+  const opacity = useRef(new Animated.Value(0.62)).current;
+  useEffect(() => {
+    if (reduceMotion) return;
+    opacity.setValue(0.62);
+    const pulse = Animated.loop(Animated.sequence([
+      Animated.timing(opacity, { toValue: 0.76, duration: 800, useNativeDriver: true, isInteraction: false }),
+      Animated.timing(opacity, { toValue: 0.62, duration: 800, useNativeDriver: true, isInteraction: false }),
+    ]));
+    pulse.start();
+    return () => pulse.stop();
+  }, [opacity, reduceMotion]);
+  return <Animated.View accessibilityLabel="Loading" style={{ gap: 8, opacity: reduceMotion ? 0.62 : opacity }}>
     {[0, 1, 2].map(index => <View key={index} style={{ minHeight: 48, borderRadius: 7, backgroundColor: '#393939', opacity: 1 - index * 0.17 }} />)}
-  </View>;
+  </Animated.View>;
 }
 
 export function Message({ loading, error, empty, retry }: { loading?: boolean; error?: string; empty?: string; retry?: () => void }) {
@@ -197,7 +210,8 @@ export function DialogBackdrop({ close, label = 'Dismiss dialog' }: { close: () 
 }
 
 export function Dialog({ open, title, close, children, cardOnly = false, dismissLabel }: { open: boolean; title: string; close: () => void; children: ReactNode; cardOnly?: boolean; dismissLabel?: string }) {
-  return <Modal animationType="fade" transparent visible={open} onRequestClose={close}>
+  const reduceMotion = useReduceMotion();
+  return <Modal animationType={reduceMotion ? 'none' : 'fade'} transparent visible={open} onRequestClose={close}>
     <DialogBackdrop close={close} label={dismissLabel ?? (cardOnly ? "Dismiss match focus" : undefined)} />
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} pointerEvents="box-none" style={styles.dialogCenter}>
       <View accessibilityViewIsModal style={[styles.dialog, cardOnly && styles.cardDialog]}>
