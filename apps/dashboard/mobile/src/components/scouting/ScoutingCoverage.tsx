@@ -117,6 +117,8 @@ const CoverageRow = memo(function CoverageRow({ match, first, last, focus }: {
 });
 
 const line = '#d9d9d9';
+const chipWidth = 40;
+const chipHeight = 22; // Figma's 21px beta button plus the grid border.
 const matrix = StyleSheet.create({
   hidden: { display: 'none' },
   list: { paddingHorizontal: 26, paddingTop: 10, paddingBottom: 24 },
@@ -130,7 +132,7 @@ const matrix = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'stretch' },
   matchNumber: { width: 42, alignItems: 'center', justifyContent: 'center', paddingRight: 4 },
   label: { fontSize: 12, color: colors.text },
-  cell: { flex: 1, minWidth: 0, minHeight: 28, alignItems: 'center', justifyContent: 'center',
+  cell: { flexBasis: chipWidth, flexShrink: 1, maxWidth: chipWidth, minWidth: 0, height: chipHeight, alignItems: 'center', justifyContent: 'center',
     borderRightWidth: 1, borderBottomWidth: 1, borderColor: line, backgroundColor: colors.panel, overflow: 'hidden' },
   left: { borderLeftWidth: 1 },
   top: { borderTopWidth: 1 },
@@ -142,7 +144,7 @@ const matrix = StyleSheet.create({
   dot: { width: 12, height: 12, borderRadius: 6 },
   more: { color: colors.text, fontSize: 9, lineHeight: 12 },
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  legendSample: { width: 38, height: 28, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: line, borderRadius: 4 },
+  legendSample: { width: chipWidth, height: chipHeight, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: line, borderRadius: 4 },
 });
 
 export { matrix as coverageLayout };

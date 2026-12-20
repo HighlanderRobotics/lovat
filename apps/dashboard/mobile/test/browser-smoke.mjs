@@ -120,6 +120,18 @@ try {
   const submittedCell = phoneHome.getByRole('button', { name: /^Q12, R1, team .*submitted/ });
   const emptyCell = phoneHome.getByRole('button', { name: /^Q12, R2, team .*Unassigned/ });
   await submittedCell.waitFor();
+  for (const cell of [submittedCell, emptyCell]) {
+    const bounds = await cell.boundingBox();
+    assert.ok(bounds && Math.abs(bounds.width - 40) < 1 && Math.abs(bounds.height - 22) < 1,
+      'coverage chips use the Figma 40 × 22 bounds at phone width');
+    const mark = await cell.locator('img').first().boundingBox();
+    assert.ok(mark && mark.width === 12 && mark.height === 12, 'scouter glyphs stay at 12 × 12');
+  }
+  await phoneHome.setViewportSize({ width: 320, height: 852 });
+  const narrowChip = await submittedCell.boundingBox();
+  assert.ok(narrowChip && narrowChip.width < 40 && narrowChip.height === 22);
+  assert.equal(await phoneHome.getByTestId('scouting-coverage-list').evaluate(el => el.scrollWidth <= el.clientWidth), true);
+  await phoneHome.setViewportSize({ width: 393, height: 852 });
   assert.equal(await submittedCell.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(121, 63, 62)');
   assert.equal(await emptyCell.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(41, 41, 41)');
   const legend = phoneHome.getByRole('button', { name: 'Coverage legend', exact: true });
