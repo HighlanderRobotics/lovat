@@ -307,12 +307,16 @@ try {
   await desktop.getByRole('switch', { name: 'Required' }).click();
   await desktop.getByRole('button', { name: 'Preview question', exact: true }).click();
   await desktop.getByText('Rating · Optional', { exact: true }).waitFor();
-  await desktop.getByRole('button', { name: 'Dismiss dialog', exact: true }).last().click({ position: { x: 8, y: 8 } });
+  assert.equal(await desktop.getByRole('heading', { name: 'Question preview', exact: true }).count(), 0);
+  await desktop.getByRole('button', { name: 'Dismiss question preview', exact: true }).click({ position: { x: 8, y: 8 } });
   await desktop.getByText('Rating · Optional', { exact: true }).waitFor({ state: 'hidden' });
   await desktop.getByRole('button', { name: 'Back', exact: true }).last().click();
   await desktop.getByRole('button', { name: 'Preview form' }).click();
-  await desktop.getByText('Question preview', { exact: true }).waitFor();
-  await desktop.getByRole('button', { name: 'Close', exact: true }).click();
+  const dismissPreview = desktop.getByRole('button', { name: 'Dismiss form preview', exact: true });
+  await dismissPreview.waitFor();
+  assert.equal(await desktop.getByRole('button', { name: 'Close', exact: true }).count(), 0);
+  await dismissPreview.click({ position: { x: 8, y: 8 } });
+  await dismissPreview.waitFor({ state: 'hidden' });
   await desktop.getByRole('button', { name: 'Form settings', exact: true }).click();
   const exportedForm = JSON.parse(await download(
     desktop.getByRole('button', { name: 'Export form data', exact: true }), 'Sample pit scouting.json'));

@@ -2,7 +2,7 @@ import * as scouting from '../../lib/api/scouting';
 import { ReportFlagGlyph } from './ReportFlagGlyph';
 import { reportMatchLabel } from '../../features/scouting/report-match-label';
 import { useState } from 'react';
-import { Text } from 'react-native';
+import { FlatList, Text, View } from 'react-native';
 import { Message,Row,Search,styles } from '../ui';
 
 import { type Scout } from '../../lib/api';
@@ -26,8 +26,8 @@ function reportHeading(report: ScouterReport) {
   return teamNumber + station + (identity ? ' in ' + identity : '');
 }
 
-export function ScouterReports({ current, scouter, name }: { current: boolean; scouter?: string; name?: string }) {
-  const { event, go } = useDashboard();
+export function ScouterReports({ current, scouter, name, stickySearch }: { current: boolean; scouter?: string; name?: string; stickySearch?: boolean }) {
+  const { event, go, reportFlags } = useDashboard();
   const [query, setQuery] = useState('');
   const params = scouter ? { scouterUuid: scouter } : event ? { tournamentKey: event.key } : null;
   const queryString = params ? new URLSearchParams(Object.entries(params)).toString() : null;
@@ -36,21 +36,28 @@ export function ScouterReports({ current, scouter, name }: { current: boolean; s
   const rows = reports.data?.filter(report =>
     (reportHeading(report) + ' ' + (report.scouter?.name ?? name ?? '') + ' ' + (report.teamMatchData.tournament?.name ?? ''))
       .toLowerCase().includes(query.trim().toLowerCase())) ?? [];
-  return <>
-    {scouter && <Text style={styles.section}>All reports</Text>}
-    <Search value={query} onChange={setQuery} placeholder={scouter ? 'Search reports' : 'Search responses'} />
+  const search = <Search value={query} onChange={setQuery} placeholder={scouter ? 'Search reports' : 'Search responses'} />;
+  const status = <>
     <Message {...reports} retry={reports.reload} empty={!params ? 'Choose a tournament' : reports.data && !rows.length ? 'No matching reports' : undefined} />
     {reports.data?.length === 500 && <Text style={styles.caption}>Showing the latest 500 reports</Text>}
-    {rows.map(report => {
-      const date = report.startTime ? new Date(report.startTime) : undefined;
-      const formatted = date && Number.isFinite(date.getTime()) ? date.toLocaleString(undefined,
-        scouter ? { dateStyle: 'medium' } : { dateStyle: 'short', timeStyle: 'short' }) : undefined;
-      const subtitle = [scouter ? report.teamMatchData.tournament?.name : report.scouter?.name,
-        formatted && (scouter ? formatted : 'Uploaded ' + formatted)].filter(Boolean).join(' · ');
-      const flagged = report.flagged || report.reliability?.startsWith('FLAGGED');
-      return <Row key={report.uuid} title={reportHeading(report)} subtitle={subtitle}
-        trailing={flagged ? <ReportFlagGlyph flagged label="Flagged" /> : undefined}
-        onPress={() => go({ name: 'report', id: report.uuid, team: report.teamMatchData.teamNumber, attribution: report.scouter?.name ?? name, matchLabel: reportMatchLabel(report.teamMatchData.key) })} />;
-    })}
   </>;
+  function renderReport(report: ScouterReport) {
+    const date = report.startTime ? new Date(report.startTime) : undefined;
+    const formatted = date && Number.isFinite(date.getTime()) ? date.toLocaleString(undefined,
+      scouter ? { dateStyle: 'medium' } : { dateStyle: 'short', timeStyle: 'short' }) : undefined;
+    const subtitle = [scouter ? report.teamMatchData.tournament?.name : report.scouter?.name,
+      formatted && (scouter ? formatted : 'Uploaded ' + formatted)].filter(Boolean).join(' · ');
+    const excluded = report.flagged || report.reliability?.startsWith('FLAGGED');
+    const flagged = excluded || reportFlags.get(report.uuid) === true;
+    return <Row key={report.uuid} title={reportHeading(report)} subtitle={subtitle}
+      titleAccessory={flagged ? <ReportFlagGlyph flagged size={16} label={excluded ? "Flagged for team analysis" : "Flagged by you"} /> : undefined}
+      onPress={() => go({ name: 'report', id: report.uuid, team: report.teamMatchData.teamNumber, attribution: report.scouter?.name ?? name, matchLabel: reportMatchLabel(report.teamMatchData.key) })} />;
+  }
+  if (stickySearch) return <View style={[styles.fill, { minHeight: 0 }]}>
+    <View style={{ paddingHorizontal: 26, paddingTop: 10, paddingBottom: 10 }}>{search}</View>
+    <FlatList testID="scouting-responses-list" style={[styles.flexText, { minHeight: 0 }]} contentContainerStyle={[styles.body, { paddingTop: 0 }]}
+      keyboardShouldPersistTaps="handled" data={rows} keyExtractor={item => item.uuid} ListHeaderComponent={status}
+      renderItem={({ item }) => renderReport(item)} />
+  </View>;
+  return <>{scouter && <Text style={styles.section}>All reports</Text>}{search}{status}{rows.map(renderReport)}</>;
 }

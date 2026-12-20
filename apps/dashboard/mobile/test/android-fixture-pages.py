@@ -42,7 +42,7 @@ CASES = (
     ("Forms library", ("Forms",), S),
     ("Create a form", ("Forms", "Create form"), "Create a form"),
     ("Form questions", ("Forms", S), "Intake consistency(?:,? Rating 1–5)?"),
-    ("Question preview", ("Forms", S, "Preview form"), "Question preview"),
+    ("Question preview", ("Forms", S, "Preview form"), "Dismiss form preview"),
     ("Form assignments", ("Forms", S, "Assignments"), "Coverage"),
     ("Form response empty state", ("Forms", S, "Responses"), "No responses yet"),
     ("Form settings", ("Forms", S, "Form settings"), "Accept responses"),

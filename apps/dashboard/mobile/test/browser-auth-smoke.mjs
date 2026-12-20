@@ -22,7 +22,7 @@ try {
       EXPO_PUBLIC_LOVAT_BROWSER_AUTH0_AUDIENCE: api, EXPO_PUBLIC_LOVAT_API_BASE: api },
   });
   assert.equal(built.status, 0, 'authenticated web bundle must build');
-  browser = await chromium.launch({ args: ['--no-sandbox'] });
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE_PATH || undefined, args: ['--no-sandbox'] });
   const context = await browser.newContext({ reducedMotion: 'reduce' });
   const calls = { authorize: 0, token: 0, profile: 0, logout: 0, oauthChallenges: 0, sessions: 0, bootstrap: 0, totals: 0, contact: 0, revoke: 0, unexpected: [] };
   let nonce;
@@ -63,6 +63,8 @@ try {
   let strategy = { id: fixturePlan.id, value: fixturePlan, revision: 'fixture-r0', deleted: false };
   const boardSaves = [];
   const flagWrites = [];
+  let legacyFlagServer = true;
+  let storedFlag = false;
   const boardWritePath = strategyPath + '/' + encodeURIComponent(fixturePlan.id);
   const shiftListPath = '/v1/manager/tournament/' + previewEvent.key + '/scoutershifts';
   const shiftWritePath = '/v1/manager/scoutershifts/fixture-shift';
@@ -209,14 +211,24 @@ try {
         return route.fulfill({ status: 200, headers: cors, json: [] });
       }
       const path = url.pathname;
-      if (path === '/v1/analysis/scoutreports/match/' + fixtureMatch + '_0') {
+      if (path === '/v1/manager/scouterreports') {
+        return route.fulfill({ status: 200, headers: cors, json: Array.from({ length: 70 }, (_, i) => ({
+          uuid: i === 0 ? 'fixture-report-flag' : 'response-' + i,
+          reliability: i === 0 ? 'FLAGGED' : undefined,
+          scouter: { name: i === 0 ? 'Fixture Scout' : 'Other Scout' },
+          teamMatchData: { key: fixtureMatch + '_0', teamNumber: 9901, matchType: 'QUALIFICATION', matchNumber: i + 12 },
+        })) });
+      }
+      if (path === '/v1/analysis/scoutreports/match/'  + fixtureMatch + '_0') {
         return route.fulfill({ status: 200, headers: cors, json: [{ uuid: 'fixture-report-flag', scouter: { name: 'Fixture Scout' } }] });
       }
       if (path === '/v1/analysis/metrics/scoutreport/fixture-report-flag') {
-        return route.fulfill({ status: 200, headers: cors, json: { totalPoints: 1, hubShots: 1, totalFuelOutputted: 1 } });
+        return route.fulfill({ status: 200, headers: cors, json: { totalPoints: 1, hubShots: 1, totalFuelOutputted: 1, reliability: 'FLAGGED' } });
       }
       if (path === '/v1/manager/scoutreports/fixture-report-flag/flag') {
-        return route.fulfill({ status: 404, headers: cors, json: { message: 'Optional flag read not installed' } });
+        return legacyFlagServer
+          ? route.fulfill({ status: 404, headers: cors, json: { message: 'Optional flag read not installed' } })
+          : route.fulfill({ status: 200, headers: cors, json: { flagged: storedFlag } });
       }
       if (path === '/v1/manager/scoutreports/fixture-report-flag') {
         return route.fulfill({ status: 200, headers: cors, json: {} });
@@ -225,6 +237,7 @@ try {
         assert.equal(req.method(), 'POST');
         const flagged = url.searchParams.get('flag') === 'true';
         flagWrites.push(flagged);
+        storedFlag = flagged;
         return route.fulfill({ status: 200, headers: cors, json: { flagged } });
       }
     }
@@ -351,6 +364,59 @@ try {
   assert.deepEqual(calls.unexpected, []);
   const browserStorage = await page.evaluate(() => [...Object.values(localStorage), ...Object.values(sessionStorage)].join(' '));
   assert.equal(browserStorage.includes('fixture-access-token'), false);
+  async function checkReportFlags() {
+    const scheduleLink = page.getByRole('button', { name: 'Match schedule', exact: true });
+    if (!await scheduleLink.isVisible()) await page.getByRole('button', { name: /^Home/ }).first().click();
+    await scheduleLink.click();
+    await page.getByRole('textbox', { name: 'Search matches' }).fill('Qualification 12');
+    await page.getByRole('button', { name: 'Qualification 12 SCOUTED', exact: true }).click();
+    await page.getByRole('button', { name: 'Fixture Scout', exact: true }).click();
+    const flagButton = page.getByTestId('report-flag');
+    await page.getByRole('button', { name: 'Set report flag', exact: true }).click();
+    assert.deepEqual(flagWrites, [], 'unknown flag status alone must not default to a write');
+    await page.getByRole('button', { name: 'Flag report', exact: true }).click();
+    await flagButton.and(page.getByRole('button', { name: 'Remove flag', exact: true })).waitFor();
+    assert.equal(await page.getByText(/flagged and excluded from team analysis/).count(), 0);
+    const cloth = flagButton.getByTestId('report-flag-glyph').locator('path').first();
+    const filled = await cloth.getAttribute('fill');
+    assert.ok(filled && filled !== 'none', 'a confirmed flag fills the glyph');
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByRole('button', { name: 'Fixture Scout', exact: true }).click();
+    await flagButton.and(page.getByRole('button', { name: 'Remove flag', exact: true })).click();
+    await flagButton.and(page.getByRole('button', { name: 'Flag report', exact: true })).waitFor();
+    assert.equal(await cloth.getAttribute('fill'), 'none');
+    assert.deepEqual(flagWrites, [true, false], 'legacy reads do not prevent confirming or clearing a flag');
+
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    legacyFlagServer = false;
+    storedFlag = true; // Another client changed the saved vote.
+    await page.getByRole('button', { name: 'Fixture Scout', exact: true }).click();
+    await flagButton.and(page.getByRole('button', { name: 'Remove flag', exact: true })).waitFor();
+    assert.deepEqual(flagWrites, [true, false], 'reading the saved vote never writes it');
+    const scoutingSchedule = page.getByRole('button', { name: 'Schedule', exact: true });
+    if (!await scoutingSchedule.isVisible()) await page.getByRole('button', { name: 'Scouting', exact: true }).click();
+    await scoutingSchedule.click();
+    await page.getByRole('tab', { name: 'Responses', exact: true }).click();
+    const search = page.getByRole('textbox', { name: 'Search responses' });
+    await search.waitFor();
+    const title = page.getByTestId('row-title-with-accessory').filter({ hasText: '9901 (R1) in QM12' });
+    await title.getByRole('img', { name: 'Flagged for team analysis' }).waitFor();
+    const searchY = (await search.boundingBox()).y;
+    const list = page.getByTestId('scouting-responses-list');
+    const scrollBounds = await list.evaluate(el => [el.clientHeight, el.scrollHeight]);
+    assert.ok(scrollBounds[1] > scrollBounds[0], 'Responses must overflow inside its own list: ' + scrollBounds);
+    await list.hover();
+    await page.mouse.wheel(0, 600);
+    await page.waitForFunction(() => document.querySelector('[data-testid="scouting-responses-list"]').scrollTop >= 300);
+    assert.equal((await search.boundingBox()).y, searchY, 'Responses search stays pinned while reports scroll');
+    await search.fill('Fixture Scout');
+    await title.waitFor();
+  }
+  if (process.argv.includes('--report-flags-only')) {
+    assert.ok(verified, 'flag fixture requires --verified');
+    await checkReportFlags();
+    console.log('Verified report flag writes, authoritative reads and sticky Responses search.');
+  } else {
   if (verified) {
     const home = page.getByTestId('dashboard-home');
     await page.setViewportSize({ width: 393, height: 852 });
@@ -736,19 +802,7 @@ try {
     assert.equal(await shiftsLink.count(), 0);
     assert.deepEqual(shiftWrites, []);
   }
-  if (verified) {
-    const scheduleLink = page.getByRole('button', { name: 'Match schedule', exact: true });
-    if (!await scheduleLink.isVisible()) await page.getByRole('button', { name: /^Home/ }).first().click();
-    await scheduleLink.click();
-    await page.getByRole('textbox', { name: 'Search matches' }).fill('Qualification 12');
-    await page.getByRole('button', { name: 'Qualification 12 SCOUTED', exact: true }).click();
-    await page.getByRole('button', { name: 'Fixture Scout', exact: true }).click();
-    await page.getByRole('button', { name: 'Flag report', exact: true }).click();
-    await page.getByTestId('dashboard-toast').getByText('Report flagged', { exact: true }).waitFor();
-    await page.getByRole('button', { name: 'Remove flag', exact: true }).click();
-    await page.getByTestId('dashboard-toast').getByText('Flag removed', { exact: true }).waitFor();
-    assert.deepEqual(flagWrites, [true, false], 'legacy flag writes confirm both directions without a GET endpoint');
-  }
+  if (verified) await checkReportFlags();
   await page.getByRole('button', { name: 'Account settings' }).click();
   if (verified) {
     const openAccount = () => page.getByRole('button', { name: 'Account settings' }).click();
@@ -785,6 +839,7 @@ try {
   assert.deepEqual(calls.unexpected, []);
   if (verified) console.log('Browser verified sign-in, desktop manual picklist editing with explicit save, keyboard whiteboard edits and undo, shift save serialization, transient schedule failure and permission loss, team totals, contact receipt and logout against intercepted services.');
   else console.log('Configured browser exercised the real SDK PKCE exchange and logout against an intercepted provider and API. It verified read-only picklists and whiteboards, rejected an unmatched callback, and kept access tokens out of browser storage.');
+  }
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));

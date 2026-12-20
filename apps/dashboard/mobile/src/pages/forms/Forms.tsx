@@ -239,12 +239,11 @@ export function FormPage({ id, current }: { id: string; current: boolean }) {
     </>}
     {question && form && <QuestionEditor initial={question} form={form.name} busy={saving || journal.busy} close={() => setQuestion(undefined)}
       save={draft => update(saveQuestionDefinition(form, draft, randomUUID), 'Question saved', true)} />}
-    <Dialog open={!!preview} title={preview?.length === 1 ? 'Question preview' : 'Form preview'} close={() => setPreview(undefined)}>
+    <Dialog open={!!preview} title="Form preview" close={() => setPreview(undefined)} cardOnly dismissLabel="Dismiss form preview">
       {preview && <DialogContents>
         {!preview.length && <Message empty="No questions yet" />}
         {preview.map(item => <QuestionPreview key={item.id} question={item} />)}
       </DialogContents>}
-      <Button secondary label="Close" onPress={() => setPreview(undefined)} />
     </Dialog>
     <Dialog open={confirmQuestions} title="Delete selected questions?" close={() => { if (!saving) setConfirmQuestions(false); }}>
       <Text style={styles.text}>Remove {selected.length} {selected.length === 1 ? 'question' : 'questions'}? Existing responses keep their original definition.</Text>

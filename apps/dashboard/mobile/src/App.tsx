@@ -218,6 +218,7 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
   const activeTab = routes[0].name === 'root' ? routes[0].tab : 'Home';
   const key = event?.key ?? null;
   const teamNumber = profile.team?.team.number;
+  const reportFlags = useMemo(() => new Map<string, boolean>(), [profile.id, profile.role, teamNumber]);
   const eventScope = key && JSON.stringify([apiOrigin, profile.id, profile.role, teamNumber, key]);
   const rosterState = useLoad(eventScope, signal => competition.eventTeams(key!, signal), true);
   const rankingsState = useLoad(eventScope, signal => competition.eventRankings(key!, signal), true);
@@ -370,7 +371,7 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
     setToast(undefined);
   } } : undefined}><DashboardContext.Provider value={{
     profile, updateProfile, event, roster, standings, rosterState, rankingsState, scheduleState, matches: scheduleState.data ?? [],
-    favorites: prefs.favorites, formsRevision, invalidateForms, notice, pickEvent, signOut, go, back, matchTracker, predictionRequests, invalidatePredictions,
+    favorites: prefs.favorites, formsRevision, reportFlags, invalidateForms, notice, pickEvent, signOut, go, back, matchTracker, predictionRequests, invalidatePredictions,
     toggleFavorite: number => persist({ ...prefs, favorites: prefs.favorites.includes(number) ? prefs.favorites.filter(item => item !== number) : [...prefs.favorites, number] }),
   }}>
     <View style={[styles.fill, { overflow: 'hidden', flexDirection: 'row' }]} onLayout={reveal}>

@@ -180,7 +180,7 @@ export function QuestionEditor({ initial, form, save, close, busy }: {
           </>}
         </>}
       </Page>
-      <Dialog title="Question preview" open={preview} close={() => setPreview(false)}>
+      <Dialog title="Question preview" open={preview} close={() => setPreview(false)} cardOnly dismissLabel="Dismiss question preview">
         {preview && <DialogContents><QuestionPreview question={draft} /></DialogContents>}
       </Dialog>
       <Dialog title={draft.options.some(option => option.id === editing?.id) ? 'Edit option' : 'Add option'} open={!!editing} close={() => setEditing(undefined)}>

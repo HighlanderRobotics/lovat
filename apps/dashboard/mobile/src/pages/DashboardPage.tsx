@@ -57,7 +57,7 @@ export function DashboardPage({ route, current }: { route: Route; current: boole
     case 'rankings': return <Rankings />;
     case 'alliances': return <Alliances />;
     case 'match': return <MatchPage matchKey={route.key} />;
-    case 'report': return <Report id={route.id} team={route.team} attribution={route.attribution} matchLabel={route.matchLabel} />;
+    case 'report': return <Report current={current} id={route.id} team={route.team} attribution={route.attribution} matchLabel={route.matchLabel} />;
     case 'team': return <TeamPage number={route.number} />;
     case 'metric': case 'breakdown': return <AnalysisDetail number={route.number} path={route.path} kind={route.name} groupLabel={route.groupLabel} siblings={route.siblings} />;
     case 'report-scanner': return <ReportScanner current={current} />;

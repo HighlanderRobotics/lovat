@@ -29,9 +29,9 @@ export function Scouting({ current }: { current: boolean }) {
       <Directory archived={false} current={current && tab === 'Scouters'} revision={generation}
         onArchive={admin ? person => setDialog({ kind: 'archive', person }) : undefined} />
     </ScrollView>
-    <ScrollView style={[styles.flexText, tab !== 'Responses' && matrix.hidden]} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
-      <ScouterReports current={current && tab === 'Responses'} />
-    </ScrollView>
+    <View style={[styles.flexText, { minHeight: 0 }, tab !== 'Responses' && matrix.hidden]}>
+      <ScouterReports current={current && tab === 'Responses'} stickySearch />
+    </View>
     {!!dialog && <DirectoryDialog mode={dialog} archived={false} close={() => setDialog(undefined)} saved={() => {
       setDialog(undefined); setGeneration(value => value + 1);
     }} />}

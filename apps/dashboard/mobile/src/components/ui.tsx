@@ -106,12 +106,15 @@ export function Page({ title, titleControl, back, action, large, children, foote
   </View>;
 }
 
-export function Row({ title, subtitle, detail, onPress, card, leading, trailing }: {
-  title: string; subtitle?: string; detail?: string; onPress?: () => void; card?: boolean; leading?: ReactNode; trailing?: ReactNode;
+export function Row({ title, subtitle, detail, onPress, card, leading, trailing, titleAccessory }: {
+  title: string; subtitle?: string; detail?: string; onPress?: () => void; card?: boolean; leading?: ReactNode; trailing?: ReactNode; titleAccessory?: ReactNode;
 }) {
   return <Pressable accessibilityRole={onPress ? 'button' : undefined} disabled={!onPress} onPress={onPress} style={[styles.row, card && styles.card]}>
     {leading}<View style={styles.flexText}>
-      <Text numberOfLines={1} style={styles.text}>{title}</Text>
+      {titleAccessory ? <View testID="row-title-with-accessory" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Text numberOfLines={1} style={[styles.text, { flexShrink: 1, minWidth: 0 }]}>{title}</Text>
+        {titleAccessory}
+      </View> : <Text numberOfLines={1} style={styles.text}>{title}</Text>}
       {!!subtitle && <Text numberOfLines={1} style={styles.caption}>{subtitle}</Text>}
     </View>
     {!!detail && <Text numberOfLines={1} style={[styles.caption, { maxWidth: '64%' }]}>{detail}</Text>}
@@ -193,9 +196,9 @@ export function DialogBackdrop({ close, label = 'Dismiss dialog' }: { close: () 
   </>;
 }
 
-export function Dialog({ open, title, close, children, cardOnly = false }: { open: boolean; title: string; close: () => void; children: ReactNode; cardOnly?: boolean }) {
+export function Dialog({ open, title, close, children, cardOnly = false, dismissLabel }: { open: boolean; title: string; close: () => void; children: ReactNode; cardOnly?: boolean; dismissLabel?: string }) {
   return <Modal animationType="fade" transparent visible={open} onRequestClose={close}>
-    <DialogBackdrop close={close} label={cardOnly ? "Dismiss match focus" : undefined} />
+    <DialogBackdrop close={close} label={dismissLabel ?? (cardOnly ? "Dismiss match focus" : undefined)} />
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} pointerEvents="box-none" style={styles.dialogCenter}>
       <View accessibilityViewIsModal style={[styles.dialog, cardOnly && styles.cardDialog]}>
         {!cardOnly && <Text accessibilityRole="header" style={styles.dialogTitle}>{title}</Text>}
@@ -320,7 +323,7 @@ export const styles = StyleSheet.create({
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: '#0005' },
   dialogCenter: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 16 },
   dialog: { width: '100%', maxWidth: 400, minHeight: 100, backgroundColor: '#262626', borderColor: colors.border, borderWidth: 1, padding: 24, borderRadius: 16, gap: 12 },
-  cardDialog: { maxWidth: 341, padding: 0, borderWidth: 0, backgroundColor: 'transparent' },
+  cardDialog: { maxWidth: 341, minHeight: 0, padding: 0, borderWidth: 0, backgroundColor: 'transparent' },
   dialogTitle: { color: colors.text, fontSize: 20, fontWeight: '500', lineHeight: 28 },
   match: { borderRadius: 7, borderWidth: 0, padding: 0, gap: 0, backgroundColor: colors.panel, overflow: 'hidden' },
   matchHeading: { minHeight: 44, flexDirection: 'row', gap: 7, alignItems: 'center', paddingHorizontal: 10 },

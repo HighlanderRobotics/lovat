@@ -2,10 +2,11 @@ import { ReportValue,reportStyles } from '../../components/scouting/ReportValue'
 import { ReportFlagGlyph } from '../../components/scouting/ReportFlagGlyph';
 import * as scouting from '../../lib/api/scouting';
 import { useEffect,useRef,useState } from 'react';
-import { AccessibilityInfo,Animated,Easing,FlatList,Platform,ScrollView,View } from 'react-native';
+import { AccessibilityInfo,Animated,Easing,FlatList,Platform,Pressable,ScrollView,View } from 'react-native';
 import { Image } from 'expo-image';
 import { IconButton,Text } from '@highlanderrobotics/magnolia-react-native/v2';
-import { Message,Segmented } from '../../components/ui';
+import { DialogContents } from '../../components/edit';
+import { Button,Dialog,Message,Segmented } from '../../components/ui';
 import { ApiError } from '../../lib/api';
 import { useLoad } from '../../lib/data/load';
 import { useDashboard } from '../../lib/navigation/navigation';
@@ -14,18 +15,19 @@ import { scoutReportDetail,scoutReportShotTotals,scoutReportTimeline } from '../
 const tabs = ['Overview', 'Timeline'] as const;
 const backIcon = require('../../../assets/scouting/report-back.svg');
 
-type ReportProps = { id: string; team: number; attribution?: string; matchLabel?: string };
+type ReportProps = { current: boolean; id: string; team: number; attribution?: string; matchLabel?: string };
 
 export function ScoutReportDetail(props: ReportProps) {
   return <ReportBody key={props.id} {...props} />;
 }
 
-function ReportBody({ id, team, attribution, matchLabel }: ReportProps) {
-  const { back, notice } = useDashboard();
+function ReportBody({ current, id, team, attribution, matchLabel }: ReportProps) {
+  const { back, notice, profile, reportFlags } = useDashboard();
   const posting = useRef(false);
   const [saving, setSaving] = useState(false);
+  const [choosingFlag, setChoosingFlag] = useState(false);
   const [reportTab, setReportTab] = useState<string>('Overview');
-  const [confirmed, setConfirmed] = useState<boolean>();
+  const [confirmed, setConfirmed] = useState<{ cache: Map<string, boolean>; value: boolean }>();
   const reduceMotion = useRef(true);
   const flagMotion = useRef(new Animated.Value(0)).current;
   const detail = useLoad(id || null, signal => scouting.reportMetrics(id, signal));
@@ -34,10 +36,12 @@ function ReportBody({ id, team, attribution, matchLabel }: ReportProps) {
     (row.label === 'Hub Shots' || row.label === 'Total Throughput') && row.value === null);
   const shots = useLoad(needShotCounts ? id : null, async signal =>
     scoutReportShotTotals(await scouting.rawReport(id, signal)));
-  const flag = useLoad(id || null, async signal => {
+  const flagScope = current && id ? JSON.stringify([profile.id, profile.team?.team.number, profile.role, id]) : null;
+  const flag = useLoad(flagScope, async signal => {
     try {
       const state = await scouting.reportFlag(id, signal);
-      return typeof state?.flagged === 'boolean' ? state.flagged : null;
+      if (typeof state?.flagged !== 'boolean') throw new Error('Could not read the saved report flag.');
+      return state.flagged;
     } catch (error) {
       // Older servers accept the idempotent write but cannot read the caller's vote.
       if (error instanceof ApiError && (error.status === 404 || error.status === 405)) return null;
@@ -46,7 +50,12 @@ function ReportBody({ id, team, attribution, matchLabel }: ReportProps) {
   });
   const timeline = useLoad(reportTab === 'Timeline' && id ? id : null, async signal =>
     scoutReportTimeline(await scouting.reportTimeline(id, signal)));
-  const flagged = confirmed ?? flag.data;
+  // A missing read route is an unknown vote, not an unflagged vote. On legacy
+  // servers only a write confirmed in this signed-in session is known.
+  const flagged = (confirmed?.cache === reportFlags ? confirmed.value : undefined) ?? (flag.data === null ? reportFlags.get(id) ?? null : flag.data);
+  useEffect(() => {
+    if (!current) { setConfirmed(undefined); setChoosingFlag(false); }
+  }, [current]);
   const report = shots.data ? scoutReportDetail(detail.data, shots.data) : firstReport;
   const title = [String(team) + (matchLabel ? ' in ' + matchLabel : ''), attribution].filter(Boolean).join(' - ');
 
@@ -72,14 +81,16 @@ function ReportBody({ id, team, attribution, matchLabel }: ReportProps) {
     return () => { active = false; subscription.remove(); flagMotion.stopAnimation(); };
   }, [flagMotion]);
 
-  async function toggle() {
-    if (flagged === undefined || posting.current) return;
+  async function saveFlag(next: boolean) {
+    if (!current || posting.current) return;
+    setChoosingFlag(false);
     posting.current = true;
     setSaving(true);
     try {
-      const response = await scouting.flagReport(id, flagged !== true);
+      const response = await scouting.flagReport(id, next);
       if (typeof response?.flagged !== 'boolean') throw new Error('Could not confirm the report flag.');
-      setConfirmed(response.flagged);
+      reportFlags.set(id, response.flagged);
+      setConfirmed({ cache: reportFlags, value: response.flagged });
       if (!reduceMotion.current) {
         flagMotion.stopAnimation();
         flagMotion.setValue(0);
@@ -88,8 +99,8 @@ function ReportBody({ id, team, attribution, matchLabel }: ReportProps) {
           Animated.spring(flagMotion, { toValue: 0, stiffness: 280, damping: 13, mass: 0.5, useNativeDriver: true }),
         ]).start();
       }
-      notice(response.flagged ? 'Report flagged' : 'Flag removed');
     } catch (error) {
+      reportFlags.delete(id);
       setConfirmed(undefined);
       flag.reload();
       notice(error instanceof Error ? error.message : 'Could not update flag.', true);
@@ -103,16 +114,26 @@ function ReportBody({ id, team, attribution, matchLabel }: ReportProps) {
         icon={<Image source={backIcon} style={reportStyles.backIcon} />} />
       <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
         style={reportStyles.title}>{title}</Text>
-      <View style={reportStyles.headerAction}>{showFlag && <IconButton variant="tertiary"
+      <View style={reportStyles.headerAction}>{showFlag && <Pressable
+        accessibilityRole="button" testID="report-flag"
         accessibilityState={{ selected: flagged === true, disabled: saving, busy: saving }}
-        disabled={saving} label={flagged ? 'Remove flag' : 'Flag report'} onPress={() => void toggle()}
-        style={reportStyles.iconButton} icon={<Animated.View style={{ transform: [
+        disabled={saving} accessibilityLabel={flagged === null ? 'Set report flag' : flagged ? 'Remove flag' : 'Flag report'}
+        onPress={() => flagged === null ? setChoosingFlag(true) : void saveFlag(!flagged)}
+        style={({ pressed }) => [reportStyles.iconButton, { alignItems: 'center', justifyContent: 'center', opacity: pressed || saving ? 0.72 : 1 }]}>
+        <Animated.View style={{ transform: [
           { scale: flagMotion.interpolate({ inputRange: [0, 1], outputRange: [1, 1.22] }) },
           { rotate: flagMotion.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-13deg'] }) },
         ] }}>
           <ReportFlagGlyph flagged={flagged === true} />
-        </Animated.View>} />}</View>
+        </Animated.View>
+      </Pressable>}</View>
     </View>
+    <Dialog open={choosingFlag} title="Report flag" close={() => setChoosingFlag(false)}>
+      <DialogContents>
+        <Button label="Flag report" onPress={() => void saveFlag(true)} />
+        <Button secondary label="Remove flag" onPress={() => void saveFlag(false)} />
+      </DialogContents>
+    </Dialog>
     <View style={reportStyles.tabs}>
       <Segmented items={tabs} selected={reportTab} onSelect={setReportTab} />
     </View>
@@ -120,7 +141,6 @@ function ReportBody({ id, team, attribution, matchLabel }: ReportProps) {
       <Message {...detail} retry={detail.reload} empty={detail.data !== undefined && report === null ? 'Report metrics unavailable for your selected sources' : undefined} />
       {flag.error && <Message error={flag.error} retry={flag.reload} />}
       {report && <>
-        {report.excluded && <Text style={reportStyles.secondary}>This report is flagged and excluded from team analysis.</Text>}
         <View style={reportStyles.pair}>
           <ReportValue label="Score" value={report.score} />
           <ReportValue label="Roles" value={report.roles} />

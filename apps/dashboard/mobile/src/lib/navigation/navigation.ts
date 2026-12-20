@@ -41,6 +41,7 @@ export type DashboardState = {
   rosterState: Load;
   favorites: number[];
   formsRevision: number;
+  reportFlags: Map<string, boolean>;
   invalidateForms: () => void;
   notice: (message: string, error?: boolean) => void;
   toggleFavorite: (number: number) => void;
