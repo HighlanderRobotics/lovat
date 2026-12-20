@@ -15,13 +15,13 @@ const allianceName = (side: Side) => side === 'red' ? 'Red' : 'Blue';
 const earnedTint = { red: '#e59c9b', blue: '#9ba6e5' } as const;
 const percent = (value?: number | null) => value != null && value >= 0 && value <= 1 ? Math.round(value * 100) + '%' : null;
 
-export function MatchDetailScoreboard({ match, estimate, loading }: {
-  match: Match; estimate?: MatchEstimate; loading?: boolean;
+export function MatchDetailScoreboard({ match, estimate, loading, embedded }: {
+  match: Match; estimate?: MatchEstimate; loading?: boolean; embedded?: boolean;
 }) {
   const official = officialScoreboard(match);
   const state = match.phase === 'Completed' ? 'final' : match.phase === 'In progress' ? 'live' : 'scheduled';
   const forecast = state !== 'final' && official.red.score === null && official.blue.score === null;
-  return <MatchScorebug state={state} projected={forecast}
+  return <MatchScorebug state={state} projected={forecast} embedded={embedded}
     red={forecast ? estimate?.red : official.red.score} blue={forecast ? estimate?.blue : official.blue.score}
     redChance={forecast ? estimate?.redChance : undefined}
     blueChance={forecast && estimate?.redChance != null ? 1 - estimate.redChance : undefined}
@@ -30,9 +30,9 @@ export function MatchDetailScoreboard({ match, estimate, loading }: {
 }
 
 /** Mobile match detail and strategy use the same Magnolia scorebug in each score state. */
-export function MatchScorebug({ red, blue, state, projected = false, redChance, blueChance, loading, rankingBonuses }: {
+export function MatchScorebug({ red, blue, state, projected = false, redChance, blueChance, loading, rankingBonuses, embedded = false }: {
   red?: Score; blue?: Score; state?: MatchState; projected?: boolean;
-  redChance?: number | null; blueChance?: number | null; loading?: boolean; rankingBonuses?: RankingBonuses;
+  redChance?: number | null; blueChance?: number | null; loading?: boolean; rankingBonuses?: RankingBonuses; embedded?: boolean;
 }) {
   const redPercent = projected ? percent(redChance) : null;
   const bluePercent = projected ? percent(blueChance) : null;
@@ -43,7 +43,7 @@ export function MatchScorebug({ red, blue, state, projected = false, redChance, 
   const leader = (projected || state === 'final') && displayedRed != null && displayedBlue != null && displayedRed !== displayedBlue
     ? displayedRed > displayedBlue ? 'red' : 'blue' : null;
   const predictionStatus = projected ? (hasScore ? 'Predicted' : loading ? 'Loading prediction…' : 'Prediction unavailable') : null;
-  const caption = state === 'live' ? ['LIVE', predictionStatus].filter(Boolean).join(' · ') : predictionStatus;
+  const caption = state === 'live' && !embedded ? ['LIVE', predictionStatus].filter(Boolean).join(' · ') : predictionStatus;
   const score = (side: Side, value: Score) => <Text numberOfLines={1} adjustsFontSizeToFit
     style={[scoreStyles.score, scoreStyles[side], leader === side && scoreStyles.leader]}
     accessibilityLabel={allianceName(side) + (projected ? ' predicted score' : ' official score') + ': ' + (value ?? 'unavailable')}
@@ -51,8 +51,8 @@ export function MatchScorebug({ red, blue, state, projected = false, redChance, 
     {value ?? '—'}
   </Text>;
 
-  return <View style={[scoreStyles.bar, redShare !== null && scoreStyles.forecast]}
-    testID={'match-scorebug-' + (state ?? 'forecast')}>
+  return <View style={[scoreStyles.bar, redShare !== null && scoreStyles.forecast, embedded && scoreStyles.embedded]}
+    testID={(embedded ? 'match-card-score-' : 'match-scorebug-') + (state ?? 'forecast')}>
     {redShare !== null && <View pointerEvents="none" style={scoreStyles.fill}
       importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
       <View style={[scoreStyles.redFill, { flex: redShare }]} />
@@ -102,6 +102,7 @@ const scoreStyles = StyleSheet.create({
     paddingHorizontal: 19, paddingVertical: 3, minHeight: 41,
   },
   forecast: { borderColor: '#6e6e6e' },
+  embedded: { marginHorizontal: 0, borderRadius: 0, borderWidth: 0 },
   fill: { ...StyleSheet.absoluteFill, flexDirection: 'row' },
   redFill: { backgroundColor: colors.red },
   blueFill: { backgroundColor: colors.blue },

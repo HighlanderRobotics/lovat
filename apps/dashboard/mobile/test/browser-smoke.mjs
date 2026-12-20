@@ -126,7 +126,10 @@ try {
   const photo = await bridge.boundingBox();
   const hero = await home.getByRole('button', { name: 'Choose tournament' }).boundingBox();
   assert.ok(photo && hero && Math.abs(hero.y - photo.y - hero.height * 0.065) < 2, 'use the Figma top-anchored bridge crop');
-  assert.equal(await home.getByTestId('home-account-avatar').evaluate(el => getComputedStyle(el).borderTopWidth), '1px');
+  const avatar = home.getByTestId('home-account-avatar');
+  const avatarBorder = await avatar.evaluate(el => [getComputedStyle(el).borderTopWidth, getComputedStyle(el).borderTopColor]);
+  assert.deepEqual(avatarBorder, ['1px', 'rgb(107, 104, 112)'], 'the quieter account avatar keeps a visible border');
+  assert.equal(await avatar.getByText('PL', { exact: true }).evaluate(el => getComputedStyle(el).color), 'rgb(171, 167, 176)');
   const searchButton = home.getByRole('button', { name: 'Search teams', exact: true });
   const searchGlyph = await searchButton.locator('img').boundingBox();
   const searchButtonBounds = await searchButton.boundingBox();
@@ -150,9 +153,22 @@ try {
   assert.equal(await mountedTabs.count(), 1, 'only Home mounts at launch');
   await home.getByRole('button', { name: 'Qualification 12 LAST MATCH' }).waitFor();
   const homeCard = home.getByTestId('dashboard-match-card').filter({ hasText: 'Qualification 12' });
-  assert.equal((await homeCard.boundingBox()).height, 117, 'Home card has only the Figma header and two alliance bands');
-  assert.equal(await homeCard.getByLabel(/score/).count(), 0);
+  const officialHomeScore = homeCard.getByTestId('match-card-score-final');
+  await officialHomeScore.getByLabel('Red official score: 142', { exact: true }).waitFor();
+  await officialHomeScore.getByLabel('Blue official score: 121', { exact: true }).waitFor();
+  for (const name of ['Demo Highlanders', 'Demo Circuits', 'Demo Mechanics', 'Demo Switchbacks', 'Demo Bearings', 'Demo Assembly']) {
+    await homeCard.getByText(name, { exact: true }).waitFor();
+  }
   await home.getByRole('button', { name: /Qualification 13 NEXT SCHEDULED MATCH/ }).waitFor();
+  const nextHomeScore = home.getByTestId('dashboard-match-card').filter({ hasText: 'Qualification 13' }).getByTestId('match-card-score-scheduled');
+  await nextHomeScore.getByText('Predicted', { exact: true }).waitFor();
+  await nextHomeScore.getByLabel('Red predicted score: 138', { exact: true }).waitFor();
+  await nextHomeScore.getByLabel('Blue predicted score: 126', { exact: true }).waitFor();
+  await phoneHome.setViewportSize({ width: 320, height: 852 });
+  for (const card of [homeCard, nextHomeScore]) {
+    assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth), 'full match cards fit a narrow phone');
+  }
+  await phoneHome.setViewportSize({ width: 393, height: 852 });
   await home.getByRole('button', { name: '9902, Demo Circuits', exact: true }).first().click();
   await phoneHome.getByTestId('team-lookup-identity-9902').getByText('Demo Circuits', { exact: true }).waitFor();
   await phoneHome.getByRole('button', { name: 'Back', exact: true }).last().click();
@@ -249,8 +265,8 @@ try {
   assert.equal((await finalBug.boundingBox()).height, 41, 'the final score is a compact mobile scorebug');
   const redOfficial = finalBug.getByLabel('Red official score: 142', { exact: true });
   assert.equal(await redOfficial.evaluate(el => getComputedStyle(el).textDecorationLine), 'underline');
-  const earned = desktop.getByLabel('Red Energized: earned', { exact: true });
-  const unearned = desktop.getByLabel('Red Supercharged: not earned', { exact: true });
+  const earned = finalBug.getByLabel('Red Energized: earned', { exact: true });
+  const unearned = finalBug.getByLabel('Red Supercharged: not earned', { exact: true });
   assert.equal((await earned.boundingBox()).height, (await unearned.boundingBox()).height);
   assert.equal((await earned.boundingBox()).y, (await unearned.boundingBox()).y, 'RP circles sit in a horizontal group');
   assert.equal(await earned.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(229, 156, 155)');

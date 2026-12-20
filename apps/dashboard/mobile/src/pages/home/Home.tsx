@@ -8,6 +8,7 @@ import { teamSearch,useDashboard } from '../../lib/navigation/navigation';
 import { homeMatchCards } from '../../features/home/home-matches';
 
 const homeSearchButton = { alignSelf: 'center' } as const;
+const avatarTint = '#aba7b0';
 
 export function Home() {
   const { event, profile, roster, standings, matches, favorites, scheduleState, rosterState, rankingsState, go, matchTracker } = useDashboard();
@@ -33,8 +34,8 @@ export function Home() {
         <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => go({ name: 'settings' })}
           style={({ pressed }) => ({ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.72 : 1 })}>
           <View testID="home-account-avatar" style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 1,
-            borderColor: '#858189', backgroundColor: colors.panel, alignItems: 'center', justifyContent: 'center' }}>
-            {initials ? <MagnoliaText style={{ fontSize: 13, fontWeight: '600' }}>{initials}</MagnoliaText> : <MagnoliaIcon name="user" size={20} />}
+            borderColor: '#6b6870', backgroundColor: colors.panel, alignItems: 'center', justifyContent: 'center' }}>
+            {initials ? <MagnoliaText style={{ color: avatarTint, fontSize: 13, fontWeight: '600' }}>{initials}</MagnoliaText> : <MagnoliaIcon name="user" size={20} color={avatarTint} />}
           </View>
         </Pressable>
         <MagnoliaText style={[styles.title, { color: colors.accent, fontSize: 30, lineHeight: 38, fontWeight: '600' }]}>Lovat</MagnoliaText>

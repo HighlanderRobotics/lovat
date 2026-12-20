@@ -412,7 +412,24 @@ try {
     await search.fill('Fixture Scout');
     await title.waitFor();
   }
-  if (process.argv.includes('--report-flags-only')) {
+  async function checkHomeForecast() {
+    const home = page.getByTestId('dashboard-home');
+    // The Home card starts the forecast; opening Match Detail shares the in-flight request.
+    try {
+      await home.getByTestId('match-card-score-scheduled').first().getByText('Loading prediction…', { exact: true }).waitFor();
+      await home.getByRole('button', { name: /Qualification 13 NEXT SCHEDULED MATCH/ }).click();
+      await page.getByTestId('match-scorebug-scheduled').waitFor();
+      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    } finally { unblockPrediction(); }
+    await page.getByTestId('match-scorebug-scheduled').getByLabel('Red predicted score: 138', { exact: true }).waitFor();
+    assert.equal(sharedPredictionReads, 1, 'Home and Match Detail share one in-flight forecast');
+    await page.getByRole('button', { name: 'Back', exact: true }).last().click();
+  }
+  if (process.argv.includes('--home-cards-only')) {
+    assert.ok(verified, 'Home forecast fixture requires --verified');
+    await checkHomeForecast();
+    console.log('Verified Home and Match Detail share one in-flight forecast.');
+  } else if (process.argv.includes('--report-flags-only')) {
     assert.ok(verified, 'flag fixture requires --verified');
     await checkReportFlags();
     console.log('Verified report flag writes, authoritative reads and sticky Responses search.');
@@ -441,15 +458,7 @@ try {
     await home.getByRole('button', { name: 'Choose tournament' }).waitFor();
     assert.equal(await page.getByText('Outdated catalog result', { exact: true }).count(), 0);
     await page.setViewportSize({ width: 1280, height: 900 });
-    // Compact Home cards do not request scores. Match Detail owns the forecast.
-    try {
-      await home.getByRole('button', { name: /Qualification 13 NEXT SCHEDULED MATCH/ }).click();
-      await page.getByTestId('match-scorebug-scheduled').waitFor();
-      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
-    } finally { unblockPrediction(); }
-    await page.getByLabel('Red predicted score: 138', { exact: true }).waitFor();
-    assert.equal(sharedPredictionReads, 1, 'Only Match Detail requests the forecast');
-    await page.getByRole('button', { name: 'Back', exact: true }).last().click();
+    await checkHomeForecast();
     await home.getByRole('button', { name: '9901, Demo Highlanders', exact: true }).first().click();
     await page.getByRole('tab', { name: 'Data', exact: true }).click();
     await page.getByRole('button', { name: /20.*Total/ }).waitFor();
