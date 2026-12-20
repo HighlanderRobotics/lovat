@@ -65,7 +65,7 @@ export function lookupMetricGroups(data: unknown, season: string, team: number, 
 }
 
 const breakdownNames: Record<string, string> = {
-  robotRole: 'Roles', fieldTraversal: 'Traversal', climbResult: 'Climb Result', beached: 'Beaching',
+  robotRole: 'Roles', robotRoles: 'Roles', fieldTraversal: 'Traversal', climbResult: 'Climb Result', beached: 'Beaching',
   scoresWhileMoving: 'Scores While Moving', intakeType: 'Intake Type',
   disrupts: 'Disrupts Fuel in Auto', feederType: 'Feeder Type',
 };

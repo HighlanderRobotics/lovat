@@ -1,5 +1,7 @@
 import { formatStatistic } from '../../lib/format-statistic';
-import { Pressable, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useMagnolia } from '@highlanderrobotics/magnolia-react-native/v2';
 import { colors, styles } from '../ui';
 import type { breakdownSegments } from '../../features/competition/lookup-metrics';
 
@@ -18,18 +20,43 @@ export function StatTile({ label, value, rank, signed, onRankPress }: {
     : <View style={card}>{content}</View>;
 }
 
-export function BreakdownBar({ segments }: { segments: ReturnType<typeof breakdownSegments> }) {
+export function BreakdownBar({ segments, open }: { segments: ReturnType<typeof breakdownSegments>; open: () => void }) {
+  const [held, setHeld] = useState<string>();
+  const magnolia = useMagnolia();
+  const selected = segments.find(item => item.id === held);
   const primary = segments.reduce((best, item) => best == null || item.percent > best.percent ? item : best, undefined as typeof segments[number] | undefined);
   const minSegment = Math.min(19, 86 / Math.max(1, segments.length));
-  return <View testID="breakdown-track" style={{ flexDirection: 'row', backgroundColor: colors.panel, gap: 1 }}>
+  return <View testID="breakdown-track" style={breakdownStyles.track}>
     {segments.map(item => {
       const highlight = item.id === primary?.id;
-      return <View key={item.id} accessibilityLabel={item.label + ' ' + formatStatistic(item.percent) + '%'}
-        style={{ flexGrow: Math.max(1, item.percent - minSegment), flexBasis: `${minSegment}%`, minWidth: 0, paddingHorizontal: segments.length > 4 ? 4 : 6, paddingVertical: 7,
-          minHeight: 50, backgroundColor: highlight ? colors.accent : colors.border }}>
-        <Text numberOfLines={1} style={{ color: highlight ? '#21142e' : colors.text, fontSize: 14, lineHeight: 18, fontWeight: '500' }}>{Math.round(item.percent)}%</Text>
-        <Text style={{ color: highlight ? '#21142e' : colors.text, fontSize: 12, lineHeight: 16 }} numberOfLines={1}>{item.label}</Text>
-      </View>;
+      const tint = { color: highlight ? '#21142e' : colors.text };
+      const label = item.label + ', ' + formatStatistic(item.percent) + '%';
+      return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={label}
+        accessibilityHint="Hold for the full label, or activate to open the breakdown."
+        delayLongPress={400} onLongPress={() => setHeld(item.id)}
+        onPressOut={() => setHeld(current => current === item.id ? undefined : current)}
+        onPress={open}
+        style={[breakdownStyles.segment, {
+          flexGrow: Math.max(1, item.percent - minSegment), flexBasis: `${minSegment}%`,
+          paddingHorizontal: segments.length > 4 ? 4 : 8, backgroundColor: highlight ? colors.accent : colors.border,
+        }]}>
+        <Text numberOfLines={1} style={[breakdownStyles.percent, tint]}>{Math.round(item.percent)}%</Text>
+        <Text numberOfLines={1} style={[breakdownStyles.label, tint]}>{item.label}</Text>
+      </Pressable>;
     })}
+    {!!selected && <View pointerEvents="none" accessible={false} accessibilityElementsHidden aria-hidden
+      importantForAccessibility="no-hide-descendants" testID="breakdown-segment-tooltip"
+      style={[breakdownStyles.tooltip, { backgroundColor: magnolia.colors['color/bg/overlay'] }]}>
+      <Text style={styles.text}>{selected.label} · {formatStatistic(selected.percent)}%</Text>
+    </View>}
   </View>;
 }
+
+const breakdownStyles = StyleSheet.create({
+  track: { flexDirection: 'row', backgroundColor: colors.panel, gap: 1 },
+  segment: { minWidth: 0, minHeight: 50, paddingVertical: 7 },
+  percent: { fontSize: 14, lineHeight: 19, fontWeight: '500' },
+  label: { fontSize: 12, lineHeight: 16 },
+  tooltip: { position: 'absolute', bottom: 4, left: 4, right: 4, zIndex: 1,
+    alignItems: 'center', paddingHorizontal: 8, paddingVertical: 6, borderRadius: 7, borderColor: colors.border, borderWidth: 1 },
+});

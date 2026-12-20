@@ -151,13 +151,14 @@ export function TeamPage({ number }: { number: number }) {
         {breakdown.data && typeof breakdown.data === 'object' && Object.entries(breakdown.data).map(([key, values]) => {
           const segments = values && typeof values === 'object' ? breakdownSegments(values) : [];
           if (!segments.length) return null;
-          return <Pressable key={key} accessibilityRole="button" style={[styles.card, { paddingHorizontal: 0, paddingVertical: 0, overflow: 'hidden' }]}
-            onPress={() => go({ name: 'breakdown', path: key, number })}>
-            <View style={{ minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10 }}>
+          const open = () => go({ name: 'breakdown', path: key, number });
+          return <View key={key} style={[styles.card, { paddingHorizontal: 0, paddingVertical: 0, overflow: 'hidden' }]}>
+            <Pressable accessibilityRole="button" onPress={open}
+              style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10 }}>
               <Text style={styles.text}>{breakdownName(key)}</Text><Icon name="Chevron" color={colors.secondary} />
-            </View>
-            <BreakdownBar segments={segments} />
-          </Pressable>;
+            </Pressable>
+            <BreakdownBar segments={segments} open={open} />
+          </View>;
         })}
       </>}
       {dataTab === 'Notes' && <>

@@ -9,6 +9,7 @@ import { BlurTargetView, BlurView } from 'expo-blur';
 import type { Match, Team } from '../lib/api';
 import { teamArtworkSize, teamLogoTile } from './team-logo-style';
 import { useReduceMotion } from '../lib/navigation/motion';
+import { matchDisplayLabel } from '../features/competition/schedule-filter';
 
 export const colors = {
   bg: '#1f1f1f', panel: '#292929', field: '#171717', border: '#424242',
@@ -250,7 +251,7 @@ export function MatchCard({ match, names, onPress, badge, onTeam, scoreboard, co
   return <View testID={focus ? 'scouting-focus-match-card' : 'dashboard-match-card'}>
     <MagnoliaCard style={styles.match}>
     <Pressable onPress={onPress} accessibilityRole="button" style={styles.matchHeading}>
-      <MagnoliaText accessibilityRole={focus ? 'header' : undefined} style={styles.matchName} numberOfLines={1}>{match.label}</MagnoliaText>
+      <MagnoliaText accessibilityRole={focus ? 'header' : undefined} style={styles.matchName} numberOfLines={1}>{matchDisplayLabel(match)}</MagnoliaText>
       <MagnoliaText style={styles.badge} numberOfLines={1}>{(badge ?? (match.scouted ? 'Scouted' : match.phase)).toUpperCase()}</MagnoliaText>
       <View style={styles.flexText} />
       <Icon name={match.phase === 'Upcoming' && !focus ? 'MatchPrediction' : 'MatchChevron'} size={24} />

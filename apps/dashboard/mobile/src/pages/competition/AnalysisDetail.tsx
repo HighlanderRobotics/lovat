@@ -8,13 +8,13 @@ import { Dialog, Message, Page, Row, colors, styles } from '../../components/ui'
 import { DialogContents } from '../../components/edit';
 import { useLoad } from '../../lib/data/load';
 import { useDashboard } from '../../lib/navigation/navigation';
-import { breakdownName, breakdownSegments, segmentName } from '../../features/competition/lookup-metrics';
+import { breakdownName } from '../../features/competition/lookup-metrics';
 import { reportMatchLabel } from '../../features/scouting/report-match-label';
 import { useMetricRanks } from '../../features/competition/useMetricRanks';
 import { shortMatchLabel, metricTitle, type MetricDetail, type ReportSummary } from '../../features/competition/analysis-display-model';
-import { BreakdownBar, StatTile } from '../../components/competition/AnalysisCards';
-
-type BreakdownDetail = { uuid?: string; key: string; tournamentName?: string; breakdown: string; scouter?: string };
+import { StatTile } from '../../components/competition/AnalysisCards';
+import { BreakdownReportList } from '../../components/competition/BreakdownReportList';
+import type { BreakdownDetail } from '../../features/competition/breakdown-reports';
 export function AnalysisDetail({ number, path, kind, groupLabel, siblings }: {
   number: number; path: string; kind: 'metric' | 'breakdown'; groupLabel?: string; siblings?: { id: string; label: string }[];
 }) {
@@ -33,13 +33,10 @@ export function AnalysisDetail({ number, path, kind, groupLabel, siblings }: {
   const reports = useLoad(reportMatch ?? null, signal => scouting.matchReports<ReportSummary>(reportMatch!, signal));
   const rows = (metric.data?.array ?? []).filter((row): row is typeof row & { dataPoint: number } => typeof row.dataPoint === 'number' && Number.isFinite(row.dataPoint));
   const active = kind === 'metric' ? metric : breakdown;
+  const breakdownLabel = breakdownName(path);
   const metricLabel = siblings?.find(item => item.id === selected)?.label ?? metricTitle(selected);
   const scopedStanding = rank?.value ?? metric.data?.result;
   const difference = scopedStanding != null && metric.data?.all != null ? scopedStanding - metric.data.all : metric.data?.difference;
-  const totalBreakdown = (breakdown.data ?? []).reduce<Record<string, number>>((counts, item) => {
-    counts[item.breakdown] = (counts[item.breakdown] ?? 0) + 1;
-    return counts;
-  }, {});
   function openMatch(key: string, reportId?: string) {
     if (reportId) { go({ name: 'report', id: reportId, team: number, matchLabel: reportMatchLabel(key) }); return; }
     if (/_\d+$/.test(key)) { setReportMatch(key); return; }
@@ -47,7 +44,7 @@ export function AnalysisDetail({ number, path, kind, groupLabel, siblings }: {
     const slot = match ? [...match.red, ...match.blue].findIndex(item => item.number === number) : -1;
     if (slot !== -1) setReportMatch(key + '_' + slot);
   }
-  return <Page title={(kind === 'metric' ? groupLabel ?? metricLabel : breakdownName(path)) + ' - ' + number} back={back}>
+  return <Page title={(kind === 'metric' ? groupLabel ?? metricLabel : breakdownLabel === 'Roles' ? 'Role' : breakdownLabel) + ' - ' + number} back={back}>
     {kind === 'metric' && !!siblings && siblings.length > 1 &&
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, gap: 4 }}>
         {siblings.map(item => <Pressable key={item.id} accessibilityRole="tab" accessibilityState={{ selected: selected === item.id }}
@@ -70,14 +67,7 @@ export function AnalysisDetail({ number, path, kind, groupLabel, siblings }: {
       </>}
       {!rows.length && <Message empty="No reports available" />}
     </>}
-    {breakdown.data && <>
-      {!!breakdown.data.length ? <View style={[styles.card, { paddingHorizontal: 0, paddingVertical: 0, overflow: 'hidden' }]}>
-        <BreakdownBar segments={breakdownSegments(totalBreakdown)} />
-      </View> : <Message empty="No reports available" />}
-      {breakdown.data.map((row, index) => <Row key={row.key + index} title={shortMatchLabel(row.key)}
-        subtitle={row.scouter ?? row.tournamentName} detail={segmentName(row.breakdown)} card
-        onPress={() => openMatch(row.key, row.uuid)} />)}
-    </>}
+    {breakdown.data && <BreakdownReportList rows={breakdown.data} open={openMatch} />}
     <Dialog open={!!rankDialogKey && rankDialogKey === selectedScope} title="Tournament rankings" close={() => setRankDialogKey(undefined)}>
       <Text style={styles.caption}>{[event?.name, metricLabel].filter(Boolean).join(' · ')}</Text>
       <DialogContents>
