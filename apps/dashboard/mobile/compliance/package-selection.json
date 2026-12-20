@@ -59,6 +59,40 @@
     "android JS",
     "ios JS"
   ],
+  "node_modules/@react-navigation/core": [
+    "android JS",
+    "ios JS"
+  ],
+  "node_modules/@react-navigation/core/node_modules/escape-string-regexp": [
+    "android JS",
+    "ios JS"
+  ],
+  "node_modules/@react-navigation/core/node_modules/react-is": [
+    "android JS",
+    "ios JS"
+  ],
+  "node_modules/@react-navigation/elements": [
+    "android JS",
+    "ios JS"
+  ],
+  "node_modules/@react-navigation/native": [
+    "android JS",
+    "direct dependency",
+    "ios JS"
+  ],
+  "node_modules/@react-navigation/native-stack": [
+    "android JS",
+    "direct dependency",
+    "ios JS"
+  ],
+  "node_modules/@react-navigation/native/node_modules/escape-string-regexp": [
+    "android JS",
+    "ios JS"
+  ],
+  "node_modules/@react-navigation/routers": [
+    "android JS",
+    "ios JS"
+  ],
   "node_modules/@ungap/structured-clone": [
     "android JS",
     "ios JS"
@@ -67,6 +101,22 @@
     "web JS"
   ],
   "node_modules/base64-js": [
+    "android JS",
+    "ios JS"
+  ],
+  "node_modules/color": [
+    "android JS",
+    "ios JS"
+  ],
+  "node_modules/color-convert": [
+    "android JS",
+    "ios JS"
+  ],
+  "node_modules/color-name": [
+    "android JS",
+    "ios JS"
+  ],
+  "node_modules/color-string": [
     "android JS",
     "ios JS"
   ],
@@ -257,6 +307,10 @@
     "Android autolink",
     "iOS autolink"
   ],
+  "node_modules/fast-deep-equal": [
+    "android JS",
+    "ios JS"
+  ],
   "node_modules/fbjs": [
     "web JS"
   ],
@@ -275,6 +329,10 @@
     "ios JS",
     "web JS"
   ],
+  "node_modules/is-arrayish": [
+    "android JS",
+    "ios JS"
+  ],
   "node_modules/is-plain-obj": [
     "web JS"
   ],
@@ -284,6 +342,10 @@
   ],
   "node_modules/merge-options": [
     "web JS"
+  ],
+  "node_modules/nanoid": [
+    "android JS",
+    "ios JS"
   ],
   "node_modules/nullthrows": [
     "android JS",
@@ -307,6 +369,10 @@
     "direct dependency",
     "web JS"
   ],
+  "node_modules/react-freeze": [
+    "android JS",
+    "ios JS"
+  ],
   "node_modules/react-native": [
     "android JS",
     "direct dependency",
@@ -319,6 +385,13 @@
     "ios JS",
     "ios autolink",
     "web JS"
+  ],
+  "node_modules/react-native-screens": [
+    "android JS",
+    "android autolink",
+    "direct dependency",
+    "ios JS",
+    "ios autolink"
   ],
   "node_modules/react-native-svg": [
     "android JS",
@@ -351,12 +424,28 @@
     "ios JS",
     "web JS"
   ],
+  "node_modules/simple-swizzle": [
+    "android JS",
+    "ios JS"
+  ],
   "node_modules/stacktrace-parser": [
     "android JS",
     "ios JS"
   ],
   "node_modules/styleq": [
     "web JS"
+  ],
+  "node_modules/use-latest-callback": [
+    "android JS",
+    "ios JS"
+  ],
+  "node_modules/use-sync-external-store": [
+    "android JS",
+    "ios JS"
+  ],
+  "node_modules/warn-once": [
+    "android JS",
+    "ios JS"
   ],
   "node_modules/whatwg-fetch": [
     "android JS",

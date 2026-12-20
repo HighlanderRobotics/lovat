@@ -9,7 +9,7 @@ await once(server, 'listening');
 const origin = 'http://127.0.0.1:' + server.address().port;
 let browser;
 try {
-  browser = await chromium.launch({ args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE_PATH || undefined, args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   const desktop = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   async function download(trigger, filename) {
     const [file] = await Promise.all([desktop.waitForEvent('download', { timeout: 8000 }), trigger.click()]);
@@ -26,6 +26,29 @@ try {
   await desktop.getByRole('status').filter({ hasText: 'Browser preview · sample data only' }).waitFor();
   await desktop.getByRole('button', { name: 'Lovat home' }).waitFor();
   await desktop.getByText('Preview Invitational', { exact: true }).waitFor();
+  const motionPhone = await browser.newPage({ viewport: { width: 393, height: 852 }, reducedMotion: 'no-preference' });
+  motionPhone.on('pageerror', error => errors.push(error.message));
+  await motionPhone.goto(origin);
+  const motionHome = motionPhone.getByTestId('dashboard-home');
+  const openSchedule = motionHome.getByRole('button', { name: 'Matches', exact: true });
+  await openSchedule.waitFor();
+  const homeHeight = await motionHome.evaluate(el => el.clientHeight);
+  await openSchedule.evaluate(el => { el.click(); el.click(); });
+  const matchList = motionPhone.getByTestId('match-schedule-list');
+  await matchList.waitFor();
+  assert.equal(await motionHome.evaluate(el => el.clientHeight), homeHeight,
+    'leaving Home must not resize it when the dock disappears');
+  const searchMatches = motionPhone.getByRole('textbox', { name: 'Search matches' });
+  await searchMatches.fill('Qualification 12');
+  const firstMatch = matchList.getByRole('button', { name: /Qualification 12/ }).first();
+  await firstMatch.click();
+  await motionPhone.getByText('Scouting Reports', { exact: true }).waitFor();
+  await motionPhone.getByRole('button', { name: 'Back', exact: true }).click();
+  assert.equal(await searchMatches.inputValue(), 'Qualification 12', 'back restores the same schedule scene');
+  await motionPhone.getByRole('button', { name: 'Back', exact: true }).click();
+  await openSchedule.waitFor();
+  assert.equal(await motionHome.evaluate(el => el.clientHeight), homeHeight);
+  await motionPhone.close();
   const phoneHome = await browser.newPage({ viewport: { width: 393, height: 852 }, reducedMotion: 'reduce' });
   phoneHome.on('pageerror', error => errors.push(error.message));
   await phoneHome.goto(origin);

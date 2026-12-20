@@ -47,7 +47,8 @@
           "enablePushNotifications": false,
           "enableAndroid": false
         }
-      ]
+      ],
+      "./plugins/with-screens-fragment-factory.cjs"
     ],
     "orientation": "portrait",
     "web": {

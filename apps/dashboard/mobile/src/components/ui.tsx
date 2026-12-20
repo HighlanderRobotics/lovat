@@ -1,7 +1,7 @@
 import { tabs, type Tab } from '../lib/navigation/dashboard-tabs';
 import { stationCoverage } from '../features/scouting/coverage-markers';
 import type { ComponentProps, ComponentRef, ReactNode, RefObject } from 'react';
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useRef, useState } from 'react';
 import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { Card as MagnoliaCard, Icon as MagnoliaIcon, Text as MagnoliaText, Toast as MagnoliaToast } from '@highlanderrobotics/magnolia-react-native/v2';
@@ -65,6 +65,8 @@ export function IconButton({ label, icon, onPress, disabled, selected, tone, siz
     <Icon name={icon} color={color} size={size} />
   </Pressable>;
 }
+
+export const dashboardTabBarHeight = 60;
 
 export function TabBar({ selected, onSelect }: { selected: Tab; onSelect: (tab: Tab) => void }) {
   return <View style={styles.tabBar}>
@@ -144,18 +146,9 @@ export function Segmented({ items, selected, onSelect }: { items: readonly strin
 }
 
 function SkeletonRows() {
-  const opacity = useRef(new Animated.Value(0.42)).current;
-  useEffect(() => {
-    const pulse = Animated.loop(Animated.sequence([
-      Animated.timing(opacity, { toValue: 0.82, duration: 620, useNativeDriver: true }),
-      Animated.timing(opacity, { toValue: 0.42, duration: 620, useNativeDriver: true }),
-    ]));
-    pulse.start();
-    return () => pulse.stop();
-  }, [opacity]);
-  return <Animated.View accessibilityLabel="Loading" style={{ gap: 8, opacity }}>
+  return <View accessibilityLabel="Loading" style={{ gap: 8, opacity: 0.62 }}>
     {[0, 1, 2].map(index => <View key={index} style={{ minHeight: 48, borderRadius: 7, backgroundColor: '#393939', opacity: 1 - index * 0.17 }} />)}
-  </Animated.View>;
+  </View>;
 }
 
 export function Message({ loading, error, empty, retry }: { loading?: boolean; error?: string; empty?: string; retry?: () => void }) {
@@ -299,7 +292,7 @@ export const styles = StyleSheet.create({
   iconSelected: { backgroundColor: '#393939' },
   iconHover: { backgroundColor: '#383838' },
   iconPressed: { backgroundColor: '#484848' },
-  tabBar: { flexDirection: 'row', minHeight: 60, borderTopColor: colors.border, borderTopWidth: 1 },
+  tabBar: { flexDirection: 'row', height: dashboardTabBarHeight, borderTopColor: colors.border, borderTopWidth: 1 },
   tab: { flex: 1, minWidth: 0, gap: 2, alignItems: 'center', justifyContent: 'center' },
   tabLabel: { color: colors.secondary, fontSize: 12, lineHeight: 16, fontWeight: '500' },
   active: { color: colors.accent },

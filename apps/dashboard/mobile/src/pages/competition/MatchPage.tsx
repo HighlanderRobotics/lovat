@@ -26,7 +26,8 @@ export function MatchPage({ matchKey }: { matchKey: string }) {
   const selected = selections[color] ?? slots[0]?.number;
   const slot = slots.findIndex(team => team.number === selected);
   const reportKey = slot === -1 || pre ? null : matchKey + '_' + (alliance === 'red' ? slot : slot + 3);
-  const reports = useLoad(reportKey, signal => scouting.matchReports<ReportSummary>(reportKey!, signal));
+  const reportScope = reportKey && JSON.stringify([profile.id, profile.team?.team.number, profile.role, reportKey]);
+  const reports = useLoad(reportScope, signal => scouting.matchReports<ReportSummary>(reportKey!, signal), true);
   const own = profile.team?.team.number;
   const ownMatch = match && own != null && matchHasTeam(match, own);
   const forecast = useQualificationForecast(match?.qualification && pre ? match.key.split('_')[0] : undefined);

@@ -8,11 +8,14 @@ import { MagnoliaProvider } from '@highlanderrobotics/magnolia-react-native/v2';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
-import { Button, DialogBackground, Message, TabBar, ToastContext, ToastNotice, styles } from './components/ui';
+import { Button, DialogBackground, Message, TabBar, ToastContext, ToastNotice, colors, dashboardTabBarHeight, styles } from './components/ui';
 import { DashboardPage } from './pages/DashboardPage';
 import { DashboardContext, type Route } from './lib/navigation/navigation';
 import { mountedScenes, rememberRootTab, routeKey } from './lib/navigation/route-scenes';
 import { showWideNavigation, wideRailWidth } from './lib/navigation/wide-navigation';
+import { NativeSceneStack, usesNativeStack } from './lib/navigation/NativeSceneStack';
+import type { NativeSceneHandle } from './lib/navigation/native-scene-types';
+import { DashboardRootTabs } from './components/navigation/DashboardRootTabs';
 import { DashboardRail } from './components/DashboardRail';
 import { ScreenRecovery } from './components/ScreenRecovery';
 import { accessToken, observeSessionExpiry, signIn, signOut as clearAuth } from './lib/auth/auth';
@@ -198,6 +201,7 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
   });
   const [override, setOverride] = useState<DashboardPreferences>();
   const routeStack = useRef<Route[]>([home]);
+  const nativeStack = useRef<NativeSceneHandle>(null);
   const [routes, setRoutes] = useState<Route[]>(routeStack.current);
   const [visitedTabs, setVisitedTabs] = useState<readonly Tab[]>(['Home']);
   const [move, setMove] = useState<SceneMove>();
@@ -213,10 +217,11 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
   const navigation = routes[routes.length - 1];
   const activeTab = routes[0].name === 'root' ? routes[0].tab : 'Home';
   const key = event?.key ?? null;
-  const rosterState = useLoad(key, signal => competition.eventTeams(key!, signal));
-  const rankingsState = useLoad(key, signal => competition.eventRankings(key!, signal));
-  const scheduleState = useScheduleRefresh(key, profile);
   const teamNumber = profile.team?.team.number;
+  const eventScope = key && JSON.stringify([apiOrigin, profile.id, profile.role, teamNumber, key]);
+  const rosterState = useLoad(eventScope, signal => competition.eventTeams(key!, signal), true);
+  const rankingsState = useLoad(eventScope, signal => competition.eventRankings(key!, signal), true);
+  const scheduleState = useScheduleRefresh(key, profile);
   const [sourceRevision, setSourceRevision] = useState(0);
   const [formsRevision, setFormsRevision] = useState(0);
   const invalidateForms = useCallback(() => setFormsRevision(revision => revision + 1), []);
@@ -281,10 +286,11 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
   const changeRoutes = useCallback((next: Route[], mode: SceneMove['mode'], direction: SceneMove['direction']) => {
     const from = routeStack.current[routeStack.current.length - 1];
     const to = next[next.length - 1];
+    if (usesNativeStack && !nativeStack.current?.change(next, mode)) return;
     Keyboard.dismiss();
     routeStack.current = next;
     setVisitedTabs(previous => rememberRootTab(previous, next[0]));
-    setMove(reduceMotion ? undefined : { from, mode, axis: mode !== 'tab' && settingsMotion(from, to) ? 'y' : 'x', direction });
+    setMove(usesNativeStack || reduceMotion ? undefined : { from, mode, axis: mode !== 'tab' && settingsMotion(from, to) ? 'y' : 'x', direction });
     setRoutes(next);
   }, [reduceMotion]);
   function go(next: Route, options?: { replace?: boolean }) {
@@ -299,6 +305,7 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
     if (current.length > 1) changeRoutes(current.slice(0, -1), 'pop', -1);
   }, [changeRoutes]);
   useEffect(() => {
+    if (usesNativeStack) return;
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
       if (routeStack.current.length === 1) return false;
       back();
@@ -327,7 +334,35 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
     const root: Route = { name: 'root', tab };
     changeRoutes(route.name === 'root' ? [root] : [root, route], 'tab', tabs.indexOf(tab) < tabs.indexOf(activeTab) ? -1 : 1);
   }
+  const root = routes[0];
+  const rootKey = routeKey(root);
   const scenes = mountedScenes(visitedTabs, routes, move?.from);
+  function renderPage(route: Route, focused: boolean) {
+    return <ScreenRecovery label={route.name === 'root' ? route.tab : 'this screen'} onFailure={focused ? logScreenFailure : undefined}>
+      <DashboardPage route={route} current={focused} />
+    </ScreenRecovery>;
+  }
+  function renderNativeFrame(route: Route, content: ReactNode) {
+    const rail = showWideNavigation(width, route);
+    return <View style={[styles.fill, { flexDirection: 'row' }]}>
+      {rail && <DashboardRail activeTab={activeTab} route={route} profile={profile} open={openFromRail}
+        openAccount={() => go({ name: 'settings' })} />}
+      <View style={[styles.fill, { minWidth: 0 }]}>
+        <View style={styles.fill}>{content}</View>
+        {!rail && (route.name === 'root' || route.name === 'settings') && <TabBar selected={activeTab} onSelect={selectTab} />}
+      </View>
+    </View>;
+  }
+  function renderNativeRoot(focused: boolean) {
+    return renderNativeFrame(root, <DashboardRootTabs scenes={mountedScenes(visitedTabs, [root])}
+      active={rootKey} focused={focused} reduceMotion={reduceMotion} render={renderPage} />);
+  }
+  function onNativeDetailsChange(details: Route[]) {
+    const next = [routeStack.current[0], ...details];
+    if (next.length === routeStack.current.length && next.every((route, i) => routeKey(route) === routeKey(routeStack.current[i]))) return;
+    routeStack.current = next;
+    setRoutes(next);
+  }
   const departingKey = move && routeKey(move.from);
   return <ToastContext.Provider value={toast ? { ...toast, opacity: toastOpacity, dismiss: () => {
     if (toastSequence.current !== toast.key) return;
@@ -339,10 +374,12 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
     toggleFavorite: number => persist({ ...prefs, favorites: prefs.favorites.includes(number) ? prefs.favorites.filter(item => item !== number) : [...prefs.favorites, number] }),
   }}>
     <View style={[styles.fill, { overflow: 'hidden', flexDirection: 'row' }]} onLayout={reveal}>
-      {wide && <DashboardRail activeTab={activeTab} route={navigation} profile={profile} open={openFromRail}
+      {wide && !usesNativeStack && <DashboardRail activeTab={activeTab} route={navigation} profile={profile} open={openFromRail}
         openAccount={() => go({ name: 'settings' })} />}
       <View style={[styles.fill, { minWidth: 0, overflow: 'hidden' }]}>
-        <View style={[styles.fill, { overflow: 'hidden' }]}>
+        {usesNativeStack ? <NativeSceneStack ref={nativeStack} reduceMotion={reduceMotion}
+          renderRoot={renderNativeRoot} onDetailsChange={onNativeDetailsChange}
+          renderDetail={(route, focused) => renderNativeFrame(route, renderPage(route, focused))} /> : <View style={[styles.fill, { overflow: 'hidden' }]}>
           {[...scenes].map(([key, route]) => {
             const active = key === activeKey;
             const departing = key === departingKey;
@@ -361,17 +398,19 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
               importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
               style={[styles.fill, StyleSheet.absoluteFill, { zIndex: raised ? 1 : 0 },
                 !active && !departing && (Platform.OS === 'web' ? ({ visibility: 'hidden' } as unknown as ViewStyle) : { opacity: 0 }), transforms]}>
-              <ScreenRecovery label={route.name === 'root' ? route.tab : 'this screen'} onFailure={active ? logScreenFailure : undefined}>
-                <DashboardPage route={route} current={active} />
-              </ScreenRecovery>
+              <View style={[styles.fill, !wide && (route.name === 'root' || route.name === 'settings') && { paddingBottom: dashboardTabBarHeight }]}>
+                {renderPage(route, active)}
+              </View>
             </Animated.View>;
           })}
-        </View>
+          {docked && <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.bg, zIndex: 2 }}>
+            <TabBar selected={activeTab} onSelect={selectTab} />
+          </View>}
+        </View>}
         {scheduleState.stale && <View style={[styles.card, { marginHorizontal: 8, marginVertical: 4, gap: 3 }]}>
           <Text accessibilityLiveRegion="polite" style={styles.caption}>Couldn’t refresh. Showing the last loaded schedule.</Text>
           <Button secondary label="Retry schedule" disabled={scheduleState.loading} onPress={scheduleState.reload} />
         </View>}
-        {docked && <TabBar selected={activeTab} onSelect={selectTab} />}
         <ToastNotice bottom={docked ? 72 : 12} />
       </View>
     </View>

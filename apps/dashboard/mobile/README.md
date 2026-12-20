@@ -231,3 +231,18 @@ Node pin, runs unit tests and Chromium fixture journeys (both auth paths use
 intercepted services), and exports the iOS and Android JavaScript bundles. It
 runs on Linux and does not sign, install, upload, or deploy anything. The
 separate `Dashboard native integration` workflow still tests Flutter.
+
+
+## Transition release checks
+
+Mobile push/back uses the platform stack. The Magnolia navigation controls stay
+inside scenes with stable bounds, and root tabs share a fixed dock. Browser
+smoke covers duplicate pushes, outgoing Home height, and Schedule state on back;
+it does not verify native gesture feel.
+
+Compare older and candidate release builds on the same device with the same
+sample tournament. Cold-open Home, rapidly tap **Matches**, open a completed
+match, and return to the same Schedule scroll/filter. On iOS, partially drag
+from the left edge and cancel, then complete the swipe; on Android, repeat with
+system Back. Repeat with Reduce Motion and slow loading. No blank frame, doubled
+screen, lost scroll/filter, or jump in header/dock layout should occur.
