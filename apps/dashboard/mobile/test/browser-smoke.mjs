@@ -111,6 +111,39 @@ try {
   await addScouter.click();
   await motionPhone.getByRole('heading', { name: 'Add scouter', exact: true }).waitFor();
   await motionPhone.close();
+  const emptyPhone = await browser.newPage({ viewport: { width: 393, height: 852 }, reducedMotion: 'reduce' });
+  emptyPhone.on('pageerror', error => errors.push(error.message));
+  await emptyPhone.goto(origin);
+  await emptyPhone.getByRole('button', { name: 'Search teams', exact: true }).click();
+  await emptyPhone.getByRole('textbox', { name: 'Search teams' }).fill('9907');
+  await emptyPhone.getByRole('button', { name: '9907 Demo No Data' }).click();
+  async function checkTeamEmpty(kind, title, frameHeight) {
+    const state = emptyPhone.getByTestId('team-lookup-empty-' + kind);
+    await state.getByRole('heading', { name: title, exact: true }).waitFor();
+    const art = state.locator('img');
+    assert.ok(await art.evaluate(img => img.decode().then(() => img.naturalWidth > 1000)));
+    const bounds = await art.boundingBox();
+    assert.ok(bounds && Math.abs(bounds.width - 341) < 1 && Math.abs(bounds.height - frameHeight) < 1,
+      'Team Lookup ' + kind + ' illustration matches its Figma frame');
+  }
+  await checkTeamEmpty('overview', 'No info for this team', 125);
+  await emptyPhone.getByRole('tab', { name: 'Matches', exact: true }).click();
+  await checkTeamEmpty('matches', 'No matches for this team', 125);
+  await emptyPhone.getByRole('tab', { name: 'Data', exact: true }).click();
+  await checkTeamEmpty('data', 'No data for this team', 333);
+  await emptyPhone.getByRole('tab', { name: 'Breakdowns', exact: true }).click();
+  await checkTeamEmpty('data', 'No data for this team', 333);
+  await emptyPhone.getByRole('tab', { name: 'Notes', exact: true }).click();
+  await checkTeamEmpty('notes', 'No notes for this team', 333);
+  await emptyPhone.getByRole('button', { name: 'Lovat Match Scouting', exact: true }).click();
+  await emptyPhone.getByRole('button', { name: /^Sample pit scouting/ }).click();
+  await checkTeamEmpty('data', 'No data for this team', 333);
+  await emptyPhone.getByRole('button', { name: 'Sample pit scouting (No reports)', exact: true }).waitFor();
+  await emptyPhone.setViewportSize({ width: 320, height: 852 });
+  const narrowEmpty = await emptyPhone.getByTestId('team-lookup-empty-data').locator('img').boundingBox();
+  assert.ok(narrowEmpty && narrowEmpty.width < 341 && Math.abs(narrowEmpty.width / narrowEmpty.height - 341 / 333) < 0.02,
+    'the artwork scales without stretching below Figma phone width');
+  await emptyPhone.close();
   const phoneHome = await browser.newPage({ viewport: { width: 393, height: 852 }, reducedMotion: 'reduce' });
   phoneHome.on('pageerror', error => errors.push(error.message));
   await phoneHome.goto(origin);

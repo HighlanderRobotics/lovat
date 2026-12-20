@@ -1,5 +1,6 @@
 import * as competition from '../../lib/api/competition';
 import { formatStatistic } from '../../lib/format-statistic';
+import { type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import Svg, { Circle, G, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { Message, colors, styles } from '../ui';
@@ -11,7 +12,7 @@ const chartTracks = [
   { path: 'teleopPoints', label: 'Tele', color: '#f7b95c' },
   { path: 'autoPoints', label: 'Auto', color: '#79d2d5' },
 ];
-export function ScoreHistory({ number, eventKey }: { number: number; eventKey?: string }) {
+export function ScoreHistory({ number, eventKey, empty }: { number: number; eventKey?: string; empty?: ReactNode }) {
   const history = useLoad(number + competition.tournamentQuery(eventKey), async signal => {
     const results = await Promise.allSettled(chartTracks.map(track => competition.teamMetric<MetricDetail>(number, track.path, eventKey, signal)));
     if (results.every(entry => entry.status === 'rejected')) throw (results[0] as PromiseRejectedResult).reason;
@@ -44,6 +45,7 @@ export function ScoreHistory({ number, eventKey }: { number: number; eventKey?: 
   const plotWidth = 239;
   const x = (index: number) => left + index * plotWidth / Math.max(1, matches.length - 1);
   const y = (value: number) => top + height - value * height / (step * ticks);
+  if (empty && history.data && !matches.length) return <>{empty}</>;
   return <View style={styles.chartCard}>
     <Text style={styles.chartTitle}>Match Scores</Text>
     <Message {...history} retry={history.reload} empty={history.data && !matches.length ? 'No match scores' : undefined} />

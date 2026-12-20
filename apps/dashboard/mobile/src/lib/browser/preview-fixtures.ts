@@ -6,6 +6,7 @@ export const previewEvent: Event = { key: '2026preview', name: 'Preview Invitati
 const badge = 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%226%22%20fill%3D%22%235b477a%22%2F%3E%3C%2Fsvg%3E';
 const teams: Team[] = ['Demo Highlanders', 'Demo Circuits', 'Demo Mechanics', 'Demo Switchbacks', 'Demo Bearings', 'Demo Assembly']
   .map((name, i) => ({ number: 9901 + i, name, avatar: badge }));
+const emptyTeam: Team = { number: 9907, name: 'Demo No Data', avatar: badge };
 export const previewProfile: Profile = {
   id: 'browser-preview', email: 'preview@example.invalid', username: 'Preview Lead',
   role: 'SCOUTING_LEAD', team: { team: teams[0] },
@@ -50,7 +51,7 @@ export function fixtureRequest(path: string, method = 'GET') {
       const listed = teams.filter(team => (team.number + ' ' + team.name).toLowerCase().includes(filter));
       return respond({ teams: listed, count: listed.length });
     }
-    case eventPath + '/teams': return respond(teams);
+    case eventPath + '/teams': return respond([...teams, emptyTeam]);
     case eventPath + '/rankedTeams': return respond(rows);
     case eventPath + '/scoutershifts': return respond({ hash: 'fixture', data: [{
       uuid: 'fixture-shift', startMatchOrdinalNumber: 11, endMatchOrdinalNumber: 14,
@@ -132,6 +133,7 @@ export function fixtureRequest(path: string, method = 'GET') {
     { key: '2026preview2_qm20_0', tournamentName: 'Another Preview Event', sourceTeam: 9902, breakdown: 'offense' },
     { key: '2026preview2_qm21_0', tournamentName: 'Another Preview Event', sourceTeam: 9902, breakdown: 'continuous_feeding' },
   ]);
+  if (pathname === '/v1/analysis/breakdown/team/9907') return respond({});
   if (pathname === '/v1/analysis/breakdown/team/9901') return respond({ robotRoles: { offense: .91, defense: .06, continuous_feeding: .03 } });
   if (pathname === '/v1/analysis/tournament/' + previewEvent.key + '/metric-rankings') {
     const metrics = searchParams.get('metrics')?.split(',') ?? [];
@@ -145,6 +147,7 @@ export function fixtureRequest(path: string, method = 'GET') {
       return [];
     })) });
   }
+  if (pathname === '/v1/analysis/category/team/9907') return respond({});
   if (pathname.startsWith('/v1/analysis/category/team/') && searchParams.get('tournamentKey') === previewEvent.key) {
     return respond({ totalPoints: 20 });
   }

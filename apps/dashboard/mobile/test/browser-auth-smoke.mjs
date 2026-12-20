@@ -464,7 +464,7 @@ try {
     await page.getByRole('button', { name: /20.*Total/ }).waitFor();
     assert.deepEqual(lookupCounts, { category: 1, breakdown: 0, notes: 0 });
     await page.getByRole('tab', { name: 'Breakdowns' }).click();
-    await page.getByText('No breakdowns available', { exact: true }).waitFor();
+    await page.getByTestId('team-lookup-empty-data').getByText('No data for this team', { exact: true }).waitFor();
     assert.deepEqual(lookupCounts, { category: 1, breakdown: 1, notes: 0 });
     await page.getByRole('tab', { name: 'Notes' }).click();
     await page.getByText('Fixture red alliance note', { exact: true }).waitFor();

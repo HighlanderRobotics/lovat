@@ -20,13 +20,14 @@ import { useMetricRanks } from '../../features/competition/useMetricRanks';
 import { noteMatchLabel,type Qualified } from '../../features/competition/analysis-display-model';
 import { BreakdownBar,StatTile } from '../../components/competition/AnalysisCards';
 import { ScoreHistory } from '../../components/competition/ScoreHistory';
+import { TeamLookupEmpty } from '../../components/competition/TeamLookupEmpty';
 
 type Stats = { rawLovatScore?: number; opr?: number; averageTotal?: number; averageAuto?: number; averageTeleop?: number };
 type Note = { uuid?: string; match: string; tournamentName?: string; sourceTeam?: number; scouterName?: string; notes?: string; robotBrokeDescription?: string };
 const teamTabs = ['Overview', 'Data', 'Matches'];
 const detailTabs = ['Metrics', 'Breakdowns', 'Notes'];
 export function TeamPage({ number }: { number: number }) {
-  const { event, roster, standings, matches, favorites, toggleFavorite, go, back } = useDashboard();
+  const { event, roster, standings, matches, favorites, toggleFavorite, go, back, scheduleState } = useDashboard();
   const [tab, setTab] = useState(teamTabs[0]);
   const [dataTab, setDataTab] = useState(detailTabs[0]);
   const [closedNoteEvents, setClosedNoteEvents] = useState<ReadonlySet<string>>(() => new Set());
@@ -86,6 +87,13 @@ export function TeamPage({ number }: { number: number }) {
     return groups;
   }, [notes.data, eventKey, event?.name]);
   const favorite = favorites.includes(number);
+  const hasOverviewSummary = Object.values(stats.data ?? {}).some(value => typeof value === 'number' && Number.isFinite(value));
+  const loadingMetrics = categories.loading || metricRanks.loading;
+  const breakdowns = typeof breakdown.data === 'object' && breakdown.data
+    ? Object.entries(breakdown.data).flatMap(([key, values]) => {
+      const segments = values && typeof values === 'object' ? breakdownSegments(values) : [];
+      return segments.length ? [{ key, segments }] : [];
+    }) : [];
   return <Page title="Team Lookup" back={back}
     scrollProps={{ ref: scroll, scrollEventThrottle: 16, onScroll: event => { position.current[tab] = event.nativeEvent.contentOffset.y; } }}
     scrollHeader={tab === 'Overview' && photo ? <Image source={photo} contentFit="cover" accessibilityLabel={'Team ' + number + ' robot'}
@@ -111,14 +119,14 @@ export function TeamPage({ number }: { number: number }) {
     </View>
     <Segmented items={teamTabs} selected={tab} onSelect={setTab} />
     {tab === 'Data' && <>
-      <Row card title={selectedForm ? selectedForm.name + ' (' + selectedForm.responses.length + ' ' + (selectedForm.responses.length === 1 ? 'report' : 'reports') + ')' : 'Lovat Match Scouting'}
+      <Row card title={selectedForm ? selectedForm.name + ' (' + (selectedForm.responses.length === 0 ? 'No reports' : selectedForm.responses.length + ' ' + (selectedForm.responses.length === 1 ? 'report' : 'reports')) + ')' : 'Lovat Match Scouting'}
         onPress={() => setSourceOpen(true)} />
       {!selectedForm && !waitingForForm && <Segmented items={detailTabs} selected={dataTab} onSelect={setDataTab} />}
     </>}
   </>}>
     <View style={{ display: tab === 'Overview' ? 'flex' : 'none', gap: 8 }}>
       <Message {...stats} retry={stats.reload} />
-      {!!stats.data && <>
+      {hasOverviewSummary && stats.data && <>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <StatTile label="Lovat" value={stats.data.rawLovatScore} />
           <StatTile label="OPR" value={stats.data.opr} />
@@ -129,14 +137,17 @@ export function TeamPage({ number }: { number: number }) {
           <StatTile label="Average Tele" value={stats.data.averageTeleop} />
         </View>
       </>}
-      {supported ? <ScoreHistory number={number} eventKey={analysisEvent} /> : <Message empty="Analysis is unavailable for this season" />}
+      {supported ? <ScoreHistory number={number} eventKey={analysisEvent}
+        empty={!hasOverviewSummary && !stats.loading && !stats.error && !chartScores.length && !scheduleState.loading && !scheduleState.error
+          ? <TeamLookupEmpty kind="overview" /> : undefined} /> : <Message empty="Analysis is unavailable for this season" />}
       <QualificationScoreChart key={number + scope} scores={chartScores} />
     </View>
     <View style={{ display: tab === 'Data' ? 'flex' : 'none', gap: 8 }}>
-      {waitingForForm ? <Message loading /> : selectedForm ? <TeamFormResponses key={selectedForm.id} responses={selectedForm.responses} /> : !supported ? <Message empty="Analysis is unavailable for this season" /> : <>
+      {waitingForForm ? <Message loading /> : selectedForm ? selectedForm.responses.length
+        ? <TeamFormResponses key={selectedForm.id} responses={selectedForm.responses} /> : <TeamLookupEmpty kind="data" /> : !supported ? <Message empty="Analysis is unavailable for this season" /> : <>
       {dataTab === 'Metrics' && <>
-        <Message {...categories} loading={categories.loading || metricRanks.loading} retry={categories.reload}
-          empty={!categories.loading && !metricRanks.loading && !metricGroups.length ? 'No metrics available' : undefined} />
+        <Message {...categories} loading={loadingMetrics} retry={categories.reload} />
+        {!loadingMetrics && !categories.error && categories.data !== undefined && !metricGroups.length && <TeamLookupEmpty kind="data" />}
         {!metricRanks.loading && metricGroups.map(group => <View key={group.label} style={{ gap: 7 }}>
           <Text style={styles.section}>{group.label}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
@@ -146,11 +157,9 @@ export function TeamPage({ number }: { number: number }) {
         </View>)}
       </>}
       {dataTab === 'Breakdowns' && <>
-        <Message {...breakdown} retry={breakdown.reload}
-          empty={typeof breakdown.data === 'string' || (breakdown.data && !Object.values(breakdown.data).some(value => typeof value === 'object' && value && breakdownSegments(value).length)) ? 'No breakdowns available' : undefined} />
-        {breakdown.data && typeof breakdown.data === 'object' && Object.entries(breakdown.data).map(([key, values]) => {
-          const segments = values && typeof values === 'object' ? breakdownSegments(values) : [];
-          if (!segments.length) return null;
+        <Message {...breakdown} retry={breakdown.reload} />
+        {!breakdown.loading && !breakdown.error && breakdown.data !== undefined && !breakdowns.length && <TeamLookupEmpty kind="data" />}
+        {breakdowns.map(({ key, segments }) => {
           const open = () => go({ name: 'breakdown', path: key, number });
           return <View key={key} style={[styles.card, { paddingHorizontal: 0, paddingVertical: 0, overflow: 'hidden' }]}>
             <Pressable accessibilityRole="button" onPress={open}
@@ -162,7 +171,8 @@ export function TeamPage({ number }: { number: number }) {
         })}
       </>}
       {dataTab === 'Notes' && <>
-        <Message {...notes} retry={notes.reload} empty={notes.data && !noteGroups.size ? 'No notes' : undefined} />
+        <Message {...notes} retry={notes.reload} />
+        {!notes.loading && !notes.error && notes.data && !noteGroups.size && <TeamLookupEmpty kind="notes" />}
         {[...noteGroups].map(([key, group]) => {
           const expanded = !closedNoteEvents.has(key);
           return <View key={key} style={{ gap: 9, marginBottom: 6 }}>
@@ -204,7 +214,8 @@ export function TeamPage({ number }: { number: number }) {
     </View>
     <View style={{ display: tab === 'Matches' ? 'flex' : 'none', gap: 8 }}>
       {teamMatches.map(match => <MatchCard key={match.key} names={roster} match={match} onPress={() => go({ name: 'match', key: match.key })} />)}
-      {!teamMatches.length && <Message empty="No matches" />}
+      {!teamMatches.length && (scheduleState.loading || scheduleState.error
+        ? <Message {...scheduleState} retry={scheduleState.reload} /> : <TeamLookupEmpty kind="matches" />)}
     </View>
   </Page>;
 }
