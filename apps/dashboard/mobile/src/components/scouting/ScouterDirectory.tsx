@@ -1,7 +1,7 @@
 import * as scouting from '../../lib/api/scouting';
 
 import { useRef,useState } from 'react';
-import { Text,View } from 'react-native';
+import { Platform,ScrollView,Text,View } from 'react-native';
 
 import { Button,Dialog,Message,Row,Search,styles } from '../ui';
 import { Field,DialogContents } from '../edit';
@@ -29,27 +29,34 @@ export function Directory({ archived, current, revision, onArchive }: {
   const rows = (state.data ?? []).filter(scout => scout.name.toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => a.name.localeCompare(b.name));
   const gesture = useRef<{ x: number; y: number; handled: boolean } | undefined>(undefined);
-  return <>
-    <Search value={query} onChange={setQuery} placeholder="Search scouters" />
-    <Message {...state} retry={state.reload} empty={state.data && !rows.length ? 'No scouters found' : undefined} />
-    {rows.map(scout => <View key={scout.uuid}
-      onTouchStart={event => { gesture.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY, handled: false }; }}
-      onTouchEnd={event => {
-        const start = gesture.current;
-        if (!start || !onArchive) return;
-        const dx = event.nativeEvent.pageX - start.x;
-        const dy = event.nativeEvent.pageY - start.y;
-        if (dx > -50 || Math.abs(dy) > 35) return;
-        start.handled = true;
-        onArchive(scout);
-      }}>
-      <Row title={scout.name} subtitle={scout.reports === undefined ? undefined :
-        scout.reports + (scout.reports === 1 ? ' report' : ' reports') + ' · ' + (scout.missed ?? 0) + ' missed'}
-        onPress={() => {
-          if (!gesture.current?.handled) go({ name: 'scouter-profile', id: scout.uuid, archived });
-        }} />
-    </View>)}
-  </>;
+  return <View style={styles.fill} testID={archived ? "archived-scouter-directory" : "active-scouter-directory"}>
+    <View style={styles.pinnedSearch}>
+      <Search value={query} onChange={setQuery} placeholder="Search scouters" />
+    </View>
+    <ScrollView testID="scouter-directory-list" style={styles.scroll}
+      contentContainerStyle={[styles.body, styles.belowPinnedSearch]} keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} automaticallyAdjustContentInsets={false}
+      contentInsetAdjustmentBehavior="never">
+      <Message {...state} retry={state.reload} empty={state.data && !rows.length ? 'No scouters found' : undefined} />
+      {rows.map(scout => <View key={scout.uuid}
+        onTouchStart={event => { gesture.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY, handled: false }; }}
+        onTouchEnd={event => {
+          const start = gesture.current;
+          if (!start || !onArchive) return;
+          const dx = event.nativeEvent.pageX - start.x;
+          const dy = event.nativeEvent.pageY - start.y;
+          if (dx > -50 || Math.abs(dy) > 35) return;
+          start.handled = true;
+          onArchive(scout);
+        }}>
+        <Row title={scout.name} subtitle={scout.reports === undefined ? undefined :
+          scout.reports + (scout.reports === 1 ? ' report' : ' reports') + ' · ' + (scout.missed ?? 0) + ' missed'}
+          onPress={() => {
+            if (!gesture.current?.handled) go({ name: 'scouter-profile', id: scout.uuid, archived });
+          }} />
+      </View>)}
+    </ScrollView>
+  </View>;
 }
 
 export function DirectoryDialog({ mode, archived, close, saved }: {

@@ -1,7 +1,7 @@
 import { CoverageSchedule } from '../../components/scouting/ScoutingCoverage';
 import { Directory,DirectoryDialog,type DirectoryMode } from '../../components/scouting/ScouterDirectory';
 import { useState } from 'react';
-import { ScrollView,StyleSheet,View } from 'react-native';
+import { StyleSheet,View } from 'react-native';
 import { Button,IconButton,Page,Segmented,styles } from '../../components/ui';
 import { useDashboard } from '../../lib/navigation/navigation';
 import { ScouterReports } from '../../components/scouting/ScouterReportList';
@@ -25,10 +25,8 @@ export function Scouting({ current }: { current: boolean }) {
       const schedule = pane === 'Schedule';
       return <View style={styles.fill}>
         {schedule ? <CoverageSchedule current={active} hasFooter={admin} /> :
-          <ScrollView style={styles.flexText} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
-            <Directory archived={false} current={active} revision={generation}
-              onArchive={admin ? person => setDialog({ kind: 'archive', person }) : undefined} />
-          </ScrollView>}
+          <Directory archived={false} current={active} revision={generation}
+            onArchive={admin ? person => setDialog({ kind: 'archive', person }) : undefined} />}
         {admin && <View style={[styles.footer, schedule ? styles.assignmentFooter : scoutingStyles.directoryFooter]}>
           <View style={styles.flexText}>
             <Button label={schedule ? 'Manage assignments' : 'Add scouter'}
@@ -47,7 +45,7 @@ export function Scouters({ archived, current }: { archived: boolean; current: bo
   const { back, profile } = useDashboard();
   const [dialog, setDialog] = useState<DirectoryMode>();
   const [generation, setGeneration] = useState(0);
-  return <Page title={archived ? 'Archived Scouters' : 'Scouters'} back={back}>
+  return <Page title={archived ? 'Archived Scouters' : 'Scouters'} back={back} scroll={false}>
     <Directory archived={archived} current={current} revision={generation}
       onArchive={profile.role === 'SCOUTING_LEAD' ? person => setDialog({ kind: 'archive', person }) : undefined} />
     {!!dialog && <DirectoryDialog mode={dialog} archived={archived} close={() => setDialog(undefined)} saved={() => {

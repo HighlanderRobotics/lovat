@@ -84,6 +84,30 @@ try {
   const clearance = addBounds && dockTop - addBounds.y - addBounds.height;
   assert.ok(clearance !== null && Math.abs(clearance - 16) < 1,
     'sticky Add scouter has 16px clearance above the dock; observed ' + clearance);
+  async function checkStickyScouterSearch(scope, group) {
+    const search = scope.getByRole('textbox', { name: 'Search scouters' });
+    const list = scope.getByTestId('scouter-directory-list');
+    const target = list.getByRole('button', { name: new RegExp(group + ' Scout 20') });
+    await target.waitFor();
+    const start = await search.boundingBox();
+    assert.ok(start);
+    assert.ok(await list.evaluate(el => {
+      el.scrollTop = 240;
+      return el.scrollTop > 100;
+    }), 'the ' + group.toLowerCase() + ' directory has a real scroll offset');
+    const end = await search.boundingBox();
+    assert.ok(end && Math.abs(start.y - end.y) < 1, 'the search stays pinned while rows scroll');
+    await search.fill(group + ' Scout 20');
+    assert.equal(await list.getByRole('button').count(), 1);
+    await target.waitFor();
+    await search.fill('');
+  }
+  const activeDirectory = motionPhone.getByTestId('active-scouter-directory');
+  await checkStickyScouterSearch(activeDirectory, 'Active');
+  await motionPhone.getByRole('button', { name: 'Archived scouters', exact: true }).click();
+  await motionPhone.getByText('Archived Scouters', { exact: true }).waitFor();
+  await checkStickyScouterSearch(motionPhone.getByTestId('archived-scouter-directory'), 'Archived');
+  await motionPhone.getByRole('button', { name: 'Back', exact: true }).click();
   await addScouter.click();
   await motionPhone.getByRole('heading', { name: 'Add scouter', exact: true }).waitFor();
   await motionPhone.close();

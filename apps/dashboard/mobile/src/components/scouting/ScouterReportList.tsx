@@ -54,8 +54,8 @@ export function ScouterReports({ current, scouter, name, stickySearch }: { curre
       onPress={() => go({ name: 'report', id: report.uuid, team: report.teamMatchData.teamNumber, attribution: report.scouter?.name ?? name, matchLabel: reportMatchLabel(report.teamMatchData.key) })} />;
   }
   if (stickySearch) return <View style={[styles.fill, { minHeight: 0 }]}>
-    <View style={{ paddingHorizontal: 26, paddingTop: 10, paddingBottom: 10 }}>{search}</View>
-    <FlatList testID="scouting-responses-list" style={[styles.flexText, { minHeight: 0 }]} contentContainerStyle={[styles.body, { paddingTop: 0 }]}
+    <View style={styles.pinnedSearch}>{search}</View>
+    <FlatList testID="scouting-responses-list" style={[styles.flexText, { minHeight: 0 }]} contentContainerStyle={[styles.body, styles.belowPinnedSearch]}
       keyboardShouldPersistTaps="handled" data={rows} keyExtractor={item => item.uuid} ListHeaderComponent={status}
       renderItem={({ item }) => renderReport(item)} />
   </View>;

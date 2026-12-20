@@ -86,7 +86,14 @@ export function fixtureRequest(path: string, method = 'GET') {
       ] }) : respond({ message: 'Choose the sample event first.' }, 400);
     case '/v1/manager/apikey': return respond([]);
     case '/v1/manager/scoutershift/scouters': return respond([scout]);
-    case '/v1/manager/scouterspage': return respond([{ scouterUuid: scout.uuid, scouterName: scout.name, matchesScouted: 4, missedMatches: 1 }]);
+    case '/v1/manager/scouterspage': {
+      const archived = searchParams.get('archived') === 'true';
+      const group = archived ? 'Archived' : 'Active';
+      const sample = Array.from({ length: 20 }, (_, i) => ({ uuid: 'fixture-' + group + '-' + i, name: group + ' Scout ' + String(i + 1).padStart(2, '0') }));
+      return respond((archived ? sample : [scout, ...sample]).map(person => ({
+        scouterUuid: person.uuid, scouterName: person.name, matchesScouted: 4, missedMatches: 1,
+      })));
+    }
     case '/v1/manager/scoutreports': return respond([]);
     case '/v1/manager/settings/sources': return respond({ teamSourceRule: { mode: 'EXCLUDE', items: [] }, tournamentSourceRule: { mode: 'INCLUDE', items: [previewEvent.key] } });
     case '/v1/analysis/tournament/' + previewEvent.key + '/record':

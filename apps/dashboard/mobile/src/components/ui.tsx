@@ -302,6 +302,8 @@ export const styles = StyleSheet.create({
   side: { width: 48, height: 44, alignItems: 'flex-start', justifyContent: 'center' },
   right: { alignItems: 'flex-end' },
   body: { paddingHorizontal: 26, paddingTop: 10, paddingBottom: 24, gap: 10, flexGrow: 1 },
+  pinnedSearch: { paddingHorizontal: 26, paddingVertical: 10 },
+  belowPinnedSearch: { paddingTop: 0 },
   compact: { paddingHorizontal: 16, paddingTop: 0 },
   footer: { flexDirection: 'row', paddingHorizontal: 16, paddingTop: 8, gap: 8 },
   assignmentFooter: { paddingHorizontal: 26, paddingBottom: 10 },
