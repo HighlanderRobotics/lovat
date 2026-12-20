@@ -20,10 +20,11 @@ export function StatTile({ label, value, rank, signed, onRankPress }: {
     : <View style={card}>{content}</View>;
 }
 
-export function BreakdownBar({ segments, open }: { segments: ReturnType<typeof breakdownSegments>; open: () => void }) {
+export function BreakdownBar({ segments }: { segments: ReturnType<typeof breakdownSegments> }) {
   const [held, setHeld] = useState<string>();
+  const [tapped, setTapped] = useState<string>();
   const magnolia = useMagnolia();
-  const selected = segments.find(item => item.id === held);
+  const selected = segments.find(item => item.id === (held ?? tapped));
   const primary = segments.reduce((best, item) => best == null || item.percent > best.percent ? item : best, undefined as typeof segments[number] | undefined);
   const minSegment = Math.min(19, 86 / Math.max(1, segments.length));
   return <View testID="breakdown-track" style={breakdownStyles.track}>
@@ -32,10 +33,10 @@ export function BreakdownBar({ segments, open }: { segments: ReturnType<typeof b
       const tint = { color: highlight ? '#21142e' : colors.text };
       const label = item.label + ', ' + formatStatistic(item.percent) + '%';
       return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={label}
-        accessibilityHint="Hold for the full label, or activate to open the breakdown."
+        accessibilityHint="Shows the full label and percentage." accessibilityState={{ selected: selected?.id === item.id }}
         delayLongPress={400} onLongPress={() => setHeld(item.id)}
         onPressOut={() => setHeld(current => current === item.id ? undefined : current)}
-        onPress={open}
+        onPress={() => setTapped(current => current === item.id ? undefined : item.id)}
         style={[breakdownStyles.segment, {
           flexGrow: Math.max(1, item.percent - minSegment), flexBasis: `${minSegment}%`,
           paddingHorizontal: segments.length > 4 ? 4 : 8, backgroundColor: highlight ? colors.accent : colors.border,

@@ -58,7 +58,7 @@ export function MatchScorebug({ red, blue, state, projected = false, redChance, 
       <View style={[scoreStyles.redFill, { flex: redShare }]} />
       <View style={[scoreStyles.blueFill, { flex: 1 - redShare }]} />
     </View>}
-    <View style={[scoreStyles.edge, scoreStyles.left]}>
+    <View style={[scoreStyles.edge, scoreStyles.left, rankingBonuses && redPercent === null && scoreStyles.bonusLeft]}>
       {redPercent !== null ? <Text style={scoreStyles.score} numberOfLines={1} adjustsFontSizeToFit
         accessibilityLabel={'Red win chance ' + redPercent}>{redPercent}</Text>
         : rankingBonuses && <Bonuses side="red" flags={rankingBonuses.red} />}
@@ -71,7 +71,7 @@ export function MatchScorebug({ red, blue, state, projected = false, redChance, 
       </View>
       {caption && <Text style={scoreStyles.caption} numberOfLines={1} adjustsFontSizeToFit>{caption}</Text>}
     </View>
-    <View style={[scoreStyles.edge, scoreStyles.right]}>
+    <View style={[scoreStyles.edge, scoreStyles.right, rankingBonuses && bluePercent === null && scoreStyles.bonusRight]}>
       {bluePercent !== null ? <Text style={scoreStyles.score} numberOfLines={1} adjustsFontSizeToFit
         accessibilityLabel={'Blue win chance ' + bluePercent}>{bluePercent}</Text>
         : rankingBonuses && <Bonuses side="blue" flags={rankingBonuses.blue} />}
@@ -99,29 +99,31 @@ const scoreStyles = StyleSheet.create({
     backgroundColor: colors.panel, borderColor: colors.border, borderWidth: 1, borderRadius: 7, overflow: 'hidden',
     // The scorebug extends 2.5 points beyond the 26-point Magnolia content grid.
     marginHorizontal: -2.5, flexDirection: 'row', alignItems: 'center', gap: 4,
-    paddingHorizontal: 19, paddingVertical: 3, minHeight: 41,
+    paddingHorizontal: 18, paddingVertical: 3, minHeight: 41,
   },
   forecast: { borderColor: '#6e6e6e' },
-  embedded: { marginHorizontal: 0, borderRadius: 0, borderWidth: 0 },
+  embedded: { marginHorizontal: 10, marginBottom: 7 },
   fill: { ...StyleSheet.absoluteFill, flexDirection: 'row' },
   redFill: { backgroundColor: colors.red },
   blueFill: { backgroundColor: colors.blue },
   edge: { flex: 1, minWidth: 56, justifyContent: 'center' },
   left: { alignItems: 'flex-start' },
   right: { alignItems: 'flex-end' },
+  bonusLeft: { paddingLeft: 3 },
+  bonusRight: { marginRight: -2 },
   middle: { flex: 2, minWidth: 0, alignItems: 'center', justifyContent: 'center' },
   scoreRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
   score: {
-    color: '#f5f5f5', fontSize: 20, lineHeight: 22, fontWeight: '500', fontVariant: ['tabular-nums'],
+    color: '#f5f5f5', fontSize: 20, lineHeight: 21, fontWeight: '500', fontVariant: ['tabular-nums'],
     includeFontPadding: false, flexShrink: 1,
   },
   red: { textAlign: 'right' },
   blue: { textAlign: 'left' },
   leader: { textDecorationLine: 'underline' },
-  caption: { color: '#ffffffb3', fontSize: 8, lineHeight: 10, fontWeight: '700', includeFontPadding: false, textAlign: 'center' },
+  caption: { color: '#ffffffb3', fontSize: 8, lineHeight: 9, fontWeight: '700', includeFontPadding: false, textAlign: 'center' },
   bonuses: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   bonus: {
-    width: 16, height: 16, borderRadius: 8, borderWidth: 1, borderColor: '#999',
+    width: 16, height: 16, borderRadius: 8, borderWidth: 1, borderColor: '#858585',
     justifyContent: 'center', alignItems: 'center',
   },
   unknown: { color: colors.secondary, fontSize: 13, lineHeight: 16 },

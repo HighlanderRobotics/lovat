@@ -1,6 +1,6 @@
 import { ListSeparator } from '../../components/ListSeparator';
 import { useMemo,useRef,useState } from 'react';
-import { ActivityIndicator,FlatList,RefreshControl } from 'react-native';
+import { FlatList,RefreshControl } from 'react-native';
 import { IconButton,MatchCard,Message,Page,Search,Segmented,colors,styles } from '../../components/ui';
 import type { Match } from '../../lib/api';
 import { useDashboard } from '../../lib/navigation/navigation';
@@ -14,8 +14,8 @@ export function Schedule({ team }: { team?: number }) {
   const list = useRef<FlatList<Match>>(null);
   const rows = useMemo(() => filterSchedule(matches, filter, query, team), [matches, filter, query, team]);
   return <Page title={team ? "Match Schedule · " + team : "Match Schedule"} back={back} horizontalInset={26} scroll={false}
-    action={event ? scheduleState.loading ? <ActivityIndicator accessibilityLabel="Refreshing match schedule" color={colors.accent} />
-      : <IconButton label="Refresh match schedule" icon="Refresh" onPress={scheduleState.reload} /> : undefined}
+    action={event ? <IconButton label="Refresh match schedule" icon="Refresh" onPress={scheduleState.reload}
+      spinning={scheduleState.loading} /> : undefined}
     sticky={<>
       <Search value={query} onChange={value => {
         list.current?.scrollToOffset({ offset: 0, animated: false });

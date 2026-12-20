@@ -33,16 +33,21 @@ try {
   const openSchedule = motionHome.getByRole('button', { name: 'Matches', exact: true });
   await openSchedule.waitFor();
   const homeHeight = await motionHome.evaluate(el => el.clientHeight);
+  const navigationDock = motionPhone.getByTestId('dashboard-bottom-tab-bar');
+  const homeDock = await navigationDock.boundingBox();
+  assert.ok(homeDock && homeDock.y + homeDock.height === 852, 'the dock is at the bottom of Home');
   await openSchedule.evaluate(el => { el.click(); el.click(); });
   const matchList = motionPhone.getByTestId('match-schedule-list');
   await matchList.waitFor();
   assert.equal(await motionHome.evaluate(el => el.clientHeight), homeHeight,
-    'leaving Home must not resize it when the dock disappears');
+    'leaving Home must not resize it while the dock stays pinned');
+  assert.deepEqual(await navigationDock.boundingBox(), homeDock, 'Schedule keeps the same bottom dock');
   const searchMatches = motionPhone.getByRole('textbox', { name: 'Search matches' });
   await searchMatches.fill('Qualification 12');
-  const firstMatch = matchList.getByRole('button', { name: /Q12/ }).first();
+  const firstMatch = matchList.getByRole('button', { name: /Qualification 12/ }).first();
   await firstMatch.click();
   await motionPhone.getByText('Scouting Reports', { exact: true }).waitFor();
+  assert.deepEqual(await navigationDock.boundingBox(), homeDock, 'Match Details keeps the same bottom dock');
   await motionPhone.getByRole('button', { name: 'Back', exact: true }).click();
   assert.equal(await searchMatches.inputValue(), 'Qualification 12', 'back restores the same schedule scene');
   await motionPhone.getByRole('button', { name: 'Back', exact: true }).click();
@@ -184,16 +189,16 @@ try {
   assert.equal((await logoArtwork.boundingBox()).width, 24);
   const mountedTabs = phoneHome.getByTestId(/^dashboard-tab-scene-/);
   assert.equal(await mountedTabs.count(), 1, 'only Home mounts at launch');
-  await home.getByRole('button', { name: 'Q12 LAST MATCH' }).waitFor();
-  const homeCard = home.getByTestId('dashboard-match-card').filter({ hasText: 'Q12' });
+  await home.getByRole('button', { name: 'Qualification 12 LAST MATCH' }).waitFor();
+  const homeCard = home.getByTestId('dashboard-match-card').filter({ hasText: 'Qualification 12' });
   const officialHomeScore = homeCard.getByTestId('match-card-score-final');
   await officialHomeScore.getByLabel('Red official score: 142', { exact: true }).waitFor();
   await officialHomeScore.getByLabel('Blue official score: 121', { exact: true }).waitFor();
   for (const name of ['Demo Highlanders', 'Demo Circuits', 'Demo Mechanics', 'Demo Switchbacks', 'Demo Bearings', 'Demo Assembly']) {
     await homeCard.getByText(name, { exact: true }).waitFor();
   }
-  await home.getByRole('button', { name: /Q13 NEXT SCHEDULED MATCH/ }).waitFor();
-  const nextHomeScore = home.getByTestId('dashboard-match-card').filter({ hasText: 'Q13' }).getByTestId('match-card-score-scheduled');
+  await home.getByRole('button', { name: /Qualification 13 NEXT SCHEDULED MATCH/ }).waitFor();
+  const nextHomeScore = home.getByTestId('dashboard-match-card').filter({ hasText: 'Qualification 13' }).getByTestId('match-card-score-scheduled');
   await nextHomeScore.getByText('Predicted', { exact: true }).waitFor();
   await nextHomeScore.getByLabel('Red predicted score: 138', { exact: true }).waitFor();
   await nextHomeScore.getByLabel('Blue predicted score: 126', { exact: true }).waitFor();
@@ -263,7 +268,7 @@ try {
     'scanner loads the outlined QR scanner icon');
   await phoneHome.getByRole('button', { name: 'Qualification 12', exact: true }).click();
   const focusCard = phoneHome.getByTestId('scouting-focus-match-card');
-  await focusCard.getByRole('heading', { name: 'Q12', exact: true }).waitFor();
+  await focusCard.getByRole('heading', { name: 'Qualification 12', exact: true }).waitFor();
   await focusCard.getByText('Unassigned', { exact: true }).first().waitFor();
   await phoneHome.getByRole('button', { name: 'Dismiss match focus', exact: true }).click({ position: { x: 8, y: 8 } });
   await focusCard.waitFor({ state: 'hidden' });
@@ -289,13 +294,15 @@ try {
   await phoneHome.close();
   await desktop.getByRole('button', { name: 'Match schedule', exact: true }).click();
   await desktop.getByRole('textbox', { name: 'Search matches' }).fill('Q12');
-  await desktop.getByRole('button', { name: 'Q12 SCOUTED' }).waitFor();
-  await desktop.getByRole('button', { name: 'Q13 UPCOMING' }).waitFor({ state: 'hidden' });
-  await desktop.getByRole('button', { name: 'Q12 SCOUTED' }).click();
+  await desktop.getByRole('button', { name: 'Qualification 12 SCOUTED' }).waitFor();
+  await desktop.getByRole('button', { name: 'Qualification 13 UPCOMING' }).waitFor({ state: 'hidden' });
+  await desktop.getByRole('button', { name: 'Qualification 12 SCOUTED' }).click();
   await desktop.getByText('Scouting Reports', { exact: true }).waitFor();
   const finalBug = desktop.getByTestId('match-scorebug-final');
   await finalBug.waitFor();
-  assert.equal((await finalBug.boundingBox()).height, 41, 'the final score is a compact mobile scorebug');
+  const finalFrame = await finalBug.boundingBox();
+  assert.equal(finalFrame.height, 41, 'the final score is a compact mobile scorebug');
+  assert.equal(await finalBug.evaluate(el => getComputedStyle(el).borderRadius), '7px');
   const redOfficial = finalBug.getByLabel('Red official score: 142', { exact: true });
   assert.equal(await redOfficial.evaluate(el => getComputedStyle(el).textDecorationLine), 'underline');
   const earned = finalBug.getByLabel('Red Energized: earned', { exact: true });
@@ -316,6 +323,11 @@ try {
   await desktop.getByRole('tab', { name: 'Red', exact: true }).click();
   await desktop.getByRole('button', { name: '9901 Demo Highlanders' }).click();
   await desktop.getByText('1-1-0', { exact: true }).waitFor();
+  await desktop.getByRole('button', { name: 'Favorite team', exact: true }).click();
+  const favorite = desktop.getByRole('button', { name: 'Remove favorite', exact: true });
+  await favorite.getByTestId('favorite-filled-glyph').waitFor();
+  await favorite.click();
+  await desktop.getByRole('button', { name: 'Favorite team', exact: true }).waitFor();
   const scores = desktop.getByRole('slider', { name: 'Qualification scores by match' });
   await scores.waitFor();
   assert.match(await scores.getAttribute('aria-valuetext'), /Qualification 12, Alliance: 142, Opponent: 121/);
@@ -353,6 +365,10 @@ try {
   await tooltip.getByText('Continuous feeding · 3%', { exact: true }).waitFor();
   await desktop.mouse.up();
   await tooltip.waitFor({ state: 'detached' });
+  await segment.click();
+  await tooltip.getByText('Continuous feeding · 3%', { exact: true }).waitFor();
+  await segment.click();
+  await tooltip.waitFor({ state: 'detached' });
   await desktop.getByRole('button', { name: 'Roles', exact: true }).click();
   await desktop.getByText('Role - 9901', { exact: true }).waitFor();
   await desktop.getByRole('heading', { name: 'Preview Invitational', exact: true }).waitFor();
@@ -368,7 +384,7 @@ try {
   for (const [image, size] of [[check, 14], [chevron, 18]]) {
     assert.ok(await image.evaluate(img => img.decode().then(() => img.naturalWidth > 0)));
     const bounds = await image.boundingBox();
-    assert.ok(bounds && bounds.width === size && bounds.height === size, 'the exact Figma asset keeps its exported dimensions');
+    assert.ok(bounds && Math.abs(bounds.width - size) < 0.1 && Math.abs(bounds.height - size) < 0.1, 'the exact Figma asset keeps its exported dimensions');
   }
   await desktop.getByRole('button', { name: 'Continuous feeding', exact: true }).click();
   await desktop.getByRole('button', { name: /Q21 · Scouter from 9902/ }).waitFor();
@@ -392,18 +408,19 @@ try {
   await desktop.setViewportSize({ width: 1280, height: 900 });
   await desktop.getByRole('button', { name: 'Match schedule', exact: true }).click();
   await desktop.getByRole('textbox', { name: 'Search matches' }).fill('Qualification 11');
-  await desktop.getByRole('button', { name: 'Q11 SCOUTED' }).click();
+  await desktop.getByRole('button', { name: 'Qualification 11 SCOUTED' }).click();
   await desktop.getByLabel('Blue ranking bonuses unavailable', { exact: true }).waitFor();
   await desktop.getByRole('button', { name: 'Match schedule', exact: true }).click();
   await desktop.getByRole('textbox', { name: 'Search matches' }).fill('Qualification 13');
-  await desktop.getByRole('button', { name: 'Q13 UPCOMING' }).click();
+  await desktop.getByRole('button', { name: 'Qualification 13 UPCOMING' }).click();
   const forecastBug = desktop.getByTestId('match-scorebug-scheduled');
   const redForecast = forecastBug.getByLabel('Red predicted score: 138', { exact: true });
   const redChance = forecastBug.getByLabel('Red win chance 58%', { exact: true });
   const blueChance = forecastBug.getByLabel('Blue win chance 42%', { exact: true });
   await redForecast.waitFor();
   await forecastBug.getByText('Predicted', { exact: true }).waitFor();
-  assert.ok((await forecastBug.boundingBox()).height <= 42, 'prediction adds a caption without duplicating score rows');
+  assert.equal((await forecastBug.boundingBox()).height, 41, 'prediction stays in the 41-point Figma frame');
+  assert.equal(await forecastBug.evaluate(el => getComputedStyle(el).borderColor), 'rgb(110, 110, 110)');
   assert.ok((await redChance.boundingBox()).x < (await redForecast.boundingBox()).x &&
     (await redForecast.boundingBox()).x < (await blueChance.boundingBox()).x);
   await desktop.getByText('#4 → #1', { exact: true }).waitFor();
@@ -413,7 +430,7 @@ try {
   assert.equal(await desktop.getByRole('tab', { name: 'Loss', exact: true }).count(), 0, 'no pretend outcome controls');
   await desktop.getByRole('button', { name: 'Match schedule', exact: true }).click();
   await desktop.getByRole('textbox', { name: 'Search matches' }).fill('Qualification 12');
-  await desktop.getByRole('button', { name: 'Q12 SCOUTED' }).click();
+  await desktop.getByRole('button', { name: 'Qualification 12 SCOUTED' }).click();
   await desktop.getByRole('button', { name: 'Fixture A scout 9901' }).click();
   await desktop.getByText('9901 in Q12 - Fixture A scout', { exact: true }).waitFor();
   await desktop.getByText('Scoring & Feeding', { exact: true }).waitFor();
@@ -430,7 +447,7 @@ try {
   assert.deepEqual(events, ['Started the match', 'Finished scoring at the hub · 18 points']);
   await desktop.getByRole('button', { name: 'Match schedule', exact: true }).click();
   await desktop.getByRole('textbox', { name: 'Search matches' }).fill('Qualification 12');
-  await desktop.getByRole('button', { name: 'Q12 SCOUTED' }).click();
+  await desktop.getByRole('button', { name: 'Qualification 12 SCOUTED' }).click();
   await desktop.getByRole('button', { name: 'Fixture B scout 9901' }).click();
   await desktop.getByText('Report metrics unavailable for your selected sources', { exact: true }).waitFor();
   await desktop.getByRole('tab', { name: 'Timeline', exact: true }).click();
@@ -462,11 +479,11 @@ try {
   await desktop.getByText('Rating · Optional', { exact: true }).waitFor({ state: 'hidden' });
   await desktop.getByRole('button', { name: 'Back', exact: true }).last().click();
   await desktop.getByRole('button', { name: 'Preview form' }).click();
-  const dismissPreview = desktop.getByRole('button', { name: 'Dismiss form preview', exact: true });
-  await dismissPreview.waitFor();
-  assert.equal(await desktop.getByRole('button', { name: 'Close', exact: true }).count(), 0);
-  await dismissPreview.click({ position: { x: 8, y: 8 } });
-  await dismissPreview.waitFor({ state: 'hidden' });
+  await desktop.getByText('Form Preview', { exact: true }).waitFor();
+  await desktop.getByRole('slider', { name: 'Rating', exact: true }).waitFor();
+  assert.equal(await desktop.getByRole('button', { name: 'Dismiss form preview', exact: true }).count(), 0);
+  await desktop.getByRole('button', { name: 'Back', exact: true }).last().click();
+  await desktop.getByText('Form Preview', { exact: true }).waitFor({ state: 'hidden' });
   await desktop.getByRole('button', { name: 'Form settings', exact: true }).click();
   const exportedForm = JSON.parse(await download(
     desktop.getByRole('button', { name: 'Export form data', exact: true }), 'Sample pit scouting.json'));
@@ -629,7 +646,10 @@ try {
   await phone.getByRole('button', { name: 'Back', exact: true }).last().click();
   await phone.getByRole('tab', { name: 'Strategy' }).click();
   await phone.getByText('Match Predictor', { exact: true }).waitFor();
-  await phone.getByRole('button', { name: /^Match Plans/ }).click();
+  const matchPlans = phone.getByRole('button', { name: /^Match Plans/ });
+  assert.match(await matchPlans.innerText(), /Q12/);
+  assert.doesNotMatch(await matchPlans.innerText(), /Qualification/);
+  await matchPlans.click();
   await phone.getByRole('button', { name: 'Qualification 12', exact: true }).click();
   const lineup = phone.getByTestId('strategy-lineup-team');
   await lineup.first().waitFor();

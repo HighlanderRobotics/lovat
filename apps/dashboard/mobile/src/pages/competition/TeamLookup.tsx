@@ -107,7 +107,7 @@ export function TeamPage({ number }: { number: number }) {
           <Pressable hitSlop={{ top: 9, bottom: 4, left: 3, right: 12 }} accessibilityRole="button"
             accessibilityLabel={favorite ? 'Remove favorite' : 'Favorite team'} accessibilityState={{ selected: favorite }}
             onPress={() => toggleFavorite(number)} style={{ height: 34, width: 28, justifyContent: 'center', alignItems: 'flex-start' }}>
-            <Icon name="Favorite" size={20} color={favorite ? colors.accent : colors.text} />
+            <Icon name={favorite ? 'FavoriteFilled' : 'Favorite'} size={20} color={favorite ? colors.accent : colors.text} />
           </Pressable>
         </View>
         <Text style={styles.caption} numberOfLines={1}>{team.name}</Text>
@@ -166,7 +166,7 @@ export function TeamPage({ number }: { number: number }) {
               style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10 }}>
               <Text style={styles.text}>{breakdownName(key)}</Text><Icon name="Chevron" color={colors.secondary} />
             </Pressable>
-            <BreakdownBar segments={segments} open={open} />
+            <BreakdownBar segments={segments} />
           </View>;
         })}
       </>}

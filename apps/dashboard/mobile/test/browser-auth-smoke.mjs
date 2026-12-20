@@ -37,6 +37,7 @@ try {
   const registrationGate = new Promise(resolve => { resumeRegistration = resolve; });
   let scheduleResponse = 'ok';
   let longSchedule = false;
+  let matchRefreshGate;
   let sharedPredictionReads = 0;
   let unblockPrediction;
   const predictionGate = new Promise(resolve => { unblockPrediction = resolve; });
@@ -288,6 +289,7 @@ try {
     ].includes(url.pathname)) {
       const response = fixtureRequest(url.pathname + url.search);
       const rows = response.value;
+      if (url.pathname === matchListPath && matchRefreshGate) await matchRefreshGate;
       const value = longSchedule && url.pathname === matchListPath
         ? [...rows, ...Array.from({ length: 96 }, (_, index) => ({ ...rows[2], matchNumber: index + 15 }))]
         : rows;
@@ -357,7 +359,7 @@ try {
       console.error(JSON.stringify({ calls, screen: (await page.locator('body').innerText()).slice(0, 500) }));
       throw error;
     });
-  await page.getByTestId('dashboard-home').getByRole('button', { name: 'Q12 LAST MATCH', exact: true }).waitFor();
+  await page.getByTestId('dashboard-home').getByRole('button', { name: 'Qualification 12 LAST MATCH', exact: true }).waitFor();
   assert.equal(calls.authorize, 1);
   assert.equal(calls.token, 1);
   assert.ok(calls.profile > 0);
@@ -369,7 +371,7 @@ try {
     if (!await scheduleLink.isVisible()) await page.getByRole('button', { name: /^Home/ }).first().click();
     await scheduleLink.click();
     await page.getByRole('textbox', { name: 'Search matches' }).fill('Qualification 12');
-    await page.getByRole('button', { name: 'Q12 SCOUTED', exact: true }).click();
+    await page.getByRole('button', { name: 'Qualification 12 SCOUTED', exact: true }).click();
     await page.getByRole('button', { name: 'Fixture Scout', exact: true }).click();
     const flagButton = page.getByTestId('report-flag');
     await page.getByRole('button', { name: 'Set report flag', exact: true }).click();
@@ -417,7 +419,7 @@ try {
     // The Home card starts the forecast; opening Match Detail shares the in-flight request.
     try {
       await home.getByTestId('match-card-score-scheduled').first().getByText('Loading prediction…', { exact: true }).waitFor();
-      await home.getByRole('button', { name: /Q13 NEXT SCHEDULED MATCH/ }).click();
+      await home.getByRole('button', { name: /Qualification 13 NEXT SCHEDULED MATCH/ }).click();
       await page.getByTestId('match-scorebug-scheduled').waitFor();
       await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
     } finally { unblockPrediction(); }
@@ -473,13 +475,13 @@ try {
     await page.getByRole('button', { name: /Sample pit scouting/ }).click();
     await page.getByRole('tab', { name: 'Overview', exact: true }).click();
     await page.getByRole('tab', { name: 'Data', exact: true }).click();
-    await page.getByRole('button', { name: 'Sample pit scouting (0 reports)', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Sample pit scouting (No reports)', exact: true }).waitFor();
     assert.deepEqual(lookupCounts, { category: 1, breakdown: 1, notes: 1 });
     await page.getByRole('button', { name: 'Back', exact: true }).last().click();
     const scheduleLink = page.getByRole('button', { name: 'Match schedule', exact: true });
     if (!await scheduleLink.isVisible()) await page.getByRole('button', { name: /^Home/ }).first().click();
     await scheduleLink.click();
-    const fresh = page.getByRole('button', { name: 'Q12 SCOUTED', exact: true });
+    const fresh = page.getByRole('button', { name: 'Qualification 12 SCOUTED', exact: true });
     await fresh.waitFor();
     await page.setViewportSize({ width: 393, height: 852 });
     const refresh = page.getByRole('button', { name: 'Refresh match schedule', exact: true });
@@ -487,7 +489,7 @@ try {
     await refresh.click();
     const staleWarning = page.getByText('Couldn’t refresh. Showing the last loaded schedule.', { exact: true });
     await staleWarning.waitFor();
-    const cached = page.getByRole('button', { name: 'Q12 COMPLETED', exact: true });
+    const cached = page.getByRole('button', { name: 'Qualification 12 COMPLETED', exact: true });
     await cached.waitFor();
     assert.equal(await fresh.count(), 0, 'cached schedules do not imply scouted status');
     assert.equal(await page.getByRole('button', { name: /Sample Scout/ }).count(), 0, 'cached schedules omit scout identities');
@@ -506,15 +508,32 @@ try {
     await fresh.waitFor();
 
     longSchedule = true;
-    await refresh.click();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    let releaseRefresh;
+    matchRefreshGate = new Promise(resolve => { releaseRefresh = resolve; });
+    try {
+      await refresh.click();
+      const spinning = refresh.getByTestId('spinning-reload-icon');
+      await spinning.waitFor();
+      const start = await spinning.evaluate(el => getComputedStyle(el).transform);
+      await page.waitForFunction(initial =>
+        getComputedStyle(document.querySelector('[data-testid="spinning-reload-icon"]')).transform !== initial, start);
+      assert.equal(await refresh.isDisabled(), true);
+    } finally {
+      releaseRefresh();
+      matchRefreshGate = undefined;
+    }
+    await refresh.getByTestId('spinning-reload-icon').waitFor({ state: 'detached' });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    console.log('Verified the refresh glyph rotates during the request and stops on completion.');
     const scheduleList = page.getByTestId('match-schedule-list');
     const search = page.getByRole('textbox', { name: 'Search matches' });
     const qualifiers = scheduleList.getByRole('button', { name: /Qualification \d+ (UPCOMING|SCOUTED)/ });
-    await scheduleList.getByRole('button', { name: 'Q19 UPCOMING', exact: true }).waitFor();
+    await scheduleList.getByRole('button', { name: 'Qualification 15 UPCOMING', exact: true }).waitFor();
     const mountedQualifiers = await qualifiers.count();
     assert.ok(mountedQualifiers < 30, 'the 100-qualifier schedule mounts only a bounded window');
     console.log(`Long match schedule mounted ${mountedQualifiers}/100 qualifying cards on initial view.`);
-    assert.equal(await scheduleList.getByRole('button', { name: 'Q110 UPCOMING', exact: true }).count(), 0);
+    assert.equal(await scheduleList.getByRole('button', { name: 'Qualification 110 UPCOMING', exact: true }).count(), 0);
     await page.getByRole('tab', { name: 'Eliminations', exact: true }).click();
     await scheduleList.getByRole('button', { name: 'Elimination 1 UPCOMING', exact: true }).waitFor();
     assert.equal(await qualifiers.count(), 0);
@@ -522,16 +541,16 @@ try {
     await fresh.waitFor();
     await scheduleList.hover();
     await page.mouse.wheel(0, 1900);
-    await scheduleList.getByRole('button', { name: 'Q26 UPCOMING', exact: true }).waitFor();
+    await scheduleList.getByRole('button', { name: 'Qualification 26 UPCOMING', exact: true }).waitFor();
     assert.equal(await search.isVisible(), true, 'search stays visible while the match list scrolls');
     await search.fill('Qualification 110');
-    await scheduleList.getByRole('button', { name: 'Q110 UPCOMING', exact: true }).click({ trial: true });
+    await scheduleList.getByRole('button', { name: 'Qualification 110 UPCOMING', exact: true }).click({ trial: true });
     assert.equal(await qualifiers.count(), 1, 'search includes rows outside the mounted window');
     await page.getByRole('button', { name: 'Clear search', exact: true }).click();
     await fresh.waitFor();
     longSchedule = false;
     await refresh.click();
-    await scheduleList.getByRole('button', { name: 'Q19 UPCOMING', exact: true }).waitFor({ state: 'detached' });
+    await scheduleList.getByRole('button', { name: 'Qualification 15 UPCOMING', exact: true }).waitFor({ state: 'detached' });
 
     scheduleResponse = 'offline';
     await refresh.click();
@@ -564,10 +583,10 @@ try {
     assert.ok(mountedStations > 0 && mountedStations < 300, 'only a bounded window of 600 qualifying stations mounts');
     console.log(`Long scouting matrix mounted ${mountedStations}/600 qualifying station cells on initial view.`);
     await coverageMatch.click();
-    await page.getByTestId('scouting-focus-match-card').getByRole('heading', { name: 'Q12', exact: true }).waitFor();
+    await page.getByTestId('scouting-focus-match-card').getByRole('heading', { name: 'Qualification 12', exact: true }).waitFor();
     await page.getByText('Sample Scout', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Dismiss match focus', exact: true }).click({ position: { x: 8, y: 8 } });
-    await page.getByRole('heading', { name: 'Q12', exact: true }).waitFor({ state: 'hidden' });
+    await page.getByRole('heading', { name: 'Qualification 12', exact: true }).waitFor({ state: 'hidden' });
     await coverage.hover();
     // Native virtualized lists extend the measured canvas as more rows mount.
     for (let step = 0; step < 18 && !await last.count(); step++) {
@@ -580,9 +599,9 @@ try {
       }, prior, { timeout: 5000 });
     }
     await last.click();
-    await page.getByRole('heading', { name: 'Q110', exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Qualification 110', exact: true }).waitFor();
     await page.getByRole('button', { name: 'Dismiss match focus', exact: true }).click({ position: { x: 8, y: 8 } });
-    await page.getByRole('heading', { name: 'Q110', exact: true }).waitFor({ state: 'hidden' });
+    await page.getByRole('heading', { name: 'Qualification 110', exact: true }).waitFor({ state: 'hidden' });
     longSchedule = false;
     await page.setViewportSize({ width: 1280, height: 900 });
     pagedForms = true;
@@ -722,7 +741,7 @@ try {
   }
   await page.getByRole('button', { name: /^Strategy/ }).first().click();
   await page.getByRole('button', { name: 'Match plans', exact: true }).last().click();
-  await page.getByRole('button', { name: /^Q12/ }).click();
+  await page.getByRole('button', { name: /^Qualification 12/ }).click();
   await page.getByRole('tab', { name: 'Notes', exact: true }).click();
   await page.getByText('Existing fixture strategy note', { exact: true }).waitFor();
   const editNote = page.getByRole('button', { name: /^9901 Demo Highlanders/ }).last();

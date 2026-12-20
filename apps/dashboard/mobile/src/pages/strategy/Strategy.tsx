@@ -13,6 +13,7 @@ import { formatStatistic } from '../../lib/format-statistic';
 import { teamSearch,useDashboard } from '../../lib/navigation/navigation';
 import { matchHasTeam } from '../../features/competition/schedule-filter';
 import { useQualificationForecast } from '../../features/strategy/useQualificationForecast';
+import { abbreviatedMatchLabel } from '../../features/competition/schedule-filter';
 import { knownOfficialScore,officialScoreboard,rankingBonusNames } from '../../features/competition/match-detail-scoreboard';
 import { useMetricRanks } from '../../features/competition/useMetricRanks';
 import { FieldBoard } from '../../components/strategy/FieldBoard';
@@ -43,7 +44,7 @@ export function Strategy() {
         (!event ? 'Choose a tournament' : scheduleState.unconfirmed ? 'Schedule needs a refresh' : 'No upcoming match')}
         card onPress={next ? () => open(next.key) : !event ? () => go({ name: 'events' }) : undefined} />
     </View>
-    <Row title="Match Plans" subtitle={ownMatches.slice(0, 6).map(match => match.label).join(', ') || undefined}
+    <Row title="Match Plans" subtitle={ownMatches.slice(0, 6).map(abbreviatedMatchLabel).join(', ') || undefined}
       card onPress={() => go({ name: 'strategy-plan' })} />
     <Text style={styles.caption}>Tools</Text>
     <Row title="Predicted Qualification Rankings" card onPress={() => go({ name: 'predicted-rankings' })} />

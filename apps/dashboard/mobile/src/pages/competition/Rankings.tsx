@@ -23,7 +23,7 @@ export function Rankings() {
   const filtered = list.filter(row => !query.trim() || allowed.has(row.number) || String(row.number).includes(query.trim()));
   return <Page title="Teams" back={back}
     wideActions action={<View style={{ flexDirection: 'row' }}>
-      <IconButton label="Favorite Teams" icon="Favorite" onPress={() => go({ name: 'favorites' })} />
+      <IconButton label="Favorite Teams" icon="FavoriteFilled" onPress={() => go({ name: 'favorites' })} />
       <IconButton label={searching ? 'Close team search' : 'Search teams'} icon={searching ? 'Close' : 'Search'}
         onPress={() => { setSearching(!searching); setQuery(''); }} />
     </View>}>

@@ -16,6 +16,7 @@ import { ExportData } from './strategy/ExportData';
 import { ShiftEditor, Shifts } from './scouting/Shifts';
 import { ScouterProfile } from './scouting/ScouterReports';
 import { Scouters, Scouting } from './scouting/Scouting';
+import { FormPreviewPage } from './forms/FormPreviewPage';
 import { FormSettings } from './forms/FormSettings';
 import { FormResponseDetail } from './forms/FormResponses';
 import { CreateForm, FormPage, Forms } from './forms/Forms';
@@ -67,6 +68,7 @@ export function DashboardPage({ route, current }: { route: Route; current: boole
     case 'scouters': return <Scouters archived={route.archived} current={current} />;
     case 'scouter-profile': return <ScouterProfile id={route.id} archiveOrigin={route.archived} current={current} />;
     case 'create-form': return <CreateForm current={current} />;
+    case 'form-preview': return <FormPreviewPage id={route.id} current={current} />;
     case 'form-settings': return <FormSettings id={route.id} current={current} />;
     case 'form-response': return <FormResponseDetail formId={route.form} responseId={route.response} />;
     case 'form': return route.id ? <FormPage id={route.id} current={current} /> : null;

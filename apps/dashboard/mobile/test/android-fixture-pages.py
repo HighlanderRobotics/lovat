@@ -14,8 +14,8 @@ TOTAL_SECONDS = 495
 CASE_SECONDS = 20
 S = "Sample pit scouting(?:,? Created by Preview Lead · 0 responses)?"
 W = "Sample weighted ranking(?:,? Shared with team)?"
-Q12 = "Q12[ ,]+SCOUTED"
-Q13 = "Q13[ ,]+UPCOMING"
+Q12 = "Qualification 12[ ,]+SCOUTED"
+Q13 = "Qualification 13[ ,]+UPCOMING"
 SCANNER_STATUS = "Scan QR codes from Lovat Collection"
 SCOUTING_HEADER_ACTION = "Scan QR codes"
 CAMERA = "android.permission.CAMERA"
@@ -42,7 +42,7 @@ CASES = (
     ("Forms library", ("Forms",), S),
     ("Create a form", ("Forms", "Create form"), "Create a form"),
     ("Form questions", ("Forms", S), "Intake consistency(?:,? Rating 1–5)?"),
-    ("Question preview", ("Forms", S, "Preview form"), "Dismiss form preview"),
+    ("Full form preview", ("Forms", S, "Preview form"), "Form Preview"),
     ("Form assignments", ("Forms", S, "Assignments"), "Coverage"),
     ("Form response empty state", ("Forms", S, "Responses"), "No responses yet"),
     ("Form settings", ("Forms", S, "Form settings"), "Accept responses"),

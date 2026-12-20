@@ -9,7 +9,7 @@ import { MatchDetailScoreboard } from '../../components/competition/MatchDetailS
 import { knownOfficialScore } from '../../features/competition/match-detail-scoreboard';
 import { PostMatchReview } from '../../components/competition/PostMatchReview';
 import { reportMatchLabel } from '../../features/scouting/report-match-label';
-import { matchDisplayLabel, matchHasTeam } from '../../features/competition/schedule-filter';
+import { matchHasTeam } from '../../features/competition/schedule-filter';
 import { useMatchPrediction } from '../../features/strategy/useMatchPrediction';
 import { useQualificationForecast } from '../../features/strategy/useQualificationForecast';
 import { shortMatchLabel, type ReportSummary } from '../../features/competition/analysis-display-model';
@@ -31,7 +31,7 @@ export function MatchPage({ matchKey }: { matchKey: string }) {
   const own = profile.team?.team.number;
   const ownMatch = match && own != null && matchHasTeam(match, own);
   const forecast = useQualificationForecast(match?.qualification && pre ? match.key.split('_')[0] : undefined);
-  return <Page title={match ? matchDisplayLabel(match) : shortMatchLabel(matchKey)} back={back} horizontalInset={26}
+  return <Page title={match ? match.label : shortMatchLabel(matchKey)} back={back} horizontalInset={26}
     sticky={match ? <>
       <MatchDetailScoreboard match={match} estimate={prediction.data} loading={prediction.loading} />
       <Segmented items={['Red', 'Blue']} selected={color} onSelect={value => setColor(value === 'Red' ? 'Red' : 'Blue')} />

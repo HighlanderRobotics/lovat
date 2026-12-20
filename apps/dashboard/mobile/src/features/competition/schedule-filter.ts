@@ -5,7 +5,7 @@ export function matchHasTeam(match: Match, number: number) {
   return match.red.some(slot => slot.number === number) || match.blue.some(slot => slot.number === number);
 }
 
-export function matchDisplayLabel(match: Pick<Match, 'qualification' | 'number' | 'label'>) {
+export function abbreviatedMatchLabel(match: Pick<Match, 'qualification' | 'number' | 'label'>) {
   return match.qualification ? 'Q' + match.number : match.label;
 }
 
@@ -14,7 +14,7 @@ export function filterSchedule(matches: readonly Match[], level: ScheduleFilter,
   const matchesNumber = (slot: Match['red'][number]) => String(slot.number).includes(query);
   return matches.filter(match => {
     if (!includesScheduleMatch(level, match.key) || (team != null && !matchHasTeam(match, team))) return false;
-    if (!query || match.label.toLowerCase().includes(query) || matchDisplayLabel(match).toLowerCase().includes(query)) return true;
+    if (!query || match.label.toLowerCase().includes(query) || abbreviatedMatchLabel(match).toLowerCase().includes(query)) return true;
     return match.red.some(matchesNumber) || match.blue.some(matchesNumber);
   });
 }

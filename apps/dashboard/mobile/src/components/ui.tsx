@@ -2,14 +2,14 @@ import { tabs, type Tab } from '../lib/navigation/dashboard-tabs';
 import { stationCoverage } from '../features/scouting/coverage-markers';
 import type { ComponentProps, ComponentRef, ReactNode, RefObject } from 'react';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
+import { Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { Card as MagnoliaCard, Icon as MagnoliaIcon, Text as MagnoliaText, Toast as MagnoliaToast } from '@highlanderrobotics/magnolia-react-native/v2';
+import Svg, { Path } from 'react-native-svg';
 import { BlurTargetView, BlurView } from 'expo-blur';
 import type { Match, Team } from '../lib/api';
 import { teamArtworkSize, teamLogoTile } from './team-logo-style';
 import { useReduceMotion } from '../lib/navigation/motion';
-import { matchDisplayLabel } from '../features/competition/schedule-filter';
 
 export const colors = {
   bg: '#1f1f1f', panel: '#292929', field: '#171717', border: '#424242',
@@ -38,13 +38,17 @@ const actionIcons = {
   Favorite: 'star', Restore: 'undo-2', Flag: 'flag',
   Delete: 'trash',
 } as const satisfies Record<string, ComponentProps<typeof MagnoliaIcon>['name']>;
-export type DashboardIcon = keyof typeof lovatIcons | keyof typeof actionIcons;
+export type DashboardIcon = keyof typeof lovatIcons | keyof typeof actionIcons | 'FavoriteFilled';
 type IconSize = 14 | 16 | 20 | 24;
 export const flaggedColor = '#ff8a8a';
 
 export function Icon({ name, color = colors.text, size = 24, label }: {
   name: DashboardIcon; color?: string; size?: IconSize; label?: string;
 }) {
+  if (name === 'FavoriteFilled') return <Svg width={size} height={size} viewBox="0 0 24 24" accessible={!!label} accessibilityLabel={label} testID="favorite-filled-glyph">
+    <Path d="M11.48 2.32a.6.6 0 0 1 1.04 0l2.61 5.29 5.84.85a.6.6 0 0 1 .33 1.02l-4.22 4.12 1 5.81a.6.6 0 0 1-.87.63L12 17.3l-5.22 2.74a.6.6 0 0 1-.87-.63l1-5.81-4.22-4.12a.6.6 0 0 1 .33-1.02l5.84-.85z"
+      fill={color} stroke={color} strokeWidth={1.75} strokeLinejoin="round" />
+  </Svg>;
   if (name in actionIcons) {
     return <MagnoliaIcon name={actionIcons[name as keyof typeof actionIcons]} size={size} color={color} label={label} />;
   }
@@ -54,24 +58,38 @@ export function Icon({ name, color = colors.text, size = 24, label }: {
     style={{ width, height: size, flexShrink: 0 }} tintColor={color} />;
 }
 
-export function IconButton({ label, icon, onPress, disabled, selected, tone, size = 20 }: {
+export function IconButton({ label, icon, onPress, disabled, selected, tone, spinning = false, size = 20 }: {
   label: string; icon: DashboardIcon; onPress: () => void; disabled?: boolean; selected?: boolean;
-  tone?: 'danger'; size?: IconSize;
+  tone?: 'danger'; size?: IconSize; spinning?: boolean;
 }) {
   const color = tone === 'danger' ? flaggedColor : selected ? colors.accent : colors.text;
   const [hovered, setHovered] = useState(false);
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled, selected }}
-    onPress={onPress} disabled={disabled} onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)} style={({ pressed }) => [
-      styles.iconButton, selected && styles.iconSelected, !disabled && hovered && styles.iconHover, pressed && styles.iconPressed, disabled && styles.disabled,
+  const reduceMotion = useReduceMotion();
+  const rotation = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    rotation.setValue(0);
+    if (!spinning || reduceMotion) return;
+    const animation = Animated.loop(Animated.timing(rotation, {
+      toValue: 1, duration: 800, easing: Easing.linear, useNativeDriver: true, isInteraction: false,
+    }));
+    animation.start();
+    return () => animation.stop();
+  }, [rotation, spinning, reduceMotion]);
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: disabled || spinning, selected, busy: spinning }}
+    onPress={onPress} disabled={disabled || spinning} onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)} style={({ pressed }) => [
+      styles.iconButton, selected && styles.iconSelected, !disabled && !spinning && hovered && styles.iconHover, pressed && styles.iconPressed, disabled && styles.disabled,
     ]}>
-    <Icon name={icon} color={color} size={size} />
+    {spinning && !reduceMotion ? <Animated.View testID="spinning-reload-icon"
+      style={{ transform: [{ rotate: rotation.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
+      <Icon name={icon} color={color} size={size} />
+    </Animated.View> : <Icon name={icon} color={color} size={size} />}
   </Pressable>;
 }
 
 export const dashboardTabBarHeight = 60;
 
 export function TabBar({ selected, onSelect }: { selected: Tab; onSelect: (tab: Tab) => void }) {
-  return <View style={styles.tabBar}>
+  return <View testID="dashboard-bottom-tab-bar" style={styles.tabBar}>
     {tabs.map(tab => <Pressable key={tab} accessibilityRole="tab" accessibilityState={{ selected: selected === tab }}
       onPress={() => onSelect(tab)} style={styles.tab}>
       <Icon name={tab} color={selected === tab ? colors.accent : colors.secondary} />
@@ -251,7 +269,7 @@ export function MatchCard({ match, names, onPress, badge, onTeam, scoreboard, co
   return <View testID={focus ? 'scouting-focus-match-card' : 'dashboard-match-card'}>
     <MagnoliaCard style={styles.match}>
     <Pressable onPress={onPress} accessibilityRole="button" style={styles.matchHeading}>
-      <MagnoliaText accessibilityRole={focus ? 'header' : undefined} style={styles.matchName} numberOfLines={1}>{matchDisplayLabel(match)}</MagnoliaText>
+      <MagnoliaText accessibilityRole={focus ? 'header' : undefined} style={styles.matchName} numberOfLines={1}>{match.label}</MagnoliaText>
       <MagnoliaText style={styles.badge} numberOfLines={1}>{(badge ?? (match.scouted ? 'Scouted' : match.phase)).toUpperCase()}</MagnoliaText>
       <View style={styles.flexText} />
       <Icon name={match.phase === 'Upcoming' && !focus ? 'MatchPrediction' : 'MatchChevron'} size={24} />

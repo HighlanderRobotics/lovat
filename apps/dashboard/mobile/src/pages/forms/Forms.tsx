@@ -44,7 +44,7 @@ function FormsLibrary({ identity, current }: { identity: string; current: boolea
   const canCreate = profile.role === 'SCOUTING_LEAD';
   return <Page title="Forms" large compact scroll={false} wideActions={canCreate}
     action={<View style={{ flexDirection: 'row' }}>
-      <IconButton label="Refresh forms" icon="Refresh" onPress={invalidateForms} disabled={loading} />
+      <IconButton label="Refresh forms" icon="Refresh" onPress={invalidateForms} spinning={loading} />
       {canCreate && <IconButton label="Create form" icon="Add" onPress={() => go({ name: 'create-form' })} />}
     </View>}
     sticky={<Search value={query} onChange={setQuery} placeholder="Search forms" />}>
@@ -193,7 +193,7 @@ export function FormPage({ id, current }: { id: string; current: boolean }) {
   return <Page title={form?.name ?? 'Form'} back={selected.length ? () => setSelected([]) : back}
     wideActions={!!form && canEdit && tab === 'Questions'}
     action={form ? <View style={{ flexDirection: 'row' }}>
-      {tab === 'Questions' && <IconButton label="Preview form" icon="QuestionPreview" onPress={() => setPreview(form.questions)} />}
+      {tab === 'Questions' && <IconButton label="Preview form" icon="QuestionPreview" onPress={() => go({ name: 'form-preview', id: form.id })} />}
       {canEdit && <IconButton label="Form settings" icon="Settings" onPress={() => go({ name: 'form-settings', id: form.id })} />}
     </View> : undefined}
     footerStyle={tab === 'Assignments' ? styles.assignmentFooter : undefined}
@@ -239,7 +239,7 @@ export function FormPage({ id, current }: { id: string; current: boolean }) {
     </>}
     {question && form && <QuestionEditor initial={question} form={form.name} busy={saving || journal.busy} close={() => setQuestion(undefined)}
       save={draft => update(saveQuestionDefinition(form, draft, randomUUID), 'Question saved', true)} />}
-    <Dialog open={!!preview} title="Form preview" close={() => setPreview(undefined)} cardOnly dismissLabel="Dismiss form preview">
+    <Dialog open={!!preview} title="Question preview" close={() => setPreview(undefined)} cardOnly dismissLabel="Dismiss question preview">
       {preview && <DialogContents>
         {!preview.length && <Message empty="No questions yet" />}
         {preview.map(item => <QuestionPreview key={item.id} question={item} />)}

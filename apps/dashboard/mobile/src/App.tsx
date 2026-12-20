@@ -8,7 +8,7 @@ import { MagnoliaProvider } from '@highlanderrobotics/magnolia-react-native/v2';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
-import { Button, DialogBackground, Message, TabBar, ToastContext, ToastNotice, colors, dashboardTabBarHeight, styles } from './components/ui';
+import { Button, DialogBackground, Message, TabBar, ToastContext, ToastNotice, dashboardTabBarHeight, styles } from './components/ui';
 import { DashboardPage } from './pages/DashboardPage';
 import { DashboardContext, type Route } from './lib/navigation/navigation';
 import { mountedScenes, rememberRootTab, routeKey } from './lib/navigation/route-scenes';
@@ -331,7 +331,7 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
   const logScreenFailure = useDashboardAnalytics(previewEvent || preferences.loading ? undefined : profile.id, navigation, activeKey);
   if (preferences.loading) return <Gate />;
   const wide = showWideNavigation(width, navigation);
-  const docked = !wide && (navigation.name === 'root' || navigation.name === 'settings');
+  const docked = !wide;
   function openFromRail(tab: Tab, route: Route) {
     if (routeKey(navigation) === routeKey(route) && activeTab === tab) return;
     const root: Route = { name: 'root', tab };
@@ -352,7 +352,6 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
         openAccount={() => go({ name: 'settings' })} />}
       <View style={[styles.fill, { minWidth: 0 }]}>
         <View style={styles.fill}>{content}</View>
-        {!rail && (route.name === 'root' || route.name === 'settings') && <TabBar selected={activeTab} onSelect={selectTab} />}
       </View>
     </View>;
   }
@@ -406,20 +405,18 @@ function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noo
               importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
               style={[styles.fill, StyleSheet.absoluteFill, { zIndex: raised ? 1 : 0 },
                 !active && !departing && (Platform.OS === 'web' ? ({ visibility: 'hidden' } as unknown as ViewStyle) : { opacity: 0 }), transforms]}>
-              <View style={[styles.fill, !wide && (route.name === 'root' || route.name === 'settings') && { paddingBottom: dashboardTabBarHeight }]}>
+              <View style={styles.fill}>
                 {renderPage(route, active)}
               </View>
             </Animated.View>;
           })}
-          {docked && <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.bg, zIndex: 2 }}>
-            <TabBar selected={activeTab} onSelect={selectTab} />
-          </View>}
         </View>}
         {scheduleState.stale && <View style={[styles.card, { marginHorizontal: 8, marginVertical: 4, gap: 3 }]}>
           <Text accessibilityLiveRegion="polite" style={styles.caption}>Couldn’t refresh. Showing the last loaded schedule.</Text>
           <Button secondary label="Retry schedule" disabled={scheduleState.loading} onPress={scheduleState.reload} />
         </View>}
-        <ToastNotice bottom={docked ? 72 : 12} />
+        {docked && <TabBar selected={activeTab} onSelect={selectTab} />}
+        <ToastNotice bottom={docked ? dashboardTabBarHeight + 12 : 12} />
       </View>
     </View>
   </DashboardContext.Provider></ToastContext.Provider>;

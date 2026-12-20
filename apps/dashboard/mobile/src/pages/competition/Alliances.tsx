@@ -1,7 +1,7 @@
 import * as competition from '../../lib/api/competition';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Image } from 'expo-image';
-import { Button, IconButton, MatchCard, Message, Page, TeamLogo, colors, styles } from '../../components/ui';
+import { Button, IconButton, MatchCard, Message, Page, TeamLogo, styles } from '../../components/ui';
 import { TeamTint } from '../../components/TeamTint';
 import { useLoad } from '../../lib/data/load';
 import { useDashboard } from '../../lib/navigation/navigation';
@@ -20,8 +20,7 @@ export function Alliances() {
     scheduleState.reload();
   };
   return <Page title="Alliances" back={back} compact
-    action={event ? refreshing ? <ActivityIndicator accessibilityLabel="Refreshing alliances" color={colors.accent} />
-      : <IconButton label="Refresh alliances" icon="Refresh" onPress={refresh} /> : undefined}>
+    action={event ? <IconButton label="Refresh alliances" icon="Refresh" onPress={refresh} spinning={refreshing} /> : undefined}>
     {!event ? <>
       <Message empty="Select an event" />
       <Button secondary label="Choose tournament" onPress={() => go({ name: 'events' })} />
