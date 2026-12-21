@@ -38,6 +38,10 @@
 		note = snapshot.availability.note ?? '';
 		contact = snapshot.availability.contact ?? '';
 	}
+	function useSnapshot(snapshot: ScoutingAlliance, replaceDraft = false) {
+		if (replaceDraft || !dirty) useAvailability(snapshot);
+		data = snapshot;
+	}
 	async function refresh() {
 		if (busy) return;
 		busy = true;
@@ -45,8 +49,7 @@
 		try {
 			const snapshot = await readAlliance(tournamentKey, teamNumber);
 			if (!current) return;
-			if (!dirty) useAvailability(snapshot);
-			data = snapshot;
+			useSnapshot(snapshot);
 		} catch (e) {
 			if (!current) return;
 			data = undefined;
@@ -64,18 +67,15 @@
 		try {
 			const snapshot = await updateAlliance(tournamentKey, teamNumber, action);
 			if (!current) return;
-			data = snapshot;
-			if (action.action === 'availability') {
-				useAvailability(snapshot);
-				saved = true;
-			}
+			useSnapshot(snapshot, action.action === 'availability');
+			saved = action.action === 'availability';
 		} catch (e) {
 			if (!current) return;
 			error = e instanceof Error ? e.message : 'Could not update the alliance.';
 			// Even on a conflict, replace any partner information with a fresh authorized view.
 			try {
 				const snapshot = await readAlliance(tournamentKey, teamNumber);
-				if (current) data = snapshot;
+				if (current) useSnapshot(snapshot);
 			} catch {
 				if (current) data = undefined;
 			}
