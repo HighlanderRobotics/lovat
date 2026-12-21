@@ -28,7 +28,8 @@ export function Scouting({ current }: { current: boolean }) {
         {schedule ? <CoverageSchedule current={active} hasFooter={admin} /> :
           <Directory archived={false} current={active} revision={generation}
             onArchive={admin ? person => setDialog({ kind: 'archive', person }) : undefined} />}
-        {admin && <View style={[styles.footer, schedule ? styles.assignmentFooter : scoutingStyles.directoryFooter]}>
+        {admin && <View testID={schedule ? 'manage-assignments-footer' : undefined} pointerEvents={schedule ? 'box-none' : undefined}
+          style={[styles.footer, schedule ? scoutingStyles.scheduleFooter : scoutingStyles.directoryFooter]}>
           <View style={styles.flexText}>
             <Button label={schedule ? 'Manage assignments' : 'Add scouter'}
               onPress={() => schedule ? go({ name: 'shifts' }) : setDialog({ kind: 'add' })} />
@@ -55,4 +56,9 @@ export function Scouters({ archived, current }: { archived: boolean; current: bo
   </Page>;
 }
 
-const scoutingStyles = StyleSheet.create({ directoryFooter: { paddingBottom: 16 } });
+const scoutingStyles = StyleSheet.create({
+  // Like the design, the coverage sheet scrolls behind the button instead of
+  // ending at a dark footer band. Only the button intercepts presses.
+  scheduleFooter: { position: 'absolute', left: 0, right: 0, bottom: 10, paddingHorizontal: 26, paddingTop: 0 },
+  directoryFooter: { paddingBottom: 16 },
+});

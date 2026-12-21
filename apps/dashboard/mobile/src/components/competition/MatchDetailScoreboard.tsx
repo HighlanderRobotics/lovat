@@ -102,7 +102,7 @@ const scoreStyles = StyleSheet.create({
     paddingHorizontal: 18, paddingVertical: 3, minHeight: 41,
   },
   forecast: { borderColor: '#6e6e6e' },
-  embedded: { marginHorizontal: 10, marginBottom: 7 },
+  embedded: { marginHorizontal: 0, borderWidth: 0, borderRadius: 0 },
   fill: { ...StyleSheet.absoluteFill, flexDirection: 'row' },
   redFill: { backgroundColor: colors.red },
   blueFill: { backgroundColor: colors.blue },

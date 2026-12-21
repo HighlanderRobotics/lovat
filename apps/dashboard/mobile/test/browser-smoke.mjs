@@ -192,6 +192,13 @@ try {
   await home.getByRole('button', { name: 'Qualification 12 LAST MATCH' }).waitFor();
   const homeCard = home.getByTestId('dashboard-match-card').filter({ hasText: 'Qualification 12' });
   const officialHomeScore = homeCard.getByTestId('match-card-score-final');
+  assert.equal((await homeCard.getByTestId('home-match-heading').boundingBox())?.height, 41);
+  const homeChevron = await homeCard.getByTestId('home-match-chevron').boundingBox();
+  assert.ok(homeChevron && homeChevron.width === 18 && homeChevron.height === 18);
+  const blueHome = await homeCard.getByTestId('home-match-alliance-blue').boundingBox();
+  const redHome = await homeCard.getByTestId('home-match-alliance-red').boundingBox();
+  assert.ok(blueHome && redHome && blueHome.y + blueHome.height === redHome.y, 'blue and red are flush in Figma order');
+  assert.ok(redHome.y < (await officialHomeScore.boundingBox()).y, 'scores don’t interrupt the Figma alliance rows');
   await officialHomeScore.getByLabel('Red official score: 142', { exact: true }).waitFor();
   await officialHomeScore.getByLabel('Blue official score: 121', { exact: true }).waitFor();
   for (const name of ['Demo Highlanders', 'Demo Circuits', 'Demo Mechanics', 'Demo Switchbacks', 'Demo Bearings', 'Demo Assembly']) {
@@ -237,6 +244,12 @@ try {
   assert.equal(await phoneHome.getByTestId('scouting-pane-Scouters').evaluate(el => getComputedStyle(el).transform), 'none',
     'Reduce Motion skips the tab slide');
   await phoneHome.getByRole('tab', { name: 'Schedule', exact: true }).click();
+  const assignmentFooter = phoneHome.getByTestId('manage-assignments-footer');
+  const scheduleCoverage = phoneHome.getByTestId('scouting-coverage-list');
+  const footerButtonBounds = await assignmentFooter.getByRole('button', { name: 'Manage assignments', exact: true }).boundingBox();
+  const scheduleBounds = await scheduleCoverage.boundingBox();
+  assert.ok(footerButtonBounds && scheduleBounds && scheduleBounds.y + scheduleBounds.height > footerButtonBounds.y + footerButtonBounds.height);
+  assert.equal(await assignmentFooter.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
   const submittedCell = phoneHome.getByRole('button', { name: /^Q12, R1, team .*submitted/ });
   const emptyCell = phoneHome.getByRole('button', { name: /^Q12, R2, team .*Unassigned/ });
   await submittedCell.waitFor();

@@ -42,7 +42,7 @@ export function HomeMatchCard({ match, label }: { match: Match; label: string })
   const { roster, go } = useDashboard();
   const prediction = useMatchPrediction(match);
   const openMatch = () => go({ name: 'match', key: match.key });
-  return <MatchCard match={match} names={roster} badge={label}
+  return <MatchCard home match={match} names={roster} badge={label}
       scoreboard={<MatchDetailScoreboard match={match} estimate={prediction.data} loading={prediction.loading} embedded />}
       onPress={openMatch} onTeam={number => {
         if (Number.isSafeInteger(number) && number > 0) go({ name: 'team', number });
