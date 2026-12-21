@@ -130,3 +130,35 @@ test('desktop shift fill keeps scouts already assigned and leaves blue on the le
 		page.getByRole('button', { name: 'Save assignments' }),
 	).toBeEnabled();
 });
+
+test('scouting leads can reach the alliance page without leaving Scouting', async ({
+	page,
+}) => {
+	await page.goto('/dashboard/scouting');
+	await page
+		.getByRole('button', { name: 'Scouting alliances', exact: true })
+		.click();
+	await expect(page).toHaveURL(/scouting\/alliance/);
+	await expect(
+		page.getByRole('heading', { name: 'Scouting alliances', exact: true }),
+	).toBeVisible();
+	await expect(
+		page.getByText('Alliances require a connected tournament'),
+	).toBeVisible();
+	await page.getByRole('button', { name: 'Back to scouting schedule' }).click();
+	await expect(
+		page.getByRole('region', { name: 'Match coverage' }),
+	).toBeVisible();
+});
+
+test('non-leads cannot open scouting alliance management', async ({ page }) => {
+	await page.goto('/dashboard/scouting?role=member');
+	await expect(
+		page.getByRole('region', { name: 'Match coverage' }),
+	).toBeVisible();
+	await expect(
+		page.getByRole('button', { name: 'Scouting alliances', exact: true }),
+	).toHaveCount(0);
+	await page.goto('/dashboard/scouting/alliance?role=member');
+	await expect(page.getByText('Scouting lead access required')).toBeVisible();
+});

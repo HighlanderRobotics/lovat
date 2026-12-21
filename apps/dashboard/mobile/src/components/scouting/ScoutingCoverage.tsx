@@ -1,8 +1,10 @@
+import { allianceStations as stations, readScoutingAlliance, type AllianceStation } from '../../lib/api/scouting-alliance';
+import { allianceCoverage, partnerAssignments, type PartnerStations } from '../../features/scouting/alliance-overlay';
 
 import * as scouting from '../../lib/api/scouting';
 import { stationCoverage } from '../../features/scouting/coverage-markers';
-import { memo,useCallback,useMemo,useState } from 'react';
-import { FlatList,Pressable,StyleSheet,Text,View,type ListRenderItem } from 'react-native';
+import { memo,useCallback,useEffect,useMemo,useState } from 'react';
+import { AppState,FlatList,Pressable,StyleSheet,Text,View,type ListRenderItem } from 'react-native';
 import { Image } from 'expo-image';
 import { Button,Dialog,MatchCard,Message,colors,styles } from '../ui';
 import { DialogContents } from '../edit';
@@ -12,22 +14,39 @@ import { useLoad } from '../../lib/data/load';
 import { coverageItems,type CoverageItem,type ShiftRange } from '../../features/scouting/coverage-groups';
 
 export function CoverageSchedule({ current, hasFooter }: { current: boolean; hasFooter: boolean }) {
-  const { event, matches, roster, scheduleState, go } = useDashboard();
+  const { event, matches, roster, scheduleState, go, profile } = useDashboard();
   const [focusedKey, setFocused] = useState<string>();
   const [showLegend, setShowLegend] = useState(false);
   const openLegend = useCallback(() => setShowLegend(true), []);
   const focused = !scheduleState.unconfirmed ? matches.find(match => match.key === focusedKey) : undefined;
   // Match rows contain the actual coverage. Shift ranges only decorate the group boundaries.
   const shifts = useLoad(current && !scheduleState.unconfirmed && matches.length ? event?.key ?? null : null, signal => scouting.listShifts<ShiftRange>(event!.key, signal));
+  const canSeePartners = current && !!event && profile.role === 'SCOUTING_LEAD' && !scheduleState.unconfirmed;
+  const partnerScope = canSeePartners ? profile.id + ':' + (profile.team?.team.number ?? '') + ':' + event.key : null;
+  const partners = useLoad(partnerScope, signal => readScoutingAlliance(event!.key, signal), true);
+  useEffect(() => {
+    if (!partnerScope) return;
+    const reload = () => { if (AppState.currentState === 'active') partners.reload(); };
+    const timer = setInterval(reload, 30_000);
+    const subscription = AppState.addEventListener('change', state => { if (state === 'active') partners.reload(); });
+    return () => { clearInterval(timer); subscription.remove(); };
+    // reload only enqueues an update to the hook; the scope defines its request.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [partnerScope]);
+  const partnerRows = useMemo(() => partnerAssignments(matches, partners.data?.partnerShifts ?? []), [matches, partners.data]);
+  const coverageRows = useMemo(() => allianceCoverage(matches, partners.data?.coverage ?? []), [matches, partners.data]);
+  const focusedCoverage = focused ? coverageRows.get(focused.key) : undefined;
+  const focusedPartners = focused ? partnerRows.get(focused.key) : undefined;
   const showCoverage = !scheduleState.unconfirmed;
   const entries = useMemo(() => showCoverage ? coverageItems(matches, shifts.data?.data) : [],
     [showCoverage, matches, shifts.data]);
   const renderItem = useCallback<ListRenderItem<CoverageItem>>(({ item }) => item.kind === 'heading'
     ? <CoverageHeading title={item.title} openLegend={openLegend} />
-    : <CoverageRow match={item.match} first={item.first} last={item.last} focus={setFocused} />, [openLegend]);
+    : <CoverageRow match={item.match} first={item.first} last={item.last} focus={setFocused} partnerStations={partnerRows.get(item.match.key)} submissions={coverageRows.get(item.match.key)} />, [openLegend, partnerRows, coverageRows]);
   return <>
     <FlatList testID="scouting-coverage-list" style={styles.flexText} contentContainerStyle={[matrix.list, hasFooter && matrix.listAboveFooter]}
       data={entries} keyExtractor={coverageKey} renderItem={renderItem}
+      onRefresh={() => { partners.reload(); shifts.reload(); scheduleState.reload(); }} refreshing={scheduleState.loading || partners.loading}
       initialNumToRender={16} maxToRenderPerBatch={12} windowSize={3}
       ListHeaderComponent={<>
         <Message {...scheduleState} retry={scheduleState.reload}
@@ -41,6 +60,7 @@ export function CoverageSchedule({ current, hasFooter }: { current: boolean; has
         <LegendRow label="Assigned, not submitted" scouters={[{ name: '', scouted: false }]} />
         <LegendRow label="One of two submitted" scouters={[{ name: '', scouted: true }, { name: '', scouted: false }]} />
         <LegendRow label="All assigned scouters submitted" scouters={[{ name: '', scouted: true }]} complete />
+        {partners.data?.alliance && <View style={matrix.legendRow}><View style={matrix.legendSample}><View style={matrix.partnerDot} /></View><Text style={styles.text}>Partner assignment</Text></View>}
         <Button secondary label="Done" onPress={() => setShowLegend(false)} />
       </DialogContents>
     </Dialog>
@@ -49,24 +69,39 @@ export function CoverageSchedule({ current, hasFooter }: { current: boolean; has
         setFocused(undefined);
         go({ name: 'match', key: focused.key });
       }} />}
+      {(!!focusedPartners || !!focusedCoverage) && <DialogContents>
+        <View style={[styles.card, { gap: 4 }]}>
+          <Text style={styles.text}>{focusedCoverage
+            ? stations.filter(station => focusedCoverage[station].length).length + '/6 alliance reports'
+            : 'Partner assignments'}</Text>
+          {stations.map(station => {
+            const names = focusedPartners?.[station] ?? [];
+            const reports = focusedCoverage?.[station] ?? [];
+            return names.length || reports.length ? <Text key={station} style={styles.caption}>{station}: {[
+              ...names.map(({ name, teamNumber }) => name + ' · ' + teamNumber),
+              ...(reports.length ? ['Submitted by ' + reports.join(', ')] : []),
+            ].join(' · ')}</Text> : null;
+          })}
+        </View>
+      </DialogContents>}
     </Dialog>
   </>;
 }
 
-const stations = ['R1', 'R2', 'R3', 'B1', 'B2', 'B3'] as const;
 const markerAssets = {
   assigned: require('../../../assets/scouting/coverage-assigned.svg'),
   unassigned: require('../../../assets/scouting/coverage-unassigned.svg'),
   help: require('../../../assets/scouting/coverage-help.svg'),
 };
 
-function CoverageDots({ scouters, alliance }: { scouters: Slot['scouters']; alliance: string }) {
+function CoverageDots({ scouters, alliance, partner = false }: { scouters: Slot['scouters']; alliance: string; partner?: boolean }) {
   const shown = scouters.slice(0, scouters.length > 2 ? 1 : 2);
   return <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={matrix.dots}>
-    {!shown.length && <Image accessible={false} source={markerAssets.unassigned} style={matrix.dot} contentFit="contain" />}
+    {!shown.length && !partner && <Image accessible={false} source={markerAssets.unassigned} style={matrix.dot} contentFit="contain" />}
     {shown.map((scout, i) => <Image key={i} accessible={false} source={markerAssets.assigned}
       style={[matrix.dot, scout.scouted && { backgroundColor: alliance }]} contentFit="contain" />)}
     {scouters.length > 2 && <Text numberOfLines={1} style={matrix.more}>+{scouters.length - 1}</Text>}
+    {partner && <View style={matrix.partnerDot} />}
   </View>;
 }
 
@@ -89,8 +124,8 @@ const CoverageHeading = memo(function CoverageHeading({ title, openLegend }: { t
 });
 
 // Window individual matches rather than entire shifts. Dialogs remain outside the recycled rows.
-const CoverageRow = memo(function CoverageRow({ match, first, last, focus }: {
-  match: Match; first: boolean; last: boolean; focus: (key: string) => void;
+const CoverageRow = memo(function CoverageRow({ match, first, last, focus, partnerStations, submissions }: {
+  match: Match; first: boolean; last: boolean; focus: (key: string) => void; partnerStations?: PartnerStations; submissions?: Record<AllianceStation, number[]>;
 }) {
   const matchLabel = (match.qualification ? 'Q' : 'E') + match.number;
   return <View style={[matrix.sheet, matrix.row, last && matrix.end]}>
@@ -102,15 +137,19 @@ const CoverageRow = memo(function CoverageRow({ match, first, last, focus }: {
       const slot = i < 3 ? match.red[i] : match.blue[i - 3];
       const scouters = slot?.scouters ?? [];
       const state = stationCoverage(scouters, slot?.externalReports);
-      const complete = scouters.length > 0 && scouters.every(scout => scout.scouted);
+      const allianceTeams = submissions?.[station] ?? [];
+      const complete = !!allianceTeams.length || scouters.length > 0 && scouters.every(scout => scout.scouted);
       const alliance = i < 3 ? colors.red : colors.blue;
+      const partners = partnerStations?.[station];
+      const submissionLabel = allianceTeams.length ? '. Alliance report submitted by ' + allianceTeams.join(', ') : '';
+      const partnerLabel = partners?.length ? '. Partner: ' + partners.map(({ name, teamNumber }) => name + ', team ' + teamNumber).join('; ') : '';
       return <Pressable key={station} accessibilityRole="button" testID={match.key + '-' + station}
-        accessibilityLabel={matchLabel + ', ' + station + (slot?.number ? ', team ' + slot.number : '') + ': ' + state.label}
+        accessibilityLabel={matchLabel + ', ' + station + (slot?.number ? ', team ' + slot.number : '') + ': ' + (partners?.length && !scouters.length && !slot?.externalReports ? 'Partner assigned' : state.label) + partnerLabel + submissionLabel}
         onPress={() => focus(match.key)} style={[matrix.cell, i === 0 && matrix.left, first && matrix.top,
           complete && { backgroundColor: alliance },
           i === 0 && first && matrix.topLeft, i === 5 && first && matrix.topRight,
           i === 0 && last && matrix.bottomLeft, i === 5 && last && matrix.bottomRight]}>
-        <CoverageDots scouters={scouters} alliance={alliance} />
+        <CoverageDots scouters={scouters} alliance={alliance} partner={!!partners?.length} />
       </Pressable>;
     })}
   </View>;
@@ -141,6 +180,7 @@ const matrix = StyleSheet.create({
   bottomRight: { borderBottomRightRadius: 7 },
   dots: { flexDirection: 'row', gap: 1, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 12, height: 12, borderRadius: 6 },
+  partnerDot: { width: 9, height: 9, borderRadius: 2, borderWidth: 1.5, borderColor: colors.accent },
   more: { color: colors.text, fontSize: 9, lineHeight: 12 },
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   legendSample: { width: chipWidth, height: chipHeight, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: line, borderRadius: 4 },

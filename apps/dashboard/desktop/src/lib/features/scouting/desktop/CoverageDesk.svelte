@@ -8,17 +8,32 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import type { MatchScheduleMatch } from '#lib/api/endpoints.ts';
 	import { MatchType } from '#lib/models/match.ts';
+	import PartnerScouters from '../alliance/PartnerScouters.svelte';
+	import {
+		allianceStations,
+		partnerScoutersAt,
+		type PartnerShift,
+		type AllianceCoverage,
+	} from '../alliance/model.ts';
 	import CoverageLegend from '../CoverageLegend.svelte';
 	import CoverageMarkers from '../CoverageMarkers.svelte';
 	import type { scheduleGroups } from '../scheduleGroups.ts';
 
 	let {
 		groups,
+		partnerShifts = [],
+		partnershipOrdinals,
+		reportedStations,
+		ownTeamNumber,
 		loading,
 		manage,
 		preview,
 	}: {
 		groups: ReturnType<typeof scheduleGroups>;
+		partnerShifts?: PartnerShift[];
+		partnershipOrdinals: ReadonlyMap<string, number>;
+		reportedStations: ReadonlyMap<number, AllianceCoverage['stations']>;
+		ownTeamNumber?: number;
 		loading: boolean;
 		manage?: () => void;
 		preview: (match: MatchScheduleMatch) => void;
@@ -33,15 +48,39 @@
 	const matches = $derived(
 		groups
 			.filter((group) => range === 'all' || group.label === range)
-			.flatMap((group) => group.matches),
+			.flatMap((group) =>
+				group.matches.map((match) => ({
+					match,
+					reports: allianceStations.map((station) => {
+						const ordinal = partnershipOrdinals.get(
+							match.identity.toMediumKey(),
+						);
+						return (
+							ordinal === undefined
+								? []
+								: (reportedStations.get(ordinal)?.[station] ?? [])
+						).filter((team) => team !== ownTeamNumber);
+					}),
+					partners: allianceStations.map((_, station) =>
+						partnerScoutersAt(
+							partnerShifts,
+							partnershipOrdinals.get(match.identity.toMediumKey()),
+							station,
+						),
+					),
+				})),
+			),
 	);
 	const visible = $derived(
-		matches.filter((match) => {
+		matches.filter(({ match, partners }) => {
 			const search = query.trim().toLowerCase();
 			return (
 				!search ||
 				[
 					shortName(match),
+					...partners.flatMap((scouters) =>
+						scouters.flatMap(({ name, teamNumber }) => [name, teamNumber]),
+					),
 					...[...match.red, ...match.blue].flatMap((station) => [
 						station.teamNumber,
 						...station.scouters.map((s) => s.name),
@@ -52,10 +91,11 @@
 	);
 	const uncovered = $derived(
 		visible.reduce(
-			(total, match) =>
+			(total, { match, partners }) =>
 				total +
-				[...match.red, ...match.blue].filter((slot) => !slot.scouters.length)
-					.length,
+				[...match.red, ...match.blue].filter(
+					(slot, index) => !slot.scouters.length && !partners[index]?.length,
+				).length,
 			0,
 		),
 	);
@@ -104,7 +144,7 @@
 						></thead
 					>
 					<tbody>
-						{#each visible as match (match.identity.toMediumKey())}
+						{#each visible as { match, partners, reports } (match.identity.toMediumKey())}
 							<tr>
 								<td
 									><button class="scout-link" onclick={() => preview(match)}
@@ -149,6 +189,10 @@
 													' unassigned'}
 												onclick={() => preview(match)}>–</button
 											>{/if}
+										<PartnerScouters
+											people={partners[i] ?? []}
+											reportingTeams={reports[i] ?? []}
+										/>
 									</td>
 								{/each}
 							</tr>
@@ -174,6 +218,9 @@
 	</section>
 	<aside class="scout-panel">
 		<h2>Shift details</h2>
+		{#if partnerShifts.length}<p class="scout-meta">
+				Dashed chips are partner assignments.
+			</p>{/if}
 		<dl>
 			{#each groups.filter((group) => range === 'all' || range === group.label) as group (group.label)}
 				<div>

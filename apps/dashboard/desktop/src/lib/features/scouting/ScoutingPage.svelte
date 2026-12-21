@@ -11,6 +11,14 @@
 		SearchField,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import { untrack, onDestroy } from 'svelte';
+	import { readAlliance } from './alliance/api.ts';
+	import {
+		partnerScoutersAt,
+		scoutingOrdinalMap,
+		type AllianceCoverage,
+		type PartnerShift,
+	} from './alliance/model.ts';
+	import PartnerScouters from './alliance/PartnerScouters.svelte';
 	import { scheduleGroups } from './scheduleGroups.ts';
 	import CoverageMarkers from './CoverageMarkers.svelte';
 	import TrainingPreview from './desktop/TrainingPreview.svelte';
@@ -73,6 +81,89 @@
 		error = $state('');
 	let request = 0;
 	const admin = $derived(session.user?.role === 'admin');
+	const canManageAlliance = $derived(
+		admin && !!session.user?.team && !!session.event,
+	);
+	const allianceKey = $derived(
+		canManageAlliance
+			? JSON.stringify([
+					session.user?.email,
+					session.user?.team,
+					session.event?.id,
+				])
+			: null,
+	);
+	let partnerSnapshot = $state<{
+		key: string;
+		shifts: PartnerShift[];
+		coverage: AllianceCoverage[];
+	}>();
+	const partnerShifts = $derived(
+		partnerSnapshot && partnerSnapshot.key === allianceKey
+			? partnerSnapshot.shifts
+			: [],
+	);
+	const reportedStations = $derived(
+		new Map(
+			(partnerSnapshot && partnerSnapshot.key === allianceKey
+				? partnerSnapshot.coverage
+				: []
+			).map((row) => [row.ordinal, row.stations]),
+		),
+	);
+	const openAlliance = () =>
+		onaction({ type: 'navigation.open', route: 'scouting.alliance' });
+	$effect(() => {
+		const eventId = session.event?.id;
+		const team = session.user?.team;
+		const key = allianceKey;
+		if (
+			!key ||
+			!eventId ||
+			!team ||
+			route !== 'scouting.home' ||
+			session.data.kind === 'mock'
+		) {
+			partnerSnapshot = undefined;
+			return;
+		}
+		const scope = { eventId, team, key };
+		let active = true;
+		let pending = false;
+		async function refreshPartnerSchedule() {
+			if (pending) return;
+			pending = true;
+			try {
+				const snapshot = await readAlliance(scope.eventId, scope.team);
+				if (active)
+					partnerSnapshot = {
+						key: scope.key,
+						shifts: snapshot.partnerShifts,
+						coverage: snapshot.coverage ?? [],
+					};
+			} catch {
+				if (active) partnerSnapshot = undefined;
+			} finally {
+				pending = false;
+			}
+		}
+		void refreshPartnerSchedule();
+		// Refresh on return so an alliance departure does not leave old
+		// assignment names on screen. Keep the normal schedule independent.
+		const refocus = () => {
+			if (!document.hidden) void refreshPartnerSchedule();
+		};
+		const interval = setInterval(refocus, 30_000);
+		window.addEventListener('focus', refocus);
+		document.addEventListener('visibilitychange', refocus);
+		return () => {
+			active = false;
+			clearInterval(interval);
+			window.removeEventListener('focus', refocus);
+			document.removeEventListener('visibilitychange', refocus);
+		};
+	});
+
 	const rows = $derived(
 		reports.filter(
 			(r) =>
@@ -86,6 +177,9 @@
 
 	const stations = ['R1', 'R2', 'R3', 'B1', 'B2', 'B3'];
 	const coverageGroups = $derived(scheduleGroups(matches, schedule.shifts));
+	const partnershipOrdinals = $derived(
+		scoutingOrdinalMap(matches.map((match) => match.identity)),
+	);
 	let preview = $state<MatchScheduleMatch>();
 	function openPreview(match: MatchScheduleMatch) {
 		if (!preview) preview = match;
@@ -361,6 +455,15 @@
 						variant="secondary"
 						onclick={() => (trainingOpen = true)}>Training</Button
 					>{/if}
+				{#if canManageAlliance}
+					<IconButton
+						label="Scouting alliances"
+						variant="tertiary"
+						onclick={openAlliance}
+					>
+						{#snippet icon()}<Icon name="handshake" />{/snippet}
+					</IconButton>
+				{/if}
 				<IconButton
 					label="Scan QR code"
 					variant="tertiary"
@@ -397,6 +500,10 @@
 				{#key session.event?.id}
 					<CoverageDesk
 						groups={coverageGroups}
+						{partnerShifts}
+						{partnershipOrdinals}
+						{reportedStations}
+						ownTeamNumber={session.user?.team ?? undefined}
 						{loading}
 						preview={openPreview}
 						manage={admin
@@ -457,6 +564,15 @@
 	>
 		{#snippet actions()}
 			{#if route === 'scouting.home'}
+				{#if canManageAlliance}
+					<IconButton
+						label="Scouting alliances"
+						variant="tertiary"
+						onclick={openAlliance}
+					>
+						{#snippet icon()}<Icon name="handshake" />{/snippet}
+					</IconButton>
+				{/if}
 				<IconButton
 					label="Scan QR code"
 					variant="tertiary"
@@ -546,7 +662,16 @@
 																scouters={slot.scouters}
 																blue={i >= 3}
 															/></button
-														></td
+														>
+														<PartnerScouters
+															people={partnerScoutersAt(
+																partnerShifts,
+																partnershipOrdinals.get(
+																	match.identity.toMediumKey(),
+																),
+																i,
+															)}
+														/></td
 													>{/each}</tr
 											>{/each}</tbody
 									>

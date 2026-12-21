@@ -270,8 +270,16 @@ try {
   const focusCard = phoneHome.getByTestId('scouting-focus-match-card');
   await focusCard.getByRole('heading', { name: 'Qualification 12', exact: true }).waitFor();
   await focusCard.getByText('Unassigned', { exact: true }).first().waitFor();
+  await phoneHome.getByText('2/6 alliance reports', { exact: true }).waitFor();
+  await phoneHome.getByText(/B2: Demo Partner Scout/).waitFor();
   await phoneHome.getByRole('button', { name: 'Dismiss match focus', exact: true }).click({ position: { x: 8, y: 8 } });
   await focusCard.waitFor({ state: 'hidden' });
+  await phoneHome.getByRole('button', { name: 'Scouting alliance', exact: true }).click();
+  await phoneHome.getByText('Your alliance', { exact: true }).waitFor();
+  await phoneHome.getByText('scouting@example.invalid', { exact: true }).waitFor();
+  await phoneHome.getByRole('button', { name: 'Invite teams', exact: true }).click();
+  await phoneHome.getByText('9903 · Demo Mechanics', { exact: true }).waitFor();
+  await phoneHome.getByRole('button', { name: 'Back', exact: true }).last().click();
   await phoneHome.context().grantPermissions(['camera'], { origin });
   await scanner.click();
   const scannerGuides = phoneHome.getByTestId('qr-scanner-guides');

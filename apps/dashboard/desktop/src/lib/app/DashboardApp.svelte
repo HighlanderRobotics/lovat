@@ -855,7 +855,7 @@
 				{#if runtime.members.promotionNotice}{#key runtime.members.promotionNotice}<SuccessToast
 							message={runtime.members.promotionNotice}
 						/>{/key}{/if}
-				{#if !desktopLayout && !reference && nativeScreen && !['scouting.shifts', 'scouting.archived', 'scouting.scouter', 'strategy.board', 'assignments.teams', 'assignments.shifts', 'assignments.alliance-shifts'].includes(id) && (Object.values(referenceLayout(id)).some((anchor) => anchor.kind === 'nav') || ['home', 'home.search', 'forms.list', 'picklists.list', 'scouting.home', 'scouting.scouters', 'scouting.responses', 'strategy.home'].includes(id))}
+				{#if !desktopLayout && !reference && nativeScreen && !['scouting.shifts', 'scouting.alliance', 'scouting.archived', 'scouting.scouter', 'strategy.board', 'assignments.teams', 'assignments.shifts', 'assignments.alliance-shifts'].includes(id) && (Object.values(referenceLayout(id)).some((anchor) => anchor.kind === 'nav') || ['home', 'home.search', 'forms.list', 'picklists.list', 'scouting.home', 'scouting.scouters', 'scouting.responses', 'strategy.home'].includes(id))}
 					<NavigationDock
 						active={navbarLabel(id) ?? runtime.currentTab}
 						hidden={keyboardInset > 80}

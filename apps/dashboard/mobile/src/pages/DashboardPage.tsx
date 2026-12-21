@@ -15,6 +15,7 @@ import { ReportScanner } from './scouting/ReportScanner';
 import { ExportData } from './strategy/ExportData';
 import { ShiftEditor, Shifts } from './scouting/Shifts';
 import { ScouterProfile } from './scouting/ScouterReports';
+import { ScoutingAlliance } from './scouting/ScoutingAlliance';
 import { Scouters, Scouting } from './scouting/Scouting';
 import { FormPreviewPage } from './forms/FormPreviewPage';
 import { FormSettings } from './forms/FormSettings';
@@ -63,6 +64,7 @@ export function DashboardPage({ route, current }: { route: Route; current: boole
     case 'metric': case 'breakdown': return <AnalysisDetail number={route.number} path={route.path} kind={route.name} groupLabel={route.groupLabel} siblings={route.siblings} />;
     case 'report-scanner': return <ReportScanner current={current} />;
     case 'export-data': return <ExportData />;
+    case 'scouting-alliance': return <ScoutingAlliance current={current} />;
     case 'shifts': return <Shifts current={current} />;
     case 'shift-edit': return <ShiftEditor id={route.id} />;
     case 'scouters': return <Scouters archived={route.archived} current={current} />;

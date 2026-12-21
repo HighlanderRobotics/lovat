@@ -50,6 +50,12 @@ const definitions = {
 		parent: 'scouting.scouters',
 		title: 'Scouter profile',
 	},
+	'scouting.alliance': {
+		path: '/dashboard/scouting/alliance',
+		feature: 'scouting',
+		parent: 'scouting.home',
+		title: 'Scouting alliances',
+	},
 	'scouting.shifts': {
 		path: '/dashboard/scouting/shifts',
 		feature: 'scouting',

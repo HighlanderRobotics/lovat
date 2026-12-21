@@ -1,4 +1,5 @@
 import AlliancesPage from '#lib/features/alliances/AlliancesPage.svelte';
+import ScoutingAlliancePage from '#lib/features/scouting/alliance/ScoutingAlliancePage.svelte';
 import ShiftPage from '#lib/features/scouting/ShiftPage.svelte';
 import ConnectedTeamLookup from '#lib/features/team-lookup/ConnectedTeamLookup.svelte';
 import ReportPage from '#lib/features/reports/ReportPage.svelte';
@@ -50,6 +51,7 @@ export const featureScreens: Partial<Record<RouteName, FeatureScreen>> = {
 	'match.post.reports': { component: MatchPage },
 	'match.pre.blue': { component: MatchPage },
 	'match.pre.red': { component: MatchPage },
+	'scouting.alliance': { component: ScoutingAlliancePage },
 	'scouting.shifts': { component: ShiftPage },
 	'alliances.home': { component: AlliancesPage },
 	'alliances.bracket': { component: AlliancesPage },

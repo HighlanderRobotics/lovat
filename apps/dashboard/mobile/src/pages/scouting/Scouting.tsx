@@ -9,7 +9,7 @@ import { SlidingTabContent } from '../../components/navigation/SlidingTabContent
 
 const tabs = ['Schedule', 'Scouters', 'Responses'];
 export function Scouting({ current }: { current: boolean }) {
-  const { profile, go } = useDashboard();
+  const { profile, event, go } = useDashboard();
   const [tab, setTab] = useState(tabs[0]);
   const [dialog, setDialog] = useState<DirectoryMode>();
   const [generation, setGeneration] = useState(0);
@@ -17,6 +17,7 @@ export function Scouting({ current }: { current: boolean }) {
   return <Page title="Scouting" large wideActions scroll={false}
     action={<View style={{ flexDirection: 'row' }}>
       {tab === 'Scouters' && <IconButton label="Archived scouters" icon="Archive" onPress={() => go({ name: 'scouters', archived: true })} />}
+      {admin && event && tab !== 'Scouters' && <IconButton label="Scouting alliance" icon="ScoutingAlliance" onPress={() => go({ name: 'scouting-alliance' })} />}
       <IconButton label="Scan QR codes" icon="Scan" onPress={() => go({ name: 'report-scanner' })} />
     </View>}
     sticky={<Segmented items={tabs} selected={tab} onSelect={setTab} />}>

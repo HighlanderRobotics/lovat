@@ -44,6 +44,18 @@ export function fixtureRequest(path: string, method = 'GET') {
     case '/v1/analysis/csvplain': return searchParams.get('tournamentKey') === previewEvent.key
       ? respond('Team,Fuel\r\n9901,17\r\n') : respond({ message: 'Choose the sample event first.' }, 400);
     case '/v1/analysis/reportcsv': return respond('Team,Report,Fuel\r\n9901,1,17\r\n');
+    case '/v1/manager/scoutingalliance': return searchParams.get('tournamentKey') === previewEvent.key
+      ? respond({ data: {
+        ownTeamNumber: 9901, alliance: { id: 'preview-alliance', members: [9901, 9902] },
+        availability: { looking: false, note: null, contact: null },
+        teams: [
+          { teamNumber: 9902, name: 'Demo Circuits', looking: false, note: null, contact: 'scouting@example.invalid', allianceId: 'preview-alliance' },
+          { teamNumber: 9903, name: 'Demo Mechanics', looking: true, note: 'Can scout 2 robots', contact: null, allianceId: null },
+        ],
+        pending: [],
+        coverage: [{ ordinal: 12, stations: { R1: [9901], R2: [], R3: [], B1: [], B2: [9902], B3: [] } }],
+        partnerShifts: [{ teamNumber: 9902, startOrdinal: 12, endOrdinal: 14, slots: { R1: [], R2: [], R3: [], B1: [], B2: ['Demo Partner Scout'], B3: [] } }],
+      } }) : respond({ message: 'Choose the sample event first.' }, 404);
     case '/v1/manager/profile': return respond(previewProfile);
     case '/v1/manager/tournaments': return respond({ tournaments: [previewEvent], count: 1 });
     case '/v1/manager/teams': {

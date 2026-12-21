@@ -36,7 +36,7 @@ const actionIcons = {
   Back: 'chevron-left', Next: 'chevron-right', Expand: 'chevron-down',
   Close: 'x', Add: 'plus', Refresh: 'refresh-cw', Settings: 'settings',
   Favorite: 'star', Restore: 'undo-2', Flag: 'flag',
-  Delete: 'trash',
+  Delete: 'trash', ScoutingAlliance: 'users',
 } as const satisfies Record<string, ComponentProps<typeof MagnoliaIcon>['name']>;
 export type DashboardIcon = keyof typeof lovatIcons | keyof typeof actionIcons | 'FavoriteFilled';
 type IconSize = 14 | 16 | 20 | 24;
