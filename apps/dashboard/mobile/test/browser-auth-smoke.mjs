@@ -163,6 +163,13 @@ try {
       manualOrder = body.teams;
       return route.fulfill({ status: 200, headers: cors, json: { ...entry, teams: manualOrder } });
     }
+    if (url.origin === api && url.pathname === '/v1/manager/scoutingalliance' && req.method() === 'GET') {
+      assert.equal(verified, true, 'read-only accounts do not fetch alliance details');
+      assert.equal(req.headers().authorization, 'Bearer fixture-access-token');
+      assert.equal(url.searchParams.get('tournamentKey'), previewEvent.key);
+      const { status, value } = fixtureRequest(url.pathname + url.search);
+      return route.fulfill({ status, headers: cors, json: value });
+    }
     if (url.origin === api && url.pathname === shiftListPath && req.method() === 'GET') {
       if (shiftRangesGate) await shiftRangesGate;
       return route.fulfill({ status: 200, headers: cors, json: { hash: 'fixture', data: [savedShift] } });

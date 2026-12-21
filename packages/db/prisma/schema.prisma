@@ -1085,5 +1085,5 @@ model DashboardResourceRevision {
   deleted Boolean @default(false)
   createdAt DateTime @default(now())
   @@id([teamNumber, commandId])
-  @@index([teamNumber, kind, resourceId, createdAt])
+  @@index([teamNumber, kind, resourceId, createdAt], map: "DashboardResourceRevision_teamNumber_kind_resourceId_createdAt_")
 }
