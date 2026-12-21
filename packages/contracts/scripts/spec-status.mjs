@@ -8,9 +8,9 @@ const entries = [
     /^\| \[([^\]]+)\]\(([^)]+)\) \| (GET|POST|PATCH|PUT|DELETE) \| `([^`]+)` \|/gm,
   ),
 ];
-if (entries.length !== 129)
+if (entries.length !== 131)
   throw new Error(
-    `Expected the reviewed 129-operation specification; found ${entries.length}`,
+    `Expected the 131-operation specification; found ${entries.length}`,
   );
 const ids = new Set();
 const paths = new Set();

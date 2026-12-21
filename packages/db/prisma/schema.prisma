@@ -368,10 +368,67 @@ model Tournament {
 
   mutablePicklists      MutablePicklist[]
   scouterScheduleShifts ScouterScheduleShift[]
+  scoutingAlliances     ScoutingAlliance[]
+  allianceAvailability ScoutingAllianceAvailability[]
 
   @@index([seasonYear, startDate])
   @@index([districtSeasonKey])
   @@index([parentTournamentKey])
+}
+
+model ScoutingAlliance {
+  id            String @id @default(uuid())
+  tournamentKey String
+  tournament    Tournament @relation(fields: [tournamentKey], references: [key], onDelete: Cascade)
+  members       ScoutingAllianceMember[]
+  pending       ScoutingAlliancePending[]
+
+  @@unique([id, tournamentKey])
+  @@index([tournamentKey])
+}
+
+model ScoutingAllianceMember {
+  tournamentKey String
+  allianceId    String
+  teamNumber    Int
+  alliance      ScoutingAlliance @relation(fields: [allianceId, tournamentKey], references: [id, tournamentKey], onDelete: Cascade)
+  team          RegisteredTeam @relation(fields: [teamNumber], references: [number], onDelete: Cascade)
+
+  @@id([tournamentKey, teamNumber])
+  @@index([allianceId, tournamentKey])
+  @@index([teamNumber])
+}
+
+model ScoutingAllianceAvailability {
+  tournamentKey String
+  teamNumber    Int
+  looking       Boolean @default(false)
+  note          String? @db.VarChar(240)
+  contact       String? @db.VarChar(240)
+  tournament    Tournament @relation(fields: [tournamentKey], references: [key], onDelete: Cascade)
+  team          RegisteredTeam @relation(fields: [teamNumber], references: [number], onDelete: Cascade)
+
+  @@id([tournamentKey, teamNumber])
+  @@index([teamNumber])
+}
+
+enum ScoutingAlliancePendingKind {
+  invite
+  request
+}
+
+model ScoutingAlliancePending {
+  id            String @id @default(uuid())
+  tournamentKey String
+  allianceId    String
+  teamNumber    Int
+  kind          ScoutingAlliancePendingKind
+  alliance      ScoutingAlliance @relation(fields: [allianceId, tournamentKey], references: [id, tournamentKey], onDelete: Cascade)
+  team          RegisteredTeam @relation(fields: [teamNumber], references: [number], onDelete: Cascade)
+
+  @@unique([allianceId, teamNumber, kind])
+  @@index([tournamentKey, teamNumber])
+  @@index([allianceId, tournamentKey])
 }
 
 model TeamTournament {
@@ -702,6 +759,8 @@ model ScouterScheduleShift {
   team4                   Scouter[]      @relation("Team4")
   team5                   Scouter[]      @relation("Team5")
   team6                   Scouter[]      @relation("Team6")
+
+  @@index([tournamentKey, sourceTeamNumber])
 }
 
 model Scouter {
@@ -765,6 +824,9 @@ model RegisteredTeam {
   scouterScheduleShifts ScouterScheduleShift[]
   slackChannels         SlackWorkspace[]
   users                 User[]
+  allianceMemberships ScoutingAllianceMember[]
+  allianceAvailability ScoutingAllianceAvailability[]
+  allianceInbox ScoutingAlliancePending[]
 }
 
 model EmailVerificationRequest {

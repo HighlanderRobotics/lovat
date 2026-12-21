@@ -50,7 +50,16 @@ test("every inventoried legacy HTTP route has exactly one replacement", () => {
       1,
       route.method + " " + route.path,
     );
-  assert.equal(endpoints.length, routes.length + 20);
+  assert.equal(endpoints.length, routes.length + 22);
+  assert.deepEqual(
+    router.endpoints
+      .filter((endpoint) => endpoint.path === "/v1/manager/scoutingalliance")
+      .map(({ method, policy }) => ({ method, policy })),
+    [
+      { method: "GET", policy: "lead" },
+      { method: "POST", policy: "lead" },
+    ],
+  );
   for (const path of [
     "/v1/manager/scoutreports/:uuid/flag",
     "/v1/manager/tournament/:tournament/alliances",

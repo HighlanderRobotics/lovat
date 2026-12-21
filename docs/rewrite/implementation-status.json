@@ -311,6 +311,20 @@
       "status": "implemented"
     },
     {
+      "operationId": "scouting.alliance.get",
+      "method": "GET",
+      "path": "/v2/app/scouting/{eventId}/alliance",
+      "specification": "api/scouting.md#scoutingallianceget",
+      "status": "implemented"
+    },
+    {
+      "operationId": "scouting.alliance.update",
+      "method": "POST",
+      "path": "/v2/app/scouting/{eventId}/alliance",
+      "specification": "api/scouting.md#scoutingallianceupdate",
+      "status": "implemented"
+    },
+    {
       "operationId": "scouting.shifts.get",
       "method": "GET",
       "path": "/v2/app/scouting/{eventId}/shifts",

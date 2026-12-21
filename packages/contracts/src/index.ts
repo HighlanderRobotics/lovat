@@ -24,6 +24,10 @@ export { TeamRef, EventRef, MatchSummary } from "./schemas/events.js";
 export { Member } from "./schemas/members.js";
 export { ReportFlag, ReportNotes, TimelineItem } from "./schemas/reports.js";
 export { ScoutingShift } from "./schemas/scouting.js";
+export {
+  ScoutingAllianceAction,
+  ScoutingAllianceState,
+} from "./schemas/scouting-alliance.js";
 export { FavoriteState, FavoriteInput } from "./schemas/teams.js";
 export {
   operations,

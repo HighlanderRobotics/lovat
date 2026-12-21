@@ -9,8 +9,25 @@ import {
   ScoutingShiftPlan,
 } from "../schemas/scouting.js";
 import { Type } from "@sinclair/typebox";
+import {
+  ScoutingAllianceAction,
+  ScoutingAllianceState,
+} from "../schemas/scouting-alliance.js";
 
 export const scoutingOperations = {
+  "scouting.alliance.get": {
+    method: "GET",
+    path: "/v2/app/scouting/{eventId}/alliance",
+    output: ScoutingAllianceState,
+    statuses: [200],
+  },
+  "scouting.alliance.update": {
+    method: "POST",
+    path: "/v2/app/scouting/{eventId}/alliance",
+    input: ScoutingAllianceAction,
+    output: ScoutingAllianceState,
+    statuses: [200],
+  },
   "scouting.assignees": {
     method: "GET",
     path: "/v2/app/scouting/{eventId}/assignees",

@@ -1,6 +1,6 @@
 # App API index
 
-**Base URL:** `https://api.lovat.app/v2/app`. This index contains **129 operation contracts** for the current mobile page set and its shared infrastructure. It is a documentation contract, not a claim that routes are deployed.
+**Base URL:** `https://api.lovat.app/v2/app`. This index contains **131 operation contracts** for the current mobile page set and its shared infrastructure. It is a documentation contract, not a claim that routes are deployed.
 
 Read [API conventions](conventions.md) before implementing any operation: authentication/session binding, scope, stable JSON envelopes, ETags, idempotency, errors, limits and consistency barriers apply to every resource. Resource documents contain the exact fields, policies, status codes and acceptance cases; this index avoids duplicating those definitions.
 
@@ -99,6 +99,8 @@ Infrastructure operations such as session listing/revocation, authorized media r
 | [scouting.scouters](scouting.md#scoutingscouters) | GET | `/v2/app/scouting/{eventId}/scouters` |
 | [scouting.responses](scouting.md#scoutingresponses) | GET | `/v2/app/scouting/{eventId}/responses` |
 | [scouting.assignees](scouting.md#scoutingassignees) | GET | `/v2/app/scouting/{eventId}/assignees` |
+| [scouting.alliance.get](scouting.md#scoutingallianceget) | GET | `/v2/app/scouting/{eventId}/alliance` |
+| [scouting.alliance.update](scouting.md#scoutingallianceupdate) | POST | `/v2/app/scouting/{eventId}/alliance` |
 | [scouting.shifts.get](scouting.md#scoutingshiftsget) | GET | `/v2/app/scouting/{eventId}/shifts` |
 | [scouting.shifts.preview](scouting.md#scoutingshiftspreview) | POST | `/v2/app/scouting/{eventId}/shifts/preview` |
 | [scouting.shifts.replace](scouting.md#scoutingshiftsreplace) | PUT | `/v2/app/scouting/{eventId}/shifts` |

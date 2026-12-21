@@ -47,6 +47,8 @@ export function generateMethods(request: RequestOperation) {
     reportsNotesUpdate: (options: RequestOptions<"reports.notes.update">) => request("reports.notes.update", options),
     reportsTimeline: (options: RequestOptions<"reports.timeline">) => request("reports.timeline", options),
     matchesReports: (options: RequestOptions<"matches.reports">) => request("matches.reports", options),
+    scoutingAllianceGet: (options: RequestOptions<"scouting.alliance.get">) => request("scouting.alliance.get", options),
+    scoutingAllianceUpdate: (options: RequestOptions<"scouting.alliance.update">) => request("scouting.alliance.update", options),
     scoutingAssignees: (options: RequestOptions<"scouting.assignees">) => request("scouting.assignees", options),
     scoutingResponses: (options: RequestOptions<"scouting.responses">) => request("scouting.responses", options),
     scoutingCoverage: (options: RequestOptions<"scouting.coverage">) => request("scouting.coverage", options),

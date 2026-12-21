@@ -31,6 +31,7 @@ import { reportAnnotationRoutes } from "./modules/reports/annotations.js";
 import { reportTimeline } from "./modules/reports/timeline.js";
 import { scoutingCoverageRoutes } from "./modules/scouting/coverage.js";
 import { scoutingShiftRoutes } from "./modules/scouting/shift-routes.js";
+import { scoutingAllianceRoutes } from "./modules/scouting/alliances/routes.js";
 import { scoutingDirectory } from "./modules/scouting/directory.js";
 import { workspaceSummary } from "./modules/workspace/summary.js";
 import {
@@ -146,6 +147,7 @@ export function createApp(deps: Dependencies) {
       deps.revisionKey,
     ),
     ...scoutingShiftRoutes(deps.db, deps.authorizer, deps.preferences),
+    ...scoutingAllianceRoutes(deps.db, deps.authorizer, deps.preferences),
     ...scoutingCoverageRoutes(
       deps.db,
       deps.authorizer,

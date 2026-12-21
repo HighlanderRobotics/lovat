@@ -65,3 +65,15 @@ Shared Shift schema follows Forms team_match six station slot arrays. Shift incl
 - Errors: 409 schedule_changed|protected_assignment|legacy_schedule_unavailable; 412 revision_conflict; 422 invalid_range|overlapping_range|simultaneous_assignment|ineligible_scouter; 403 permission_denied; 503 dependency failure. Recheck role on idempotent replay.
 - Consistency: single transaction under workspace/event lock, schedule revision and protected historical edges checked in transaction; do not report saved while compatibility projection is inconsistent. Revalidate old callers in integration fixture. Invalidate coverage, roster summaries, current schedule read model; no report/Collection content mutation. Local draft can be preserved but never auto-replayed.
 - Acceptance: SCOUT-005–007/011; concurrent changes, late response retry, demotion, legacy consumer parity and no cross-source writes.
+
+### scouting.alliance.get
+
+`GET /v2/app/scouting/{eventId}/alliance` returns a scouting lead's own listing, current alliance, event discovery, relevant pending invitations or requests, read-only partner shifts, and submitted match coverage. A verified registered team must appear on the official tournament roster. Eligible leads at that event can see existing alliances and teams that have opted into discovery; a team’s listing note is shared only when it opts in or to alliance partners. Team contact text is private to active alliance members. Partner shifts include display names, not scouter identities, roster details or editable IDs.
+
+Coverage is grouped by the standard tournament match ordinal and station. Each station lists distinct current member teams with a received non-training report. This endpoint does not grant report access or change normal source selection, attribution or ownership.
+
+### scouting.alliance.update
+
+`POST /v2/app/scouting/{eventId}/alliance` accepts create, leave, availability, invite, request, accept and decline commands. Existing alliance members can invite other event teams and accept incoming requests. Only the invited team can accept its invitation. A team may belong to at most one scouting alliance per tournament; joining clears its other pending invitations and requests at that event. Leaving immediately ends partner access but changes no report or owned shift. The last member leaving closes the alliance. Writes are idempotent, and replay returns the current authorized view, not the original snapshot.
+
+The legacy Dashboard compatibility routes are GET/POST `/v1/manager/scoutingalliance?tournamentKey=...` using a verified scouting lead JWT and the same data envelope. Pass an `Idempotency-Key` to safely retry a legacy mutation.

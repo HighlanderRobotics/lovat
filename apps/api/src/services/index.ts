@@ -22,6 +22,7 @@ import { registerPredictions } from "./predictions.js";
 import { registerReports } from "./reports.js";
 import { registerSettings } from "./settings.js";
 import { registerShifts } from "./shifts.js";
+import { registerScoutingAlliances } from "./scoutingAlliances.js";
 import { registerSlack, type SlackOptions } from "./slack.js";
 import { registerTraining } from "./training.js";
 export interface ServiceOptions {
@@ -68,6 +69,7 @@ export function createServices(options: ServiceOptions) {
     ],
     ["settings", () => registerSettings(router, website)],
     ["shifts", () => registerShifts(router)],
+    ["scoutingAlliances", () => registerScoutingAlliances(router)],
     ["analysis", () => registerAnalysis(router, legacyAnalyze, official)],
     ["predictions", () => registerPredictions(router, legacyAnalyze, official)],
     ["training", () => registerTraining(router)],

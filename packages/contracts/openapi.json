@@ -20204,6 +20204,1206 @@
         }
       }
     },
+    "/v2/app/scouting/{eventId}/alliance": {
+      "get": {
+        "operationId": "scouting.alliance.get",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Lovat-Session",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "ownTeamNumber",
+                        "availability",
+                        "alliance",
+                        "teams",
+                        "pending",
+                        "partnerShifts",
+                        "coverage"
+                      ],
+                      "properties": {
+                        "ownTeamNumber": {
+                          "minimum": 1,
+                          "maximum": 2147483647,
+                          "type": "integer"
+                        },
+                        "availability": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "looking",
+                            "note",
+                            "contact"
+                          ],
+                          "properties": {
+                            "looking": {
+                              "type": "boolean"
+                            },
+                            "note": {
+                              "anyOf": [
+                                {
+                                  "maxLength": 240,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "contact": {
+                              "anyOf": [
+                                {
+                                  "maxLength": 240,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "alliance": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "id",
+                                "members"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                "members": {
+                                  "maxItems": 1000,
+                                  "type": "array",
+                                  "items": {
+                                    "minimum": 1,
+                                    "maximum": 2147483647,
+                                    "type": "integer"
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "teams": {
+                          "maxItems": 1000,
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "teamNumber",
+                              "name",
+                              "looking",
+                              "note",
+                              "contact",
+                              "allianceId"
+                            ],
+                            "properties": {
+                              "teamNumber": {
+                                "minimum": 1,
+                                "maximum": 2147483647,
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "looking": {
+                                "type": "boolean"
+                              },
+                              "note": {
+                                "anyOf": [
+                                  {
+                                    "maxLength": 240,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "contact": {
+                                "anyOf": [
+                                  {
+                                    "maxLength": 240,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "allianceId": {
+                                "anyOf": [
+                                  {
+                                    "minLength": 1,
+                                    "maxLength": 128,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "pending": {
+                          "maxItems": 2000,
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "allianceId",
+                              "teamNumber",
+                              "kind",
+                              "direction"
+                            ],
+                            "properties": {
+                              "id": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              },
+                              "allianceId": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              },
+                              "teamNumber": {
+                                "minimum": 1,
+                                "maximum": 2147483647,
+                                "type": "integer"
+                              },
+                              "kind": {
+                                "anyOf": [
+                                  {
+                                    "const": "invite",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "request",
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "direction": {
+                                "anyOf": [
+                                  {
+                                    "const": "incoming",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "outgoing",
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "partnerShifts": {
+                          "maxItems": 1000,
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "teamNumber",
+                              "startOrdinal",
+                              "endOrdinal",
+                              "slots"
+                            ],
+                            "properties": {
+                              "teamNumber": {
+                                "minimum": 1,
+                                "maximum": 2147483647,
+                                "type": "integer"
+                              },
+                              "startOrdinal": {
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "endOrdinal": {
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "slots": {
+                                "additionalProperties": false,
+                                "type": "object",
+                                "required": [
+                                  "R1",
+                                  "R2",
+                                  "R3",
+                                  "B1",
+                                  "B2",
+                                  "B3"
+                                ],
+                                "properties": {
+                                  "R1": {
+                                    "maxItems": 100,
+                                    "type": "array",
+                                    "items": {
+                                      "maxLength": 120,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "R2": {
+                                    "maxItems": 100,
+                                    "type": "array",
+                                    "items": {
+                                      "maxLength": 120,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "R3": {
+                                    "maxItems": 100,
+                                    "type": "array",
+                                    "items": {
+                                      "maxLength": 120,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "B1": {
+                                    "maxItems": 100,
+                                    "type": "array",
+                                    "items": {
+                                      "maxLength": 120,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "B2": {
+                                    "maxItems": 100,
+                                    "type": "array",
+                                    "items": {
+                                      "maxLength": 120,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "B3": {
+                                    "maxItems": 100,
+                                    "type": "array",
+                                    "items": {
+                                      "maxLength": 120,
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "coverage": {
+                          "maxItems": 1000,
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "ordinal",
+                              "stations"
+                            ],
+                            "properties": {
+                              "ordinal": {
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "stations": {
+                                "additionalProperties": false,
+                                "type": "object",
+                                "required": [
+                                  "R1",
+                                  "R2",
+                                  "R3",
+                                  "B1",
+                                  "B2",
+                                  "B3"
+                                ],
+                                "properties": {
+                                  "R1": {
+                                    "maxItems": 1000,
+                                    "type": "array",
+                                    "items": {
+                                      "minimum": 1,
+                                      "maximum": 2147483647,
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "R2": {
+                                    "maxItems": 1000,
+                                    "type": "array",
+                                    "items": {
+                                      "minimum": 1,
+                                      "maximum": 2147483647,
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "R3": {
+                                    "maxItems": 1000,
+                                    "type": "array",
+                                    "items": {
+                                      "minimum": 1,
+                                      "maximum": 2147483647,
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "B1": {
+                                    "maxItems": 1000,
+                                    "type": "array",
+                                    "items": {
+                                      "minimum": 1,
+                                      "maximum": 2147483647,
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "B2": {
+                                    "maxItems": 1000,
+                                    "type": "array",
+                                    "items": {
+                                      "minimum": 1,
+                                      "maximum": 2147483647,
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "B3": {
+                                    "maxItems": 1000,
+                                    "type": "array",
+                                    "items": {
+                                      "minimum": 1,
+                                      "maximum": 2147483647,
+                                      "type": "integer"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "schemaVersion",
+                        "generatedAt"
+                      ],
+                      "properties": {
+                        "schemaVersion": {
+                          "const": 2,
+                          "type": "number"
+                        },
+                        "generatedAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "dataRevision": {
+                          "minLength": 1,
+                          "maxLength": 1024,
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code",
+                    "detail",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "fieldErrors": {
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "path",
+                          "code",
+                          "message"
+                        ],
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "scouting.alliance.update",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Lovat-Session",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "action"
+                    ],
+                    "properties": {
+                      "action": {
+                        "const": "create",
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "action"
+                    ],
+                    "properties": {
+                      "action": {
+                        "const": "leave",
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "action",
+                      "looking"
+                    ],
+                    "properties": {
+                      "action": {
+                        "const": "availability",
+                        "type": "string"
+                      },
+                      "looking": {
+                        "type": "boolean"
+                      },
+                      "note": {
+                        "anyOf": [
+                          {
+                            "maxLength": 240,
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "contact": {
+                        "anyOf": [
+                          {
+                            "maxLength": 240,
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "action",
+                      "teamNumber"
+                    ],
+                    "properties": {
+                      "action": {
+                        "const": "invite",
+                        "type": "string"
+                      },
+                      "teamNumber": {
+                        "minimum": 1,
+                        "maximum": 2147483647,
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "action",
+                      "allianceId"
+                    ],
+                    "properties": {
+                      "action": {
+                        "const": "request",
+                        "type": "string"
+                      },
+                      "allianceId": {
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "action",
+                      "pendingId"
+                    ],
+                    "properties": {
+                      "action": {
+                        "const": "accept",
+                        "type": "string"
+                      },
+                      "pendingId": {
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "action",
+                      "pendingId"
+                    ],
+                    "properties": {
+                      "action": {
+                        "const": "decline",
+                        "type": "string"
+                      },
+                      "pendingId": {
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "type": "string"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "ownTeamNumber",
+                        "availability",
+                        "alliance",
+                        "teams",
+                        "pending",
+                        "partnerShifts",
+                        "coverage"
+                      ],
+                      "properties": {
+                        "ownTeamNumber": {
+                          "minimum": 1,
+                          "maximum": 2147483647,
+                          "type": "integer"
+                        },
+                        "availability": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "looking",
+                            "note",
+                            "contact"
+                          ],
+                          "properties": {
+                            "looking": {
+                              "type": "boolean"
+                            },
+                            "note": {
+                              "anyOf": [
+                                {
+                                  "maxLength": 240,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "contact": {
+                              "anyOf": [
+                                {
+                                  "maxLength": 240,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "alliance": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "id",
+                                "members"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "minLength": 1,
+                                  "maxLength": 128,
+                                  "type": "string"
+                                },
+                                "members": {
+                                  "maxItems": 1000,
+                                  "type": "array",
+                                  "items": {
+                                    "minimum": 1,
+                                    "maximum": 2147483647,
+                                    "type": "integer"
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "teams": {
+                          "maxItems": 1000,
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "teamNumber",
+                              "name",
+                              "looking",
+                              "note",
+                              "contact",
+                              "allianceId"
+                            ],
+                            "properties": {
+                              "teamNumber": {
+                                "minimum": 1,
+                                "maximum": 2147483647,
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "looking": {
+                                "type": "boolean"
+                              },
+                              "note": {
+                                "anyOf": [
+                                  {
+                                    "maxLength": 240,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "contact": {
+                                "anyOf": [
+                                  {
+                                    "maxLength": 240,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "allianceId": {
+                                "anyOf": [
+                                  {
+                                    "minLength": 1,
+                                    "maxLength": 128,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "pending": {
+                          "maxItems": 2000,
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "allianceId",
+                              "teamNumber",
+                              "kind",
+                              "direction"
+                            ],
+                            "properties": {
+                              "id": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              },
+                              "allianceId": {
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "type": "string"
+                              },
+                              "teamNumber": {
+                                "minimum": 1,
+                                "maximum": 2147483647,
+                                "type": "integer"
+                              },
+                              "kind": {
+                                "anyOf": [
+                                  {
+                                    "const": "invite",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "request",
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "direction": {
+                                "anyOf": [
+                                  {
+                                    "const": "incoming",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "outgoing",
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "partnerShifts": {
+                          "maxItems": 1000,
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "teamNumber",
+                              "startOrdinal",
+                              "endOrdinal",
+                              "slots"
+                            ],
+                            "properties": {
+                              "teamNumber": {
+                                "minimum": 1,
+                                "maximum": 2147483647,
+                                "type": "integer"
+                              },
+                              "startOrdinal": {
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "endOrdinal": {
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "slots": {
+                                "additionalProperties": false,
+                                "type": "object",
+                                "required": [
+                                  "R1",
+                                  "R2",
+                                  "R3",
+                                  "B1",
+                                  "B2",
+                                  "B3"
+                                ],
+                                "properties": {
+                                  "R1": {
+                                    "maxItems": 100,
+                                    "type": "array",
+                                    "items": {
+                                      "maxLength": 120,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "R2": {
+                                    "maxItems": 100,
+                                    "type": "array",
+                                    "items": {
+                                      "maxLength": 120,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "R3": {
+                                    "maxItems": 100,
+                                    "type": "array",
+                                    "items": {
+                                      "maxLength": 120,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "B1": {
+                                    "maxItems": 100,
+                                    "type": "array",
+                                    "items": {
+                                      "maxLength": 120,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "B2": {
+                                    "maxItems": 100,
+                                    "type": "array",
+                                    "items": {
+                                      "maxLength": 120,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "B3": {
+                                    "maxItems": 100,
+                                    "type": "array",
+                                    "items": {
+                                      "maxLength": 120,
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "coverage": {
+                          "maxItems": 1000,
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "ordinal",
+                              "stations"
+                            ],
+                            "properties": {
+                              "ordinal": {
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "stations": {
+                                "additionalProperties": false,
+                                "type": "object",
+                                "required": [
+                                  "R1",
+                                  "R2",
+                                  "R3",
+                                  "B1",
+                                  "B2",
+                                  "B3"
+                                ],
+                                "properties": {
+                                  "R1": {
+                                    "maxItems": 1000,
+                                    "type": "array",
+                                    "items": {
+                                      "minimum": 1,
+                                      "maximum": 2147483647,
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "R2": {
+                                    "maxItems": 1000,
+                                    "type": "array",
+                                    "items": {
+                                      "minimum": 1,
+                                      "maximum": 2147483647,
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "R3": {
+                                    "maxItems": 1000,
+                                    "type": "array",
+                                    "items": {
+                                      "minimum": 1,
+                                      "maximum": 2147483647,
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "B1": {
+                                    "maxItems": 1000,
+                                    "type": "array",
+                                    "items": {
+                                      "minimum": 1,
+                                      "maximum": 2147483647,
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "B2": {
+                                    "maxItems": 1000,
+                                    "type": "array",
+                                    "items": {
+                                      "minimum": 1,
+                                      "maximum": 2147483647,
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "B3": {
+                                    "maxItems": 1000,
+                                    "type": "array",
+                                    "items": {
+                                      "minimum": 1,
+                                      "maximum": 2147483647,
+                                      "type": "integer"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "schemaVersion",
+                        "generatedAt"
+                      ],
+                      "properties": {
+                        "schemaVersion": {
+                          "const": 2,
+                          "type": "number"
+                        },
+                        "generatedAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "dataRevision": {
+                          "minLength": 1,
+                          "maxLength": 1024,
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code",
+                    "detail",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "fieldErrors": {
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "path",
+                          "code",
+                          "message"
+                        ],
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v2/app/scouting/{eventId}/assignees": {
       "get": {
         "operationId": "scouting.assignees",
