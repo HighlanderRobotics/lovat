@@ -98,9 +98,15 @@ export function TabBar({ selected, onSelect }: { selected: Tab; onSelect: (tab: 
   </View>;
 }
 
-export function Page({ title, titleControl, back, action, large, children, footer, footerStyle, refresh, compact, sticky, wideActions, scrollProps, scrollHeader, scrollSticky, backdrop, horizontalInset, scroll = true }: {
+export function FloatingFooter({ children, testID }: { children: ReactNode; testID?: string }) {
+  return <View testID={testID} pointerEvents="box-none" style={styles.floatingFooter}>
+    <View style={styles.flexText} pointerEvents="box-none">{children}</View>
+  </View>;
+}
+
+export function Page({ title, titleControl, back, action, large, children, footer, footerStyle, floatingFooter, refresh, compact, sticky, wideActions, scrollProps, scrollHeader, scrollSticky, backdrop, horizontalInset, scroll = true }: {
   scroll?: boolean; horizontalInset?: number; title: string; titleControl?: ReactNode; back?: () => void; action?: ReactNode; large?: boolean; children: ReactNode; backdrop?: ReactNode;
-  footer?: ReactNode; footerStyle?: ViewStyle; scrollHeader?: ReactNode; scrollSticky?: ReactNode; wideActions?: boolean; scrollProps?: ComponentProps<typeof ScrollView>; sticky?: ReactNode; refresh?: React.ReactElement<import('react-native').RefreshControlProps>; compact?: boolean;
+  footer?: ReactNode; footerStyle?: ViewStyle; floatingFooter?: ReactNode; scrollHeader?: ReactNode; scrollSticky?: ReactNode; wideActions?: boolean; scrollProps?: ComponentProps<typeof ScrollView>; sticky?: ReactNode; refresh?: React.ReactElement<import('react-native').RefreshControlProps>; compact?: boolean;
 }) {
   return <View style={styles.fill}>
     {backdrop}
@@ -115,7 +121,7 @@ export function Page({ title, titleControl, back, action, large, children, foote
       contentInsetAdjustmentBehavior="never" {...scrollProps} style={[styles.scroll, scrollProps?.style]}
       keyboardShouldPersistTaps="handled" refreshControl={refresh}
       stickyHeaderIndices={scrollSticky ? [1] : undefined}
-      contentContainerStyle={scrollSticky ? { paddingBottom: 24 } : [styles.body, compact && styles.compact]}>
+      contentContainerStyle={scrollSticky ? { paddingBottom: 24 } : [styles.body, compact && styles.compact, !!floatingFooter && styles.aboveFloatingFooter]}>
       {scrollSticky ? <>
         <View style={{ paddingHorizontal: compact ? 16 : 26 }}>{scrollHeader}</View>
         <View style={{ backgroundColor: colors.bg, paddingHorizontal: compact ? 16 : 26, paddingVertical: 8, gap: 7 }}>{scrollSticky}</View>
@@ -123,6 +129,7 @@ export function Page({ title, titleControl, back, action, large, children, foote
       </> : children}
     </ScrollView> : children}
     {!!footer && <View style={[styles.footer, footerStyle]}>{footer}</View>}
+    {floatingFooter}
   </View>;
 }
 
@@ -325,6 +332,8 @@ export const styles = StyleSheet.create({
   belowPinnedSearch: { paddingTop: 0 },
   compact: { paddingHorizontal: 16, paddingTop: 0 },
   footer: { flexDirection: 'row', paddingHorizontal: 16, paddingTop: 8, gap: 8 },
+  floatingFooter: { position: 'absolute', left: 0, right: 0, bottom: 10, paddingHorizontal: 26, flexDirection: 'row' },
+  aboveFloatingFooter: { paddingBottom: 64 },
   assignmentFooter: { paddingHorizontal: 26, paddingBottom: 10 },
   iconButton: { width: 44, height: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   iconSelected: { backgroundColor: '#393939' },

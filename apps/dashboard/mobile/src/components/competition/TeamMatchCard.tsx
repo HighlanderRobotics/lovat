@@ -1,18 +1,12 @@
 import { Card, Text } from '@highlanderrobotics/magnolia-react-native/v2';
-import { Image } from 'expo-image';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { Match, Team } from '../../lib/api';
-import { officialScoreboard, rankingBonusNames } from '../../features/competition/match-detail-scoreboard';
+import { officialScoreboard } from '../../features/competition/match-detail-scoreboard';
 import type { MatchScores } from '../../features/home/home-matches';
 import { Icon, colors, styles } from '../ui';
+import { RankingBonusCircles } from './RankingBonusCircles';
 
 const sides = ['blue', 'red'] as const;
-const earnedIcons = {
-  blue: require('../../../assets/competition/rp-earned-blue.svg'),
-  red: require('../../../assets/competition/rp-earned-red.svg'),
-};
-const unearnedIcon = require('../../../assets/competition/rp-unearned.svg');
-
 /** Native port of the Tauri Team Lookup Matches card, shared with Home. */
 export function TeamMatchCard({ match, names, badge, selectedTeam, prediction, loading, onPress, onTeam }: {
   match: Match; names: Map<number, Team>; badge?: string; selectedTeam?: number;
@@ -52,11 +46,7 @@ export function TeamMatchCard({ match, names, badge, selectedTeam, prediction, l
               accessibilityLabel={sideName + (predicted ? ' predicted score: ' : ' official score: ') + (score == null ? 'unavailable' : value)}>
               {value}
             </Text>
-            {bonuses && <View style={cardStyles.bonuses}>
-              {bonuses.map((earned, index) => <Image key={rankingBonusNames[index]} accessible accessibilityRole="image"
-                accessibilityLabel={sideName + ' ' + rankingBonusNames[index] + ': ' + (earned ? 'earned' : 'not earned')}
-                source={earned ? earnedIcons[side] : unearnedIcon} style={cardStyles.bonus} />)}
-            </View>}
+            {bonuses && <RankingBonusCircles side={side} flags={bonuses} small />}
             {predicted && score != null && <Text style={cardStyles.note}>Predicted</Text>}
             {side === 'blue' && hasForecast && loading && !predicted &&
               <Text style={cardStyles.note} accessibilityLabel="Loading prediction…">Loading</Text>}
@@ -81,6 +71,4 @@ const cardStyles = StyleSheet.create({
   value: { color: colors.text, fontSize: 18, lineHeight: 20, fontVariant: ['tabular-nums'] },
   winner: { fontWeight: '700' },
   note: { color: '#ffffffb3', fontSize: 8, lineHeight: 10 },
-  bonuses: { flexDirection: 'row', gap: 3 },
-  bonus: { width: 8, height: 8 },
 });

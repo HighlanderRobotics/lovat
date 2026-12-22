@@ -7,7 +7,7 @@ import type { Event, Match, Profile, Ranking, Team } from '../api';
 export type Route =
   | { name: 'root'; tab: Tab }
   | { name: 'settings' | 'manage-team' | 'contact' | 'api-keys' | 'members' | 'promote' | 'data-source' | 'team-source' | 'tournament-source' | 'events' | 'profile' | 'rankings' | 'report-scanner' | 'export-data' | 'shifts' | 'scouting-alliance' | 'alliances' | 'predictor' | 'alliance-viewer' | 'predicted-rankings' | 'quick-board' | 'favorites' }
-  | { name: 'third-party-licenses' }
+  | { name: 'legal' | 'third-party-licenses' }
   | { name: 'third-party-license'; id: string }
   | { name: 'member'; id: string }
   | { name: 'match' | 'match-strategy'; key: string }

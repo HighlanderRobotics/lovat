@@ -2,7 +2,7 @@ import { DragCard,shiftTileScale } from '../../components/scouting/ShiftDragCard
 import * as scouting from '../../lib/api/scouting';
 import { useRef,useState,type ComponentRef } from 'react';
 import { Text,View } from 'react-native';
-import { Button,Dialog,IconButton,Message,Page,Row,Search,colors,styles } from '../../components/ui';
+import { Button,Dialog,FloatingFooter,IconButton,Message,Page,Row,Search,colors,styles } from '../../components/ui';
 import { DialogContents,Field } from '../../components/edit';
 import { type Scout } from '../../lib/api';
 import { useLoad } from '../../lib/data/load';
@@ -27,7 +27,7 @@ export function Shifts({ current }: { current: boolean }) {
   const key = event?.key ?? null;
   const result = useLoad(current ? key : null, signal => scouting.listShifts<WireShift>(event!.key, signal));
   const shifts = result.data?.data ?? [];
-  return <Page title="Scouter Shifts" back={back} footer={event && canEdit ? <View style={styles.flexText}><Button label="Add Shift" onPress={() => go({ name: 'shift-edit' })} /></View> : undefined}>
+  return <Page title="Scouter Shifts" back={back} floatingFooter={event && canEdit ? <FloatingFooter testID="add-shift-footer"><Button label="Add Shift" onPress={() => go({ name: 'shift-edit' })} /></FloatingFooter> : undefined}>
     <Message {...result} retry={result.reload} empty={event ? result.data && !shifts.length ? 'No shifts scheduled' : undefined : 'Choose a tournament'} />
     {shifts.map(row => <Row key={row.uuid} card title={'Matches ' + row.startMatchOrdinalNumber + '–' + row.endMatchOrdinalNumber}
       subtitle={stationKeys.reduce((sum, key) => sum + row[key].length, 0) + ' assigned'}
@@ -101,7 +101,7 @@ export function ShiftEditor({ id }: { id?: string }) {
   if (!canEdit) return <Page title="Scouting assignments" back={back}><Message empty="Read-only access" /></Page>;
   return <Page title={id ? 'Edit Shift' : 'Add Shift'} back={back} compact
     action={id && original ? <IconButton label="Delete shift" icon="Delete" tone="danger" onPress={() => setDeleting(true)} /> : undefined}
-    footer={showEditor ? <View style={styles.flexText}><Button label="Save Shift" disabled={saving || !valid} onPress={() => void submit()} /></View> : undefined}>
+    floatingFooter={showEditor ? <FloatingFooter testID="save-shift-footer"><Button label="Save Shift" disabled={saving || !valid} onPress={() => void submit()} /></FloatingFooter> : undefined}>
     <Message {...result} retry={result.reload} empty={result.data && id && !original ? 'Shift unavailable' : undefined} />
     {showEditor && <>
       <View style={{ flexDirection: 'row', gap: 10 }}>

@@ -222,6 +222,16 @@ try {
   }
   const finalScores = { red: 'Red official score: 142', blue: 'Blue official score: 121' };
   await checkRightScores(homeCard, finalScores);
+  const homeRP = homeCard.getByTestId('match-card-right-score-red');
+  const earnedRP = homeRP.getByRole('img', { name: 'Red Energized: earned', exact: true });
+  const emptyRP = homeRP.getByRole('img', { name: 'Red Supercharged: not earned', exact: true });
+  assert.equal(await homeRP.getByRole('img').count(), 3);
+  for (const point of [earnedRP, emptyRP]) {
+    const glyph = await point.boundingBox();
+    assert.ok(glyph && glyph.width === 12 && glyph.height === 12, 'Home uses equal-size ranking circles');
+  }
+  assert.equal(await earnedRP.locator('svg').count(), 1, 'earned ranking bonuses have a check');
+  assert.equal(await emptyRP.locator('svg').count(), 0, 'unearned ranking bonuses are empty circles');
   for (const name of ['Demo Highlanders', 'Demo Circuits', 'Demo Mechanics', 'Demo Switchbacks', 'Demo Bearings', 'Demo Assembly']) {
     await homeCard.getByText(name, { exact: true }).waitFor();
   }
@@ -315,6 +325,13 @@ try {
   await phoneHome.setViewportSize({ width: 393, height: 852 });
   assert.equal(await submittedCell.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(121, 63, 62)');
   assert.equal(await emptyCell.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(41, 41, 41)');
+  const mainAlliance = phoneHome.getByRole('button', { name: /^Scouting alliance/ });
+  await mainAlliance.waitFor();
+  await phoneHome.getByRole('tab', { name: 'Responses', exact: true }).click();
+  await phoneHome.getByPlaceholder('Search responses').waitFor();
+  assert.equal(await mainAlliance.count(), 0, 'Responses has no alliance button');
+  await phoneHome.getByRole('tab', { name: 'Schedule', exact: true }).click();
+  await mainAlliance.waitFor();
   const legend = scheduleCoverage.getByRole('button', { name: 'Coverage legend', exact: true });
   assert.equal(await legend.count(), 1, 'there is one info button for the whole schedule');
   assert.equal(await scheduleCoverage.getByText(/^(Quals|Eliminations) \d/).count(), 0);
@@ -626,11 +643,29 @@ try {
   assert.equal(csv, 'Team,Fuel\r\n9901,17\r\n');
   await desktop.getByRole('button', { name: /^Scouting/ }).first().click();
   await desktop.getByRole('button', { name: 'Shifts', exact: true }).click();
+  const floatingGeometry = async (id, name) => {
+    const footer = desktop.getByTestId(id);
+    const button = footer.getByRole('button', { name, exact: true });
+    await button.waitFor();
+    assert.equal(await footer.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
+    const [bounds, clearance] = await Promise.all([button.boundingBox(), footer.evaluate(el =>
+      el.parentElement.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom)]);
+    assert.ok(bounds);
+    assert.ok(Math.abs(clearance - 10) < 1, name + ' floats 10px above the page edge; observed ' + clearance);
+    return { clearance, width: bounds.width, height: bounds.height };
+  };
+  await desktop.setViewportSize({ width: 393, height: 852 });
+  const addShiftBounds = await floatingGeometry('add-shift-footer', 'Add Shift');
+
   await desktop.getByRole('button', { name: /Matches 11–14/ }).click();
   const blue1 = desktop.getByTestId('shift-station-3');
   const blue2 = desktop.getByTestId('shift-station-4');
   const sampleScout = blue1.getByRole('button', { name: 'Move Sample Scout', exact: true });
   await sampleScout.waitFor();
+  const saveShiftBounds = await floatingGeometry('save-shift-footer', 'Save Shift');
+  assert.deepEqual(saveShiftBounds, addShiftBounds,
+    'Add Shift and Save Shift use the same floating position and size');
+
   const longName = blue1.getByText('Demo ExtremelyLongScoutSurnameThatMustNotWrap', { exact: true });
   // Read both boxes in the same animation frame; sequential protocol reads
   // can compare the departing and settled positions of the animated scene.
@@ -673,6 +708,10 @@ try {
   assert.equal(await blue2.getByRole('button').count(), 0);
   await desktop.getByRole('button', { name: 'Account settings' }).click();
   await desktop.getByText('Settings', { exact: true }).waitFor();
+  await desktop.getByRole('button', { name: 'Legal', exact: true }).click();
+  await desktop.getByRole('button', { name: 'Privacy Policy', exact: true }).waitFor();
+  await desktop.getByText('Terms of Service', { exact: true }).waitFor();
+  await desktop.getByText('Not available', { exact: true }).waitFor();
   await desktop.getByRole('button', { name: 'Third-party licenses', exact: true }).click();
   const licenseSearch = desktop.getByPlaceholder('Search licenses');
   await licenseSearch.fill('@auth0/spa-js');
@@ -683,6 +722,8 @@ try {
   await desktop.getByText(/Permission is hereby granted/).waitFor();
   await desktop.getByRole('button', { name: 'Back', exact: true }).click();
   assert.equal(await licenseSearch.inputValue(), '@auth0/auth0-spa-js');
+  await desktop.getByRole('button', { name: 'Back', exact: true }).click();
+  await desktop.getByRole('button', { name: 'Privacy Policy', exact: true }).waitFor();
   await desktop.getByRole('button', { name: 'Back', exact: true }).click();
   await desktop.getByText('Settings', { exact: true }).waitFor();
   await desktop.setViewportSize({ width: 744, height: 900 });

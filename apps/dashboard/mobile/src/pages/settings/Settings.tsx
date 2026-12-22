@@ -36,7 +36,7 @@ export function Settings({ current }: { current: boolean }) {
     </>}
     {section('Account')}
     <Row card title="Contact us" onPress={() => go({ name: 'contact' })} />
-    <Row card title="Third-party licenses" onPress={() => go({ name: 'third-party-licenses' })} />
+    <Row card title="Legal" onPress={() => go({ name: 'legal' })} />
     <Row card title="Log out" onPress={() => setLogout(true)} />
     {logout && <LogoutDialog close={() => setLogout(false)} />}
   </Page>;

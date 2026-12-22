@@ -1,6 +1,7 @@
 import type { Route } from '../lib/navigation/navigation';
 import { Home } from './home/Home';
 import { Settings } from './settings/Settings';
+import { Legal } from './settings/Legal';
 import { ThirdPartyLicense, ThirdPartyLicenses } from './settings/ThirdPartyLicenses';
 import { Events } from './competition/EventPicker';
 import { Favorites } from './competition/FavoriteTeams';
@@ -40,6 +41,7 @@ export function DashboardPage({ route, current }: { route: Route; current: boole
         case 'Picklists': return <Picklists current={current} />;
         case 'Strategy': return <Strategy />;
       }
+    case 'legal': return <Legal />;
     case 'settings': return <Settings current={current} />;
     case 'third-party-licenses': return <ThirdPartyLicenses />;
     case 'third-party-license': return <ThirdPartyLicense id={route.id} />;

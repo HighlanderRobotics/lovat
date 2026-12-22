@@ -2,7 +2,7 @@ import { CoverageSchedule } from '../../components/scouting/ScoutingCoverage';
 import { Directory,DirectoryDialog,type DirectoryMode } from '../../components/scouting/ScouterDirectory';
 import { useEffect, useState } from 'react';
 import { AppState,StyleSheet,View } from 'react-native';
-import { Button,IconButton,Page,Segmented,flaggedColor,styles } from '../../components/ui';
+import { Button,FloatingFooter,IconButton,Page,Segmented,flaggedColor,styles } from '../../components/ui';
 import { useDashboard } from '../../lib/navigation/navigation';
 import { ScouterReports } from '../../components/scouting/ScouterReportList';
 import { SlidingTabContent } from '../../components/navigation/SlidingTabContent';
@@ -36,7 +36,7 @@ export function Scouting({ current }: { current: boolean }) {
   return <Page title="Scouting" large wideActions scroll={false}
     action={<View style={{ flexDirection: 'row' }}>
       {tab === 'Scouters' && <IconButton label="Archived scouters" icon="Archive" onPress={() => go({ name: 'scouters', archived: true })} />}
-      {admin && event && tab !== 'Scouters' && <View>
+      {admin && event && tab === 'Schedule' && <View>
         <IconButton label={hasPending ? 'Scouting alliance, pending requests or invites' : 'Scouting alliance'}
           icon="ScoutingAlliance" onPress={() => go({ name: 'scouting-alliance' })} />
         {hasPending && <View testID="scouting-alliance-pending-dot" pointerEvents="none" style={scoutingStyles.pendingDot} />}
@@ -51,13 +51,10 @@ export function Scouting({ current }: { current: boolean }) {
         {schedule ? <CoverageSchedule current={active} hasFooter={admin} alliance={alliance} /> :
           <Directory archived={false} current={active} revision={generation} hasFooter={admin}
             onArchive={admin ? person => setDialog({ kind: 'archive', person }) : undefined} />}
-        {admin && <View testID={schedule ? 'manage-assignments-footer' : 'add-scouter-footer'} pointerEvents="box-none"
-          style={[styles.footer, scoutingStyles.floatingFooter]}>
-          <View style={styles.flexText} pointerEvents="box-none">
-            <Button label={schedule ? 'Manage assignments' : 'Add scouter'}
-              onPress={() => schedule ? go({ name: 'shifts' }) : setDialog({ kind: 'add' })} />
-          </View>
-        </View>}
+        {admin && <FloatingFooter testID={schedule ? 'manage-assignments-footer' : 'add-scouter-footer'}>
+          <Button label={schedule ? 'Manage assignments' : 'Add scouter'}
+            onPress={() => schedule ? go({ name: 'shifts' }) : setDialog({ kind: 'add' })} />
+        </FloatingFooter>}
       </View>;
     }} />
     {!!dialog && <DirectoryDialog mode={dialog} archived={false} close={() => setDialog(undefined)} saved={() => {
@@ -81,7 +78,4 @@ export function Scouters({ archived, current }: { archived: boolean; current: bo
 
 const scoutingStyles = StyleSheet.create({
   pendingDot: { position: 'absolute', top: 6, right: 6, width: 8, height: 8, borderRadius: 4, backgroundColor: flaggedColor },
-  // Both lists scroll behind the same floating action instead of
-  // ending at a dark footer band. Only the button intercepts presses.
-  floatingFooter: { position: 'absolute', left: 0, right: 0, bottom: 10, paddingHorizontal: 26, paddingTop: 0 },
 });

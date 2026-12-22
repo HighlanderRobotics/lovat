@@ -1,10 +1,10 @@
 import { Text } from '@highlanderrobotics/magnolia-react-native/v2';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import type { Match } from '../../lib/api';
 import type { MatchEstimate } from '../../features/strategy/useMatchPrediction';
 import { colors } from '../ui';
-import { officialScoreboard, rankingBonusNames } from '../../features/competition/match-detail-scoreboard';
+import { officialScoreboard } from '../../features/competition/match-detail-scoreboard';
+import { RankingBonusCircles } from './RankingBonusCircles';
 
 type Side = 'red' | 'blue';
 type Score = number | null | undefined;
@@ -12,7 +12,6 @@ type MatchState = 'final' | 'live' | 'scheduled';
 type RankingBonuses = Record<Side, boolean[] | null>;
 
 const allianceName = (side: Side) => side === 'red' ? 'Red' : 'Blue';
-const earnedTint = { red: '#e59c9b', blue: '#9ba6e5' } as const;
 const percent = (value?: number | null) => value != null && value >= 0 && value <= 1 ? Math.round(value * 100) + '%' : null;
 
 export function MatchDetailScoreboard({ match, estimate, loading, embedded }: {
@@ -61,7 +60,7 @@ export function MatchScorebug({ red, blue, state, projected = false, redChance, 
     <View style={[scoreStyles.edge, scoreStyles.left, rankingBonuses && redPercent === null && scoreStyles.bonusLeft]}>
       {redPercent !== null ? <Text style={scoreStyles.score} numberOfLines={1} adjustsFontSizeToFit
         accessibilityLabel={'Red win chance ' + redPercent}>{redPercent}</Text>
-        : rankingBonuses && <Bonuses side="red" flags={rankingBonuses.red} />}
+        : rankingBonuses && <RankingBonusCircles side="red" flags={rankingBonuses.red} />}
     </View>
     <View style={scoreStyles.middle}>
       <View style={scoreStyles.scoreRow}>
@@ -74,23 +73,8 @@ export function MatchScorebug({ red, blue, state, projected = false, redChance, 
     <View style={[scoreStyles.edge, scoreStyles.right, rankingBonuses && bluePercent === null && scoreStyles.bonusRight]}>
       {bluePercent !== null ? <Text style={scoreStyles.score} numberOfLines={1} adjustsFontSizeToFit
         accessibilityLabel={'Blue win chance ' + bluePercent}>{bluePercent}</Text>
-        : rankingBonuses && <Bonuses side="blue" flags={rankingBonuses.blue} />}
+        : rankingBonuses && <RankingBonusCircles side="blue" flags={rankingBonuses.blue} />}
     </View>
-  </View>;
-}
-
-function Bonuses({ side, flags }: { side: Side; flags: boolean[] | null }) {
-  const tint = earnedTint[side];
-  if (!flags) return <Text style={scoreStyles.unknown} accessibilityLabel={allianceName(side) + ' ranking bonuses unavailable'}>—</Text>;
-  return <View style={scoreStyles.bonuses}>
-    {flags.map((earned, i) => <View key={rankingBonusNames[i]} accessible accessibilityRole="image"
-      accessibilityLabel={allianceName(side) + ' ' + rankingBonusNames[i] + ': ' + (earned ? 'earned' : 'not earned')}
-      style={[scoreStyles.bonus, earned && { borderColor: tint, backgroundColor: tint }]}>
-      {earned && <Svg width={9} height={9} viewBox="0 0 8 8" accessible={false}>
-        <Path d="m1.5 4 1.7 1.7L6.5 2.5" stroke={colors.panel} strokeWidth={1.25}
-          strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      </Svg>}
-    </View>)}
   </View>;
 }
 
@@ -121,10 +105,4 @@ const scoreStyles = StyleSheet.create({
   blue: { textAlign: 'left' },
   leader: { textDecorationLine: 'underline' },
   caption: { color: '#ffffffb3', fontSize: 8, lineHeight: 9, fontWeight: '700', includeFontPadding: false, textAlign: 'center' },
-  bonuses: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  bonus: {
-    width: 16, height: 16, borderRadius: 8, borderWidth: 1, borderColor: '#858585',
-    justifyContent: 'center', alignItems: 'center',
-  },
-  unknown: { color: colors.secondary, fontSize: 13, lineHeight: 16 },
 });
