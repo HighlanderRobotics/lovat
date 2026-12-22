@@ -33,7 +33,7 @@ CASES = (
     ("Raw report", ("Matches", Q12, "Fixture A scout[ ,]+9901"), "Scoring & Feeding"),
     ("Team Lookup from Home", ("9902[ ,]+Demo Circuits",), "Team Lookup"),
     ("Official rankings", ("Teams",), "Official Rank"),
-    ("Scouting coverage", ("Scouting",), "Quals 11–14"),
+    ("Scouting coverage", ("Scouting",), "Q11"),
     ("Scouter shifts", ("Scouting", "Manage assignments"), "Scouter Shifts"),
     ("Shift editor", ("Scouting", "Manage assignments", "Matches 11–14(?:,? 3 assigned)?"), "Edit Shift"),
     ("Scouter directory", ("Scouting", "Scouters"), "Sample Scout(?:,? 4 reports · 1 missed)?"),

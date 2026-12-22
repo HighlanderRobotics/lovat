@@ -22,16 +22,14 @@ export function coverageGroups(matches: readonly Match[], shifts: readonly Shift
 }
 
 export type CoverageItem =
-  | { kind: 'heading'; key: string; title: string }
+  | { kind: 'separator'; key: string }
   | { kind: 'match'; key: string; match: Match; first: boolean; last: boolean };
 
 export function coverageItems(matches: readonly Match[], shifts?: readonly ShiftRange[]): CoverageItem[] {
-  return coverageGroups(matches, shifts).flatMap(group => {
-    const first = group[0], last = group[group.length - 1];
-    const heading: CoverageItem = { kind: 'heading', key: 'heading:' + first.key,
-      title: (first.qualification ? 'Quals' : 'Eliminations') + ' ' + first.number + '–' + last.number };
-    return [heading, ...group.map((match, index): CoverageItem => ({
+  return coverageGroups(matches, shifts).flatMap((group, groupIndex): CoverageItem[] => [
+    ...(groupIndex ? [{ kind: 'separator' as const, key: 'separator:' + group[0].key }] : []),
+    ...group.map((match, index): CoverageItem => ({
       kind: 'match', key: match.key, match, first: index === 0, last: index === group.length - 1,
-    }))];
-  });
+    })),
+  ]);
 }

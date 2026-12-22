@@ -315,8 +315,14 @@ try {
   await phoneHome.setViewportSize({ width: 393, height: 852 });
   assert.equal(await submittedCell.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(121, 63, 62)');
   assert.equal(await emptyCell.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(41, 41, 41)');
-  const legend = phoneHome.getByRole('button', { name: 'Coverage legend', exact: true });
-  await legend.first().click();
+  const legend = scheduleCoverage.getByRole('button', { name: 'Coverage legend', exact: true });
+  assert.equal(await legend.count(), 1, 'there is one info button for the whole schedule');
+  assert.equal(await scheduleCoverage.getByText(/^(Quals|Eliminations) \d/).count(), 0);
+  const firstStation = scheduleCoverage.getByRole('button', { name: /^Q11, R1, team/ });
+  const lastStation = scheduleCoverage.getByRole('button', { name: /^Q14, B3, team/ });
+  assert.equal(await firstStation.evaluate(el => getComputedStyle(el).borderTopLeftRadius), '7px');
+  assert.equal(await lastStation.evaluate(el => getComputedStyle(el).borderBottomRightRadius), '7px');
+  await legend.click();
   await phoneHome.getByText('How to read this table', { exact: true }).waitFor();
   await phoneHome.getByRole('button', { name: 'Done', exact: true }).click();
   const scanner = phoneHome.getByRole('button', { name: 'Scan QR codes', exact: true });

@@ -24,7 +24,7 @@ test('benchmark excludes warmup and divides elapsed batch time by operations', (
 test('synthetic workloads exercise real feature logic and have consistent results', () => {
   assert.deepEqual(Object.fromEntries(dashboardCases.map(({ id, run }) => [id, run(0)])), {
     'schedule-search': 15,
-    'scouting-coverage': 143,
+    'scouting-coverage': 142,
     'team-score-history': 12,
     'picklist-rank': 100,
     'picklist-search': 1,

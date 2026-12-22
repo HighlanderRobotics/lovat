@@ -33,11 +33,11 @@ test('preserves prior groups and row references on a 100-match schedule', () => 
   assert.equal(coverageGroups(matches, [shift(1, 100)]).flat().length, 100);
 });
 
-test('one window item per match plus stable headings and section boundaries', () => {
+test('one window item per match plus only unlabeled separators between groups', () => {
   const rows = [match(11), match(12), match(13), match(1, false)];
   const entries = coverageItems(rows, [shift(2, 3)]);
-  assert.deepEqual(entries.filter(item => item.kind === 'heading').map(item => [item.key, item.title]),
-    [['heading:Q11', 'Quals 11–11'], ['heading:Q12', 'Quals 12–13'], ['heading:E1', 'Eliminations 1–1']]);
+  assert.deepEqual(entries.map(item => item.key),
+    ['Q11', 'separator:Q12', 'Q12', 'Q13', 'separator:E1', 'E1']);
   const matches = entries.filter(item => item.kind === 'match');
   assert.deepEqual(matches.map(item => [item.key, item.first, item.last]), [
     ['Q11', true, true], ['Q12', true, false], ['Q13', false, true], ['E1', true, true],
