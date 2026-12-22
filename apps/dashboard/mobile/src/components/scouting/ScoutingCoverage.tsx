@@ -1,10 +1,10 @@
-import { allianceStations as stations, readScoutingAlliance, type AllianceStation } from '../../lib/api/scouting-alliance';
+import { allianceStations as stations, type AllianceState, type AllianceStation } from '../../lib/api/scouting-alliance';
 import { allianceCoverage, partnerAssignments, type PartnerStations } from '../../features/scouting/alliance-overlay';
 
 import * as scouting from '../../lib/api/scouting';
 import { stationCoverage } from '../../features/scouting/coverage-markers';
-import { memo,useCallback,useEffect,useMemo,useState } from 'react';
-import { AppState,FlatList,Pressable,StyleSheet,Text,View,type ListRenderItem } from 'react-native';
+import { memo,useCallback,useMemo,useState } from 'react';
+import { FlatList,Pressable,StyleSheet,Text,View,type ListRenderItem } from 'react-native';
 import { Image } from 'expo-image';
 import { Button,Dialog,MatchCard,Message,colors,styles } from '../ui';
 import { DialogContents } from '../edit';
@@ -13,28 +13,16 @@ import { useDashboard } from '../../lib/navigation/navigation';
 import { useLoad } from '../../lib/data/load';
 import { coverageItems,type CoverageItem,type ShiftRange } from '../../features/scouting/coverage-groups';
 
-export function CoverageSchedule({ current, hasFooter }: { current: boolean; hasFooter: boolean }) {
-  const { event, matches, roster, scheduleState, go, profile } = useDashboard();
+export function CoverageSchedule({ current, hasFooter, alliance }: { current: boolean; hasFooter: boolean; alliance: Pick<ReturnType<typeof useLoad<AllianceState>>, 'data' | 'loading' | 'reload'> }) {
+  const { event, matches, roster, scheduleState, go } = useDashboard();
   const [focusedKey, setFocused] = useState<string>();
   const [showLegend, setShowLegend] = useState(false);
   const openLegend = useCallback(() => setShowLegend(true), []);
   const focused = !scheduleState.unconfirmed ? matches.find(match => match.key === focusedKey) : undefined;
   // Match rows contain the actual coverage. Shift ranges only decorate the group boundaries.
   const shifts = useLoad(current && !scheduleState.unconfirmed && matches.length ? event?.key ?? null : null, signal => scouting.listShifts<ShiftRange>(event!.key, signal));
-  const canSeePartners = current && !!event && profile.role === 'SCOUTING_LEAD' && !scheduleState.unconfirmed;
-  const partnerScope = canSeePartners ? profile.id + ':' + (profile.team?.team.number ?? '') + ':' + event.key : null;
-  const partners = useLoad(partnerScope, signal => readScoutingAlliance(event!.key, signal), true);
-  useEffect(() => {
-    if (!partnerScope) return;
-    const reload = () => { if (AppState.currentState === 'active') partners.reload(); };
-    const timer = setInterval(reload, 30_000);
-    const subscription = AppState.addEventListener('change', state => { if (state === 'active') partners.reload(); });
-    return () => { clearInterval(timer); subscription.remove(); };
-    // reload only enqueues an update to the hook; the scope defines its request.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [partnerScope]);
-  const partnerRows = useMemo(() => partnerAssignments(matches, partners.data?.partnerShifts ?? []), [matches, partners.data]);
-  const coverageRows = useMemo(() => allianceCoverage(matches, partners.data?.coverage ?? []), [matches, partners.data]);
+  const partnerRows = useMemo(() => partnerAssignments(matches, alliance.data?.partnerShifts ?? []), [matches, alliance.data]);
+  const coverageRows = useMemo(() => allianceCoverage(matches, alliance.data?.coverage ?? []), [matches, alliance.data]);
   const focusedCoverage = focused ? coverageRows.get(focused.key) : undefined;
   const focusedPartners = focused ? partnerRows.get(focused.key) : undefined;
   const showCoverage = !scheduleState.unconfirmed;
@@ -46,7 +34,7 @@ export function CoverageSchedule({ current, hasFooter }: { current: boolean; has
   return <>
     <FlatList testID="scouting-coverage-list" style={styles.flexText} contentContainerStyle={[matrix.list, hasFooter && matrix.listAboveFooter]}
       data={entries} keyExtractor={coverageKey} renderItem={renderItem}
-      onRefresh={() => { partners.reload(); shifts.reload(); scheduleState.reload(); }} refreshing={scheduleState.loading || partners.loading}
+      onRefresh={() => { alliance.reload(); shifts.reload(); scheduleState.reload(); }} refreshing={scheduleState.loading || alliance.loading}
       initialNumToRender={16} maxToRenderPerBatch={12} windowSize={3}
       ListHeaderComponent={<>
         <Message {...scheduleState} retry={scheduleState.reload}
@@ -60,7 +48,7 @@ export function CoverageSchedule({ current, hasFooter }: { current: boolean; has
         <LegendRow label="Assigned, not submitted" scouters={[{ name: '', scouted: false }]} />
         <LegendRow label="One of two submitted" scouters={[{ name: '', scouted: true }, { name: '', scouted: false }]} />
         <LegendRow label="All assigned scouters submitted" scouters={[{ name: '', scouted: true }]} complete />
-        {partners.data?.alliance && <View style={matrix.legendRow}><View style={matrix.legendSample}><View style={matrix.partnerDot} /></View><Text style={styles.text}>Partner assignment</Text></View>}
+        {alliance.data?.alliance && <View style={matrix.legendRow}><View style={matrix.legendSample}><View style={matrix.partnerDot} /></View><Text style={styles.text}>Partner assignment</Text></View>}
         <Button secondary label="Done" onPress={() => setShowLegend(false)} />
       </DialogContents>
     </Dialog>

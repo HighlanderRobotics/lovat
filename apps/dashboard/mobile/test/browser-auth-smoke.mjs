@@ -6,6 +6,8 @@ import { previewEvent, fixtureRequest } from '../src/lib/browser/preview-fixture
 import { serveBrowserPreview } from '../scripts/serve-browser-preview.mjs';
 
 const verified = process.argv.includes('--verified');
+const badgeOnly = process.argv.includes('--alliance-badge-only');
+let badgeDirection = 'outgoing';
 const provider = 'https://login.lovat.invalid';
 const api = 'https://api.lovat.invalid';
 const server = serveBrowserPreview(0, { outputDirectory: 'dist-web-auth-smoke', connectOrigins: [provider, api] });
@@ -168,6 +170,10 @@ try {
       assert.equal(req.headers().authorization, 'Bearer fixture-access-token');
       assert.equal(url.searchParams.get('tournamentKey'), previewEvent.key);
       const { status, value } = fixtureRequest(url.pathname + url.search);
+      if (badgeOnly) {
+        const sample = { id: 'test-pending', allianceId: 'test-alliance', teamNumber: 9902, kind: 'request', direction: badgeDirection };
+        return route.fulfill({ status, headers: cors, json: { ...value, data: { ...value.data, pending: [sample] } } });
+      }
       return route.fulfill({ status, headers: cors, json: value });
     }
     if (url.origin === api && url.pathname === shiftListPath && req.method() === 'GET') {
@@ -434,7 +440,23 @@ try {
     assert.equal(sharedPredictionReads, 1, 'Home and Match Detail share one in-flight forecast');
     await page.getByRole('button', { name: 'Back', exact: true }).last().click();
   }
-  if (process.argv.includes('--home-cards-only')) {
+  if (badgeOnly) {
+    assert.ok(verified, 'alliance badge fixture requires --verified');
+    await page.setViewportSize({ width: 393, height: 852 });
+    const dot = page.getByTestId('scouting-alliance-pending-dot');
+    const request = page.waitForResponse(response => new URL(response.url()).pathname === '/v1/manager/scoutingalliance');
+    await page.getByRole('tab', { name: 'Scouting', exact: true }).click();
+    await request;
+    await page.getByRole('button', { name: 'Scouting alliance', exact: true }).waitFor();
+    await dot.waitFor({ state: 'detached' });
+    badgeDirection = 'incoming';
+    await page.getByRole('button', { name: 'Scouting alliance', exact: true }).click();
+    await page.getByRole('button', { name: 'Approve request', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Back', exact: true }).last().click();
+    await dot.waitFor();
+    await page.getByRole('button', { name: 'Scouting alliance, pending requests or invites', exact: true }).waitFor();
+    console.log('Verified outgoing requests are unbadged and incoming requests show a red dot.');
+  } else if (process.argv.includes('--home-cards-only')) {
     assert.ok(verified, 'Home forecast fixture requires --verified');
     await checkHomeForecast();
     console.log('Verified Home and Match Detail share one in-flight forecast.');

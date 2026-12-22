@@ -97,7 +97,11 @@
 		key: string;
 		shifts: PartnerShift[];
 		coverage: AllianceCoverage[];
+		hasPending: boolean;
 	}>();
+	const hasPending = $derived(
+		partnerSnapshot?.key === allianceKey && partnerSnapshot?.hasPending,
+	);
 	const partnerShifts = $derived(
 		partnerSnapshot && partnerSnapshot.key === allianceKey
 			? partnerSnapshot.shifts
@@ -140,6 +144,9 @@
 						key: scope.key,
 						shifts: snapshot.partnerShifts,
 						coverage: snapshot.coverage ?? [],
+						hasPending: snapshot.pending.some(
+							(item) => item.direction === 'incoming',
+						),
 					};
 			} catch {
 				if (active) partnerSnapshot = undefined;
@@ -457,11 +464,21 @@
 					>{/if}
 				{#if canManageAlliance}
 					<IconButton
-						label="Scouting alliances"
+						label={hasPending
+							? 'Scouting alliances, pending requests or invites'
+							: 'Scouting alliances'}
 						variant="tertiary"
 						onclick={openAlliance}
 					>
-						{#snippet icon()}<Icon name="handshake" />{/snippet}
+						{#snippet icon()}
+							<span class="alliance-action-icon">
+								<Icon name="handshake" />
+								{#if hasPending}<span
+										class="alliance-pending-dot"
+										aria-hidden="true"
+									></span>{/if}
+							</span>
+						{/snippet}
 					</IconButton>
 				{/if}
 				<IconButton
@@ -566,11 +583,21 @@
 			{#if route === 'scouting.home'}
 				{#if canManageAlliance}
 					<IconButton
-						label="Scouting alliances"
+						label={hasPending
+							? 'Scouting alliances, pending requests or invites'
+							: 'Scouting alliances'}
 						variant="tertiary"
 						onclick={openAlliance}
 					>
-						{#snippet icon()}<Icon name="handshake" />{/snippet}
+						{#snippet icon()}
+							<span class="alliance-action-icon">
+								<Icon name="handshake" />
+								{#if hasPending}<span
+										class="alliance-pending-dot"
+										aria-hidden="true"
+									></span>{/if}
+							</span>
+						{/snippet}
 					</IconButton>
 				{/if}
 				<IconButton
@@ -759,6 +786,20 @@
 </FocusDialog>
 
 <style>
+	.alliance-action-icon {
+		position: relative;
+		display: inline-flex;
+	}
+	.alliance-pending-dot {
+		position: absolute;
+		inset-block-start: -3px;
+		inset-inline-end: -3px;
+		inline-size: 8px;
+		block-size: 8px;
+		border-radius: 50%;
+		background: var(--mg-danger, #f14f4b);
+		pointer-events: none;
+	}
 	:global(dialog.match-focus) {
 		padding: 0;
 		border: 0;
