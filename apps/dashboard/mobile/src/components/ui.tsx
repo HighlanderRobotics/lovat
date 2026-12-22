@@ -261,23 +261,20 @@ function TeamLogoTile({ url, number, size }: { url: string; number: number; size
   </View>;
 }
 
-export function MatchCard({ match, names, onPress, badge, onTeam, scoreboard, coverage = false, focus = false, home = false }: {
+export function MatchCard({ match, names, onPress, badge, onTeam, scoreboard, coverage = false, focus = false }: {
   match: Match; names: Map<number, Team>; onPress: () => void; badge?: string; onTeam?: (number: number) => void;
-  scoreboard?: ReactNode; coverage?: boolean; focus?: boolean; home?: boolean;
+  scoreboard?: ReactNode; coverage?: boolean; focus?: boolean;
 }) {
   const allianceOrder = ['blue', 'red'] as const;
   return <View testID={focus ? 'scouting-focus-match-card' : 'dashboard-match-card'}>
     <MagnoliaCard style={styles.match}>
-    <Pressable onPress={onPress} accessibilityRole="button" testID={home ? "home-match-heading" : undefined} style={[styles.matchHeading, home && styles.homeMatchHeading]}>
+    <Pressable onPress={onPress} accessibilityRole="button" testID="match-card-heading" style={styles.matchHeading}>
       <MagnoliaText accessibilityRole={focus ? 'header' : undefined} style={styles.matchName} numberOfLines={1}>{match.label}</MagnoliaText>
-      <MagnoliaText style={[styles.badge, home && styles.homeMatchBadge]} numberOfLines={1}>{(badge ?? (match.scouted ? 'Scouted' : match.phase)).toUpperCase()}</MagnoliaText>
+      <MagnoliaText style={styles.badge} numberOfLines={1}>{(badge ?? (match.scouted ? 'Scouted' : match.phase)).toUpperCase()}</MagnoliaText>
       <View style={styles.flexText} />
-      {home
-        ? <Image testID="home-match-chevron" source={lovatIcons.Chevron} accessible={false} style={styles.homeMatchChevron} contentFit="contain" />
-        : <Icon name={match.phase === 'Upcoming' && !focus ? 'MatchPrediction' : 'MatchChevron'} size={24} />}
+      <Icon name={match.phase === 'Upcoming' && !focus ? 'MatchPrediction' : 'MatchChevron'} size={24} />
     </Pressable>
-    {!home && scoreboard}
-    {allianceOrder.map(color => <View key={color} testID={home ? "home-match-alliance-" + color : undefined} style={[styles.alliance, { backgroundColor: colors[color] }, coverage && styles.allianceCoverage, home && styles.homeMatchAlliance]}>
+    {allianceOrder.map(color => <View key={color} testID={`match-card-alliance-${color}`} style={[styles.alliance, { backgroundColor: colors[color] }, coverage && styles.allianceCoverage]}>
       {match[color].map((slot, index) => {
         const teamName = names.get(slot.number)?.name;
         const markers = coverage ? stationCoverage(slot.scouters, slot.externalReports) : undefined;
@@ -288,7 +285,7 @@ export function MatchCard({ match, names, onPress, badge, onTeam, scoreboard, co
         return <Pressable key={index} onPress={() => onTeam ? onTeam(slot.number) : onPress()} accessibilityRole="button"
           accessibilityLabel={[slot.number, teamName, markers?.label].filter(Boolean).join(', ')}
           style={[styles.slot, { alignItems: align }]}>
-          <MagnoliaText style={[styles.matchTeamNumber, home && styles.homeMatchTeamNumber]}>{slot.number}</MagnoliaText>
+          <MagnoliaText style={styles.matchTeamNumber}>{slot.number}</MagnoliaText>
           {coverage ? <>
             {visibleScouts.map((scout, i) => <View key={i} style={styles.matchScout}>
               {scout.scouted && <Image source={matchSubmitted[color]} style={styles.matchCheck} accessible={false} contentFit="contain" />}
@@ -297,11 +294,11 @@ export function MatchCard({ match, names, onPress, badge, onTeam, scoreboard, co
             {!visibleScouts.length && focus && <Text style={metaStyle}>Unassigned</Text>}
             {visibleScouts.length < slot.scouters.length && <Text style={metaStyle}>+{slot.scouters.length - visibleScouts.length} scouters</Text>}
             {!!markers?.reportCount && <Text style={metaStyle} numberOfLines={1}>{markers.reportCount} external {markers.reportCount === 1 ? 'report' : 'reports'}</Text>}
-          </> : !!teamName && <Text numberOfLines={1} style={[...metaStyle, home && styles.homeMatchTeamName]}>{teamName}</Text>}
+          </> : !!teamName && <Text numberOfLines={1} style={metaStyle}>{teamName}</Text>}
         </Pressable>;
       })}
     </View>)}
-    {home && scoreboard}
+    {scoreboard}
     </MagnoliaCard>
   </View>;
 }
@@ -366,12 +363,6 @@ export const styles = StyleSheet.create({
   dialogTitle: { color: colors.text, fontSize: 20, fontWeight: '500', lineHeight: 28 },
   match: { borderRadius: 7, borderWidth: 0, padding: 0, gap: 0, backgroundColor: colors.panel, overflow: 'hidden' },
   matchHeading: { minHeight: 44, flexDirection: 'row', gap: 7, alignItems: 'center', paddingHorizontal: 10 },
-  homeMatchHeading: { minHeight: 41, paddingRight: 8 },
-  homeMatchBadge: { flexShrink: 0, minHeight: 21, paddingHorizontal: 7, paddingVertical: 4 },
-  homeMatchChevron: { width: 18, height: 18, flexShrink: 0 },
-  homeMatchAlliance: { paddingVertical: 7, alignItems: 'center', gap: 0 },
-  homeMatchTeamNumber: { color: '#e0e0e0', fontSize: 16, lineHeight: 24, fontWeight: '400' },
-  homeMatchTeamName: { fontSize: 10, lineHeight: 12 },
   matchName: { color: colors.text, fontSize: 14, fontWeight: '500', lineHeight: 20, flexShrink: 1 },
   matchTeamNumber: { color: colors.text, fontSize: 18, lineHeight: 22, fontVariant: ['tabular-nums'] },
   matchScout: { flexDirection: 'row', alignItems: 'center', gap: 3, maxWidth: '100%' },

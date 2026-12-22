@@ -55,6 +55,8 @@ try {
   assert.equal(await motionHome.evaluate(el => el.clientHeight), homeHeight);
   const motionScouting = motionPhone.getByRole('tab', { name: 'Scouting', exact: true });
   await motionScouting.click();
+  const manageAssignments = motionPhone.getByRole('button', { name: 'Manage assignments', exact: true });
+  await manageAssignments.waitFor();
   const scouters = motionPhone.getByRole('tab', { name: 'Scouters', exact: true });
   await scouters.waitFor();
   await motionPhone.waitForFunction(() => {
@@ -62,6 +64,7 @@ try {
     return scene && getComputedStyle(scene).transform === 'none';
   });
   const scoutingTitle = motionPhone.getByText('Scouting', { exact: true }).filter({ visible: true }).first();
+  const manageBounds = await manageAssignments.boundingBox();
   const titleBounds = await scoutingTitle.boundingBox();
   const dockBounds = await motionScouting.boundingBox();
   const sampled = await scouters.evaluate(button => new Promise(resolve => {
@@ -84,11 +87,12 @@ try {
   const addScouter = motionPhone.getByRole('button', { name: 'Add scouter', exact: true });
   await motionPhone.waitForFunction(() => getComputedStyle(document.querySelector('[data-testid="scouting-pane-Scouters"]')).transform === 'none');
   const addBounds = await addScouter.boundingBox();
-  // Measure the dock's outer edge, not the tab button just inside its top border.
-  const dockTop = await motionScouting.evaluate(el => el.parentElement.getBoundingClientRect().top);
-  const clearance = addBounds && dockTop - addBounds.y - addBounds.height;
-  assert.ok(clearance !== null && Math.abs(clearance - 16) < 1,
-    'sticky Add scouter has 16px clearance above the dock; observed ' + clearance);
+  assert.ok(addBounds && manageBounds);
+  assert.deepEqual(addBounds, manageBounds, 'Add scouter aligns with Manage assignments');
+  assert.equal(await motionPhone.getByTestId('add-scouter-footer').evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
+  const directoryBounds = await motionPhone.getByTestId('scouter-directory-list').boundingBox();
+  assert.ok(directoryBounds && directoryBounds.y + directoryBounds.height > addBounds.y + addBounds.height,
+    'the scouter list continues behind the floating button');
   async function checkStickyScouterSearch(scope, group) {
     const search = scope.getByRole('textbox', { name: 'Search scouters' });
     const list = scope.getByTestId('scouter-directory-list');
@@ -192,13 +196,19 @@ try {
   await home.getByRole('button', { name: 'Qualification 12 LAST MATCH' }).waitFor();
   const homeCard = home.getByTestId('dashboard-match-card').filter({ hasText: 'Qualification 12' });
   const officialHomeScore = homeCard.getByTestId('match-card-score-final');
-  assert.equal((await homeCard.getByTestId('home-match-heading').boundingBox())?.height, 41);
-  const homeChevron = await homeCard.getByTestId('home-match-chevron').boundingBox();
-  assert.ok(homeChevron && homeChevron.width === 18 && homeChevron.height === 18);
-  const blueHome = await homeCard.getByTestId('home-match-alliance-blue').boundingBox();
-  const redHome = await homeCard.getByTestId('home-match-alliance-red').boundingBox();
-  assert.ok(blueHome && redHome && blueHome.y + blueHome.height === redHome.y, 'blue and red are flush in Figma order');
-  assert.ok(redHome.y < (await officialHomeScore.boundingBox()).y, 'scores don’t interrupt the Figma alliance rows');
+  const cardLayout = async card => {
+    const parts = ['heading', 'alliance-blue', 'alliance-red'];
+    return Promise.all(parts.map(part => card.getByTestId('match-card-' + part).evaluate(el => ({
+      height: el.getBoundingClientRect().height,
+      padding: getComputedStyle(el).padding,
+      gap: getComputedStyle(el).gap,
+      background: getComputedStyle(el).backgroundColor,
+    }))));
+  };
+  const homeCardLayout = await cardLayout(homeCard);
+  const redHome = await homeCard.getByTestId('match-card-alliance-red').boundingBox();
+  assert.ok(redHome && redHome.y + redHome.height <= (await officialHomeScore.boundingBox()).y,
+    'scores don’t interrupt the shared match card rows');
   await officialHomeScore.getByLabel('Red official score: 142', { exact: true }).waitFor();
   await officialHomeScore.getByLabel('Blue official score: 121', { exact: true }).waitFor();
   for (const name of ['Demo Highlanders', 'Demo Circuits', 'Demo Mechanics', 'Demo Switchbacks', 'Demo Bearings', 'Demo Assembly']) {
@@ -216,6 +226,11 @@ try {
   await phoneHome.setViewportSize({ width: 393, height: 852 });
   await home.getByRole('button', { name: '9902, Demo Circuits', exact: true }).first().click();
   await phoneHome.getByTestId('team-lookup-identity-9902').getByText('Demo Circuits', { exact: true }).waitFor();
+  await phoneHome.getByRole('tab', { name: 'Matches', exact: true }).click();
+  const lookupCard = phoneHome.getByTestId('dashboard-match-card').filter({ hasText: 'Qualification 12' }).filter({ visible: true });
+  await lookupCard.waitFor();
+  assert.deepEqual(await cardLayout(lookupCard), homeCardLayout, 'Home and Team Lookup use the same match layout');
+
   await phoneHome.getByRole('button', { name: 'Back', exact: true }).last().click();
   await home.getByRole('button', { name: 'Search teams', exact: true }).click();
   assert.equal(await home.getByText('Lovat', { exact: true }).count(), 0);

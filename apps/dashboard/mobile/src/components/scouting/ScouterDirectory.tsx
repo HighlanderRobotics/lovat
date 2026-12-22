@@ -15,8 +15,8 @@ export type DirectoryMode = { kind: 'add' } | { kind: 'archive'; person: Scout }
 type DirectoryRow = Scout & { reports?: number; missed?: number };
 
 
-export function Directory({ archived, current, revision, onArchive }: {
-  archived: boolean; current: boolean; revision: number; onArchive?: (person: Scout) => void;
+export function Directory({ archived, current, revision, hasFooter = false, onArchive }: {
+  archived: boolean; current: boolean; revision: number; hasFooter?: boolean; onArchive?: (person: Scout) => void;
 }) {
   const { event, go, profile } = useDashboard();
   const admin = profile.role === 'SCOUTING_LEAD';
@@ -34,7 +34,7 @@ export function Directory({ archived, current, revision, onArchive }: {
       <Search value={query} onChange={setQuery} placeholder="Search scouters" />
     </View>
     <ScrollView testID="scouter-directory-list" style={styles.scroll}
-      contentContainerStyle={[styles.body, styles.belowPinnedSearch]} keyboardShouldPersistTaps="handled"
+      contentContainerStyle={[styles.body, styles.belowPinnedSearch, hasFooter && { paddingBottom: 64 }]} keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} automaticallyAdjustContentInsets={false}
       contentInsetAdjustmentBehavior="never">
       <Message {...state} retry={state.reload} empty={state.data && !rows.length ? 'No scouters found' : undefined} />

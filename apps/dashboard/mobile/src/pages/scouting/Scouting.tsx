@@ -49,11 +49,11 @@ export function Scouting({ current }: { current: boolean }) {
       const schedule = pane === 'Schedule';
       return <View style={styles.fill}>
         {schedule ? <CoverageSchedule current={active} hasFooter={admin} alliance={alliance} /> :
-          <Directory archived={false} current={active} revision={generation}
+          <Directory archived={false} current={active} revision={generation} hasFooter={admin}
             onArchive={admin ? person => setDialog({ kind: 'archive', person }) : undefined} />}
-        {admin && <View testID={schedule ? 'manage-assignments-footer' : undefined} pointerEvents={schedule ? 'box-none' : undefined}
-          style={[styles.footer, schedule ? scoutingStyles.scheduleFooter : scoutingStyles.directoryFooter]}>
-          <View style={styles.flexText}>
+        {admin && <View testID={schedule ? 'manage-assignments-footer' : 'add-scouter-footer'} pointerEvents="box-none"
+          style={[styles.footer, scoutingStyles.floatingFooter]}>
+          <View style={styles.flexText} pointerEvents="box-none">
             <Button label={schedule ? 'Manage assignments' : 'Add scouter'}
               onPress={() => schedule ? go({ name: 'shifts' }) : setDialog({ kind: 'add' })} />
           </View>
@@ -81,8 +81,7 @@ export function Scouters({ archived, current }: { archived: boolean; current: bo
 
 const scoutingStyles = StyleSheet.create({
   pendingDot: { position: 'absolute', top: 6, right: 6, width: 8, height: 8, borderRadius: 4, backgroundColor: flaggedColor },
-  // Like the design, the coverage sheet scrolls behind the button instead of
+  // Both lists scroll behind the same floating action instead of
   // ending at a dark footer band. Only the button intercepts presses.
-  scheduleFooter: { position: 'absolute', left: 0, right: 0, bottom: 10, paddingHorizontal: 26, paddingTop: 0 },
-  directoryFooter: { paddingBottom: 16 },
+  floatingFooter: { position: 'absolute', left: 0, right: 0, bottom: 10, paddingHorizontal: 26, paddingTop: 0 },
 });
