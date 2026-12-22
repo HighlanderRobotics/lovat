@@ -200,10 +200,7 @@
 				bind:value={contact}
 			/>
 			<p class="scout-meta">
-				Your listing is visible to scouting leads at this tournament when you
-				opt in. Your contact is only visible to your alliance. Follow FIRST
-				Youth Protection Program (YPP) guidance: use a team-managed contact, not
-				a student’s personal information.
+				remember to follow ypp when contacting others. We recommend you use a team managed account or email.
 			</p>
 			<div class="buttons">
 				<Button

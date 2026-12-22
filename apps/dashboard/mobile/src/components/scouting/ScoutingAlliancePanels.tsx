@@ -16,7 +16,7 @@ export function AvailabilityEditor({ state, busy, submit }: { state: AllianceSta
       editable={!busy} onChangeText={note => setDraft(prior => ({ ...prior, note }))} />
     <Field label="Team contact" placeholder="Team email, phone, or Discord" value={draft.contact} maxLength={160}
       editable={!busy} autoCapitalize="none" onChangeText={contact => setDraft(prior => ({ ...prior, contact }))} />
-    <Text style={styles.caption}>Only alliance leads see your contact. Follow FIRST Youth Protection (YPP): use a team-managed contact, not a student’s personal details.</Text>
+    <Text style={styles.caption}>remember to follow ypp when contacting others. We recommend you use a team managed account or email.</Text>
     <Button label="Save availability" disabled={busy} onPress={() => void submit({ action: 'availability', ...draft, note: draft.note.trim(), contact: draft.contact.trim() })} />
   </View>;
 }
