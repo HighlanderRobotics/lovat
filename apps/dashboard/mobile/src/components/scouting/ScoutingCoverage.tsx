@@ -112,7 +112,7 @@ const CoverageRow = memo(function CoverageRow({ match, first, last, focus, partn
   match: Match; first: boolean; last: boolean; focus: (key: string) => void; partnerStations?: PartnerStations; submissions?: Record<AllianceStation, number[]>;
 }) {
   const matchLabel = (match.qualification ? 'Q' : 'E') + match.number;
-  return <View testID={'scouting-coverage-row-' + match.key} style={[matrix.row, !last && matrix.rowGap]}>
+  return <View testID={'scouting-coverage-row-' + match.key} style={matrix.row}>
     <Pressable accessibilityRole="button" accessibilityLabel={match.label}
       onPress={() => focus(match.key)} style={matrix.matchNumber}>
       <Text numberOfLines={1} style={matrix.label}>{matchLabel}</Text>
@@ -129,7 +129,8 @@ const CoverageRow = memo(function CoverageRow({ match, first, last, focus, partn
       const partnerLabel = partners?.length ? '. Partner: ' + partners.map(({ name, teamNumber }) => name + ', team ' + teamNumber).join('; ') : '';
       return <Pressable key={station} accessibilityRole="button" testID={match.key + '-' + station}
         accessibilityLabel={matchLabel + ', ' + station + (slot?.number ? ', team ' + slot.number : '') + ': ' + (partners?.length && !scouters.length && !slot?.externalReports ? 'Partner assigned' : state.label) + partnerLabel + submissionLabel}
-        onPress={() => focus(match.key)} style={[matrix.cell, complete && { backgroundColor: alliance }, first && i === 0 && matrix.topLeft, first && i === 5 && matrix.topRight,
+        onPress={() => focus(match.key)} style={[matrix.cell, i === 0 && matrix.left, first && matrix.top, complete && { backgroundColor: alliance },
+          first && i === 0 && matrix.topLeft, first && i === 5 && matrix.topRight,
           last && i === 0 && matrix.bottomLeft, last && i === 5 && matrix.bottomRight]}>
         <CoverageDots scouters={scouters} alliance={alliance} partner={!!partners?.length} />
       </Pressable>;
@@ -146,12 +147,13 @@ const matrix = StyleSheet.create({
   separator: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 6 },
   help: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   helpIcon: { width: 18, height: 18 },
-  row: { flexDirection: 'row', alignItems: 'center', columnGap: 4 },
-  rowGap: { marginBottom: 4 },
-  matchNumber: { width: 43, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 3 },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  matchNumber: { width: 40, marginRight: 7, alignItems: 'flex-end', justifyContent: 'center' },
   label: { fontSize: 14, fontWeight: '500', color: colors.text },
   cell: { flexGrow: 1, flexBasis: 0, minWidth: 0, aspectRatio: chipWidth / chipHeight, alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderRadius: 4, borderColor: line, backgroundColor: colors.panel, overflow: 'hidden' },
+    borderRightWidth: 1, borderBottomWidth: 1, borderColor: line, backgroundColor: colors.panel, overflow: 'hidden' },
+  left: { borderLeftWidth: 1 },
+  top: { borderTopWidth: 1 },
   topLeft: { borderTopLeftRadius: 7 },
   topRight: { borderTopRightRadius: 7 },
   bottomLeft: { borderBottomLeftRadius: 7 },

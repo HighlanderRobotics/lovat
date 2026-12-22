@@ -311,18 +311,19 @@ try {
     const bounds = await Promise.all(cells.map(cell => cell.boundingBox()));
     assert.ok(row && list && bounds.every(cell => cell &&
       Math.abs(cell.height - cell.width * 22 / 40) < 1 &&
-      Math.abs(cell.width - (row.width - 43 - 6 * 4) / 6) < 1), 'the six cells keep the Figma 40:22 aspect ratio');
+      Math.abs(cell.width - (row.width - 47) / 6) < 1), 'the six cells keep the Figma 40:22 aspect ratio');
     for (let i = 1; i < bounds.length; i++) {
-      assert.ok(Math.abs(bounds[i].x - bounds[i - 1].x - bounds[i - 1].width - 4) < 1,
-        'adjacent stations have an even 4px gap');
+      assert.ok(Math.abs(bounds[i].x - bounds[i - 1].x - bounds[i - 1].width) < 1,
+        'adjacent station cells touch');
     }
     assert.ok(Math.abs(row.x - list.x - 16) < 1 &&
       Math.abs(row.x + row.width - (list.x + list.width - 16)) < 1 &&
       Math.abs(bounds.at(-1).x + bounds.at(-1).width - row.x - row.width) < 1,
       'coverage spans the screen within standard gutters');
     assert.equal(await scheduleCoverage.evaluate(el => el.scrollWidth <= el.clientWidth), true);
+    return bounds[0].height;
   }
-  await checkCoverageWidth();
+  const fullCellHeight = await checkCoverageWidth();
   for (const cell of [submittedCell, emptyCell]) {
     const mark = await cell.locator('img').first().boundingBox();
     assert.ok(mark && mark.width === 12 && mark.height === 12, 'scouter glyphs stay at 12 × 12');
@@ -331,7 +332,7 @@ try {
   assert.ok(separator && separator.height <= 1 && separator.width > 300, 'shifts are separated by a thin line');
   assert.equal(await coverageRow.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
   await phoneHome.setViewportSize({ width: 320, height: 852 });
-  await checkCoverageWidth();
+  assert.ok(await checkCoverageWidth() < fullCellHeight, 'widening the row also makes its connected cells taller');
   await phoneHome.setViewportSize({ width: 393, height: 852 });
   assert.equal(await submittedCell.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(121, 63, 62)');
   assert.equal(await emptyCell.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(41, 41, 41)');
@@ -351,8 +352,8 @@ try {
   assert.ok(toolBounds && scanBounds && Math.abs(toolBounds.y - scanBounds.y) < 1, 'legend shares the existing header row');
   const firstRow = await scheduleCoverage.getByTestId(/^scouting-coverage-row-.*qm11$/).boundingBox();
   const secondRow = await coverageRow.boundingBox();
-  assert.ok(firstRow && secondRow && Math.abs(secondRow.y - firstRow.y - firstRow.height - 4) < 1,
-    'consecutive rows in a shift have a 4px gap');
+  assert.ok(firstRow && secondRow && Math.abs(secondRow.y - firstRow.y - firstRow.height) < 1,
+    'consecutive rows within a shift touch');
   assert.equal(await scheduleCoverage.getByText(/^(Quals|Eliminations) \d/).count(), 0);
   const firstStation = scheduleCoverage.getByRole('button', { name: /^Q11, R1, team/ });
   const lastStation = scheduleCoverage.getByRole('button', { name: /^Q14, B3, team/ });
