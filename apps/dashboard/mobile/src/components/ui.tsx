@@ -261,9 +261,9 @@ function TeamLogoTile({ url, number, size }: { url: string; number: number; size
   </View>;
 }
 
-export function MatchCard({ match, names, onPress, badge, onTeam, scoreboard, coverage = false, focus = false }: {
+export function MatchCard({ match, names, onPress, badge, onTeam, coverage = false, focus = false }: {
   match: Match; names: Map<number, Team>; onPress: () => void; badge?: string; onTeam?: (number: number) => void;
-  scoreboard?: ReactNode; coverage?: boolean; focus?: boolean;
+  coverage?: boolean; focus?: boolean;
 }) {
   const allianceOrder = ['blue', 'red'] as const;
   return <View testID={focus ? 'scouting-focus-match-card' : 'dashboard-match-card'}>
@@ -298,7 +298,6 @@ export function MatchCard({ match, names, onPress, badge, onTeam, scoreboard, co
         </Pressable>;
       })}
     </View>)}
-    {scoreboard}
     </MagnoliaCard>
   </View>;
 }

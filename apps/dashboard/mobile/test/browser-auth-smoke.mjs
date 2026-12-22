@@ -431,7 +431,7 @@ try {
     const home = page.getByTestId('dashboard-home');
     // The Home card starts the forecast; opening Match Detail shares the in-flight request.
     try {
-      await home.getByTestId('match-card-score-scheduled').first().getByText('Loading prediction…', { exact: true }).waitFor();
+      await home.getByTestId('dashboard-match-card').filter({ hasText: 'Qualification 13' }).getByLabel('Loading prediction…', { exact: true }).waitFor();
       await home.getByRole('button', { name: /Qualification 13 NEXT SCHEDULED MATCH/ }).click();
       await page.getByTestId('match-scorebug-scheduled').waitFor();
       await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));

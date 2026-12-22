@@ -1,9 +1,10 @@
+import { TeamMatchCard } from '../../components/competition/TeamMatchCard';
 import { MetricTile } from '../../components/competition/MetricTile';
 import * as competition from '../../lib/api/competition';
 import { useLayoutEffect,useMemo,useRef,useState,type ComponentRef } from 'react';
 import { Pressable,ScrollView,Text,View } from 'react-native';
 import { Image } from 'expo-image';
-import { Dialog,Icon,MatchCard,Message,Page,Row,Segmented,TeamLogo,colors,styles } from '../../components/ui';
+import { Dialog,Icon,Message,Page,Row,Segmented,TeamLogo,colors,styles } from '../../components/ui';
 import { DialogContents } from '../../components/edit';
 import { workspace } from '../../lib/api';
 import { useLoad } from '../../lib/data/load';
@@ -213,7 +214,8 @@ export function TeamPage({ number }: { number: number }) {
       </Dialog>
     </View>
     <View style={{ display: tab === 'Matches' ? 'flex' : 'none', gap: 8 }}>
-      {teamMatches.map(match => <MatchCard key={match.key} names={roster} match={match} onPress={() => go({ name: 'match', key: match.key })} />)}
+      {teamMatches.map(match => <TeamMatchCard key={match.key} names={roster} match={match} selectedTeam={number}
+        onPress={() => go({ name: 'match', key: match.key })} onTeam={number => go({ name: 'team', number })} />)}
       {!teamMatches.length && (scheduleState.loading || scheduleState.error
         ? <Message {...scheduleState} retry={scheduleState.reload} /> : <TeamLookupEmpty kind="matches" />)}
     </View>

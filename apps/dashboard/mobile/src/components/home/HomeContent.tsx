@@ -2,10 +2,10 @@ import { type ReactNode } from 'react';
 import { Pressable,RefreshControl,ScrollView,StyleSheet,View } from 'react-native';
 import { Button as MagnoliaButton,Card,Icon as MagnoliaIcon,Text as MagnoliaText } from '@highlanderrobotics/magnolia-react-native/v2';
 
-import { MatchCard,Message,TeamLogo,colors,styles } from '../ui';
+import { Message,TeamLogo,colors,styles } from '../ui';
 import type { Match } from '../../lib/api';
 import { useDashboard } from '../../lib/navigation/navigation';
-import { MatchDetailScoreboard } from '../competition/MatchDetailScoreboard';
+import { TeamMatchCard } from '../competition/TeamMatchCard';
 import { useMatchPrediction } from '../../features/strategy/useMatchPrediction';
 
 import { TeamTint } from '../TeamTint';
@@ -41,13 +41,10 @@ export function HomeMessage({ loading, error, empty, retry }: { loading?: boolea
 export function HomeMatchCard({ match, label }: { match: Match; label: string }) {
   const { roster, go } = useDashboard();
   const prediction = useMatchPrediction(match);
-  const openMatch = () => go({ name: 'match', key: match.key });
-  return <MatchCard match={match} names={roster} badge={label}
-      scoreboard={<MatchDetailScoreboard match={match} estimate={prediction.data} loading={prediction.loading} embedded />}
-      onPress={openMatch} onTeam={number => {
-        if (Number.isSafeInteger(number) && number > 0) go({ name: 'team', number });
-        else openMatch();
-      }} />;
+  return <TeamMatchCard match={match} names={roster} badge={label}
+    prediction={prediction.data} loading={prediction.loading}
+    onPress={() => go({ name: 'match', key: match.key })}
+    onTeam={number => go({ name: 'team', number })} />;
 }
 
 export function HomeContent({ children, refreshing, refresh }: { children: ReactNode; refreshing: boolean; refresh: () => void }) {

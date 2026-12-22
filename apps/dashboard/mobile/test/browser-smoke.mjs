@@ -195,7 +195,6 @@ try {
   assert.equal(await mountedTabs.count(), 1, 'only Home mounts at launch');
   await home.getByRole('button', { name: 'Qualification 12 LAST MATCH' }).waitFor();
   const homeCard = home.getByTestId('dashboard-match-card').filter({ hasText: 'Qualification 12' });
-  const officialHomeScore = homeCard.getByTestId('match-card-score-final');
   const cardLayout = async card => {
     const parts = ['heading', 'alliance-blue', 'alliance-red'];
     return Promise.all(parts.map(part => card.getByTestId('match-card-' + part).evaluate(el => ({
@@ -206,20 +205,36 @@ try {
     }))));
   };
   const homeCardLayout = await cardLayout(homeCard);
-  const redHome = await homeCard.getByTestId('match-card-alliance-red').boundingBox();
-  assert.ok(redHome && redHome.y + redHome.height <= (await officialHomeScore.boundingBox()).y,
-    'scores don’t interrupt the shared match card rows');
-  await officialHomeScore.getByLabel('Red official score: 142', { exact: true }).waitFor();
-  await officialHomeScore.getByLabel('Blue official score: 121', { exact: true }).waitFor();
+  async function checkRightScores(card, scores) {
+    for (const [side, label] of Object.entries(scores)) {
+      const column = card.getByTestId('match-card-right-score-' + side);
+      await column.getByLabel(label, { exact: true }).waitFor();
+      const [bounds, teams, alliance] = await Promise.all([
+        column.boundingBox(), card.getByTestId('match-card-teams-' + side).boundingBox(),
+        card.getByTestId('match-card-alliance-' + side).boundingBox(),
+      ]);
+      assert.ok(bounds && teams && alliance && Math.abs(bounds.width - 47) < 1 &&
+        Math.abs(bounds.x - teams.x - teams.width) < 1 &&
+        Math.abs(bounds.x + bounds.width - alliance.x - alliance.width) < 1 &&
+        Math.abs(bounds.y - alliance.y) < 1 && Math.abs(bounds.height - alliance.height) < 1,
+        side + ' score sits in the right column of its own alliance row');
+    }
+  }
+  const finalScores = { red: 'Red official score: 142', blue: 'Blue official score: 121' };
+  await checkRightScores(homeCard, finalScores);
   for (const name of ['Demo Highlanders', 'Demo Circuits', 'Demo Mechanics', 'Demo Switchbacks', 'Demo Bearings', 'Demo Assembly']) {
     await homeCard.getByText(name, { exact: true }).waitFor();
   }
   await home.getByRole('button', { name: /Qualification 13 NEXT SCHEDULED MATCH/ }).waitFor();
-  const nextHomeScore = home.getByTestId('dashboard-match-card').filter({ hasText: 'Qualification 13' }).getByTestId('match-card-score-scheduled');
-  await nextHomeScore.getByText('Predicted', { exact: true }).waitFor();
-  await nextHomeScore.getByLabel('Red predicted score: 138', { exact: true }).waitFor();
-  await nextHomeScore.getByLabel('Blue predicted score: 126', { exact: true }).waitFor();
+  const nextHomeScore = home.getByTestId('dashboard-match-card').filter({ hasText: 'Qualification 13' });
+  const predictions = { red: 'Red predicted score: 138', blue: 'Blue predicted score: 126' };
+  for (const side of ['red', 'blue']) {
+    await nextHomeScore.getByTestId('match-card-right-score-' + side).getByText('Predicted', { exact: true }).waitFor();
+  }
+  await checkRightScores(nextHomeScore, predictions);
   await phoneHome.setViewportSize({ width: 320, height: 852 });
+  await checkRightScores(homeCard, finalScores);
+  await checkRightScores(nextHomeScore, predictions);
   for (const card of [homeCard, nextHomeScore]) {
     assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth), 'full match cards fit a narrow phone');
   }
@@ -229,6 +244,7 @@ try {
   await phoneHome.getByRole('tab', { name: 'Matches', exact: true }).click();
   const lookupCard = phoneHome.getByTestId('dashboard-match-card').filter({ hasText: 'Qualification 12' }).filter({ visible: true });
   await lookupCard.waitFor();
+  await checkRightScores(lookupCard, finalScores);
   assert.deepEqual(await cardLayout(lookupCard), homeCardLayout, 'Home and Team Lookup use the same match layout');
 
   await phoneHome.getByRole('button', { name: 'Back', exact: true }).last().click();
