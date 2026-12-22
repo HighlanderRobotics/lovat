@@ -106,14 +106,14 @@ export function FloatingFooter({ children, testID }: { children: ReactNode; test
 
 export function Page({ title, titleControl, back, action, large, children, footer, footerStyle, floatingFooter, refresh, compact, sticky, wideActions, scrollProps, scrollHeader, scrollSticky, backdrop, horizontalInset, scroll = true }: {
   scroll?: boolean; horizontalInset?: number; title: string; titleControl?: ReactNode; back?: () => void; action?: ReactNode; large?: boolean; children: ReactNode; backdrop?: ReactNode;
-  footer?: ReactNode; footerStyle?: ViewStyle; floatingFooter?: ReactNode; scrollHeader?: ReactNode; scrollSticky?: ReactNode; wideActions?: boolean; scrollProps?: ComponentProps<typeof ScrollView>; sticky?: ReactNode; refresh?: React.ReactElement<import('react-native').RefreshControlProps>; compact?: boolean;
+  footer?: ReactNode; footerStyle?: ViewStyle; floatingFooter?: ReactNode; scrollHeader?: ReactNode; scrollSticky?: ReactNode; wideActions?: boolean | number; scrollProps?: ComponentProps<typeof ScrollView>; sticky?: ReactNode; refresh?: React.ReactElement<import('react-native').RefreshControlProps>; compact?: boolean;
 }) {
   return <View style={styles.fill}>
     {backdrop}
     <View style={styles.topbar}>
-      <View style={[styles.side, wideActions && { width: 88 }]}>{back && <IconButton label="Back" icon="Back" onPress={back} />}</View>
+      <View style={[styles.side, !!wideActions && { width: typeof wideActions === 'number' ? wideActions : 88 }]}>{back && <IconButton label="Back" icon="Back" onPress={back} />}</View>
       {!large && (titleControl || <Text style={styles.title} numberOfLines={1}>{title}</Text>)}
-      <View style={[styles.side, styles.right, wideActions && { width: 88 }]}>{action}</View>
+      <View style={[styles.side, styles.right, !!wideActions && { width: typeof wideActions === 'number' ? wideActions : 88 }]}>{action}</View>
     </View>
     {large && <Text style={styles.large}>{title}</Text>}
     {sticky && <View style={{ paddingHorizontal: horizontalInset ?? (compact ? 16 : 26), gap: horizontalInset == null ? 7 : 10, paddingBottom: horizontalInset == null ? 6 : 10 }}>{sticky}</View>}

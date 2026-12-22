@@ -1,7 +1,7 @@
 import { Card, Text } from '@highlanderrobotics/magnolia-react-native/v2';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { Match, Team } from '../../lib/api';
-import { officialScoreboard } from '../../features/competition/match-detail-scoreboard';
+import { officialScoreboard, rankingBonusNames } from '../../features/competition/match-detail-scoreboard';
 import type { MatchScores } from '../../features/home/home-matches';
 import { Icon, colors, styles } from '../ui';
 import { RankingBonusCircles } from './RankingBonusCircles';
@@ -15,6 +15,7 @@ export function TeamMatchCard({ match, names, badge, selectedTeam, prediction, l
   const official = officialScoreboard(match);
   const hasForecast = match.phase !== 'Completed' && official.blue.score == null && official.red.score == null;
   const predicted = hasForecast && (prediction?.blue != null || prediction?.red != null);
+  const has2026Bonuses = match.qualification && match.key.startsWith('2026');
   const status = badge ?? (match.scouted ? 'Scouted' : match.phase === 'Completed' ? 'Final' : match.phase);
   return <View testID="dashboard-match-card">
     <Card style={cardStyles.card}>
@@ -27,7 +28,10 @@ export function TeamMatchCard({ match, names, badge, selectedTeam, prediction, l
       {sides.map(side => {
         const score = predicted ? prediction?.[side] : official[side].score;
         const value = score == null ? '—' : String(Math.round(score));
-        const bonuses = official[side].bonuses;
+        const wireBonuses = match.phase === 'Completed' && match.qualification ? match.scores?.[side]?.rankingBonuses : undefined;
+        const bonuses = has2026Bonuses
+          ? official[side].bonuses ?? rankingBonusNames.map(() => null)
+          : wireBonuses?.length === 3 ? wireBonuses : null;
         const sideName = side === 'red' ? 'Red' : 'Blue';
         return <View key={side} testID={'match-card-alliance-' + side} style={[cardStyles.alliance, { backgroundColor: colors[side] }]}>
           <View style={cardStyles.teams} testID={'match-card-teams-' + side}>
@@ -46,7 +50,9 @@ export function TeamMatchCard({ match, names, badge, selectedTeam, prediction, l
               accessibilityLabel={sideName + (predicted ? ' predicted score: ' : ' official score: ') + (score == null ? 'unavailable' : value)}>
               {value}
             </Text>
-            {bonuses && <RankingBonusCircles side={side} flags={bonuses} small />}
+            {bonuses && <RankingBonusCircles side={side} flags={bonuses} names={has2026Bonuses ? rankingBonusNames : []} small />}
+            {!bonuses && match.qualification &&
+              <Text style={cardStyles.note} accessibilityLabel={sideName + ' ranking bonuses unavailable'}>RP —</Text>}
             {predicted && score != null && <Text style={cardStyles.note}>Predicted</Text>}
             {side === 'blue' && hasForecast && loading && !predicted &&
               <Text style={cardStyles.note} accessibilityLabel="Loading prediction…">Loading</Text>}

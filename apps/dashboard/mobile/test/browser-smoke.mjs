@@ -242,6 +242,11 @@ try {
     await nextHomeScore.getByTestId('match-card-right-score-' + side).getByText('Predicted', { exact: true }).waitFor();
   }
   await checkRightScores(nextHomeScore, predictions);
+  for (const side of ['red', 'blue']) {
+    const bonuses = nextHomeScore.getByTestId('match-card-right-score-' + side);
+    assert.equal(await bonuses.getByRole('img', { name: /unavailable$/ }).count(), 3,
+      'missing forecast RPs stay visible and are not marked as losses');
+  }
   await phoneHome.setViewportSize({ width: 320, height: 852 });
   await checkRightScores(homeCard, finalScores);
   await checkRightScores(nextHomeScore, predictions);
@@ -304,8 +309,13 @@ try {
     const cells = await coverageRow.getByRole('button', { name: /Q12, [RB][123]/ }).all();
     assert.equal(cells.length, 6);
     const bounds = await Promise.all(cells.map(cell => cell.boundingBox()));
-    assert.ok(row && list && bounds.every(cell => cell && cell.height === 22 &&
-      Math.abs(cell.width - (row.width - 42) / 6) < 1), 'six equal station cells fill the row');
+    assert.ok(row && list && bounds.every(cell => cell &&
+      Math.abs(cell.height - cell.width * 22 / 40) < 1 &&
+      Math.abs(cell.width - (row.width - 43 - 6 * 4) / 6) < 1), 'the six cells keep the Figma 40:22 aspect ratio');
+    for (let i = 1; i < bounds.length; i++) {
+      assert.ok(Math.abs(bounds[i].x - bounds[i - 1].x - bounds[i - 1].width - 4) < 1,
+        'adjacent stations have an even 4px gap');
+    }
     assert.ok(Math.abs(row.x - list.x - 16) < 1 &&
       Math.abs(row.x + row.width - (list.x + list.width - 16)) < 1 &&
       Math.abs(bounds.at(-1).x + bounds.at(-1).width - row.x - row.width) < 1,
@@ -332,8 +342,17 @@ try {
   assert.equal(await mainAlliance.count(), 0, 'Responses has no alliance button');
   await phoneHome.getByRole('tab', { name: 'Schedule', exact: true }).click();
   await mainAlliance.waitFor();
-  const legend = scheduleCoverage.getByRole('button', { name: 'Coverage legend', exact: true });
-  assert.equal(await legend.count(), 1, 'there is one info button for the whole schedule');
+  const headerActions = phoneHome.getByTestId('scouting-header-actions');
+  const legend = headerActions.getByRole('button', { name: 'Coverage legend', exact: true });
+  assert.equal(await phoneHome.getByRole('button', { name: 'Coverage legend', exact: true }).count(), 1);
+  assert.equal(await scheduleCoverage.getByRole('button', { name: 'Coverage legend', exact: true }).count(), 0);
+  const toolBounds = await legend.boundingBox();
+  const scanBounds = await headerActions.getByRole('button', { name: 'Scan QR codes', exact: true }).boundingBox();
+  assert.ok(toolBounds && scanBounds && Math.abs(toolBounds.y - scanBounds.y) < 1, 'legend shares the existing header row');
+  const firstRow = await scheduleCoverage.getByTestId(/^scouting-coverage-row-.*qm11$/).boundingBox();
+  const secondRow = await coverageRow.boundingBox();
+  assert.ok(firstRow && secondRow && Math.abs(secondRow.y - firstRow.y - firstRow.height - 4) < 1,
+    'consecutive rows in a shift have a 4px gap');
   assert.equal(await scheduleCoverage.getByText(/^(Quals|Eliminations) \d/).count(), 0);
   const firstStation = scheduleCoverage.getByRole('button', { name: /^Q11, R1, team/ });
   const lastStation = scheduleCoverage.getByRole('button', { name: /^Q14, B3, team/ });

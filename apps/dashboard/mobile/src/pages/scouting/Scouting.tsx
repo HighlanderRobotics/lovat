@@ -1,4 +1,4 @@
-import { CoverageSchedule } from '../../components/scouting/ScoutingCoverage';
+import { CoverageInfoButton, CoverageSchedule } from '../../components/scouting/ScoutingCoverage';
 import { Directory,DirectoryDialog,type DirectoryMode } from '../../components/scouting/ScouterDirectory';
 import { useEffect, useState } from 'react';
 import { AppState,StyleSheet,View } from 'react-native';
@@ -12,8 +12,9 @@ import { useLoad } from '../../lib/data/load';
 
 const tabs = ['Schedule', 'Scouters', 'Responses'];
 export function Scouting({ current }: { current: boolean }) {
-  const { profile, event, go } = useDashboard();
+  const { profile, event, go, matches, scheduleState } = useDashboard();
   const [tab, setTab] = useState(tabs[0]);
+  const [legendOpen, setLegendOpen] = useState(false);
   const [dialog, setDialog] = useState<DirectoryMode>();
   const [generation, setGeneration] = useState(0);
   const admin = profile.role === 'SCOUTING_LEAD';
@@ -33,8 +34,10 @@ export function Scouting({ current }: { current: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scope]);
   const hasPending = alliance.data?.pending.some(item => item.direction === 'incoming') ?? false;
-  return <Page title="Scouting" large wideActions scroll={false}
-    action={<View style={{ flexDirection: 'row' }}>
+  const showInfo = tab === 'Schedule' && matches.length > 0 && !scheduleState.unconfirmed;
+  return <Page title="Scouting" large wideActions={showInfo && admin && event ? 132 : true} scroll={false}
+    action={<View testID="scouting-header-actions" style={{ flexDirection: 'row' }}>
+      {showInfo && <CoverageInfoButton onPress={() => setLegendOpen(true)} />}
       {tab === 'Scouters' && <IconButton label="Archived scouters" icon="Archive" onPress={() => go({ name: 'scouters', archived: true })} />}
       {admin && event && tab === 'Schedule' && <View>
         <IconButton label={hasPending ? 'Scouting alliance, pending requests or invites' : 'Scouting alliance'}
@@ -48,7 +51,7 @@ export function Scouting({ current }: { current: boolean }) {
       if (pane === 'Responses') return <ScouterReports current={active} stickySearch />;
       const schedule = pane === 'Schedule';
       return <View style={styles.fill}>
-        {schedule ? <CoverageSchedule current={active} hasFooter={admin} alliance={alliance} /> :
+        {schedule ? <CoverageSchedule current={active} hasFooter={admin} alliance={alliance} legendOpen={active && legendOpen} closeLegend={() => setLegendOpen(false)} /> :
           <Directory archived={false} current={active} revision={generation} hasFooter={admin}
             onArchive={admin ? person => setDialog({ kind: 'archive', person }) : undefined} />}
         {admin && <FloatingFooter testID={schedule ? 'manage-assignments-footer' : 'add-scouter-footer'}>

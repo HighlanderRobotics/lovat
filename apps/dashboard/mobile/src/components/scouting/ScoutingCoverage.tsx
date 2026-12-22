@@ -13,11 +13,9 @@ import { useDashboard } from '../../lib/navigation/navigation';
 import { useLoad } from '../../lib/data/load';
 import { coverageItems,type CoverageItem,type ShiftRange } from '../../features/scouting/coverage-groups';
 
-export function CoverageSchedule({ current, hasFooter, alliance }: { current: boolean; hasFooter: boolean; alliance: Pick<ReturnType<typeof useLoad<AllianceState>>, 'data' | 'loading' | 'reload'> }) {
+export function CoverageSchedule({ current, hasFooter, alliance, legendOpen, closeLegend }: { current: boolean; hasFooter: boolean; legendOpen: boolean; closeLegend: () => void; alliance: Pick<ReturnType<typeof useLoad<AllianceState>>, 'data' | 'loading' | 'reload'> }) {
   const { event, matches, roster, scheduleState, go } = useDashboard();
   const [focusedKey, setFocused] = useState<string>();
-  const [showLegend, setShowLegend] = useState(false);
-  const openLegend = useCallback(() => setShowLegend(true), []);
   const focused = !scheduleState.unconfirmed ? matches.find(match => match.key === focusedKey) : undefined;
   // Match rows contain the actual coverage. Shift ranges only decorate the group boundaries.
   const shifts = useLoad(current && !scheduleState.unconfirmed && matches.length ? event?.key ?? null : null, signal => scouting.listShifts<ShiftRange>(event!.key, signal));
@@ -42,20 +40,15 @@ export function CoverageSchedule({ current, hasFooter, alliance }: { current: bo
           empty={!event ? 'Choose a tournament' : !scheduleState.loading && !matches.length ? 'Schedule not available' : undefined} />
         {shifts.error && <Message error={shifts.error} retry={shifts.reload} />}
         {scheduleState.unconfirmed && <Message empty="Scouting coverage needs a fresh schedule." />}
-        {entries.length > 0 && <View style={matrix.toolbar}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Coverage legend" onPress={openLegend} style={matrix.help}>
-            <Image source={markerAssets.help} accessible={false} style={matrix.helpIcon} contentFit="contain" />
-          </Pressable>
-        </View>}
       </>} />
-    <Dialog open={showLegend} title="How to read this table" close={() => setShowLegend(false)}>
+    <Dialog open={legendOpen} title="How to read this table" close={closeLegend}>
       <DialogContents>
         <LegendRow label="No one assigned" scouters={[]} />
         <LegendRow label="Assigned, not submitted" scouters={[{ name: '', scouted: false }]} />
         <LegendRow label="One of two submitted" scouters={[{ name: '', scouted: true }, { name: '', scouted: false }]} />
         <LegendRow label="All assigned scouters submitted" scouters={[{ name: '', scouted: true }]} complete />
         {alliance.data?.alliance && <View style={matrix.legendRow}><View style={matrix.legendSample}><View style={matrix.partnerDot} /></View><Text style={styles.text}>Partner assignment</Text></View>}
-        <Button secondary label="Done" onPress={() => setShowLegend(false)} />
+        <Button secondary label="Done" onPress={closeLegend} />
       </DialogContents>
     </Dialog>
     <Dialog open={!!focused} title={focused?.label ?? ''} close={() => setFocused(undefined)} cardOnly>
@@ -88,6 +81,12 @@ const markerAssets = {
   help: require('../../../assets/scouting/coverage-help.svg'),
 };
 
+export function CoverageInfoButton({ onPress }: { onPress: () => void }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel="Coverage legend" onPress={onPress} style={matrix.help}>
+    <Image source={markerAssets.help} accessible={false} style={matrix.helpIcon} contentFit="contain" />
+  </Pressable>;
+}
+
 function CoverageDots({ scouters, alliance, partner = false }: { scouters: Slot['scouters']; alliance: string; partner?: boolean }) {
   const shown = scouters.slice(0, scouters.length > 2 ? 1 : 2);
   return <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={matrix.dots}>
@@ -113,7 +112,7 @@ const CoverageRow = memo(function CoverageRow({ match, first, last, focus, partn
   match: Match; first: boolean; last: boolean; focus: (key: string) => void; partnerStations?: PartnerStations; submissions?: Record<AllianceStation, number[]>;
 }) {
   const matchLabel = (match.qualification ? 'Q' : 'E') + match.number;
-  return <View testID={'scouting-coverage-row-' + match.key} style={matrix.row}>
+  return <View testID={'scouting-coverage-row-' + match.key} style={[matrix.row, !last && matrix.rowGap]}>
     <Pressable accessibilityRole="button" accessibilityLabel={match.label}
       onPress={() => focus(match.key)} style={matrix.matchNumber}>
       <Text numberOfLines={1} style={matrix.label}>{matchLabel}</Text>
@@ -130,8 +129,7 @@ const CoverageRow = memo(function CoverageRow({ match, first, last, focus, partn
       const partnerLabel = partners?.length ? '. Partner: ' + partners.map(({ name, teamNumber }) => name + ', team ' + teamNumber).join('; ') : '';
       return <Pressable key={station} accessibilityRole="button" testID={match.key + '-' + station}
         accessibilityLabel={matchLabel + ', ' + station + (slot?.number ? ', team ' + slot.number : '') + ': ' + (partners?.length && !scouters.length && !slot?.externalReports ? 'Partner assigned' : state.label) + partnerLabel + submissionLabel}
-        onPress={() => focus(match.key)} style={[matrix.cell, i === 0 && matrix.left, first && matrix.top,
-          complete && { backgroundColor: alliance }, first && i === 0 && matrix.topLeft, first && i === 5 && matrix.topRight,
+        onPress={() => focus(match.key)} style={[matrix.cell, complete && { backgroundColor: alliance }, first && i === 0 && matrix.topLeft, first && i === 5 && matrix.topRight,
           last && i === 0 && matrix.bottomLeft, last && i === 5 && matrix.bottomRight]}>
         <CoverageDots scouters={scouters} alliance={alliance} partner={!!partners?.length} />
       </Pressable>;
@@ -143,19 +141,17 @@ const line = '#d9d9d9';
 const chipWidth = 40;
 const chipHeight = 22; // Figma's 21px beta button plus the grid border.
 const matrix = StyleSheet.create({
-  list: { paddingHorizontal: 16, paddingBottom: 24 },
+  list: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 24 },
   listAboveFooter: { paddingBottom: 64 },
-  toolbar: { alignItems: 'flex-end' },
   separator: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 6 },
-  help: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
+  help: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   helpIcon: { width: 18, height: 18 },
-  row: { flexDirection: 'row', alignItems: 'stretch' },
-  matchNumber: { width: 42, alignItems: 'center', justifyContent: 'center', paddingRight: 4 },
-  label: { fontSize: 12, color: colors.text },
-  cell: { flex: 1, minWidth: 0, height: chipHeight, alignItems: 'center', justifyContent: 'center',
-    borderRightWidth: 1, borderBottomWidth: 1, borderColor: line, backgroundColor: colors.panel, overflow: 'hidden' },
-  left: { borderLeftWidth: 1 },
-  top: { borderTopWidth: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', columnGap: 4 },
+  rowGap: { marginBottom: 4 },
+  matchNumber: { width: 43, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 3 },
+  label: { fontSize: 14, fontWeight: '500', color: colors.text },
+  cell: { flexGrow: 1, flexBasis: 0, minWidth: 0, aspectRatio: chipWidth / chipHeight, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderRadius: 4, borderColor: line, backgroundColor: colors.panel, overflow: 'hidden' },
   topLeft: { borderTopLeftRadius: 7 },
   topRight: { borderTopRightRadius: 7 },
   bottomLeft: { borderBottomLeftRadius: 7 },
