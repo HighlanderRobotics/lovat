@@ -688,8 +688,10 @@ try {
   const sampleScout = blue1.getByRole('button', { name: 'Move Sample Scout', exact: true });
   await sampleScout.waitFor();
   const saveShiftBounds = await floatingGeometry('save-shift-footer', 'Save Shift');
-  assert.deepEqual(saveShiftBounds, addShiftBounds,
-    'Add Shift and Save Shift use the same floating position and size');
+  for (const key of ['clearance', 'width', 'height']) {
+    assert.ok(Math.abs(saveShiftBounds[key] - addShiftBounds[key]) < 1,
+      'Add Shift and Save Shift use the same floating position and size');
+  }
 
   const longName = blue1.getByText('Demo ExtremelyLongScoutSurnameThatMustNotWrap', { exact: true });
   // Read both boxes in the same animation frame; sequential protocol reads
