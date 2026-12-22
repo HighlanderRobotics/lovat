@@ -284,17 +284,34 @@ try {
   const submittedCell = phoneHome.getByRole('button', { name: /^Q12, R1, team .*submitted/ });
   const emptyCell = phoneHome.getByRole('button', { name: /^Q12, R2, team .*Unassigned/ });
   await submittedCell.waitFor();
+  const coverageRow = scheduleCoverage.getByTestId(/^scouting-coverage-row-/).filter({
+    has: submittedCell,
+  });
+  await coverageRow.waitFor();
+  async function checkCoverageWidth() {
+    const row = await coverageRow.boundingBox();
+    const list = await scheduleCoverage.boundingBox();
+    const cells = await coverageRow.getByRole('button', { name: /Q12, [RB][123]/ }).all();
+    assert.equal(cells.length, 6);
+    const bounds = await Promise.all(cells.map(cell => cell.boundingBox()));
+    assert.ok(row && list && bounds.every(cell => cell && cell.height === 22 &&
+      Math.abs(cell.width - (row.width - 42) / 6) < 1), 'six equal station cells fill the row');
+    assert.ok(Math.abs(row.x - list.x - 16) < 1 &&
+      Math.abs(row.x + row.width - (list.x + list.width - 16)) < 1 &&
+      Math.abs(bounds.at(-1).x + bounds.at(-1).width - row.x - row.width) < 1,
+      'coverage spans the screen within standard gutters');
+    assert.equal(await scheduleCoverage.evaluate(el => el.scrollWidth <= el.clientWidth), true);
+  }
+  await checkCoverageWidth();
   for (const cell of [submittedCell, emptyCell]) {
-    const bounds = await cell.boundingBox();
-    assert.ok(bounds && Math.abs(bounds.width - 40) < 1 && Math.abs(bounds.height - 22) < 1,
-      'coverage chips use the Figma 40 × 22 bounds at phone width');
     const mark = await cell.locator('img').first().boundingBox();
     assert.ok(mark && mark.width === 12 && mark.height === 12, 'scouter glyphs stay at 12 × 12');
   }
+  const separator = await scheduleCoverage.getByTestId('scouting-shift-separator').first().boundingBox();
+  assert.ok(separator && separator.height <= 1 && separator.width > 300, 'shifts are separated by a thin line');
+  assert.equal(await coverageRow.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
   await phoneHome.setViewportSize({ width: 320, height: 852 });
-  const narrowChip = await submittedCell.boundingBox();
-  assert.ok(narrowChip && narrowChip.width < 40 && narrowChip.height === 22);
-  assert.equal(await phoneHome.getByTestId('scouting-coverage-list').evaluate(el => el.scrollWidth <= el.clientWidth), true);
+  await checkCoverageWidth();
   await phoneHome.setViewportSize({ width: 393, height: 852 });
   assert.equal(await submittedCell.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(121, 63, 62)');
   assert.equal(await emptyCell.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(41, 41, 41)');
