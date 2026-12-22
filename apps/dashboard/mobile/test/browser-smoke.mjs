@@ -330,6 +330,11 @@ try {
   }
   const separator = await scheduleCoverage.getByTestId('scouting-shift-separator').first().boundingBox();
   assert.ok(separator && separator.height <= 1 && separator.width > 300, 'shifts are separated by a thin line');
+  const dividerSpacing = await scheduleCoverage.getByTestId('scouting-shift-separator').first().evaluate(el => {
+    const { marginTop, marginBottom } = getComputedStyle(el);
+    return [marginTop, marginBottom];
+  });
+  assert.deepEqual(dividerSpacing, ['14px', '14px'], 'only shift boundaries get extra space');
   assert.equal(await coverageRow.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
   await phoneHome.setViewportSize({ width: 320, height: 852 });
   assert.ok(await checkCoverageWidth() < fullCellHeight, 'widening the row also makes its connected cells taller');

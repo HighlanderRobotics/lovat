@@ -144,7 +144,7 @@ const chipHeight = 22; // Figma's 21px beta button plus the grid border.
 const matrix = StyleSheet.create({
   list: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 24 },
   listAboveFooter: { paddingBottom: 64 },
-  separator: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 6 },
+  separator: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 14 },
   help: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   helpIcon: { width: 18, height: 18 },
   row: { flexDirection: 'row', alignItems: 'center' },
