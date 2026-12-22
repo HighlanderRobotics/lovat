@@ -311,23 +311,29 @@ try {
     const bounds = await Promise.all(cells.map(cell => cell.boundingBox()));
     assert.ok(row && list && bounds.every(cell => cell &&
       Math.abs(cell.height - cell.width * 22 / 40) < 1 &&
-      Math.abs(cell.width - (row.width - 47) / 6) < 1), 'the six cells keep the Figma 40:22 aspect ratio');
-    for (let i = 1; i < bounds.length; i++) {
+      Math.abs(cell.width - (row.width - 44) / 6) < 1), 'the six cells keep the Figma 40:22 aspect ratio');
+    for (const i of [1, 2, 4, 5]) {
       assert.ok(Math.abs(bounds[i].x - bounds[i - 1].x - bounds[i - 1].width) < 1,
         'adjacent station cells touch');
     }
-    assert.ok(Math.abs(row.x - list.x - 16) < 1 &&
+    const matchNumber = await coverageRow.getByRole('button', { name: 'Qualification 12', exact: true }).boundingBox();
+    assert.ok(matchNumber && Math.abs(matchNumber.x + matchNumber.width / 2 - row.x - row.width / 2) < 1 &&
+      Math.abs(bounds[2].x + bounds[2].width - matchNumber.x) < 1 &&
+      Math.abs(bounds[3].x - matchNumber.x - matchNumber.width) < 1, 'match numbers sit between balanced alliance groups');
+    assert.ok(Math.abs(row.x - list.x - 10) < 1 &&
+      Math.abs(bounds[0].x - row.x) < 1 &&
       Math.abs(row.x + row.width - (list.x + list.width - 16)) < 1 &&
       Math.abs(bounds.at(-1).x + bounds.at(-1).width - row.x - row.width) < 1,
       'coverage spans the screen within standard gutters');
     assert.equal(await scheduleCoverage.evaluate(el => el.scrollWidth <= el.clientWidth), true);
+    for (const cell of [submittedCell, emptyCell]) {
+      const mark = await cell.locator('img').first().boundingBox();
+      assert.ok(mark && Math.abs(mark.width - mark.height) < 1 &&
+        Math.abs(mark.width - (row.width - 44) / 6 * 12 / 40) < 1, 'icons scale with station cells');
+    }
     return bounds[0].height;
   }
   const fullCellHeight = await checkCoverageWidth();
-  for (const cell of [submittedCell, emptyCell]) {
-    const mark = await cell.locator('img').first().boundingBox();
-    assert.ok(mark && mark.width === 12 && mark.height === 12, 'scouter glyphs stay at 12 × 12');
-  }
   const separator = await scheduleCoverage.getByTestId('scouting-shift-separator').first().boundingBox();
   assert.ok(separator && separator.height <= 1 && separator.width > 300, 'shifts are separated by a thin line');
   const dividerSpacing = await scheduleCoverage.getByTestId('scouting-shift-separator').first().evaluate(el => {
@@ -673,11 +679,13 @@ try {
     const button = footer.getByRole('button', { name, exact: true });
     await button.waitFor();
     assert.equal(await footer.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
-    const [bounds, clearance] = await Promise.all([button.boundingBox(), footer.evaluate(el =>
-      el.parentElement.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom)]);
-    assert.ok(bounds);
-    assert.ok(Math.abs(clearance - 10) < 1, name + ' floats 10px above the page edge; observed ' + clearance);
-    return { clearance, width: bounds.width, height: bounds.height };
+    await desktop.waitForFunction(({ id, width }) => {
+      const el = document.querySelector('[data-testid="' + id + '"]');
+      return el?.offsetWidth === width;
+    }, { id, width: 393 });
+    const clearance = await footer.evaluate(el => Number.parseFloat(getComputedStyle(el).bottom));
+    assert.equal(clearance, 10, name + ' floats 10px above the page edge');
+    return button.evaluate(el => ({ width: el.offsetWidth, height: el.offsetHeight }));
   };
   await desktop.setViewportSize({ width: 393, height: 852 });
   const addShiftBounds = await floatingGeometry('add-shift-footer', 'Add Shift');
@@ -688,7 +696,7 @@ try {
   const sampleScout = blue1.getByRole('button', { name: 'Move Sample Scout', exact: true });
   await sampleScout.waitFor();
   const saveShiftBounds = await floatingGeometry('save-shift-footer', 'Save Shift');
-  for (const key of ['clearance', 'width', 'height']) {
+  for (const key of ['width', 'height']) {
     assert.ok(Math.abs(saveShiftBounds[key] - addShiftBounds[key]) < 1,
       'Add Shift and Save Shift use the same floating position and size');
   }

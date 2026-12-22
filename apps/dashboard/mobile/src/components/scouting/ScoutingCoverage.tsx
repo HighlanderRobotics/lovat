@@ -16,6 +16,9 @@ import { coverageItems,type CoverageItem,type ShiftRange } from '../../features/
 export function CoverageSchedule({ current, hasFooter, alliance, legendOpen, closeLegend }: { current: boolean; hasFooter: boolean; legendOpen: boolean; closeLegend: () => void; alliance: Pick<ReturnType<typeof useLoad<AllianceState>>, 'data' | 'loading' | 'reload'> }) {
   const { event, matches, roster, scheduleState, go } = useDashboard();
   const [focusedKey, setFocused] = useState<string>();
+  const [listWidth, setListWidth] = useState(393);
+  const chipWidth = (listWidth - gridInsetLeft - gridInsetRight - matchColumnWidth) / stations.length;
+  const iconScale = Math.min(1.75, Math.max(0.8, chipWidth / figmaChipWidth));
   const focused = !scheduleState.unconfirmed ? matches.find(match => match.key === focusedKey) : undefined;
   // Match rows contain the actual coverage. Shift ranges only decorate the group boundaries.
   const shifts = useLoad(current && !scheduleState.unconfirmed && matches.length ? event?.key ?? null : null, signal => scouting.listShifts<ShiftRange>(event!.key, signal));
@@ -28,10 +31,11 @@ export function CoverageSchedule({ current, hasFooter, alliance, legendOpen, clo
     [showCoverage, matches, shifts.data]);
   const renderItem = useCallback<ListRenderItem<CoverageItem>>(({ item }) => item.kind === 'separator'
     ? <View testID="scouting-shift-separator" style={matrix.separator} />
-    : <CoverageRow match={item.match} first={item.first} last={item.last} focus={setFocused}
-        partnerStations={partnerRows.get(item.match.key)} submissions={coverageRows.get(item.match.key)} />, [partnerRows, coverageRows]);
+    : <CoverageRow match={item.match} first={item.first} last={item.last} focus={setFocused} iconScale={iconScale}
+        partnerStations={partnerRows.get(item.match.key)} submissions={coverageRows.get(item.match.key)} />, [iconScale, partnerRows, coverageRows]);
   return <>
     <FlatList testID="scouting-coverage-list" style={styles.flexText} contentContainerStyle={[matrix.list, hasFooter && matrix.listAboveFooter]}
+      onLayout={event => setListWidth(event.nativeEvent.layout.width)}
       data={entries} keyExtractor={coverageKey} renderItem={renderItem}
       onRefresh={() => { alliance.reload(); shifts.reload(); scheduleState.reload(); }} refreshing={scheduleState.loading || alliance.loading}
       initialNumToRender={16} maxToRenderPerBatch={12} windowSize={3}
@@ -87,14 +91,17 @@ export function CoverageInfoButton({ onPress }: { onPress: () => void }) {
   </Pressable>;
 }
 
-function CoverageDots({ scouters, alliance, partner = false }: { scouters: Slot['scouters']; alliance: string; partner?: boolean }) {
+function CoverageDots({ scouters, alliance, partner = false, scale = 1 }: {
+  scouters: Slot['scouters']; alliance: string; partner?: boolean; scale?: number;
+}) {
   const shown = scouters.slice(0, scouters.length > 2 ? 1 : 2);
+  const circle = { width: 12 * scale, height: 12 * scale, borderRadius: 6 * scale };
   return <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={matrix.dots}>
-    {!shown.length && !partner && <Image accessible={false} source={markerAssets.unassigned} style={matrix.dot} contentFit="contain" />}
+    {!shown.length && !partner && <Image accessible={false} source={markerAssets.unassigned} style={circle} contentFit="contain" />}
     {shown.map((scout, i) => <Image key={i} accessible={false} source={markerAssets.assigned}
-      style={[matrix.dot, scout.scouted && { backgroundColor: alliance }]} contentFit="contain" />)}
-    {scouters.length > 2 && <Text numberOfLines={1} style={matrix.more}>+{scouters.length - 1}</Text>}
-    {partner && <View style={matrix.partnerDot} />}
+      style={[circle, scout.scouted && { backgroundColor: alliance }]} contentFit="contain" />)}
+    {scouters.length > 2 && <Text numberOfLines={1} style={[matrix.more, { fontSize: 9 * scale, lineHeight: 12 * scale }]}>+{scouters.length - 1}</Text>}
+    {partner && <View style={[matrix.partnerDot, { width: 9 * scale, height: 9 * scale }]} />}
   </View>;
 }
 
@@ -106,51 +113,59 @@ function LegendRow({ label, scouters, complete }: { label: string; scouters: Slo
 }
 
 const coverageKey = (item: CoverageItem) => item.key;
+const redStations = stations.slice(0, 3);
+const blueStations = stations.slice(3);
 
 // Window individual matches rather than entire shifts. Dialogs remain outside the recycled rows.
-const CoverageRow = memo(function CoverageRow({ match, first, last, focus, partnerStations, submissions }: {
-  match: Match; first: boolean; last: boolean; focus: (key: string) => void; partnerStations?: PartnerStations; submissions?: Record<AllianceStation, number[]>;
+const CoverageRow = memo(function CoverageRow({ match, first, last, focus, iconScale, partnerStations, submissions }: {
+  match: Match; first: boolean; last: boolean; focus: (key: string) => void; iconScale: number; partnerStations?: PartnerStations; submissions?: Record<AllianceStation, number[]>;
 }) {
   const matchLabel = (match.qualification ? 'Q' : 'E') + match.number;
+  const renderStation = (station: AllianceStation, index: number, side: 'red' | 'blue') => {
+    const slot = match[side][index];
+    const scouters = slot?.scouters ?? [];
+    const state = stationCoverage(scouters, slot?.externalReports);
+    const allianceTeams = submissions?.[station] ?? [];
+    const complete = !!allianceTeams.length || scouters.length > 0 && scouters.every(scout => scout.scouted);
+    const alliance = colors[side];
+    const partners = partnerStations?.[station];
+    const submissionLabel = allianceTeams.length ? '. Alliance report submitted by ' + allianceTeams.join(', ') : '';
+    const partnerLabel = partners?.length ? '. Partner: ' + partners.map(({ name, teamNumber }) => name + ', team ' + teamNumber).join('; ') : '';
+    return <Pressable key={station} accessibilityRole="button" testID={match.key + '-' + station}
+      accessibilityLabel={matchLabel + ', ' + station + (slot?.number ? ', team ' + slot.number : '') + ': ' + (partners?.length && !scouters.length && !slot?.externalReports ? 'Partner assigned' : state.label) + partnerLabel + submissionLabel}
+      onPress={() => focus(match.key)} style={[matrix.cell, index === 0 && matrix.left, first && matrix.top, complete && { backgroundColor: alliance },
+        first && index === 0 && matrix.topLeft, first && index === 2 && matrix.topRight,
+        last && index === 0 && matrix.bottomLeft, last && index === 2 && matrix.bottomRight]}>
+      <CoverageDots scouters={scouters} alliance={alliance} partner={!!partners?.length} scale={iconScale} />
+    </Pressable>;
+  };
   return <View testID={'scouting-coverage-row-' + match.key} style={matrix.row}>
+    <View style={matrix.allianceStations}>{redStations.map((station, index) => renderStation(station, index, 'red'))}</View>
     <Pressable accessibilityRole="button" accessibilityLabel={match.label}
       onPress={() => focus(match.key)} style={matrix.matchNumber}>
       <Text numberOfLines={1} style={matrix.label}>{matchLabel}</Text>
     </Pressable>
-    {stations.map((station, i) => {
-      const slot = i < 3 ? match.red[i] : match.blue[i - 3];
-      const scouters = slot?.scouters ?? [];
-      const state = stationCoverage(scouters, slot?.externalReports);
-      const allianceTeams = submissions?.[station] ?? [];
-      const complete = !!allianceTeams.length || scouters.length > 0 && scouters.every(scout => scout.scouted);
-      const alliance = i < 3 ? colors.red : colors.blue;
-      const partners = partnerStations?.[station];
-      const submissionLabel = allianceTeams.length ? '. Alliance report submitted by ' + allianceTeams.join(', ') : '';
-      const partnerLabel = partners?.length ? '. Partner: ' + partners.map(({ name, teamNumber }) => name + ', team ' + teamNumber).join('; ') : '';
-      return <Pressable key={station} accessibilityRole="button" testID={match.key + '-' + station}
-        accessibilityLabel={matchLabel + ', ' + station + (slot?.number ? ', team ' + slot.number : '') + ': ' + (partners?.length && !scouters.length && !slot?.externalReports ? 'Partner assigned' : state.label) + partnerLabel + submissionLabel}
-        onPress={() => focus(match.key)} style={[matrix.cell, i === 0 && matrix.left, first && matrix.top, complete && { backgroundColor: alliance },
-          first && i === 0 && matrix.topLeft, first && i === 5 && matrix.topRight,
-          last && i === 0 && matrix.bottomLeft, last && i === 5 && matrix.bottomRight]}>
-        <CoverageDots scouters={scouters} alliance={alliance} partner={!!partners?.length} />
-      </Pressable>;
-    })}
+    <View style={matrix.allianceStations}>{blueStations.map((station, index) => renderStation(station, index, 'blue'))}</View>
   </View>;
 });
 
 const line = '#d9d9d9';
-const chipWidth = 40;
+const figmaChipWidth = 40;
+const gridInsetLeft = 10;
+const gridInsetRight = 16;
+const matchColumnWidth = 44;
 const chipHeight = 22; // Figma's 21px beta button plus the grid border.
 const matrix = StyleSheet.create({
-  list: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 24 },
+  list: { paddingLeft: gridInsetLeft, paddingRight: gridInsetRight, paddingTop: 4, paddingBottom: 24 },
   listAboveFooter: { paddingBottom: 64 },
   separator: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 14 },
   help: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   helpIcon: { width: 18, height: 18 },
   row: { flexDirection: 'row', alignItems: 'center' },
-  matchNumber: { width: 40, marginRight: 7, alignItems: 'flex-end', justifyContent: 'center' },
+  allianceStations: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' },
+  matchNumber: { width: matchColumnWidth, alignItems: 'center', justifyContent: 'center' },
   label: { fontSize: 14, fontWeight: '500', color: colors.text },
-  cell: { flexGrow: 1, flexBasis: 0, minWidth: 0, aspectRatio: chipWidth / chipHeight, alignItems: 'center', justifyContent: 'center',
+  cell: { flexGrow: 1, flexBasis: 0, minWidth: 0, aspectRatio: figmaChipWidth / chipHeight, alignItems: 'center', justifyContent: 'center',
     borderRightWidth: 1, borderBottomWidth: 1, borderColor: line, backgroundColor: colors.panel, overflow: 'hidden' },
   left: { borderLeftWidth: 1 },
   top: { borderTopWidth: 1 },
@@ -159,9 +174,8 @@ const matrix = StyleSheet.create({
   bottomLeft: { borderBottomLeftRadius: 7 },
   bottomRight: { borderBottomRightRadius: 7 },
   dots: { flexDirection: 'row', gap: 1, alignItems: 'center', justifyContent: 'center' },
-  dot: { width: 12, height: 12, borderRadius: 6 },
   partnerDot: { width: 9, height: 9, borderRadius: 2, borderWidth: 1.5, borderColor: colors.accent },
   more: { color: colors.text, fontSize: 9, lineHeight: 12 },
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  legendSample: { width: chipWidth, height: chipHeight, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: line, borderRadius: 4 },
+  legendSample: { width: figmaChipWidth, height: chipHeight, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: line, borderRadius: 4 },
 });
