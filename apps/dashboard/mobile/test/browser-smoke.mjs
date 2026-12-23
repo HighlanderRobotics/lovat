@@ -311,25 +311,30 @@ try {
     const bounds = await Promise.all(cells.map(cell => cell.boundingBox()));
     assert.ok(row && list && bounds.every(cell => cell &&
       Math.abs(cell.height - cell.width * 22 / 40) < 1 &&
-      Math.abs(cell.width - (row.width - 44) / 6) < 1), 'the six cells keep the Figma 40:22 aspect ratio');
-    for (const i of [1, 2, 4, 5]) {
+      Math.abs(cell.width - (row.width - 47) / 6) < 1), 'the six cells keep the Figma 40:22 aspect ratio');
+    for (const i of [1, 2, 3, 4, 5]) {
       assert.ok(Math.abs(bounds[i].x - bounds[i - 1].x - bounds[i - 1].width) < 1,
         'adjacent station cells touch');
     }
     const matchNumber = await coverageRow.getByRole('button', { name: 'Qualification 12', exact: true }).boundingBox();
-    assert.ok(matchNumber && Math.abs(matchNumber.x + matchNumber.width / 2 - row.x - row.width / 2) < 1 &&
-      Math.abs(bounds[2].x + bounds[2].width - matchNumber.x) < 1 &&
-      Math.abs(bounds[3].x - matchNumber.x - matchNumber.width) < 1, 'match numbers sit between balanced alliance groups');
-    assert.ok(Math.abs(row.x - list.x - 10) < 1 &&
-      Math.abs(bounds[0].x - row.x) < 1 &&
+    assert.ok(matchNumber && Math.abs(matchNumber.x - row.x) < 1 &&
+      Math.abs(bounds[0].x - matchNumber.x - matchNumber.width - 7) < 1,
+      'match numbers sit to the left of one connected station grid');
+    assert.ok(Math.abs(row.x - list.x - 16) < 1 &&
       Math.abs(row.x + row.width - (list.x + list.width - 16)) < 1 &&
       Math.abs(bounds.at(-1).x + bounds.at(-1).width - row.x - row.width) < 1,
       'coverage spans the screen within standard gutters');
     assert.equal(await scheduleCoverage.evaluate(el => el.scrollWidth <= el.clientWidth), true);
+    const border = await emptyCell.evaluate(el => {
+      const { borderRightWidth, borderRightColor } = getComputedStyle(el);
+      return { width: parseFloat(borderRightWidth), color: borderRightColor };
+    });
+    assert.ok(border.width > 0 && border.width <= 1, 'station dividers are hairlines');
+    assert.equal(border.color, 'rgba(255, 255, 255, 0.12)', 'station dividers use a low-contrast stroke');
     for (const cell of [submittedCell, emptyCell]) {
       const mark = await cell.locator('img').first().boundingBox();
       assert.ok(mark && Math.abs(mark.width - mark.height) < 1 &&
-        Math.abs(mark.width - (row.width - 44) / 6 * 12 / 40) < 1, 'icons scale with station cells');
+        Math.abs(mark.width - (row.width - 47) / 6 * 12 / 40) < 1, 'icons scale with station cells');
     }
     return bounds[0].height;
   }

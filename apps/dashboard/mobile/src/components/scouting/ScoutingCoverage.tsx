@@ -17,7 +17,7 @@ export function CoverageSchedule({ current, hasFooter, alliance, legendOpen, clo
   const { event, matches, roster, scheduleState, go } = useDashboard();
   const [focusedKey, setFocused] = useState<string>();
   const [listWidth, setListWidth] = useState(393);
-  const chipWidth = (listWidth - gridInsetLeft - gridInsetRight - matchColumnWidth) / stations.length;
+  const chipWidth = (listWidth - gridInset * 2 - matchColumnWidth - matchColumnGap) / stations.length;
   const iconScale = Math.min(1.75, Math.max(0.8, chipWidth / figmaChipWidth));
   const focused = !scheduleState.unconfirmed ? matches.find(match => match.key === focusedKey) : undefined;
   // Match rows contain the actual coverage. Shift ranges only decorate the group boundaries.
@@ -113,16 +113,16 @@ function LegendRow({ label, scouters, complete }: { label: string; scouters: Slo
 }
 
 const coverageKey = (item: CoverageItem) => item.key;
-const redStations = stations.slice(0, 3);
-const blueStations = stations.slice(3);
 
 // Window individual matches rather than entire shifts. Dialogs remain outside the recycled rows.
 const CoverageRow = memo(function CoverageRow({ match, first, last, focus, iconScale, partnerStations, submissions }: {
   match: Match; first: boolean; last: boolean; focus: (key: string) => void; iconScale: number; partnerStations?: PartnerStations; submissions?: Record<AllianceStation, number[]>;
 }) {
   const matchLabel = (match.qualification ? 'Q' : 'E') + match.number;
-  const renderStation = (station: AllianceStation, index: number, side: 'red' | 'blue') => {
-    const slot = match[side][index];
+  const renderStation = (station: AllianceStation, index: number) => {
+    const side = index < 3 ? 'red' : 'blue';
+    const slot = match[side][index % 3];
+    const rightEdge = index === stations.length - 1;
     const scouters = slot?.scouters ?? [];
     const state = stationCoverage(scouters, slot?.externalReports);
     const allianceTeams = submissions?.[station] ?? [];
@@ -134,48 +134,47 @@ const CoverageRow = memo(function CoverageRow({ match, first, last, focus, iconS
     return <Pressable key={station} accessibilityRole="button" testID={match.key + '-' + station}
       accessibilityLabel={matchLabel + ', ' + station + (slot?.number ? ', team ' + slot.number : '') + ': ' + (partners?.length && !scouters.length && !slot?.externalReports ? 'Partner assigned' : state.label) + partnerLabel + submissionLabel}
       onPress={() => focus(match.key)} style={[matrix.cell, index === 0 && matrix.left, first && matrix.top, complete && { backgroundColor: alliance },
-        first && index === 0 && matrix.topLeft, first && index === 2 && matrix.topRight,
-        last && index === 0 && matrix.bottomLeft, last && index === 2 && matrix.bottomRight]}>
+        first && index === 0 && matrix.topLeft, first && rightEdge && matrix.topRight,
+        last && index === 0 && matrix.bottomLeft, last && rightEdge && matrix.bottomRight]}>
       <CoverageDots scouters={scouters} alliance={alliance} partner={!!partners?.length} scale={iconScale} />
     </Pressable>;
   };
   return <View testID={'scouting-coverage-row-' + match.key} style={matrix.row}>
-    <View style={matrix.allianceStations}>{redStations.map((station, index) => renderStation(station, index, 'red'))}</View>
     <Pressable accessibilityRole="button" accessibilityLabel={match.label}
       onPress={() => focus(match.key)} style={matrix.matchNumber}>
       <Text numberOfLines={1} style={matrix.label}>{matchLabel}</Text>
     </Pressable>
-    <View style={matrix.allianceStations}>{blueStations.map((station, index) => renderStation(station, index, 'blue'))}</View>
+    {stations.map(renderStation)}
   </View>;
 });
 
-const line = '#d9d9d9';
+const gridLine = 'rgba(255, 255, 255, 0.12)';
+const stroke = StyleSheet.hairlineWidth;
 const figmaChipWidth = 40;
-const gridInsetLeft = 10;
-const gridInsetRight = 16;
-const matchColumnWidth = 44;
+const gridInset = 16;
+const matchColumnWidth = 40;
+const matchColumnGap = 7;
 const chipHeight = 22; // Figma's 21px beta button plus the grid border.
 const matrix = StyleSheet.create({
-  list: { paddingLeft: gridInsetLeft, paddingRight: gridInsetRight, paddingTop: 4, paddingBottom: 24 },
+  list: { paddingHorizontal: gridInset, paddingTop: 4, paddingBottom: 24 },
   listAboveFooter: { paddingBottom: 64 },
   separator: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 14 },
   help: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   helpIcon: { width: 18, height: 18 },
   row: { flexDirection: 'row', alignItems: 'center' },
-  allianceStations: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' },
-  matchNumber: { width: matchColumnWidth, alignItems: 'center', justifyContent: 'center' },
+  matchNumber: { width: matchColumnWidth, marginRight: matchColumnGap, alignItems: 'flex-end', justifyContent: 'center' },
   label: { fontSize: 14, fontWeight: '500', color: colors.text },
   cell: { flexGrow: 1, flexBasis: 0, minWidth: 0, aspectRatio: figmaChipWidth / chipHeight, alignItems: 'center', justifyContent: 'center',
-    borderRightWidth: 1, borderBottomWidth: 1, borderColor: line, backgroundColor: colors.panel, overflow: 'hidden' },
-  left: { borderLeftWidth: 1 },
-  top: { borderTopWidth: 1 },
+    borderRightWidth: stroke, borderBottomWidth: stroke, borderColor: gridLine, backgroundColor: colors.panel, overflow: 'hidden' },
+  left: { borderLeftWidth: stroke },
+  top: { borderTopWidth: stroke },
   topLeft: { borderTopLeftRadius: 7 },
   topRight: { borderTopRightRadius: 7 },
   bottomLeft: { borderBottomLeftRadius: 7 },
   bottomRight: { borderBottomRightRadius: 7 },
   dots: { flexDirection: 'row', gap: 1, alignItems: 'center', justifyContent: 'center' },
-  partnerDot: { width: 9, height: 9, borderRadius: 2, borderWidth: 1.5, borderColor: colors.accent },
+  partnerDot: { width: 9, height: 9, borderRadius: 2, borderWidth: 1, borderColor: colors.accent },
   more: { color: colors.text, fontSize: 9, lineHeight: 12 },
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  legendSample: { width: figmaChipWidth, height: chipHeight, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: line, borderRadius: 4 },
+  legendSample: { width: figmaChipWidth, height: chipHeight, alignItems: 'center', justifyContent: 'center', borderWidth: stroke, borderColor: gridLine, borderRadius: 4 },
 });
