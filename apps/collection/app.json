@@ -60,7 +60,15 @@
           "imageWidth": 200
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Collection to attach photos to custom scouting forms.",
+          "cameraPermission": "Allow Collection to take photos for custom scouting forms.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "scheme": "lovat-collection"
   }

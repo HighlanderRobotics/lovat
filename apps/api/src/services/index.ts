@@ -1,3 +1,4 @@
+import { registerCustomForms } from "./customForms.js";
 import { registerPostMatch } from "./postMatch.js";
 import { registerEventRankings } from "./eventRankings.js";
 import { registerAllianceNotes } from "./allianceNotes.js";
@@ -55,6 +56,7 @@ export function createServices(options: ServiceOptions) {
     ],
     ["dashboard", () => registerDashboard(router)],
     ["postMatch", () => registerPostMatch(router)],
+    ["customForms", () => registerCustomForms(router)],
     ["eventRankings", () => registerEventRankings(router)],
     ["allianceNotes", () => registerAllianceNotes(router)],
     ["metricRanks", () => registerMetricRanks(router, legacyAnalyze)],

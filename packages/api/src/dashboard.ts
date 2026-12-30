@@ -111,6 +111,61 @@ export function validPostMatchAnswers(
     );
   });
 }
+// Collection sends only answers and a captured definition revision; the server
+// derives the original questions, scouter and receipt time.
+export const formSubmissionSchema = z
+  .object({
+    id: z.string().uuid(),
+    revision: z.string().uuid(),
+    tournamentKey: id,
+    team: z.number().int().positive().nullable(),
+    match: id.nullable(),
+    alliance: z.enum(["red", "blue"]).nullable(),
+    answers: z.record(
+      id,
+      z.union([
+        text,
+        z.number(),
+        z.array(z.string().max(100000)).max(50),
+        z.null(),
+      ]),
+    ),
+  })
+  .strict();
+
+export function validFormAnswers(
+  definition: { questions: z.infer<typeof question>[] },
+  answers: z.infer<typeof formSubmissionSchema>["answers"],
+) {
+  if (
+    Object.keys(answers).some(
+      (key) => !definition.questions.some((q) => q.id === key),
+    )
+  )
+    return false;
+  return definition.questions.every((q) => {
+    const a = answers[q.id];
+    if (a == null) return !q.required;
+    if (q.kind === "Photo")
+      return (
+        Array.isArray(a) &&
+        a.length >= (q.required ? 1 : 0) &&
+        a.length <= q.maxPhotos &&
+        a.every(
+          (photo) =>
+            photo.length <= 100000 &&
+            (/^https:\/\//i.test(photo) ||
+              /^data:image\/(jpeg|png|webp);base64,[a-z\d+/]+={0,2}$/i.test(
+                photo,
+              )),
+        )
+      );
+    return validPostMatchAnswers(
+      { id: "post-match", questions: [q] },
+      { revision: "", answers: { [q.id]: a } },
+    );
+  });
+}
 const slots = z.record(z.string().max(128), z.array(id).max(100));
 const shift = z
   .object({
@@ -123,7 +178,7 @@ const shift = z
   })
   .strict()
   .refine((s) => s.end >= s.start, "Invalid shift range");
-const response = z
+export const formResponseSchema = z
   .object({
     id,
     formId: id,
@@ -135,7 +190,12 @@ const response = z
     receivedAt: z.iso.datetime(),
     answers: z.record(
       id,
-      z.union([text, z.number(), z.array(text).max(50), z.null()]),
+      z.union([
+        text,
+        z.number(),
+        z.array(z.string().max(100000)).max(50),
+        z.null(),
+      ]),
     ),
     voided: z.boolean().optional(),
     questions,
@@ -152,7 +212,7 @@ export const formSchema = z
     version: z.number().int().nonnegative(),
     acceptResponses: z.boolean(),
     committed: z.boolean(),
-    responses: z.array(response).max(1000),
+    responses: z.array(formResponseSchema).max(1000),
     eligibleScouterIds: z.array(id).max(1000).optional(),
     assignments: slots,
     shifts: z.array(shift).max(200),

@@ -22,6 +22,8 @@ import {
 } from "./storage/userStores";
 import { loadScouterServices } from "./collection/startup";
 
+import { scope, loadCatalog, flush } from "./forms/storage";
+
 export function getServiceLoader() {
   const fetchScouterSchedule =
     useScouterScheduleStore.getInitialState().fetchData;
@@ -62,6 +64,12 @@ export function getServiceLoader() {
         return;
       }
 
+      const formScope = scope();
+      const event = useTournamentStore.getState().value;
+      if (formScope && event) {
+        void loadCatalog(formScope, event.key).catch(() => {});
+        void flush(formScope).catch(() => {});
+      }
       if (result.error) {
         throw result.error;
       }

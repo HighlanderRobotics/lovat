@@ -89,12 +89,14 @@ export const post = async (
   body: unknown,
   headerOverrides: Record<string, string> = {},
   origin = useUrlPrefix.getState().getUrlPrefix(),
+  signal?: AbortSignal,
 ) => {
   const headers = await getCommonHeaders();
   headers["Content-Type"] = "application/json";
 
   return await fetch(origin + url, {
     method: "POST",
+    signal,
     body: JSON.stringify(body),
     headers: { ...headers, ...headerOverrides },
   });

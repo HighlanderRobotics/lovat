@@ -232,6 +232,12 @@ export default function Home() {
                   Scout this match
                 </Button>
                 <Button
+                  disabled={checkingMatch}
+                  onPress={() => router.push("/forms")}
+                >
+                  Custom forms
+                </Button>
+                <Button
                   variant="primary"
                   filled={false}
                   disabled={checkingMatch}
