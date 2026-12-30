@@ -12,6 +12,12 @@ import {
   notFound,
   type Context,
 } from "../http/router.js";
+import {
+  definition,
+  fullForm,
+  responses,
+  writeResponse,
+} from "./formResponses.js";
 import { kindSchema, resourceSchemas, formSchema } from "@lovat/api/dashboard";
 
 const path = "/v1/manager/workspace/:kind";
@@ -54,7 +60,20 @@ export function registerDashboard(router: ServiceRouter) {
       take: 21,
     });
     return {
-      items: rows.slice(0, 20).map(record),
+      items: await Promise.all(
+        rows
+          .slice(0, 20)
+          .map(async (row) =>
+            record(
+              ctx.params.kind === "forms"
+                ? {
+                    ...row,
+                    payload: await fullForm(ctx.db, team(ctx), row.payload),
+                  }
+                : row,
+            ),
+          ),
+      ),
       nextSkip: rows.length > 20 ? skip + 20 : null,
     };
   });
@@ -64,7 +83,15 @@ export function registerDashboard(router: ServiceRouter) {
       where: { ...readable(ctx), id: ctx.params.id },
     });
     if (!row) notFound();
-    return new Reply(record(row), 200, { ETag: '"' + row.revision + '"' });
+    return new Reply(
+      record(
+        ctx.params.kind === "forms"
+          ? { ...row, payload: await fullForm(ctx.db, team(ctx), row.payload) }
+          : row,
+      ),
+      200,
+      { ETag: '"' + row.revision + '"' },
+    );
   });
   for (const method of ["PUT", "DELETE"]) {
     router.add(method, path + "/:id", "lead", async (ctx) => {
@@ -90,21 +117,53 @@ export function registerDashboard(router: ServiceRouter) {
           "Reload before saving this item",
         );
       const deleting = method === "DELETE";
-      const value = deleting ? null : input(resourceSchemas[kind], ctx.body);
+      const raw = ctx.body as Record<string, unknown>;
+      const voided =
+        kind === "forms" && !deleting
+          ? (input(
+              z.array(z.string().min(1).max(128)).optional(),
+              raw?.voidedResponseIds,
+            ) ?? [])
+          : [];
+      const value = deleting
+        ? null
+        : input(
+            resourceSchemas[kind],
+            kind === "forms" && raw && typeof raw === "object"
+              ? Object.fromEntries(
+                  Object.entries(raw).filter(
+                    ([k]) => k !== "voidedResponseIds",
+                  ),
+                )
+              : ctx.body,
+          );
+      const storedValue =
+        value && kind === "forms"
+          ? definition(input(formSchema, value))
+          : value;
       if (value && value.id !== id)
         throw new HttpError(
           400,
           "INVALID_REQUEST",
           "Resource identity does not match",
         );
-      if (value && Buffer.byteLength(JSON.stringify(value)) > 512 * 1024)
+      if (
+        storedValue &&
+        Buffer.byteLength(JSON.stringify(storedValue)) > 512 * 1024
+      )
         throw new HttpError(
           413,
           "RESOURCE_TOO_LARGE",
           "Keep this item below 512 KiB",
         );
       const hash = createHash("sha256")
-        .update(JSON.stringify({ method, kind, id, expected, value }))
+        .update(
+          JSON.stringify(
+            voided.length
+              ? { method, kind, id, expected, value, voided }
+              : { method, kind, id, expected, value },
+          ),
+        )
         .digest("hex");
       // A per-team transaction lock serializes identical retries, creation and CAS edits.
       const saved = await ctx.db.$transaction(async (tx) => {
@@ -160,11 +219,16 @@ export function registerDashboard(router: ServiceRouter) {
               "INVALID_VERSION",
               "Definition changes require the next version",
             );
-          // Response identity and its captured definition remain immutable after arrival.
-          for (const prior of old.responses) {
-            const r = next.responses.find((r) => r.id === prior.id);
+          const existing =
+            old.responses.length || next.responses.length || voided.length
+              ? await responses(tx, owner, old)
+              : [];
+          const byId = new Map(existing.map((r) => [r.id, r]));
+          const toVoid = new Set(voided);
+          for (const r of next.responses) {
+            const prior = byId.get(r.id);
             if (
-              !r ||
+              !prior ||
               JSON.stringify({ ...r, voided: false }) !==
                 JSON.stringify({ ...prior, voided: false })
             )
@@ -173,8 +237,35 @@ export function registerDashboard(router: ServiceRouter) {
                 "IMMUTABLE_RESPONSE",
                 "Existing answers and captured questions cannot be overwritten",
               );
+            if (r.voided) toVoid.add(r.id);
           }
+          for (const responseId of toVoid) {
+            if (!byId.has(responseId)) notFound("Response not found");
+          }
+          // Move embedded legacy rows without changing their captured answers.
+          for (const r of old.responses)
+            await writeResponse(tx, owner, {
+              ...byId.get(r.id)!,
+              ...(toVoid.has(r.id) ? { voided: true } : {}),
+            });
+          for (const responseId of toVoid)
+            if (!old.responses.some((r) => r.id === responseId))
+              await writeResponse(tx, owner, {
+                ...byId.get(responseId)!,
+                voided: true,
+              });
         }
+        if (
+          kind === "forms" &&
+          !current &&
+          value &&
+          (input(formSchema, value).responses.length || voided.length)
+        )
+          throw new HttpError(
+            400,
+            "INVALID_RESPONSE",
+            "Create a definition without responses",
+          );
         if (kind === "forms" && value) {
           const next = input(formSchema, value);
           const old = current ? input(formSchema, current.payload) : null;
@@ -207,7 +298,8 @@ export function registerDashboard(router: ServiceRouter) {
             );
         }
         const revision = randomUUID();
-        const payload = (value ?? current!.payload) as Prisma.InputJsonValue;
+        const payload = (storedValue ??
+          current!.payload) as Prisma.InputJsonValue;
         const privateItem =
           kind === "strategies" && value && "private" in value
             ? value.private
@@ -287,9 +379,20 @@ export function registerDashboard(router: ServiceRouter) {
         });
         return row;
       });
-      return new Reply(record(saved), 200, {
-        ETag: '"' + saved.revision + '"',
-      });
+      return new Reply(
+        record(
+          kind === "forms" && !saved.deleted
+            ? {
+                ...saved,
+                payload: await fullForm(ctx.db, owner, saved.payload),
+              }
+            : saved,
+        ),
+        200,
+        {
+          ETag: '"' + saved.revision + '"',
+        },
+      );
     });
   }
 }

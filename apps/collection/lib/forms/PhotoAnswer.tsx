@@ -19,7 +19,7 @@ export function PhotoAnswer({
     const options: ImagePicker.ImagePickerOptions = {
       mediaTypes: ["images"],
       allowsEditing: true,
-      quality: 0.1,
+      quality: 0.45,
       base64: true,
     };
     const result = camera
@@ -27,8 +27,10 @@ export function PhotoAnswer({
       : await ImagePicker.launchImageLibraryAsync(options);
     if (result.canceled) return;
     const encoded = result.assets[0]?.base64;
-    if (!encoded || encoded.length > 99000)
-      throw new Error("Photo is too large. Crop it further and try again.");
+    if (!encoded || encoded.length > 899000)
+      throw new Error(
+        "Photo is too large. Crop it further and try again (maximum 675 KB).",
+      );
     change([...photos, "data:image/jpeg;base64," + encoded]);
   }
   return (

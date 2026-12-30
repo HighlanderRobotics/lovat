@@ -2,6 +2,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { get, post, useUrlPrefix } from "../lovatAPI/lovatAPI";
 import { useScouterStore, useTeamStore } from "../storage/userStores";
 import { cacheKey, catalogSchema, type Pending } from "./model";
+import { fileQueueStorage } from "./fileQueueStorage";
+import { syncForm } from "./sync";
 import { createFormQueue } from "./queue";
 
 export function scope() {
@@ -57,7 +59,7 @@ export async function loadCatalog(value: Scope, event: string) {
     clearTimeout(timer);
   }
 }
-const queue = createFormQueue(AsyncStorage);
+const queue = createFormQueue(fileQueueStorage);
 export function pending(value: Scope) {
   return queue.pending(cacheKey(value), () => assertScope(value));
 }
@@ -68,20 +70,31 @@ export function flush(value: Scope) {
   return queue.flush(
     cacheKey(value),
     () => assertScope(value),
-    async (item) => {
-      const request = new AbortController();
-      const timer = setTimeout(() => request.abort(), 5000);
-      try {
-        return await post(
-          "/collection/forms/" + encodeURIComponent(item.formId) + "/responses",
-          item.submission,
-          { "X-Team-Code": value.code, "X-Scouter-UUID": value.scout },
-          value.origin,
-          request.signal,
-        );
-      } finally {
-        clearTimeout(timer);
-      }
+    async (item, checkpoint) => {
+      const send = async (path: string, body: unknown) => {
+        assertScope(value);
+        const request = new AbortController();
+        const timer = setTimeout(() => request.abort(), 15000);
+        try {
+          return await post(
+            path,
+            body,
+            { "X-Team-Code": value.code, "X-Scouter-UUID": value.scout },
+            value.origin,
+            request.signal,
+          );
+        } finally {
+          clearTimeout(timer);
+        }
+      };
+      const path = "/collection/forms/" + encodeURIComponent(item.formId);
+      return syncForm(
+        item,
+        () => assertScope(value),
+        (body) => send(path + "/photos", body),
+        (body) => send(path + "/responses", body),
+        checkpoint,
+      );
     },
   );
 }

@@ -8,6 +8,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import TitleMedium from "../../lib/components/text/TitleMedium";
 import BodyMedium from "../../lib/components/text/BodyMedium";
 import Button from "../../lib/components/Button";
+import { clearFormQueueFiles } from "../../lib/forms/fileQueueStorage";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React from "react";
 import {
@@ -46,6 +47,7 @@ export default function Reset() {
     useTournamentsStore.setState(useTournamentsStore.getInitialState());
     useScouterScheduleStore.setState(useScouterScheduleStore.getInitialState());
     await AsyncStorage.clear();
+    clearFormQueueFiles();
     resetToStart(navigation);
   };
 

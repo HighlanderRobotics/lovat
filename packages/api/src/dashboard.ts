@@ -126,7 +126,7 @@ export const formSubmissionSchema = z
       z.union([
         text,
         z.number(),
-        z.array(z.string().max(100000)).max(50),
+        z.array(z.string().max(900000)).max(50),
         z.null(),
       ]),
     ),
@@ -153,8 +153,10 @@ export function validFormAnswers(
         a.length <= q.maxPhotos &&
         a.every(
           (photo) =>
-            photo.length <= 100000 &&
-            (/^https:\/\//i.test(photo) ||
+            photo.length <= 900000 &&
+            (/^lovat-photo:forms\/\d+\/(?:[a-f0-9]{64}\/){4}\d+\/[a-f0-9]{64}$/i.test(
+              photo,
+            ) ||
               /^data:image\/(jpeg|png|webp);base64,[a-z\d+/]+={0,2}$/i.test(
                 photo,
               )),
@@ -193,7 +195,7 @@ export const formResponseSchema = z
       z.union([
         text,
         z.number(),
-        z.array(z.string().max(100000)).max(50),
+        z.array(z.string().max(900000)).max(50),
         z.null(),
       ]),
     ),
@@ -212,7 +214,7 @@ export const formSchema = z
     version: z.number().int().nonnegative(),
     acceptResponses: z.boolean(),
     committed: z.boolean(),
-    responses: z.array(formResponseSchema).max(1000),
+    responses: z.array(formResponseSchema),
     eligibleScouterIds: z.array(id).max(1000).optional(),
     assignments: slots,
     shifts: z.array(shift).max(200),

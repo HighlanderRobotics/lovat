@@ -1,3 +1,4 @@
+import type { FormPhotoBucket } from "./formPhotos.js";
 import { registerCustomForms } from "./customForms.js";
 import { registerPostMatch } from "./postMatch.js";
 import { registerEventRankings } from "./eventRankings.js";
@@ -29,6 +30,7 @@ import { registerSlack, type SlackOptions } from "./slack.js";
 import { registerTraining } from "./training.js";
 export interface ServiceOptions {
   baseUrl: string;
+  formPhotos?: FormPhotoBucket;
   commit: string;
   analyze: Analyze;
   gameCatalog?: GameCatalog;
@@ -56,7 +58,7 @@ export function createServices(options: ServiceOptions) {
     ],
     ["dashboard", () => registerDashboard(router)],
     ["postMatch", () => registerPostMatch(router)],
-    ["customForms", () => registerCustomForms(router)],
+    ["customForms", () => registerCustomForms(router, options.formPhotos)],
     ["eventRankings", () => registerEventRankings(router)],
     ["allianceNotes", () => registerAllianceNotes(router)],
     ["metricRanks", () => registerMetricRanks(router, legacyAnalyze)],

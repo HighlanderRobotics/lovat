@@ -1,4 +1,6 @@
 <script lang="ts">
+ import FormAttachment from "#lib/features/team-lookup/FormAttachment.svelte";
+ import { answerPhotos } from "#lib/features/team-lookup/answerPhotos.ts";
 	import PostMatchQuestions from "./PostMatchQuestions.svelte";
 	import FormDesktopFrame from './desktop/FormDesktopFrame.svelte';
 	import FormDesktopSplit from './desktop/FormDesktopSplit.svelte';
@@ -605,12 +607,7 @@
 							>{question.options.find((option) => option.id === item)?.label ??
 								item}</span
 						>{/each}
-				</div>{:else if question.kind === 'Photo'}{#each Array.isArray(answer) ? (answer as string[]) : [] as url}{#if url.startsWith('/robot-photos/') || url.startsWith('/design-assets/')}<button
-							class="response-photo"
-							aria-label="Open response photo"
-							onclick={() => (photo = url)}
-							><img src={url} alt="Response attachment" /></button
-						>{/if}{/each}{/if}
+				</div>{:else if question.kind === 'Photo'}{#each answerPhotos(answer ?? null) as url}<FormAttachment src={url} alt="Response attachment" onopen={(data) => (photo = data)} />{/each}{/if}
 		</div>{/each}
 {/snippet}
 
@@ -1663,17 +1660,6 @@
 		font:
 			400 13px/18px Roboto,
 			sans-serif;
-	}
-	.response-photo {
-		display: block;
-		padding: 0;
-		background: transparent;
-		margin-top: 10px;
-	}
-	.response-photo img {
-		max-height: 180px;
-		object-fit: cover;
-		border-radius: 7px;
 	}
 
 	.coverage-section {

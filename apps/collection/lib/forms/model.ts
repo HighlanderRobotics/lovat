@@ -56,7 +56,14 @@ export type Submission = Target & {
   tournamentKey: string;
   answers: Answers;
 };
-export type Pending = { formId: string; name: string; submission: Submission };
+export type Pending = {
+  formId: string;
+  name: string;
+  submission: Submission;
+  error?: string;
+  legacy?: boolean;
+  uploaded?: Record<string, string>;
+};
 
 export function complete(form: Form, answers: Answers) {
   if (
@@ -97,7 +104,7 @@ export function complete(form: Form, answers: Answers) {
           a.length <= q.maxPhotos &&
           a.every(
             (p) =>
-              p.length <= 100000 &&
+              p.length <= 900000 &&
               /^data:image\/jpeg;base64,[a-z\d+/]+={0,2}$/i.test(p),
           )
         );

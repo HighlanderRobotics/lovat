@@ -7,6 +7,7 @@ import { accessScope } from "./auth.js";
 import { createIdentityService } from "./identity.js";
 import { createState } from "./state.js";
 import { createSignatureVerifier } from "./signatures.js";
+import { configuredFormPhotoBucket } from "./services/formPhotos.js";
 import { createServices } from "./services/index.js";
 import { createRepository } from "./repository.js";
 import { startV2 } from "./v2/runtime.js";
@@ -84,6 +85,7 @@ const v2 = await startV2({
   env: process.env,
 });
 const services = createServices({
+  formPhotos: configuredFormPhotoBucket(process.env),
   slack: {
     baseUrl: process.env.BASE_URL ?? "https://api.lovat.app",
     state: state.oauth,

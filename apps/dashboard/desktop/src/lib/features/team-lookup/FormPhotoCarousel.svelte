@@ -1,4 +1,5 @@
 <script lang="ts">
+ import FormAttachment from './FormAttachment.svelte';
 	import { IconButton } from '@highlanderrobotics/magnolia-svelte/v2';
 
 	let { photos, label }: { photos: readonly string[]; label: string } =
@@ -14,7 +15,7 @@
 		aria-roledescription="carousel"
 		aria-label={label}
 	>
-		<img class="photo" src={photos[active]} alt={label} data-photo />
+		<FormAttachment class="photo" src={photos[active]} alt={label} />
 		{#if photos.length > 1}
 			<span class="sr-only" aria-live="polite"
 				>Photo {active + 1} of {photos.length}</span
@@ -58,7 +59,7 @@
 		border-radius: 7px;
 		overflow: hidden;
 	}
-	.photo {
+	:global(.form-photo-preview .photo) {
 		display: block;
 		width: 100%;
 		height: 100%;

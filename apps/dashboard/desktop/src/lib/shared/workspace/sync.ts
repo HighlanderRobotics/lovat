@@ -1,4 +1,4 @@
-import { lovatAPI, raise } from '#lib/api/client.ts';
+import { apiErrorFromBody, lovatAPI, raise } from '#lib/api/client.ts';
 import { loadDraft, saveDraft } from './storage.ts';
 
 type Resource<T> = { id: string; revision: string; value: T; deleted: boolean };
@@ -217,12 +217,20 @@ export class WorkspaceSync<T extends { id: string }> {
 				this.persist();
 			}
 			const command = this.state.pending[0];
-			const response = await lovatAPI.resource(
+			let response = await lovatAPI.resource(
 				command.value ? 'PUT' : 'DELETE',
 				this.path(command.id),
-				command.value ?? undefined,
+				command.value && this.kind === 'forms'
+                ? { ...command.value, responses: [], voidedResponseIds: ((command.value as T & {responses?: {id:string;voided?:boolean}[]}).responses ?? []).filter(r => r.voided).map(r => r.id) }
+                : command.value ?? undefined,
 				{ 'If-Match': `"${command.expected}"`, 'Idempotency-Key': command.key },
 			);
+			// Replay a pre-upgrade command with its original payload if it already committed.
+			if (this.kind === 'forms' && command.value && response.status === 409 &&
+				apiErrorFromBody(response.body).message === 'This save key was already used for another change') {
+				response = await lovatAPI.resource('PUT', this.path(command.id), command.value,
+					{ 'If-Match': `"${command.expected}"`, 'Idempotency-Key': command.key });
+			}
 			if (!response.ok) raise(response, 'Could not save this shared item.');
 			const saved = response.json<Resource<T>>();
 			if (saved.deleted) {

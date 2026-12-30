@@ -14,6 +14,7 @@
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import LookupSourceSelect from './LookupSourceSelect.svelte';
 	import FormPhotoCarousel from './FormPhotoCarousel.svelte';
+ import FormAttachment from './FormAttachment.svelte';
 	import MetricDetail from './MetricDetail.svelte';
 	import BreakdownDetail from './BreakdownDetail.svelte';
 	import { formMetricDetail, formBreakdownDetail } from './formDetails.ts';
@@ -431,7 +432,7 @@
 {#snippet original(question: Question, answer: Answer)}
 	{#if question.kind === 'photo'}
 		{#each answerPhotos(answer) as photo}
-			<img class="answer-photo" src={photo} alt={question.label} />
+			<FormAttachment class="answer-photo" src={photo} alt={question.label} />
 		{:else}
 			<p class="original-answer">No photo</p>
 		{/each}
@@ -1578,7 +1579,7 @@
 		margin: 0 15px 10px;
 		color: var(--mg-v2-color-fg-secondary, #b7b7b7);
 	}
-	.answer-photo {
+	:global(.answer-photo) {
 		display: block;
 		width: 100%;
 		border-radius: 7px;

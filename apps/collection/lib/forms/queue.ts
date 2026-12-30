@@ -17,7 +17,7 @@ export function createFormQueue(storage: Storage) {
     return next;
   }
   const prefix = (key: string) => key + ":pending:";
-  async function pending(
+  async function readPending(
     key: string,
     assertScope: () => void,
   ): Promise<Pending[]> {
@@ -25,11 +25,14 @@ export function createFormQueue(storage: Storage) {
     const keys = (await storage.getAllKeys()).filter((k) =>
       k.startsWith(prefix(key)),
     );
-    const rows = await Promise.all(keys.map((k) => storage.getItem(k)));
-    assertScope();
-    return rows
-      .filter((row): row is string => row !== null)
-      .map((row) => JSON.parse(row));
+    const rows: Pending[] = [];
+    for (const k of keys) {
+      assertScope();
+      const row = await storage.getItem(k);
+      assertScope();
+      if (row !== null) rows.push(JSON.parse(row));
+    }
+    return rows;
   }
   function enqueue(key: string, item: Pending, assertScope: () => void) {
     return serial(async () => {
@@ -49,15 +52,32 @@ export function createFormQueue(storage: Storage) {
   function flush(
     key: string,
     assertScope: () => void,
-    send: (item: Pending) => Promise<Response>,
+    send: (
+      item: Pending,
+      checkpoint: (uploaded: Record<string, string>) => Promise<void>,
+    ) => Promise<Response>,
   ) {
     return serial(async () => {
-      for (const item of await pending(key, assertScope)) {
+      assertScope();
+      const keys = (await storage.getAllKeys()).filter((k) => k.startsWith(prefix(key)));
+      for (const path of keys) {
         assertScope();
+        const raw = await storage.getItem(path);
+        assertScope();
+        if (raw === null) continue;
+        let item: Pending = JSON.parse(raw);
         let response: Response;
         try {
-          response = await send(item);
+          response = await send(item, async (uploaded) => {
+            assertScope();
+            item = { ...item, uploaded };
+            await storage.setItem(
+              prefix(key) + item.submission.id,
+              JSON.stringify(item),
+            );
+          });
         } catch {
+          assertScope();
           break;
         }
         assertScope();
@@ -69,6 +89,7 @@ export function createFormQueue(storage: Storage) {
             prefix(key) + item.submission.id,
             JSON.stringify({
               ...item,
+              ...(error?.code === "PHOTO_MISSING" ? { uploaded: {} } : {}),
               error:
                 error?.displayError ??
                 error?.message ??
@@ -82,8 +103,13 @@ export function createFormQueue(storage: Storage) {
         if (ack?.id !== item.submission.id) continue;
         await storage.removeItem(prefix(key) + item.submission.id);
       }
-      return pending(key, assertScope);
+      return readPending(key, assertScope);
     });
   }
-  return { pending, enqueue, flush };
+  return {
+    pending: (key: string, assertScope: () => void) =>
+      serial(() => readPending(key, assertScope)),
+    enqueue,
+    flush,
+  };
 }

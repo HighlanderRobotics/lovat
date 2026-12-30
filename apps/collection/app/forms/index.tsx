@@ -155,8 +155,6 @@ function FormScreen({ event, scout }: { event: string; scout: string }) {
       !complete(form, answers)
     )
       return;
-    if (JSON.stringify(answers).length > 400000)
-      throw new Error("Response is too large. Remove some photos.");
     setBusy(true);
     try {
       await enqueue(currentScope, {

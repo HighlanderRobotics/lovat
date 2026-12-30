@@ -1,4 +1,5 @@
 import { request } from './client';
+import { ApiError } from '../request-error';
 import type { Resource } from './types';
 import type { Form } from '../../features/forms/form-model';
 
@@ -40,11 +41,19 @@ function resourcePath(kind: WorkspaceKind, id: string) {
 export async function saveWorkspaceResource<T extends { id: string }>(
   kind: WorkspaceKind, value: T, revision: string, commandId: string,
 ) {
-  return request<Resource<T>>(resourcePath(kind, value.id), {
-    method: 'PUT',
-    body: value,
-    headers: { 'If-Match': JSON.stringify(revision), 'Idempotency-Key': commandId },
-  });
+  const path = resourcePath(kind, value.id);
+  const headers = { 'If-Match': JSON.stringify(revision), 'Idempotency-Key': commandId };
+  try {
+    return await request<Resource<T>>(path, {
+      method: 'PUT', body: kind === 'forms' ? { ...value, responses: [] } : value, headers,
+    });
+  } catch (error) {
+    // A queued save from an older app may have succeeded with the full body.
+    // Retry that exact historical payload only when the receipt hash differs.
+    if (kind !== 'forms' || !(error instanceof ApiError) || error.status !== 409 ||
+        error.message !== 'This save key was already used for another change') throw error;
+    return request<Resource<T>>(path, { method: 'PUT', body: value, headers });
+  }
 }
 
 export const postMatchResponses = <T>(skip: number, signal?: AbortSignal) =>
