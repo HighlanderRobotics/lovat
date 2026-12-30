@@ -5,3 +5,5 @@ export * from "./catalog.js";
 export * from "./errors.js";
 
 export * from "./prediction.js";
+
+export * from "./picklists.js";

@@ -1,3 +1,4 @@
+import { rankTeams } from '@lovat/dashboard-core';
 import { demoLookup } from '#lib/features/team-lookup/demo.ts';
 
 import { picklistWeights } from '#lib/metrics.ts';
@@ -59,13 +60,9 @@ export function rankedPicklistTeams(
 	teams: readonly number[],
 	scores: Readonly<Record<number, number | undefined>>,
 ) {
-	const score = (team: number) => {
-		const value = scores[team];
-		return typeof value === 'number' && Number.isFinite(value)
-			? value
-			: -Infinity;
-	};
-	return [...teams].sort(
-		(left, right) => score(right) - score(left) || left - right,
+	return rankTeams(
+		teams,
+		(team) => team,
+		(team) => scores[team],
 	);
 }

@@ -7,6 +7,7 @@ COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 
 WORKDIR /app
 COPY packages/games ./packages/games
+COPY packages/forms ./packages/forms
 COPY packages/api ./packages/api
 RUN npm --prefix packages/api ci --include=dev && npm --prefix packages/api run build
 COPY packages/db ./packages/db

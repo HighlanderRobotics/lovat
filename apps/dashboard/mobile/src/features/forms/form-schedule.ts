@@ -1,3 +1,4 @@
+import {validateShifts} from "@lovat/forms";
 import type { Match, Scout } from '../../lib/api';
 import type { Form, FormShift, FormTarget } from './form-model';
 
@@ -19,21 +20,7 @@ export function describeShift(shift: FormShift) {
   return shift.name.trim() || (shift.level === 'qualification' ? 'Quals ' : 'Eliminations ') + shift.start + '–' + shift.end;
 }
 
-export function validateFormShifts(shifts: FormShift[], target: FormTarget) {
-  const stations = formStations(target);
-  for (const shift of shifts) {
-    if (!Number.isInteger(shift.start) || !Number.isInteger(shift.end) || shift.start < 1 || shift.end < shift.start) {
-      return 'Enter a valid match range.';
-    }
-    const scouters = stations.flatMap(station => shift.slots[station.key] ?? []);
-    if (new Set(scouters).size !== scouters.length) return 'A scouter cannot cover two stations in the same shift.';
-  }
-  const ordered = shifts.slice().sort((a, b) => a.level.localeCompare(b.level) || a.start - b.start);
-  if (ordered.some((shift, index) => index > 0 && ordered[index - 1].level === shift.level && ordered[index - 1].end >= shift.start)) {
-    return 'Shifts for the same competition level cannot overlap.';
-  }
-  return undefined;
-}
+export function validateFormShifts(shifts: FormShift[],target: FormTarget) {return validateShifts(shifts,target) ?? undefined;}
 
 export function formSchedule(form: Form, matches: Match[], scouts: Scout[]) {
   const names = new Map(scouts.map(scout => [scout.uuid, scout.name]));

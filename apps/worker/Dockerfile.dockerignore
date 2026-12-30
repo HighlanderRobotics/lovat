@@ -2,6 +2,8 @@
 !packages/
 !packages/games/
 !packages/games/**
+!packages/forms/
+!packages/forms/**
 !packages/api/
 !packages/api/**
 !packages/db/

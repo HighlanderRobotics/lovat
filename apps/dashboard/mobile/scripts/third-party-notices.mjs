@@ -27,6 +27,14 @@ const missingFiles = {
   '@react-native/normalize-colors@0.74.89': ['compliance/upstream/react-native-0.74.89.txt', 'React Native at npm gitHead a2066d73, LICENSE'],
 };
 const firstParty = new Set(['@highlanderrobotics/magnolia-react-native', '@highlanderrobotics/magnolia-tokens']);
+const localPackages = new Set(['@lovat/forms', '@lovat/games', '@lovat/contracts', '@lovat/dashboard-core']);
+function isLocal(location) {
+  const name = nameOf(location);
+  if (!localPackages.has(name)) return false;
+  const entry = packages[location];
+  assert(entry?.link && entry.resolved === '../../../packages/' + name.split('/')[1], 'Expected repository-owned dependency: ' + name);
+  return true;
+}
 const sorted = items => [...items].sort();
 const normalize = text => text.replace(/\r\n/g, '\n').trimEnd() + '\n';
 const pretty = data => JSON.stringify(data, null, 2) + '\n';
@@ -94,11 +102,11 @@ function collect(bundleDirectory) {
     assert.equal(json(scanner + '/package.json').dependencies['zxing-wasm'], packages[decoder]?.version);
     add(decoder, 'web QR decoder');
   }
-  return Object.fromEntries(sorted(observed.keys()).map(location => [location, sorted(observed.get(location))]));
+  return Object.fromEntries(sorted(observed.keys()).filter(location => !isLocal(location)).map(location => [location, sorted(observed.get(location))]));
 }
 
 function build(selection) {
-  for (const name of Object.keys(json('package.json').dependencies)) assert(selection[npmPath(name)], 'Missing direct dependency: ' + name);
+  for (const name of Object.keys(json('package.json').dependencies)) if (!isLocal(npmPath(name))) assert(selection[npmPath(name)], 'Missing direct dependency: ' + name);
   const records = new Map();
   const texts = {};
   function attach(text, source) {

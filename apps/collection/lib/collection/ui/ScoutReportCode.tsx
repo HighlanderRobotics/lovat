@@ -1,3 +1,4 @@
+import { reportCode } from "@lovat/contracts/report-transfer";
 import {
   View,
   FlatList,
@@ -19,7 +20,7 @@ export const ResizableQRCode = ({ chunk }: { chunk: ReportChunk }) => {
   const [svgXml, setSvgXml] = useState<string | null>(null);
 
   useEffect(() => {
-    QRCode.toString(`https://lovat.app/c?d=${JSON.stringify(chunk)}`, {
+    QRCode.toString(reportCode(chunk), {
       type: "svg",
       color: {
         dark: colors.onBackground.default,

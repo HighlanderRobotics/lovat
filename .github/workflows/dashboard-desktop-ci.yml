@@ -5,10 +5,14 @@ on:
     branches: [main, alpha, jackshim/dashboard-platform-layout]
     paths:
       - apps/dashboard/desktop/**
+      - packages/**
+      - scripts/build-client-packages.mjs
       - .github/workflows/dashboard-desktop-ci.yml
   pull_request:
     paths:
       - apps/dashboard/desktop/**
+      - packages/**
+      - scripts/build-client-packages.mjs
       - .github/workflows/dashboard-desktop-ci.yml
 
 permissions:

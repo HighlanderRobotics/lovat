@@ -1,15 +1,5 @@
-export enum MatchEventPosition {
-  LeftTrench,
-  LeftBump,
-  Hub,
-  RightTrench,
-  RightBump,
-  NeutralZone,
-  Depot,
-  Outpost,
-  None,
-}
-
+import { MatchEventPosition } from "@lovat/games/2026";
+export { MatchEventPosition } from "@lovat/games/2026";
 export const startingPositions = {
   LeftTrench: MatchEventPosition.LeftTrench,
   LeftBump: MatchEventPosition.LeftBump,

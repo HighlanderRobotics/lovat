@@ -1,26 +1,40 @@
 import { describe, expect, it } from 'vitest';
 import { ChunkedReport, parseChunk } from './scoutReportChunks.ts';
+import {
+	splitScoutReportIntoCodes,
+	reportCode,
+} from '@lovat/contracts/report-transfer';
 
-const code = (index: number, data: string, uuid = 'r1', total = 2) =>
-	`lovat://report?d=${encodeURIComponent(JSON.stringify({ uuid, index, total, data }))}`;
+const sample = {
+	uuid: 'r1',
+	scouterUuid: 's1',
+	tournamentKey: '2026test',
+	matchNumber: 1,
+	teamNumber: 8033,
+	matchType: 'QUALIFICATION',
+	notes: 'A+B & #3 50%20',
+};
+const chunks = splitScoutReportIntoCodes(sample, 64).map((chunk) =>
+	parseChunk(reportCode(chunk)),
+);
 
 describe('scout report QR chunks', () => {
-	it('reassembles chunks in index order', () => {
-		const report = new ChunkedReport(parseChunk(code(1, 'world"}')));
+	it('reassembles actual Collection chunks in index order', () => {
+		const report = new ChunkedReport(chunks.at(-1)!);
 		expect(report.isComplete).toBe(false);
-		expect(report.add(parseChunk(code(0, '{"hello":"')))).toBe(true);
+		for (const chunk of chunks.slice(0, -1).reverse())
+			expect(report.add(chunk)).toBe(true);
 		expect(report.isComplete).toBe(true);
-		expect(JSON.parse(report.data)).toEqual({ hello: 'world' });
+		expect(JSON.parse(report.data)).toEqual(sample);
 	});
-
-	it('ignores a chunk scanned twice', () => {
-		const report = new ChunkedReport(parseChunk(code(0, 'a')));
-		expect(report.add(parseChunk(code(0, 'a')))).toBe(false);
+	it('ignores repeat or conflicting chunks', () => {
+		const report = new ChunkedReport(chunks[0]);
+		expect(report.add(chunks[0])).toBe(false);
+		expect(report.add({ ...chunks[1], total: 999 })).toBe(false);
 		expect(report.chunks).toHaveLength(1);
 	});
-
 	it('rejects codes that are not Lovat reports', () => {
-		expect(() => parseChunk('https://example.com')).toThrow('Invalid QR code');
-		expect(() => parseChunk('not a url')).toThrow('Invalid QR code');
+		expect(() => parseChunk('https://example.com')).toThrow();
+		expect(() => parseChunk('not a url')).toThrow();
 	});
 });

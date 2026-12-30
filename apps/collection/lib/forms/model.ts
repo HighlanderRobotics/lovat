@@ -1,3 +1,4 @@
+import { questionKinds, validAnswers } from "@lovat/forms";
 import { z } from "zod";
 
 const ids = z.record(z.string(), z.array(z.string()));
@@ -6,13 +7,7 @@ const question = z.object({
   title: z.string(),
   hint: z.string(),
   required: z.boolean(),
-  kind: z.enum([
-    "Rating",
-    "Photo",
-    "Single select",
-    "Multiple Select",
-    "Short Answer Text",
-  ]),
+  kind: z.enum(questionKinds),
   minimum: z.number(),
   maximum: z.number(),
   maxPhotos: z.number(),
@@ -66,50 +61,7 @@ export type Pending = {
 };
 
 export function complete(form: Form, answers: Answers) {
-  if (
-    Object.keys(answers).some((id) => !form.questions.some((q) => q.id === id))
-  )
-    return false;
-  return form.questions.every((q) => {
-    const a = answers[q.id];
-    if (a == null) return !q.required;
-    switch (q.kind) {
-      case "Short Answer Text":
-        return (
-          typeof a === "string" &&
-          a.length <= 10000 &&
-          (!q.required || !!a.trim())
-        );
-      case "Rating":
-        return (
-          typeof a === "number" &&
-          Number.isInteger(a) &&
-          a >= q.minimum &&
-          a <= q.maximum
-        );
-      case "Single select":
-        return typeof a === "string" && q.options.some((o) => o.id === a);
-      case "Multiple Select":
-        return (
-          Array.isArray(a) &&
-          a.length >= Math.max(q.minimum, q.required ? 1 : 0) &&
-          a.length <= q.maximum &&
-          new Set(a).size === a.length &&
-          a.every((id) => q.options.some((o) => o.id === id))
-        );
-      case "Photo":
-        return (
-          Array.isArray(a) &&
-          a.length >= (q.required ? 1 : 0) &&
-          a.length <= q.maxPhotos &&
-          a.every(
-            (p) =>
-              p.length <= 900000 &&
-              /^data:image\/jpeg;base64,[a-z\d+/]+={0,2}$/i.test(p),
-          )
-        );
-    }
-  });
+  return validAnswers(form.questions, answers, "capture");
 }
 
 export function cacheKey(

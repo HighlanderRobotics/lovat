@@ -51,6 +51,8 @@
 	const status = $derived.by(() => {
 		void version;
 		if (!report) return 'Scan QR codes from Lovat Collection';
+		if (!report.isComplete && report.chunks.length === report.total)
+			return "Scanned report is unreadable. Clear and scan again.";
 		if (!report.isComplete)
 			return `Scanned ${report.chunks.length} of ${report.total} codes`;
 		try {

@@ -6,6 +6,10 @@ module.exports = {
   ],
   setupFilesAfterEnv: ["<rootDir>/test/jest/setup.ts"],
   moduleNameMapper: {
+    "^@lovat/forms$": "<rootDir>/../../packages/forms/dist/index.js",
+    "^@lovat/games/2026$": "<rootDir>/../../packages/games/dist/2026/index.js",
+    "^@lovat/contracts/report-transfer$":
+      "<rootDir>/../../packages/contracts/dist/report-transfer.js",
     "^lucide-react-native$":
       "<rootDir>/node_modules/lucide-react-native/dist/cjs/lucide-react-native.js",
     "^@highlanderrobotics/magnolia-tokens/v2$":
@@ -33,6 +37,6 @@ module.exports = {
     ["jest-junit", { outputDirectory: "test-report", outputName: "junit.xml" }],
   ],
   transformIgnorePatterns: [
-    "node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|expo-router|@react-navigation/.*|react-native-svg|react-native-safe-area-context|uuid|jotai|zustand|@highlanderrobotics/magnolia-[^/]+))",
+    "node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|expo-router|@react-navigation/.*|react-native-svg|react-native-safe-area-context|uuid|jotai|zustand|@lovat/.*|@highlanderrobotics/magnolia-[^/]+))",
   ],
 };

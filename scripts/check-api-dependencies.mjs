@@ -12,7 +12,9 @@ const { preProcessFile } = fromContracts("typescript");
 const packages = [
   { directory: "packages/contracts", allowed: ["@lovat/games"] },
   { directory: "packages/db", allowed: [] },
-  { directory: "packages/api", allowed: ["@lovat/games"] },
+  { directory: "packages/api", allowed: ["@lovat/games", "@lovat/forms"] },
+  { directory: "packages/forms", allowed: [] },
+  { directory: "packages/dashboard-core", allowed: [] },
   { directory: "packages/games", allowed: [] },
   {
     directory: "packages/analysis",

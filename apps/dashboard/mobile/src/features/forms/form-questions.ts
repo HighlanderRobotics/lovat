@@ -1,3 +1,4 @@
+import {validateQuestion as validateDraft} from "@lovat/forms";
 import type { Form, Question } from './form-model';
 
 export function ratingBounds(minimum: number, maximum: number) {
@@ -14,30 +15,7 @@ export function setRatingBound(question: Question, bound: 'minimum' | 'maximum',
     : { ...question, minimum: min, maximum: Math.max(min + 1, Math.min(1000, min + 100, proposed)) };
 }
 
-export function validateQuestion(question: Question) {
-  if (!question.kind) return 'Choose a question type.';
-  if (!question.title.trim()) return 'Enter a question title.';
-  if (question.kind === 'Rating' && (
-    !Number.isInteger(question.minimum) || !Number.isInteger(question.maximum) ||
-    question.minimum < 0 || question.maximum > 1000 || question.maximum <= question.minimum ||
-    question.maximum - question.minimum > 100
-  )) return 'Enter a rating range starting at zero or higher, with a higher maximum and at most 100 steps.';
-  if (question.kind === 'Photo' && (!Number.isInteger(question.maxPhotos) || question.maxPhotos < 1 || question.maxPhotos > 10)) {
-    return 'Choose between 1 and 10 photos.';
-  }
-  if (question.kind === 'Single select' || question.kind === 'Multiple Select') {
-    if (question.options.length < 2) return 'Add at least two options.';
-    if (question.options.some(option => !option.label.trim())) return 'Enter a label for each option.';
-    if (new Set(question.options.map(option => option.label.trim().toLowerCase())).size !== question.options.length) {
-      return 'Use a different label for each option.';
-    }
-    if (question.kind === 'Multiple Select' && (!Number.isInteger(question.minimum) || !Number.isInteger(question.maximum) ||
-      question.minimum < 0 || question.maximum < 1 || question.maximum < question.minimum || question.maximum > question.options.length)) {
-      return 'Set selection limits within the available options.';
-    }
-  }
-  return undefined;
-}
+export function validateQuestion(question: Question) { return Object.values(validateDraft(question, {nonnegativeRatings:true}))[0]; }
 
 export function setQuestionType(question: Question, kind: NonNullable<Question['kind']>) {
   if (kind === question.kind) return question;

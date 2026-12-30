@@ -70,3 +70,5 @@ export * from "./prediction.js";
 
 export * from "./timeline.js";
 export * from "./assess.js";
+
+export * from "./training.js";

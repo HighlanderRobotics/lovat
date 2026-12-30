@@ -1,3 +1,4 @@
+import { moveTeam as moveTeamTo } from '@lovat/dashboard-core';
 import type { DashboardDataSource } from '#lib/data/source.ts';
 import type { UserSummary } from '#lib/data/model.ts';
 import { loadDraft, saveDraft } from '#lib/shared/workspace/storage.ts';
@@ -282,7 +283,6 @@ export class PicklistsStore {
 		const from = current.teams.indexOf(team),
 			to = current.teams.indexOf(target);
 		if (from < 0 || to < 0) return;
-		current.teams.splice(from, 1);
-		current.teams.splice(to, 0, team);
+		current.teams = moveTeamTo(current.teams, team, to);
 	}
 }

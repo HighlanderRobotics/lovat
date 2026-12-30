@@ -1,3 +1,4 @@
+export { validateShifts } from '@lovat/forms';
 import {
 	emptyQuestion,
 	type QuestionDraft,
@@ -125,38 +126,5 @@ export function validateDefinition(
 		return 'Questions must have unique identities.';
 	return null;
 }
-export function validateShifts(
-	shifts: FormShift[],
-	target: FormKind,
-): string | null {
-	const stations =
-		target === 'alliance'
-			? ['red', 'blue']
-			: ['R1', 'R2', 'R3', 'B1', 'B2', 'B3'];
-	for (const shift of shifts) {
-		if (
-			!Number.isInteger(shift.start) ||
-			!Number.isInteger(shift.end) ||
-			shift.start < 1 ||
-			shift.end < shift.start
-		)
-			return 'Enter a valid inclusive match range.';
-		const seen = new Set<string>();
-		for (const station of stations)
-			for (const person of shift.slots[station] ?? []) {
-				if (seen.has(person))
-					return 'A scouter cannot cover two stations in the same shift.';
-				seen.add(person);
-			}
-	}
-	for (let i = 0; i < shifts.length; i++)
-		for (let j = i + 1; j < shifts.length; j++)
-			if (
-				shifts[i].level === shifts[j].level &&
-				shifts[i].start <= shifts[j].end &&
-				shifts[j].start <= shifts[i].end
-			)
-				return 'Shift ranges cannot overlap.';
-	return null;
-}
+
 export const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));

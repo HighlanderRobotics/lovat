@@ -51,6 +51,10 @@
     "./games/2026": {
       "types": "./dist/schemas/games/2026.d.ts",
       "import": "./dist/schemas/games/2026.js"
+    },
+    "./report-transfer": {
+      "types": "./dist/report-transfer.d.ts",
+      "default": "./dist/report-transfer.js"
     }
   },
   "files": [

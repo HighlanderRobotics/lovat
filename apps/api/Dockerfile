@@ -4,6 +4,7 @@ FROM node:22.20.0-bookworm-slim AS build
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
+COPY packages/forms ./packages/forms
 COPY packages/api ./packages/api
 COPY packages/analysis ./packages/analysis
 COPY packages/games ./packages/games

@@ -1,3 +1,4 @@
+import * as game from "@lovat/games/2026";
 import { z } from "zod";
 
 export const scoutReportEventSchema = z.union([
@@ -12,35 +13,14 @@ export const scoutReportEventSchema = z.union([
 export type ScoutReportEvent = z.infer<typeof scoutReportEventSchema>;
 
 // String enum values for the spec
-export const MatchTypeString = z.enum([
-  "QUALIFICATION",
-  "ELIMINATION",
-  "PRACTICE",
-]);
-export const MobilityString = z.enum(["TRENCH", "BUMP", "BOTH", "NONE"]);
-export const RobotRoleString = z.enum([
-  "CYCLING",
-  "SCORING",
-  "FEEDING",
-  "DEFENDING",
-  "IMMOBILE",
-]);
-export const AutoClimbString = z.enum(["NOT_ATTEMPTED", "FAILED", "SUCCEEDED"]);
-export const IntakeTypeString = z.enum([
-  "GROUND",
-  "OUTPOST",
-  "BOTH",
-  "NEITHER",
-]);
-export const FeederTypeString = z.enum(["CONTINUOUS", "STOP_TO_SHOOT", "DUMP"]);
-export const BeachedString = z.enum(["ON_FUEL", "ON_BUMP", "BOTH", "NEITHER"]);
-export const EndgameClimbString = z.enum([
-  "NOT_ATTEMPTED",
-  "FAILED",
-  "L1",
-  "L2",
-  "L3",
-]);
+export const MatchTypeString = z.enum(game.matchType);
+export const MobilityString = z.enum(game.mobility);
+export const RobotRoleString = z.enum(game.robotRoles);
+export const AutoClimbString = z.enum(game.autoClimb);
+export const IntakeTypeString = z.enum(game.intakeType);
+export const FeederTypeString = z.enum(game.feederTypes);
+export const BeachedString = z.enum(game.beached);
+export const EndgameClimbString = z.enum(game.endgameClimb);
 
 export const scoutReportSchema = z.object({
   appVersion: z.string().optional(),

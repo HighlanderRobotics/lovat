@@ -1,3 +1,5 @@
+import {rankTeams} from "@lovat/dashboard-core";
+export {moveTeam, sameTeamOrder, moveTeamDraft} from "@lovat/dashboard-core";
 export const weightFields = {
   totalPoints: 'Total Points',
   autoPoints: 'Auto Points',
@@ -46,30 +48,7 @@ export function readWeights(source: Record<string, unknown> | undefined) {
 
 export const hasWeights = (weights: Weights) => Object.values(weights).some(weight => weight !== 0);
 
-export function rankedTeams(rows: ScoredTeam[]) {
-  const score = (row: ScoredTeam) => row.result != null && Number.isFinite(row.result) ? row.result : -Infinity;
-  return rows.slice().sort((a, b) => score(b) - score(a) || a.team - b.team);
-}
-
-export function moveTeam(order: number[], source: number, position: number) {
-  const from = order.indexOf(source);
-  if (from < 0 || position < 0 || position >= order.length || from === position) return order;
-  const next = order.slice();
-  next.splice(from, 1);
-  next.splice(position, 0, source);
-  return next;
-}
-
-export function sameTeamOrder(first: readonly number[], second: readonly number[]) {
-  return first === second || (first.length === second.length && first.every((number, index) => number === second[index]));
-}
-
-export function moveTeamDraft(draft: number[] | undefined, baseline: number[], source: number, position: number) {
-  const current = draft ?? baseline;
-  const next = moveTeam(current, source, position);
-  if (next === current) return draft;
-  return sameTeamOrder(next, baseline) ? undefined : next;
-}
+export function rankedTeams(rows: ScoredTeam[]) { return rankTeams(rows,row=>row.team,row=>row.result); }
 
 export function visiblePicklistRows(order: readonly number[], filter: string | undefined, teamName: (number: number) => string) {
   const query = filter?.trim().toLowerCase();

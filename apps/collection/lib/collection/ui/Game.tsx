@@ -1,3 +1,4 @@
+import { rules2026 } from "@lovat/games/2026";
 import React, { useEffect, useRef, useState } from "react";
 import { useReportStateStore } from "../reportStateStore";
 import { router } from "expo-router";
@@ -53,12 +54,12 @@ export function Game() {
       timeoutsRef.current.teleop = setTimeout(() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         setPhase(GamePhase.Teleop);
-      }, 23 * 1000);
+      }, rules2026.autoEnd * 1000);
 
       timeoutsRef.current.endgame = setTimeout(() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         setPhase(GamePhase.Endgame);
-      }, 133 * 1000); // 40s teleop - 23s auto = last 30 seconds of match
+      }, rules2026.captureEndgameStart * 1000);
     }
   }, [reportState?.gamePhase, reportState?.startTimestamp]);
 

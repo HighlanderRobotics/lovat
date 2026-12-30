@@ -1,3 +1,4 @@
+import type {OperationInput, OperationOutput} from "@lovat/contracts";
 import { request } from './client';
 import type { Person, Profile } from './types';
 import { requestApp } from './session-client';
@@ -42,7 +43,7 @@ export const deleteKey = (uuid: string) => request(keyPath + '?' + new URLSearch
 export const loadSourceRules = (signal?: AbortSignal) => request<SourceRules>(sourcePath, { signal });
 export const saveSourceRules = (body: SourceRules) => request(sourcePath, { method: 'PUT', body });
 export const workspaceSummary = (profileId: string, event: string | undefined, signal: AbortSignal) =>
-  requestApp<{ teamNumber: number; season: number; stats: { reportsSubmitted: number; matchesScouted: number; eventsScouted: number } }>(
+  requestApp<OperationOutput<"workspace.get">>(
     workspacePath(event), profileId, { signal });
-export const sendContact = (profileId: string, body: { subject: string; message: string }, key: string) =>
-  requestApp<{ contactId: string; status: 'accepted' }>('/contact', profileId, { method: 'POST', body, key });
+export const sendContact = (profileId: string, body: OperationInput<"contact.create">, key: string) =>
+  requestApp<OperationOutput<"contact.create">>('/contact', profileId, { method: 'POST', body, key });

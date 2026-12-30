@@ -15,6 +15,7 @@ export const rules2026 = {
     { id: "buffer", label: "Post-match scouting buffer", durationSeconds: 5 },
   ],
   autoEnd: 23,
+  captureEndgameStart: 133,
   climbClockEnd: 158,
   autoClimbPoints: 15,
   endgamePoints: {

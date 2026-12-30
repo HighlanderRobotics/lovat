@@ -1,5 +1,5 @@
 {
-  "lockSha256": "5eaea353995cabafd55066910d6c7e9460c3f47f621296359b2658b999b6e173",
+  "lockSha256": "ce6fb32fcfe05a67789eef7bb2032c764a175976d6e18486817c946e98091596",
   "packages": [
     {
       "name": "@auth0/auth0-spa-js",

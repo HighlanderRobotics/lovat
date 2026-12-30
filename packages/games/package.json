@@ -6,11 +6,13 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     },
     "./2026": {
       "types": "./dist/2026/index.d.ts",
-      "import": "./dist/2026/index.js"
+      "import": "./dist/2026/index.js",
+      "default": "./dist/2026/index.js"
     }
   },
   "files": [

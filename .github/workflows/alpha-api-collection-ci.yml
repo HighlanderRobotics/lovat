@@ -62,6 +62,8 @@ jobs:
             packages/db/package-lock.json
             packages/analysis/package-lock.json
             packages/games/package-lock.json
+            packages/forms/package-lock.json
+            packages/dashboard-core/package-lock.json
 
       - run: npm ci
         working-directory: packages/db
@@ -82,6 +84,10 @@ jobs:
         working-directory: packages/contracts
       - run: npm ci && npm run generate:check && npm run build && npm test
         working-directory: packages/api-client
+      - run: npm ci && npm test
+        working-directory: packages/forms
+      - run: npm ci && npm test
+        working-directory: packages/dashboard-core
       - run: node scripts/check-api-dependencies.mjs
       - run: npm ci && npm test && npm run lint && npm run format:check
         working-directory: packages/games

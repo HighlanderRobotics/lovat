@@ -1,3 +1,4 @@
+import { questionKinds, validAnswers } from "@lovat/forms";
 import { z } from "zod";
 
 const id = z.string().min(1).max(128);
@@ -8,13 +9,7 @@ const option = z
 export const question = z
   .object({
     id,
-    kind: z.enum([
-      "Rating",
-      "Photo",
-      "Single select",
-      "Multiple Select",
-      "Short Answer Text",
-    ]),
+    kind: z.enum(questionKinds),
     title: z.string().trim().min(1),
     hint: z.string(),
     required: z.boolean(),
@@ -80,37 +75,9 @@ export function validPostMatchAnswers(
   definition: PostMatchDefinition,
   submission: PostMatchSubmission,
 ) {
-  const { answers } = submission;
-  if (
-    Object.keys(answers).some(
-      (key) => !definition.questions.some((q) => q.id === key),
-    )
-  )
-    return false;
-  return definition.questions.every((q) => {
-    const a = answers[q.id];
-    if (a === undefined) return !q.required;
-    if (q.kind === "Short Answer Text")
-      return typeof a === "string" && (!q.required || !!a.trim());
-    if (q.kind === "Rating")
-      return (
-        typeof a === "number" &&
-        Number.isInteger(a) &&
-        a >= q.minimum &&
-        a <= q.maximum
-      );
-    if (q.kind === "Single select")
-      return typeof a === "string" && q.options.some((o) => o.id === a);
-    return (
-      q.kind === "Multiple Select" &&
-      Array.isArray(a) &&
-      a.length >= Math.max(q.required ? 1 : 0, q.minimum) &&
-      a.length <= q.maximum &&
-      new Set(a).size === a.length &&
-      a.every((value) => q.options.some((o) => o.id === value))
-    );
-  });
+  return validAnswers(definition.questions, submission.answers, "post-match");
 }
+
 // Collection sends only answers and a captured definition revision; the server
 // derives the original questions, scouter and receipt time.
 export const formSubmissionSchema = z
@@ -137,37 +104,9 @@ export function validFormAnswers(
   definition: { questions: z.infer<typeof question>[] },
   answers: z.infer<typeof formSubmissionSchema>["answers"],
 ) {
-  if (
-    Object.keys(answers).some(
-      (key) => !definition.questions.some((q) => q.id === key),
-    )
-  )
-    return false;
-  return definition.questions.every((q) => {
-    const a = answers[q.id];
-    if (a == null) return !q.required;
-    if (q.kind === "Photo")
-      return (
-        Array.isArray(a) &&
-        a.length >= (q.required ? 1 : 0) &&
-        a.length <= q.maxPhotos &&
-        a.every(
-          (photo) =>
-            photo.length <= 900000 &&
-            (/^lovat-photo:forms\/\d+\/(?:[a-f0-9]{64}\/){4}\d+\/[a-f0-9]{64}$/i.test(
-              photo,
-            ) ||
-              /^data:image\/(jpeg|png|webp);base64,[a-z\d+/]+={0,2}$/i.test(
-                photo,
-              )),
-        )
-      );
-    return validPostMatchAnswers(
-      { id: "post-match", questions: [q] },
-      { revision: "", answers: { [q.id]: a } },
-    );
-  });
+  return validAnswers(definition.questions, answers, "submission");
 }
+
 const slots = z.record(z.string().max(128), z.array(id).max(100));
 const shift = z
   .object({

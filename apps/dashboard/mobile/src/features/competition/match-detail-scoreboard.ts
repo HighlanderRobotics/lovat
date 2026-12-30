@@ -1,9 +1,10 @@
+import {knownOfficialScore} from "@lovat/dashboard-core";
+export {knownOfficialScore} from "@lovat/dashboard-core";
 import type { Match } from '../../lib/api.ts';
 import snapshots from './data/official-qualification-scores.json' with { type: 'json' };
 
 type Side = 'red' | 'blue';
 export const rankingBonusNames = ['Energized', 'Supercharged', 'Traversal'] as const;
-export const knownOfficialScore = (score: unknown) => typeof score === 'number' && Number.isFinite(score) && score >= 0 ? score : null;
 
 export function officialScoreboard(match: Pick<Match, 'key' | 'number' | 'qualification' | 'phase' | 'scores'>) {
   const event = match.key.split('_')[0];

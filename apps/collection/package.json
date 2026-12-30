@@ -21,7 +21,7 @@
     "build-android-dev": "eas build --platform android --local --output ./build/app-development.apk --profile development",
     "build-android-staging": "eas build --platform android --local --output ./build/app-development.aab --profile staging",
     "build-android-preview": "eas build --platform android --local --output ./build/app-release.apk --profile preview",
-    "postinstall": "patch-package",
+    "postinstall": "npm run shared:build && patch-package",
     "preflight": "node scripts/native-preflight.mjs",
     "check:dependencies": "expo install --check",
     "audit:dependencies": "npm audit --json --audit-level=high",
@@ -29,7 +29,8 @@
     "test:ci": "npm run typecheck:test && npm test",
     "test:unit": "jest --runInBand",
     "test:watch": "jest --watch",
-    "typecheck:test": "tsc --noEmit"
+    "typecheck:test": "tsc --noEmit",
+    "shared:build": "node ../../scripts/build-client-packages.mjs collection"
   },
   "dependencies": {
     "@expo-google-fonts/roboto": "0.4.3",
@@ -75,7 +76,10 @@
     "typescript": "~6.0.3",
     "uuid": "^14.0.3",
     "zod": "^4.6.7",
-    "zustand": "^5.0.16"
+    "zustand": "^5.0.16",
+    "@lovat/forms": "file:../../packages/forms",
+    "@lovat/games": "file:../../packages/games",
+    "@lovat/contracts": "file:../../packages/contracts"
   },
   "devDependencies": {
     "@babel/core": "^7.29.7",

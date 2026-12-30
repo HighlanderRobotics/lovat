@@ -1,20 +1,5 @@
-export enum MatchEventType {
-  StartScoring,
-  StopScoring,
-  StartMatch,
-  StartCamping,
-  StopCamping,
-  StartDefending,
-  StopDefending,
-  Intake,
-  Outtake,
-  Disrupt,
-  Cross,
-  Climb,
-  StartFeeding,
-  StopFeeding,
-}
-
+import { MatchEventType } from "@lovat/games/2026";
+export { MatchEventType } from "@lovat/games/2026";
 export type MatchEventTypeDescription = {
   name: string;
 };

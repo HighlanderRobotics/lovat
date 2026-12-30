@@ -1,0 +1,16 @@
+**
+!packages/
+!packages/**
+!scripts/
+!scripts/build-client-packages.mjs
+!apps/
+!apps/dashboard/
+!apps/dashboard/desktop/
+!apps/dashboard/desktop/**
+**/node_modules
+**/dist
+**/build
+**/.env
+**/.env.*
+**/.git
+**/target

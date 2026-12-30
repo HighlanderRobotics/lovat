@@ -94,3 +94,32 @@ export const metrics = {
 } as const;
 export type MetricId = keyof typeof metrics;
 export const metricPrecision = 2;
+
+export enum MatchEventType {
+  StartScoring,
+  StopScoring,
+  StartMatch,
+  StartCamping,
+  StopCamping,
+  StartDefending,
+  StopDefending,
+  Intake,
+  Outtake,
+  Disrupt,
+  Cross,
+  Climb,
+  StartFeeding,
+  StopFeeding,
+}
+
+export enum MatchEventPosition {
+  LeftTrench,
+  LeftBump,
+  Hub,
+  RightTrench,
+  RightBump,
+  NeutralZone,
+  Depot,
+  Outpost,
+  None,
+}

@@ -7,7 +7,7 @@
     "node": ">=24.6.0"
   },
   "scripts": {
-    "postinstall": "node scripts/patch-magnolia-slider.mjs",
+    "postinstall": "npm run shared:build && node scripts/patch-magnolia-slider.mjs",
     "start": "expo start --dev-client",
     "android": "expo run:android",
     "ios": "expo run:ios",
@@ -20,13 +20,18 @@
     "serve:browser-preview": "node scripts/serve-browser-preview.mjs",
     "test:browser-preview": "npm run build:browser-preview && node test/browser-smoke.mjs",
     "test:browser-auth": "node test/browser-auth-smoke.mjs",
-    "bench": "node scripts/benchmarks/run.mjs"
+    "bench": "node scripts/benchmarks/run.mjs",
+    "shared:build": "node ../../../scripts/build-client-packages.mjs dashboard"
   },
   "dependencies": {
     "@auth0/auth0-spa-js": "2.31.0",
     "@expo/metro-runtime": "~58.0.19",
     "@expo/ui": "~58.1.2",
     "@highlanderrobotics/magnolia-react-native": "2.0.0",
+    "@lovat/contracts": "file:../../../packages/contracts",
+    "@lovat/dashboard-core": "file:../../../packages/dashboard-core",
+    "@lovat/forms": "file:../../../packages/forms",
+    "@lovat/games": "file:../../../packages/games",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/slider": "5.2.1",
     "@react-navigation/native": "7.5.4",

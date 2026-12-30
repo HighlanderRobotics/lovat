@@ -1,3 +1,4 @@
+import { validAnswers } from "@lovat/forms";
 import { z } from "zod";
 import type { PrivateAnswers } from "../models/ScoutReportMeta";
 
@@ -38,38 +39,7 @@ export function complete(
   definition: Definition,
   answers: PrivateAnswers["answers"],
 ) {
-  if (
-    Object.keys(answers).some(
-      (id) => !definition.questions.some((q) => q.id === id),
-    )
-  )
-    return false;
-  return definition.questions.every((q) => {
-    const a = answers[q.id];
-    if (a === undefined) return !q.required;
-    if (q.kind === "Short Answer Text")
-      return typeof a === "string" && (!q.required || !!a.trim());
-    if (q.kind === "Rating")
-      return (
-        typeof a === "number" &&
-        Number.isInteger(a) &&
-        a >= q.minimum &&
-        a <= q.maximum
-      );
-    if (q.kind === "Single select")
-      return (
-        typeof a === "string" && q.options.some((option) => option.id === a)
-      );
-    if (q.kind === "Multiple Select")
-      return (
-        Array.isArray(a) &&
-        a.length >= Math.max(q.minimum, q.required ? 1 : 0) &&
-        a.length <= q.maximum &&
-        new Set(a).size === a.length &&
-        a.every((id) => q.options.some((option) => option.id === id))
-      );
-    return false;
-  });
+  return validAnswers(definition.questions, answers, "post-match");
 }
 
 type Dependencies = {

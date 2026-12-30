@@ -13,11 +13,12 @@
 		"tauri": "tauri",
 		"tauri:dev": "tauri dev",
 		"tauri:build": "tauri build",
-		"postinstall": "node scripts/patch-magnolia.mjs",
+		"postinstall": "npm run shared:build && node scripts/patch-magnolia.mjs",
 		"build:mock": "node scripts/build-mock.mjs",
 		"test:e2e": "npm run build:mock && playwright test",
 		"format:rewrite": "prettier --write \"src/lib/{app,features,shared,contracts}/**/*.{ts,svelte,css}\" \"src/lib/api/v2/*.ts\" \"src/lib/design/*.{ts,svelte}\" \"src/routes/dashboard/**/*.svelte\" FEATURE_STRUCTURE.md",
-		"format:rewrite:check": "prettier --check \"src/lib/{app,features,shared,contracts}/**/*.{ts,svelte,css}\" \"src/lib/api/v2/*.ts\" \"src/lib/design/*.{ts,svelte}\" \"src/routes/dashboard/**/*.svelte\" FEATURE_STRUCTURE.md"
+		"format:rewrite:check": "prettier --check \"src/lib/{app,features,shared,contracts}/**/*.{ts,svelte,css}\" \"src/lib/api/v2/*.ts\" \"src/lib/design/*.{ts,svelte}\" \"src/routes/dashboard/**/*.svelte\" FEATURE_STRUCTURE.md",
+		"shared:build": "node ../../../scripts/build-client-packages.mjs dashboard"
 	},
 	"dependencies": {
 		"@auth0/auth0-spa-js": "^2.30.0",
@@ -35,7 +36,11 @@
 		"@tauri-apps/plugin-store": "^2.5.1",
 		"jsqr": "^1.4.0",
 		"material-symbols": "^0.49.0",
-		"qrcode": "^1.5.4"
+		"qrcode": "^1.5.4",
+		"@lovat/forms": "file:../../../packages/forms",
+		"@lovat/games": "file:../../../packages/games",
+		"@lovat/contracts": "file:../../../packages/contracts",
+		"@lovat/dashboard-core": "file:../../../packages/dashboard-core"
 	},
 	"devDependencies": {
 		"@playwright/test": "1.56.1",
