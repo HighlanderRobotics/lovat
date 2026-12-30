@@ -5,8 +5,7 @@ import { randomUUID } from 'expo-crypto';
 import { Button, Message, Page, Segmented, styles } from '../ui';
 import { QuestionEditor } from './FormQuestions';
 import { QuestionCard } from './FormTemplates';
-import { workspace, saveWorkspaceResource } from '../../lib/api/workspace';
-import { request } from '../../lib/api/client';
+import { workspace, saveWorkspaceResource, postMatchResponses } from '../../lib/api/workspace';
 import type { Resource } from '../../lib/api/types';
 import type { Question } from '../../features/forms/form-model';
 
@@ -35,7 +34,7 @@ export function PostMatchQuestions({ close, canEdit }: { close: () => void; canE
   async function loadResponses(skip: number) {
     setLoadingResponses(true); setError(undefined);
     try {
-      const page = await request<{ items: Response[]; nextSkip: number | null }>('/v1/manager/post-match-responses?take=25&skip=' + skip);
+      const page = await postMatchResponses<Response>(skip);
       setResponses(previous => skip === 0 ? page.items : [...previous, ...page.items]);
       setNext(page.nextSkip);
     } catch (e) { setError((e as Error).message); }

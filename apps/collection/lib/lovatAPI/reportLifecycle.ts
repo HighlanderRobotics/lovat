@@ -1,10 +1,13 @@
 import type { ScoutReportMeta } from "../models/ScoutReportMeta";
-import { post } from "./lovatAPI";
+import { post, useUrlPrefix } from "./lovatAPI";
 import { sendReportLifecycle } from "./collectionRequests";
 import { useTeamStore } from "../storage/userStores";
+import { queueReportRequest } from "./reportQueue";
+export { queueReportRequest } from "./reportQueue";
 
 export const reportPost = (meta: ScoutReportMeta) => {
   const team = useTeamStore.getState();
+  const origin = useUrlPrefix.getState().getUrlPrefix();
 
   if (meta.collection && meta.collection.sourceTeamNumber !== team.number) {
     throw new Error("Switch to the report's original team before uploading.");
@@ -17,28 +20,7 @@ export const reportPost = (meta: ScoutReportMeta) => {
     "X-Scouter-UUID": meta.scouterUUID,
   };
 
-  return (path: string, body: unknown) => post(path, body, headers);
-};
-
-const pending = new Map<string, Promise<void>>();
-
-export const queueReportRequest = (
-  uuid: string,
-  action: () => Promise<void>,
-) => {
-  const previous = pending.get(uuid) ?? Promise.resolve();
-  const next = previous.catch(() => undefined).then(action);
-  pending.set(uuid, next);
-
-  void next
-    .finally(() => {
-      if (pending.get(uuid) === next) {
-        pending.delete(uuid);
-      }
-    })
-    .catch(() => undefined);
-
-  return next;
+  return (path: string, body: unknown) => post(path, body, headers, origin);
 };
 
 export const syncReportLifecycle = async (

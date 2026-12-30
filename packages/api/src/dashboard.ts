@@ -50,33 +50,65 @@ const questions = z
     "Duplicate question IDs",
   );
 // A single team-owned extension to match scouting, not a shareable form.
-export const postMatchDefinition = z.object({
-  id: z.literal("post-match"),
-  questions: z.array(question).max(5).refine(
-    items => new Set(items.map(item => item.id)).size === items.length &&
-      items.every(item => item.kind !== "Photo"),
-    "Use up to five unique non-photo questions",
-  ),
-}).strict();
-export const postMatchSubmission = z.object({
-  revision: z.string().uuid(),
-  answers: z.record(id, z.union([text, z.number().int(), z.array(id).max(50)])),
-}).strict();
+export const postMatchDefinition = z
+  .object({
+    id: z.literal("post-match"),
+    questions: z
+      .array(question)
+      .max(5)
+      .refine(
+        (items) =>
+          new Set(items.map((item) => item.id)).size === items.length &&
+          items.every((item) => item.kind !== "Photo"),
+        "Use up to five unique non-photo questions",
+      ),
+  })
+  .strict();
+export const postMatchSubmission = z
+  .object({
+    revision: z.string().uuid(),
+    answers: z.record(
+      id,
+      z.union([text, z.number().int(), z.array(id).max(50)]),
+    ),
+  })
+  .strict();
 export type PostMatchDefinition = z.infer<typeof postMatchDefinition>;
 export type PostMatchSubmission = z.infer<typeof postMatchSubmission>;
 
-export function validPostMatchAnswers(definition: PostMatchDefinition, submission: PostMatchSubmission) {
+export function validPostMatchAnswers(
+  definition: PostMatchDefinition,
+  submission: PostMatchSubmission,
+) {
   const { answers } = submission;
-  if (Object.keys(answers).some(key => !definition.questions.some(q => q.id === key))) return false;
-  return definition.questions.every(q => {
+  if (
+    Object.keys(answers).some(
+      (key) => !definition.questions.some((q) => q.id === key),
+    )
+  )
+    return false;
+  return definition.questions.every((q) => {
     const a = answers[q.id];
     if (a === undefined) return !q.required;
-    if (q.kind === "Short Answer Text") return typeof a === "string" && (!q.required || !!a.trim());
-    if (q.kind === "Rating") return typeof a === "number" && Number.isInteger(a) && a >= q.minimum && a <= q.maximum;
-    if (q.kind === "Single select") return typeof a === "string" && q.options.some(o => o.id === a);
-    return q.kind === "Multiple Select" && Array.isArray(a) &&
-      a.length >= Math.max(q.required ? 1 : 0, q.minimum) && a.length <= q.maximum &&
-      new Set(a).size === a.length && a.every(value => q.options.some(o => o.id === value));
+    if (q.kind === "Short Answer Text")
+      return typeof a === "string" && (!q.required || !!a.trim());
+    if (q.kind === "Rating")
+      return (
+        typeof a === "number" &&
+        Number.isInteger(a) &&
+        a >= q.minimum &&
+        a <= q.maximum
+      );
+    if (q.kind === "Single select")
+      return typeof a === "string" && q.options.some((o) => o.id === a);
+    return (
+      q.kind === "Multiple Select" &&
+      Array.isArray(a) &&
+      a.length >= Math.max(q.required ? 1 : 0, q.minimum) &&
+      a.length <= q.maximum &&
+      new Set(a).size === a.length &&
+      a.every((value) => q.options.some((o) => o.id === value))
+    );
   });
 }
 const slots = z.record(z.string().max(128), z.array(id).max(100));
@@ -230,7 +262,12 @@ export const resourceSchemas = {
   strategies: strategySchema,
   "post-match": postMatchDefinition,
 };
-export const kindSchema = z.enum(["forms", "templates", "strategies", "post-match"]);
+export const kindSchema = z.enum([
+  "forms",
+  "templates",
+  "strategies",
+  "post-match",
+]);
 
 export type DashboardForm = z.infer<typeof formSchema>;
 export type DashboardTemplate = z.infer<typeof templateSchema>;

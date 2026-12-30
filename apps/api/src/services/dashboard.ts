@@ -73,7 +73,11 @@ export function registerDashboard(router: ServiceRouter) {
       const kind = input(kindSchema, ctx.params.kind);
       const id = input(z.string().min(1).max(128), ctx.params.id);
       if (kind === "post-match" && (id !== "post-match" || method === "DELETE"))
-        throw new HttpError(400, "INVALID_REQUEST", "Clear questions instead of deleting the definition");
+        throw new HttpError(
+          400,
+          "INVALID_REQUEST",
+          "Clear questions instead of deleting the definition",
+        );
       const commandId = input(
         z.string().uuid(),
         ctx.headers["idempotency-key"],

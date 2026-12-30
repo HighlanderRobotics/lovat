@@ -216,3 +216,63 @@ test("end-match derives traversal and intake from auto events and freezes the or
   store.getState().stopClimbing();
   expect(store.getState().hasEventOfType(Event.Climb)).toBe(false);
 });
+
+test("private answers survive a cold History rehydration without becoming public report or QR data", async () => {
+  const postMatch = {
+    revision: "12345678-1234-4234-8234-123456789abc",
+    answers: {
+      rating: 0,
+      choices: ["a", "b"],
+      note: "Synthetic private answer",
+    },
+  };
+  const saved = {
+    ...meta,
+    collection: { sourceTeamNumber: 8033, endTime: 2000, postMatch },
+  };
+  const report = makeReport();
+  const store = useHistoryStore;
+  store.getState().upsertMatch(report, false, saved);
+  const raw = await AsyncStorage.getItem("historyStore2026");
+  expect(raw).not.toBeNull();
+  store.setState({ history: [] });
+  await AsyncStorage.setItem("historyStore2026", raw!);
+  await store.persist.rehydrate();
+  const recovered = store.getState().history[0];
+  expect(recovered.uploaded).toBe(false);
+  expect(recovered.meta.collection?.postMatch).toEqual(postMatch);
+  expect(recovered.meta.collection?.sourceTeamNumber).toBe(8033);
+  expect(recovered.scoutReport).not.toHaveProperty("postMatch");
+  const { splitScoutReportIntoCodes } =
+    await import("../../lib/collection/qrPayload");
+  const decoded = JSON.parse(
+    splitScoutReportIntoCodes(recovered.scoutReport, 80)
+      .map((c) => c.data)
+      .join(""),
+  );
+  expect(decoded).not.toHaveProperty("postMatch");
+  expect(JSON.stringify(decoded)).not.toContain("Synthetic private answer");
+  store.getState().setMatchUploaded(report.uuid);
+  expect(store.getState().history[0].meta.collection?.postMatch).toEqual(
+    postMatch,
+  );
+});
+
+test("restart and discard clear private answers instead of carrying them to another match", () => {
+  const store = useReportStateStore;
+  const postMatch = {
+    revision: "12345678-1234-4234-8234-123456789abc",
+    answers: { rating: 4 },
+  };
+  store.setState({
+    meta: {
+      ...meta,
+      collection: { sourceTeamNumber: 8033, endTime: 2000, postMatch },
+    },
+  });
+  store.getState().restartMatch();
+  expect(store.getState().meta?.collection?.postMatch).toBeUndefined();
+  store.getState().setPostMatch(postMatch);
+  store.getState().reset();
+  expect(store.getState().meta).toBeUndefined();
+});

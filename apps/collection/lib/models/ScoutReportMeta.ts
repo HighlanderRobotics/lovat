@@ -4,7 +4,10 @@ import { z } from "zod";
 
 export const privateAnswersSchema = z.object({
   revision: z.string().uuid(),
-  answers: z.record(z.string(), z.union([z.string(), z.number(), z.array(z.string())])),
+  answers: z.record(
+    z.string(),
+    z.union([z.string(), z.number(), z.array(z.string())]),
+  ),
 });
 export type PrivateAnswers = z.infer<typeof privateAnswersSchema>;
 

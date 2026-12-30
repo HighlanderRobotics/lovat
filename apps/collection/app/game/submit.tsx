@@ -107,7 +107,10 @@ export default function Submit() {
           )}
 
           {reportState.meta?.collection?.postMatch && !uploaded && (
-            <BodyMedium>Custom team answers are saved in History and uploaded directly. They are not included in the QR code.</BodyMedium>
+            <BodyMedium>
+              Custom team answers are saved in History and uploaded directly.
+              They are not included in the QR code.
+            </BodyMedium>
           )}
           <View style={{ paddingHorizontal: 24, flex: 1 }}>
             <UploadIndicator state={uploadState} />

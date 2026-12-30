@@ -46,3 +46,6 @@ export async function saveWorkspaceResource<T extends { id: string }>(
     headers: { 'If-Match': JSON.stringify(revision), 'Idempotency-Key': commandId },
   });
 }
+
+export const postMatchResponses = <T>(skip: number, signal?: AbortSignal) =>
+  request<{ items: T[]; nextSkip: number | null }>('/v1/manager/post-match-responses?take=25&skip=' + skip, { signal });

@@ -229,6 +229,9 @@ test("rewritten services preserve atomic report lifecycle, idempotency and tenan
     await db.emailVerificationRequest.deleteMany({
       where: { teamNumber: { in: [own, other, robot] } },
     });
+    await db.dashboardResourceRevision.deleteMany({
+      where: { teamNumber: { in: [own, other, robot] } },
+    });
     await db.registeredTeam.deleteMany({
       where: { number: { in: [own, other, robot] } },
     });
@@ -859,5 +862,173 @@ test("rewritten services preserve atomic report lifecycle, idempotency and tenan
   assert.equal(
     (await db.user.findUniqueOrThrow({ where: { id: joinActor } })).teamNumber,
     own,
+  );
+  await t.test(
+    "offline custom answers survive definition edits and atomic retry",
+    async () => {
+      const definitionPath = "/v1/manager/workspace/post-match/post-match";
+      const question = {
+        id: "rating",
+        kind: "Rating",
+        title: "Synthetic private rating",
+        hint: "",
+        required: true,
+        minimum: 1,
+        maximum: 5,
+        maxPhotos: 1,
+        options: [],
+      };
+      const definition = { id: "post-match", questions: [question] };
+      const created = await call("PUT", definitionPath, definition, {
+        "If-Match": '"new"',
+        "Idempotency-Key": randomUUID(),
+      });
+      assert.equal(created.status, 200);
+      const cached = await (
+        await call("GET", "/collection/post-match-questions")
+      ).json();
+      assert.equal(cached.questions[0].title, question.title);
+
+      // The scout retains this snapshot offline while the lead edits the live definition.
+      const edited = await call(
+        "PUT",
+        definitionPath,
+        { ...definition, questions: [] },
+        {
+          "If-Match": JSON.stringify(cached.revision),
+          "Idempotency-Key": randomUUID(),
+        },
+      );
+      assert.equal(edited.status, 200);
+      assert.notEqual((await edited.json()).revision, cached.revision);
+
+      const offlineUuid = randomUUID();
+      const offlineReport = { ...report, uuid: offlineUuid };
+      const replay = async () => {
+        assert.ok(
+          [200, 201].includes(
+            (
+              await call("POST", "/collection/load/" + matchKey + "/" + robot, {
+                uuid: offlineUuid,
+              })
+            ).status,
+          ),
+        );
+        assert.equal(
+          (
+            await call("POST", "/collection/start", {
+              uuid: offlineUuid,
+              startTime,
+            })
+          ).status,
+          200,
+        );
+        assert.equal(
+          (
+            await call("POST", "/collection/end", {
+              uuid: offlineUuid,
+              endTime,
+            })
+          ).status,
+          200,
+        );
+      };
+      await replay();
+      const privateSubmission = {
+        ...offlineReport,
+        postMatch: { revision: cached.revision, answers: { rating: 4 } },
+      };
+      // An invalid revision or answer must rollback both the public and private writes.
+      for (const postMatch of [
+        { revision: randomUUID(), answers: { rating: 4 } },
+        { revision: cached.revision, answers: { rating: 9 } },
+        { revision: cached.revision, answers: {} },
+      ]) {
+        assert.equal(
+          (
+            await call("POST", "/collection/submit", {
+              ...offlineReport,
+              postMatch,
+            })
+          ).status,
+          400,
+        );
+        assert.equal(
+          await db.scoutReport.count({ where: { uuid: offlineUuid } }),
+          0,
+        );
+        assert.equal(
+          (
+            await db.scoutReportInProgress.findUniqueOrThrow({
+              where: { uuid: offlineUuid },
+            })
+          ).status,
+          "ENDED",
+        );
+        assert.equal(
+          await db.dashboardResource.count({
+            where: {
+              teamNumber: own,
+              kind: "post-match-response",
+              id: offlineUuid,
+            },
+          }),
+          0,
+        );
+      }
+
+      assert.equal(
+        (await call("POST", "/collection/submit", privateSubmission)).status,
+        200,
+      );
+      // Simulate a dropped acknowledgement: the device replays every lifecycle request.
+      await replay();
+      assert.equal(
+        (await call("POST", "/collection/submit", privateSubmission)).status,
+        200,
+      );
+      assert.equal(
+        (
+          await call("POST", "/collection/submit", {
+            ...privateSubmission,
+            postMatch: { revision: cached.revision, answers: { rating: 3 } },
+          })
+        ).status,
+        409,
+      );
+      assert.equal(
+        await db.scoutReport.count({ where: { uuid: offlineUuid } }),
+        1,
+      );
+      const saved = await db.dashboardResource.findMany({
+        where: {
+          teamNumber: own,
+          kind: "post-match-response",
+          id: offlineUuid,
+        },
+      });
+      assert.equal(saved.length, 1);
+      assert.equal(saved[0].payload.revision, cached.revision);
+      assert.deepEqual(saved[0].payload.questions, cached.questions);
+      assert.deepEqual(saved[0].payload.answers, { rating: 4 });
+      const receipt = await db.scoutReportInProgress.findUniqueOrThrow({
+        where: { uuid: offlineUuid },
+      });
+      assert.equal("postMatch" in receipt.payload, false);
+
+      const privatePath = "/v1/manager/post-match-responses";
+      const ownResponses = await (await call("GET", privatePath)).json();
+      assert.equal(
+        ownResponses.items.find((row) => row.uuid === offlineUuid).answers
+          .rating,
+        4,
+      );
+      const foreignResponses = await (
+        await call("GET", privatePath, undefined, {
+          Authorization: "Bearer other",
+        })
+      ).json();
+      assert.deepEqual(foreignResponses.items, []);
+    },
   );
 });

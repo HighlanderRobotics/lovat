@@ -195,37 +195,113 @@ test("Dashboard resources enforce roles, tenants, CAS and concurrent retry recei
       },
     });
     const postMatchPath = "post-match/post-match";
-    const question = { id: "rating", title: "Private team question", hint: "", kind: "Rating",
-      required: true, minimum: 1, maximum: 5, maxPhotos: 1, options: [] };
+    const question = {
+      id: "rating",
+      title: "Private team question",
+      hint: "",
+      kind: "Rating",
+      required: true,
+      minimum: 1,
+      maximum: 5,
+      maxPhotos: 1,
+      options: [],
+    };
     const definition = { id: "post-match", questions: [question] };
-    const createHeaders = () => ({ "If-Match": '"new"', "Idempotency-Key": randomUUID() });
-    assert.equal((await call("PUT", postMatchPath, definition, createHeaders(), "member")).status, 403);
-    assert.equal((await call("PUT", postMatchPath, { ...definition, questions:
-      Array.from({ length: 6 }, (_, i) => ({ ...question, id: String(i) })) }, createHeaders())).status, 400);
-    const definitionResponse = await call("PUT", postMatchPath, definition, createHeaders());
+    const createHeaders = () => ({
+      "If-Match": '"new"',
+      "Idempotency-Key": randomUUID(),
+    });
+    assert.equal(
+      (await call("PUT", postMatchPath, definition, createHeaders(), "member"))
+        .status,
+      403,
+    );
+    assert.equal(
+      (
+        await call(
+          "PUT",
+          postMatchPath,
+          {
+            ...definition,
+            questions: Array.from({ length: 6 }, (_, i) => ({
+              ...question,
+              id: String(i),
+            })),
+          },
+          createHeaders(),
+        )
+      ).status,
+      400,
+    );
+    const definitionResponse = await call(
+      "PUT",
+      postMatchPath,
+      definition,
+      createHeaders(),
+    );
     assert.equal(definitionResponse.status, 200);
     const { revision } = await definitionResponse.json();
-    assert.equal((await call("GET", postMatchPath, undefined, {}, "other")).status, 404);
-    const collectionQuestions = async (n) => (await app.fetch(new Request(
-      "https://api.example/collection/post-match-questions",
-      { headers: { "X-Team-Code": suffix + n } },
-    ))).json();
-    assert.equal((await collectionQuestions(own)).questions[0].title, question.title);
+    assert.equal(
+      (await call("GET", postMatchPath, undefined, {}, "other")).status,
+      404,
+    );
+    const collectionQuestions = async (n) =>
+      (
+        await app.fetch(
+          new Request("https://api.example/collection/post-match-questions", {
+            headers: { "X-Team-Code": suffix + n },
+          }),
+        )
+      ).json();
+    assert.equal(
+      (await collectionQuestions(own)).questions[0].title,
+      question.title,
+    );
     assert.equal(await collectionQuestions(other), null);
-    const privateReport = { uuid: randomUUID(), scouterUuid: scout, teamNumber: 254,
-      tournamentKey: tournament, matchType: "QUALIFICATION", matchNumber: 1 };
+    const privateReport = {
+      uuid: randomUUID(),
+      scouterUuid: scout,
+      teamNumber: 254,
+      tournamentKey: tournament,
+      matchType: "QUALIFICATION",
+      matchNumber: 1,
+    };
     const custom = { revision, answers: { rating: 4 } };
-    await assert.rejects(db.$transaction(tx => savePostMatchResponse(tx, other, privateReport, custom)));
-    await db.$transaction(tx => savePostMatchResponse(tx, own, privateReport, custom));
+    await assert.rejects(
+      db.$transaction((tx) =>
+        savePostMatchResponse(tx, other, privateReport, custom),
+      ),
+    );
+    await db.$transaction((tx) =>
+      savePostMatchResponse(tx, own, privateReport, custom),
+    );
     const privatePath = "/v1/manager/post-match-responses";
     const ownResponses = await (await management("GET", privatePath)).json();
     assert.equal(ownResponses.items[0].answers.rating, 4);
-    assert.deepEqual((await (await management("GET", privatePath, undefined, "other")).json()).items, []);
-    assert.equal((await management("GET", privatePath, undefined, "key")).status, 403);
+    assert.deepEqual(
+      (await (await management("GET", privatePath, undefined, "other")).json())
+        .items,
+      [],
+    );
+    assert.equal(
+      (await management("GET", privatePath, undefined, "key")).status,
+      403,
+    );
     const nextDefinition = { ...definition, questions: [] };
-    assert.equal((await call("PUT", postMatchPath, nextDefinition,
-      { "If-Match": JSON.stringify(revision), "Idempotency-Key": randomUUID() })).status, 200);
-    assert.equal((await (await management("GET", privatePath)).json()).items[0].questions[0].title, question.title);
+    assert.equal(
+      (
+        await call("PUT", postMatchPath, nextDefinition, {
+          "If-Match": JSON.stringify(revision),
+          "Idempotency-Key": randomUUID(),
+        })
+      ).status,
+      200,
+    );
+    assert.equal(
+      (await (await management("GET", privatePath)).json()).items[0]
+        .questions[0].title,
+      question.title,
+    );
     const shiftPath = "/v1/manager/tournament/" + tournament + "/scoutershifts";
     const originalPlan = await (await management("GET", shiftPath)).json();
     const shift = {

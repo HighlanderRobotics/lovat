@@ -73,7 +73,12 @@ export const useReportStateStore = create<ReportState>((set, get) => ({
         collection:
           (!practice || !!meta.collection?.trainingAttemptUuid) &&
           sourceTeamNumber !== null
-            ? { ...meta.collection, sourceTeamNumber, endTime: undefined, postMatch: undefined }
+            ? {
+                ...meta.collection,
+                sourceTeamNumber,
+                endTime: undefined,
+                postMatch: undefined,
+              }
             : undefined,
       },
       startTimestamp: undefined,
@@ -81,8 +86,15 @@ export const useReportStateStore = create<ReportState>((set, get) => ({
       uuid: v4(),
     });
 
-    if (sourceTeamNumber !== null && !practice && !meta.collection?.trainingAttemptUuid) {
-      void loadPrivateQuestions(sourceTeamNumber, new AbortController().signal).catch(() => {});
+    if (
+      sourceTeamNumber !== null &&
+      !practice &&
+      !meta.collection?.trainingAttemptUuid
+    ) {
+      void loadPrivateQuestions(
+        sourceTeamNumber,
+        new AbortController().signal,
+      ).catch(() => {});
     }
     syncLifecycle(get());
   },
@@ -168,7 +180,8 @@ export const useReportStateStore = create<ReportState>((set, get) => ({
   setDriverAbility: (value) => set({ driverAbility: value }),
   setPostMatch: (postMatch) => {
     const meta = get().meta;
-    if (meta?.collection) set({ meta: { ...meta, collection: { ...meta.collection, postMatch } } });
+    if (meta?.collection)
+      set({ meta: { ...meta, collection: { ...meta.collection, postMatch } } });
   },
   setNotes: (value) => set({ notes: value }),
 

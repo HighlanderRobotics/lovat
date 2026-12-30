@@ -1,4 +1,8 @@
-import { complete, loadPrivateQuestions, type Definition } from "../../lib/collection/postMatchQuestions";
+import {
+  complete,
+  loadPrivateQuestions,
+  type Definition,
+} from "../../lib/collection/postMatchQuestions";
 import { PrivatePostMatchQuestions } from "../../lib/collection/ui/PrivatePostMatchQuestions";
 import { Alert, View } from "react-native";
 import { NavBar } from "../../lib/components/NavBar";
@@ -51,7 +55,9 @@ export default function PostMatch() {
 
   const owner = reportState.meta?.collection?.sourceTeamNumber;
   const [definition, setDefinition] = React.useState<Definition | null>(null);
-  const [questionStatus, setQuestionStatus] = React.useState<"loading" | "ready" | "offline">("loading");
+  const [questionStatus, setQuestionStatus] = React.useState<
+    "loading" | "ready" | "offline"
+  >("loading");
   React.useEffect(() => {
     if (!owner || pairedTraining || trainingModeEnabled) {
       setQuestionStatus("ready");
@@ -59,15 +65,23 @@ export default function PostMatch() {
     }
     const controller = new AbortController();
     setQuestionStatus("loading");
-    void loadPrivateQuestions(owner, controller.signal).then(value => {
-      if (!controller.signal.aborted) { setDefinition(value); setQuestionStatus("ready"); }
-    }).catch(() => {
-      if (!controller.signal.aborted) setQuestionStatus("offline");
-    });
+    void loadPrivateQuestions(owner, controller.signal)
+      .then((value) => {
+        if (!controller.signal.aborted) {
+          setDefinition(value);
+          setQuestionStatus("ready");
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setQuestionStatus("offline");
+      });
     return () => controller.abort();
   }, [owner, pairedTraining, trainingModeEnabled, reportState.uuid]);
   const privateAnswers = reportState.meta?.collection?.postMatch;
-  const answers = privateAnswers?.revision === definition?.revision ? privateAnswers?.answers ?? {} : {};
+  const answers =
+    privateAnswers?.revision === definition?.revision
+      ? (privateAnswers?.answers ?? {})
+      : {};
 
   if (!reportState) {
     return <Redirect href="/" />;
@@ -361,9 +375,24 @@ export default function PostMatch() {
               </BodyMedium>
             </View>
           </View>
-          {definition && <PrivatePostMatchQuestions definition={definition} answers={answers}
-            onChange={next => reportState.setPostMatch({ revision: definition.revision, answers: next })} />}
-          {questionStatus === "offline" && <BodyMedium>Team questions could not be loaded. You can still submit your standard match report.</BodyMedium>}
+          {definition && (
+            <PrivatePostMatchQuestions
+              definition={definition}
+              answers={answers}
+              onChange={(next) =>
+                reportState.setPostMatch({
+                  revision: definition.revision,
+                  answers: next,
+                })
+              }
+            />
+          )}
+          {questionStatus === "offline" && (
+            <BodyMedium>
+              Team questions could not be loaded. You can still submit your
+              standard match report.
+            </BodyMedium>
+          )}
           <View style={{ gap: 12 }}>
             <Button
               disabled={
@@ -377,7 +406,11 @@ export default function PostMatch() {
               }
               variant="primary"
               onPress={() => {
-                if (definition?.questions.length) reportState.setPostMatch({ revision: definition.revision, answers });
+                if (definition?.questions.length)
+                  reportState.setPostMatch({
+                    revision: definition.revision,
+                    answers,
+                  });
                 router.replace("/game/submit");
               }}
             >
