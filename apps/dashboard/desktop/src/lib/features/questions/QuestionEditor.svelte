@@ -26,6 +26,7 @@
 		runtime,
 		desktop = false,
 		formName,
+		allowPhotos = true,
 		phase,
 		onphase,
 		onback,
@@ -34,6 +35,7 @@
 		runtime: QuestionsStore;
 		desktop?: boolean;
 		formName?: string;
+		allowPhotos?: boolean;
 		phase: 'Type' | 'Options';
 		onphase: (phase: 'Type' | 'Options') => void;
 		onback: () => void;
@@ -71,7 +73,7 @@
 
 {#snippet typePicker()}
 	<div class="question-type-list" role="radiogroup" aria-label="Question type">
-		{#each questionTypes as kind}<button
+		{#each questionTypes.filter(kind => allowPhotos || kind !== "Photo") as kind}<button
 				class="question-type-card"
 				role="radio"
 				aria-checked={draft.kind === kind}

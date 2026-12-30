@@ -1,3 +1,5 @@
+import { savePostMatchResponse } from "./postMatch.js";
+import { postMatchSubmission } from "@lovat/api/dashboard";
 import { write2026Report } from "../gameAdapters/2026Write.js";
 import { recordAnalysisChange, reportEffects } from "../domain/effects.js";
 import { isDeepStrictEqual } from "node:util";
@@ -315,6 +317,7 @@ export function registerReports(router: ServiceRouter) {
     return { uuid: row.uuid };
   };
   const submit = async (ctx: Context) => {
+    const privateAnswers = input(z.object({ postMatch: postMatchSubmission.optional() }), ctx.body).postMatch;
     let report = input(reportSchema, ctx.body);
     const draft = await ownedDraft(ctx, report.uuid);
     if (
@@ -345,6 +348,16 @@ export function registerReports(router: ServiceRouter) {
           "REPORT_PAYLOAD_CONFLICT",
           "Report was submitted with different data",
         );
+      const existing = await ctx.db.dashboardResource.findUnique({
+        where: { teamNumber_kind_id: { teamNumber: draft.sourceTeamNumber, kind: "post-match-response", id: report.uuid } },
+        select: { payload: true },
+      });
+      const stored = existing ? input(postMatchSubmission, {
+        revision: (existing.payload as Record<string, unknown>).revision,
+        answers: (existing.payload as Record<string, unknown>).answers,
+      }) : undefined;
+      if (!isDeepStrictEqual(stored, privateAnswers))
+        throw new HttpError(409, "REPORT_PAYLOAD_CONFLICT", "Custom answers were already submitted with different data");
       return { uuid: draft.uuid };
     }
     if (draft.status !== "ENDED" || !draft.endedAt || draft.schemaVersion !== 1)
@@ -408,7 +421,14 @@ export function registerReports(router: ServiceRouter) {
           where: { uuid: draft.trainingAttemptUuid! },
           data: { submittedAt: now, payload },
         });
-      else await reportEffects(tx, report, draft.sourceTeamNumber);
+      else {
+        await savePostMatchResponse(tx, draft.sourceTeamNumber, {
+          uuid: report.uuid, scouterUuid: report.scouterUuid, teamNumber: report.teamNumber,
+          tournamentKey: report.tournamentKey, matchType: report.matchType, matchNumber: report.matchNumber,
+        }, privateAnswers);
+        await reportEffects(tx, report, draft.sourceTeamNumber);
+      }
+      if (training && privateAnswers) throw new HttpError(400, "INVALID_REQUEST", "Training reports cannot include team custom answers");
     });
     return { uuid: report.uuid };
   };

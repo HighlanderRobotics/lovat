@@ -64,6 +64,8 @@ export const sendReport = async (
     meta.collection.trainingSessionUuid
       ? `/collection/training/${meta.collection.trainingSessionUuid}/submit`
       : "/collection/submit",
-    report,
+    meta.collection.postMatch && !meta.collection.trainingAttemptUuid
+      ? { ...report, postMatch: meta.collection.postMatch }
+      : report,
   );
 };

@@ -105,8 +105,8 @@ function NumberOption({ label, value, min, max, onValueChange }: {
   </View>;
 }
 
-export function QuestionEditor({ initial, form, save, close, busy }: {
-  initial: Question; form: string; save: (question: Question) => Promise<void>; close: () => void; busy: boolean;
+export function QuestionEditor({ initial, form, save, close, busy, allowPhotos = true }: {
+  initial: Question; form: string; save: (question: Question) => Promise<void>; close: () => void; busy: boolean; allowPhotos?: boolean;
 }) {
   const [tab, setTab] = useState('Type');
   const [draft, setDraft] = useState(initial);
@@ -139,7 +139,7 @@ export function QuestionEditor({ initial, form, save, close, busy }: {
         }} /></View>}>
         <Segmented items={['Type', 'Options']} selected={tab} onSelect={value => { if (draft.kind || value === 'Type') setTab(value); }} />
         {!!error && <Message error={error} />}
-        {tab === 'Type' ? types.map(kind =>
+        {tab === 'Type' ? types.filter(kind => allowPhotos || kind !== 'Photo').map(kind =>
           <Pressable key={kind} accessibilityRole="radio" accessibilityState={{ checked: draft.kind === kind }}
             onPress={() => { setError(undefined); setDraft(setQuestionType(draft, kind)); }}
             style={[styles.card, { flexDirection: 'row', gap: 12, alignItems: 'center', padding: 13, minHeight: 54, borderRadius: 12 },

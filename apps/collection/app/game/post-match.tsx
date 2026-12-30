@@ -1,3 +1,5 @@
+import { complete, loadPrivateQuestions, type Definition } from "../../lib/collection/postMatchQuestions";
+import { PrivatePostMatchQuestions } from "../../lib/collection/ui/PrivatePostMatchQuestions";
 import { Alert, View } from "react-native";
 import { NavBar } from "../../lib/components/NavBar";
 import { Redirect, Stack, router, useNavigation } from "expo-router";
@@ -46,6 +48,26 @@ export default function PostMatch() {
   const trainingModeEnabled = localPractice && !pairedTraining;
   const interrupted =
     pairedTraining && training.snapshot?.status === "INTERRUPTED";
+
+  const owner = reportState.meta?.collection?.sourceTeamNumber;
+  const [definition, setDefinition] = React.useState<Definition | null>(null);
+  const [questionStatus, setQuestionStatus] = React.useState<"loading" | "ready" | "offline">("loading");
+  React.useEffect(() => {
+    if (!owner || pairedTraining || trainingModeEnabled) {
+      setQuestionStatus("ready");
+      return;
+    }
+    const controller = new AbortController();
+    setQuestionStatus("loading");
+    void loadPrivateQuestions(owner, controller.signal).then(value => {
+      if (!controller.signal.aborted) { setDefinition(value); setQuestionStatus("ready"); }
+    }).catch(() => {
+      if (!controller.signal.aborted) setQuestionStatus("offline");
+    });
+    return () => controller.abort();
+  }, [owner, pairedTraining, trainingModeEnabled, reportState.uuid]);
+  const privateAnswers = reportState.meta?.collection?.postMatch;
+  const answers = privateAnswers?.revision === definition?.revision ? privateAnswers?.answers ?? {} : {};
 
   if (!reportState) {
     return <Redirect href="/" />;
@@ -339,9 +361,14 @@ export default function PostMatch() {
               </BodyMedium>
             </View>
           </View>
+          {definition && <PrivatePostMatchQuestions definition={definition} answers={answers}
+            onChange={next => reportState.setPostMatch({ revision: definition.revision, answers: next })} />}
+          {questionStatus === "offline" && <BodyMedium>Team questions could not be loaded. You can still submit your standard match report.</BodyMedium>}
           <View style={{ gap: 12 }}>
             <Button
               disabled={
+                questionStatus === "loading" ||
+                (!!definition && !complete(definition, answers)) ||
                 interrupted ||
                 trainingModeEnabled ||
                 endgameClimbIsMismatched ||
@@ -350,6 +377,7 @@ export default function PostMatch() {
               }
               variant="primary"
               onPress={() => {
+                if (definition?.questions.length) reportState.setPostMatch({ revision: definition.revision, answers });
                 router.replace("/game/submit");
               }}
             >

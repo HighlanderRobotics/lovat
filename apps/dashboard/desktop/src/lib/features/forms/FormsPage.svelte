@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PostMatchQuestions from "./PostMatchQuestions.svelte";
 	import FormDesktopFrame from './desktop/FormDesktopFrame.svelte';
 	import FormDesktopSplit from './desktop/FormDesktopSplit.svelte';
 	import FormDesktopFacts from './desktop/FormDesktopFacts.svelte';
@@ -737,6 +738,7 @@
 				onclick={() => store.retrySync()}>Retry saving</Button
 			>{/if}{/if}
 	{#if desktop && isLibrary}
+		<PostMatchQuestions {admin} />
 		<DesktopFormsLibrary forms={rows} bind:query onopen={choose} />
 	{:else if desktop && route === 'forms.create' && admin}
 		<FormDesktopSplit title="Form details" sideTitle="Template preview">
@@ -943,6 +945,7 @@
 			{/snippet}
 		</FormDesktopSplit>
 	{:else if isLibrary}
+		<PostMatchQuestions {admin} />
 		<SearchField
 			label="Search forms"
 			placeholder="Search forms"

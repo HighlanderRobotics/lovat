@@ -1,3 +1,4 @@
+import { loadPrivateQuestions } from "./postMatchQuestions";
 import { GamePhase, ReportState } from "./ReportState";
 import { MatchEventPosition } from "./MatchEventPosition";
 import { create } from "zustand";
@@ -72,7 +73,7 @@ export const useReportStateStore = create<ReportState>((set, get) => ({
         collection:
           (!practice || !!meta.collection?.trainingAttemptUuid) &&
           sourceTeamNumber !== null
-            ? { ...meta.collection, sourceTeamNumber, endTime: undefined }
+            ? { ...meta.collection, sourceTeamNumber, endTime: undefined, postMatch: undefined }
             : undefined,
       },
       startTimestamp: undefined,
@@ -80,6 +81,9 @@ export const useReportStateStore = create<ReportState>((set, get) => ({
       uuid: v4(),
     });
 
+    if (sourceTeamNumber !== null && !practice && !meta.collection?.trainingAttemptUuid) {
+      void loadPrivateQuestions(sourceTeamNumber, new AbortController().signal).catch(() => {});
+    }
     syncLifecycle(get());
   },
 
@@ -95,6 +99,7 @@ export const useReportStateStore = create<ReportState>((set, get) => ({
         collection: meta.collection && {
           ...meta.collection,
           endTime: undefined,
+          postMatch: undefined,
         },
       },
     });
@@ -161,6 +166,10 @@ export const useReportStateStore = create<ReportState>((set, get) => ({
   setScoresWhileMoving: (value) => set({ scoresWhileMoving: value }),
   setClimbResult: (value) => set({ climbResult: value }),
   setDriverAbility: (value) => set({ driverAbility: value }),
+  setPostMatch: (postMatch) => {
+    const meta = get().meta;
+    if (meta?.collection) set({ meta: { ...meta, collection: { ...meta.collection, postMatch } } });
+  },
   setNotes: (value) => set({ notes: value }),
 
   hasEventOfType: (...types: MatchEventType[]) => {

@@ -1,3 +1,4 @@
+import { PostMatchQuestions } from '../../components/forms/PostMatchQuestions';
 import { ListSeparator } from '../../components/ListSeparator';
 import * as workspaceApi from '../../lib/api/workspace';
 import * as scouting from '../../lib/api/scouting';
@@ -30,6 +31,7 @@ export function Forms({ current }: { current: boolean }) {
 function FormsLibrary({ identity, current }: { identity: string; current: boolean }) {
   const { go, profile, formsRevision, invalidateForms } = useDashboard();
   const [query, setQuery] = useState('');
+  const [postMatch, setPostMatch] = useState(false);
   const search = query.trim().toLowerCase();
   const result = usePagedRows(JSON.stringify([identity, formsRevision]), current,
     (skip, signal) => workspacePage<Form>('forms', skip, signal));
@@ -58,6 +60,7 @@ function FormsLibrary({ identity, current }: { identity: string; current: boolea
       }} scrollEventThrottle={48}
       ItemSeparatorComponent={ListSeparator}
       keyboardShouldPersistTaps="handled"
+      ListHeaderComponent={<Row title="Post-match questions" subtitle="Private to your team · Up to 5 questions" onPress={() => setPostMatch(true)} />}
       ListFooterComponent={<>
         <Message loading={loading} error={error} retry={loadMore}
           empty={!loading && !hasMore && !error && !rows.length ? 'No forms found' : undefined} />
@@ -66,6 +69,7 @@ function FormsLibrary({ identity, current }: { identity: string; current: boolea
       renderItem={({ item: { value: form, id } }) =>
         <Row title={form.name} subtitle={['Created by ' + (form.owner || 'Unknown'), form.responses.length + ' responses'].join(' · ')}
           onPress={() => go({ name: 'form', id })} />} />
+    {postMatch && <PostMatchQuestions close={() => setPostMatch(false)} canEdit={canCreate} />}
   </Page>;
 }
 

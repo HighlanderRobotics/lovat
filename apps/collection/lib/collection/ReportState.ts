@@ -1,3 +1,4 @@
+import type { PrivateAnswers } from "../models/ScoutReportMeta";
 import { ScoutReportMeta } from "../models/ScoutReportMeta";
 import { DriverAbility } from "./DriverAbility";
 import { MatchEvent } from "./MatchEvent";
@@ -68,6 +69,7 @@ export type ReportState = {
   setScoresWhileMoving: (value: ScoresWhileMoving) => void;
   setClimbResult: (value: EndgameClimb) => void;
   setDriverAbility: (value: DriverAbility) => void;
+  setPostMatch: (value: PrivateAnswers | undefined) => void;
   setNotes: (value: string) => void;
 
   stopClimbing: () => void;

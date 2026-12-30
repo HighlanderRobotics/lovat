@@ -8,6 +8,7 @@ import {
   input,
   team,
   user,
+  writable,
   notFound,
   type Context,
 } from "../http/router.js";
@@ -41,6 +42,7 @@ function record(row: {
 }
 export function registerDashboard(router: ServiceRouter) {
   router.add("GET", path, "verified", async (ctx) => {
+    if (ctx.params.kind === "post-match") writable(ctx);
     const skip = input(
       z.coerce.number().int().min(0).max(100000).default(0),
       ctx.query.skip,
@@ -57,6 +59,7 @@ export function registerDashboard(router: ServiceRouter) {
     };
   });
   router.add("GET", path + "/:id", "verified", async (ctx) => {
+    if (ctx.params.kind === "post-match") writable(ctx);
     const row = await ctx.db.dashboardResource.findFirst({
       where: { ...readable(ctx), id: ctx.params.id },
     });
@@ -69,6 +72,8 @@ export function registerDashboard(router: ServiceRouter) {
       const owner = team(ctx);
       const kind = input(kindSchema, ctx.params.kind);
       const id = input(z.string().min(1).max(128), ctx.params.id);
+      if (kind === "post-match" && (id !== "post-match" || method === "DELETE"))
+        throw new HttpError(400, "INVALID_REQUEST", "Clear questions instead of deleting the definition");
       const commandId = input(
         z.string().uuid(),
         ctx.headers["idempotency-key"],

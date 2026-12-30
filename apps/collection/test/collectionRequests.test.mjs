@@ -128,3 +128,12 @@ test("paired training uploads use their session endpoint", async () => {
   assert.equal(calls.at(-1).path, "/collection/training/session/submit");
   assert.ok(!calls.some(({ path }) => path === "/collection/scoutreports"));
 });
+
+test("keeps private answers out of lifecycle and shareable report objects", async () => {
+  const { post, calls } = recorder();
+  const postMatch = { revision: "revision", answers: { rating: 3 } };
+  await sendReport(post, report, { ...meta, collection: { ...meta.collection, postMatch } });
+  assert.deepEqual(calls.at(-1).body, { ...report, postMatch });
+  assert.ok(calls.slice(0, -1).every(({ body }) => !("postMatch" in body)));
+  assert.ok(!("postMatch" in report));
+});

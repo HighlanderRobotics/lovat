@@ -9,7 +9,7 @@ export const deleteForm = (id: string, revision: string, commandId: string) =>
     'If-Match': JSON.stringify(revision), 'Idempotency-Key': commandId,
   } });
 
-type WorkspaceKind = 'forms' | 'templates' | 'strategies';
+type WorkspaceKind = 'forms' | 'templates' | 'strategies' | 'post-match';
 
 export async function workspacePage<T>(kind: WorkspaceKind, skip: number, signal?: AbortSignal) {
   const page = await request<{ items: Resource<T>[]; nextSkip: number | null }>(
