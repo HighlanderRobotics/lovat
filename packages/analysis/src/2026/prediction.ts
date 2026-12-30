@@ -1,6 +1,6 @@
 import type { AnalysisResponse } from "@lovat/api";
 import { normalPrediction } from "../prediction.js";
-import { rules2026 } from "./rules.js";
+import { rules2026 } from "@lovat/games/2026";
 type Team = AnalysisResponse["teams"][string];
 const series = (team: Team) =>
   (team.timeline ?? []).flatMap((point) =>

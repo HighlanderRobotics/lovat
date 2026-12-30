@@ -1,5 +1,5 @@
 import { gamePredictionRequestSchema } from "@lovat/api";
-import { games, type GameCatalog } from "@lovat/games";
+import { games, type GameCatalog } from "@lovat/analysis";
 import { accessScope } from "../auth.js";
 import { ServiceRouter, input, user } from "../http/router.js";
 import { HttpError } from "../errors.js";

@@ -1,5 +1,9 @@
 import type { PrismaClient } from "@lovat/db";
-import { games, type GameCatalog, type StoredGameReport } from "@lovat/games";
+import {
+  games,
+  type GameCatalog,
+  type StoredGameReport,
+} from "@lovat/analysis";
 import { createReports } from "./services/reports/index.js";
 import { createMatches, type MatchScouting } from "./services/matches/index.js";
 import type { AuthRepository } from "./auth.js";

@@ -1,5 +1,5 @@
 import type { OperationInput, OperationOutput } from "@lovat/contracts";
-import { games, GameError } from "@lovat/games";
+import { games, GameError } from "@lovat/analysis";
 import type { Analyze } from "../../../services/analysis.js";
 import { HttpError } from "../../../errors.js";
 import type {

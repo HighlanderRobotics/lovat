@@ -8,6 +8,7 @@
         "@lovat/api": "link:../../packages/api",
         "@lovat/contracts": "link:../../packages/contracts",
         "@lovat/db": "link:../../packages/db",
+        "@lovat/analysis": "link:../../packages/analysis",
         "@lovat/games": "link:../../packages/games",
         "@sinclair/typebox": "0.34.52",
         "elysia": "1.4.32",
@@ -35,7 +36,8 @@
 
     "@lovat/db": ["@lovat/db@link:../../packages/db", {}],
 
-    "@lovat/games": ["@lovat/games@link:../../packages/games", { "hasInstallScript": true }],
+    "@lovat/analysis": ["@lovat/analysis@link:../../packages/analysis", { "hasInstallScript": true }],
+    "@lovat/games": ["@lovat/games@link:../../packages/games", {}],
 
     "@redis/bloom": ["@redis/bloom@6.2.1", "", { "peerDependencies": { "@redis/client": "^6.2.1" } }, "sha512-huQgNLaCIZfQ9SeLn4q9124uOUd8HbZDYHwwUzNcRgHqCHiHKl2dDxMqJCeWh8cMqZAoWuHR8XnWbDMIf+o7ag=="],
 

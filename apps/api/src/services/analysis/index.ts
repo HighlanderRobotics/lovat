@@ -1,6 +1,6 @@
 import { analysisBudget } from "../../budget.js";
 import type { AnalysisRequest } from "@lovat/api";
-import { games, type GameCatalog, type GamePack } from "@lovat/games";
+import { games, type GameCatalog, type GamePack } from "@lovat/analysis";
 import type { AccessScope } from "../../auth.js";
 import type { MatchScouting } from "../matches/index.js";
 import {

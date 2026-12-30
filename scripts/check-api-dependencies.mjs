@@ -10,10 +10,15 @@ const fromContracts = createRequire(
 const { preProcessFile } = fromContracts("typescript");
 
 const packages = [
-  { directory: "packages/contracts", allowed: [] },
+  { directory: "packages/contracts", allowed: ["@lovat/games"] },
   { directory: "packages/db", allowed: [] },
-  { directory: "packages/api", allowed: [] },
-  { directory: "packages/games", allowed: [], legacy: ["@lovat/api"] },
+  { directory: "packages/api", allowed: ["@lovat/games"] },
+  { directory: "packages/games", allowed: [] },
+  {
+    directory: "packages/analysis",
+    allowed: ["@lovat/games", "@lovat/contracts"],
+    legacy: ["@lovat/api"],
+  },
   { directory: "packages/api-client", allowed: ["@lovat/contracts"] },
   {
     directory: "apps/api",
@@ -21,6 +26,7 @@ const packages = [
       "@lovat/contracts",
       "@lovat/db",
       "@lovat/games",
+      "@lovat/analysis",
       "@lovat/cache",
       "@lovat/mdef",
     ],

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { gameReportEnvelopeSchema } from "@lovat/api";
-import { games, type GameCatalog } from "@lovat/games";
+import { games, type GameCatalog } from "@lovat/analysis";
 import { ServiceRouter, Reply, input, notFound } from "../http/router.js";
 import { HttpError } from "../errors.js";
 import { writeGameReport } from "../gameWrite.js";

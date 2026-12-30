@@ -1,7 +1,11 @@
 import type { AnalysisRequest } from "@lovat/api";
 import type { PrismaClient } from "@lovat/db";
-import { games, type GameCatalog, type StoredGameReport } from "@lovat/games";
-import { legacyAnalysisInput } from "@lovat/games/2026";
+import {
+  games,
+  type GameCatalog,
+  type StoredGameReport,
+} from "@lovat/analysis";
+import { legacyAnalysisInput } from "@lovat/analysis/2026";
 import type { AccessScope } from "../../auth.js";
 import { createLegacy2026Repository } from "../../gameAdapters/2026.js";
 import { streamGameReports } from "../../gameStorage.js";

@@ -1,33 +1,21 @@
+import {
+  eventActions,
+  eventPositions,
+  quantityRequired,
+  matchType,
+  robotRoles,
+  mobility,
+  climbPosition,
+  climbSide,
+  beached,
+  feederTypes,
+  intakeType,
+  autoClimb,
+  endgameClimb,
+} from "@lovat/games/2026";
+export { eventActions, eventPositions } from "@lovat/games/2026";
 import { z } from "zod";
 
-// Tuple positions are a versioned Collection wire contract. Never reorder these.
-export const eventActions = [
-  "START_SCORING",
-  "STOP_SCORING",
-  "START_MATCH",
-  "START_CAMPING",
-  "STOP_CAMPING",
-  "START_DEFENDING",
-  "STOP_DEFENDING",
-  "INTAKE",
-  "OUTTAKE",
-  "DISRUPT",
-  "CROSS",
-  "CLIMB",
-  "START_FEEDING",
-  "STOP_FEEDING",
-] as const;
-export const eventPositions = [
-  "LEFT_TRENCH",
-  "LEFT_BUMP",
-  "HUB",
-  "RIGHT_TRENCH",
-  "RIGHT_BUMP",
-  "NEUTRAL_ZONE",
-  "DEPOT",
-  "OUTPOST",
-  "NONE",
-] as const;
 import { timestampSchema } from "../../common.js";
 export { timestampSchema } from "../../common.js";
 export const eventTupleSchema = z
@@ -49,7 +37,7 @@ export const eventTupleSchema = z
       });
     }
     if (
-      (action === "STOP_SCORING" || action === "STOP_FEEDING") &&
+      quantityRequired.some((required) => required === action) &&
       event[3] === undefined
     ) {
       ctx.addIssue({
@@ -64,28 +52,26 @@ export const reportSchema = z.object({
   uuid: z.uuid(),
   scouterUuid: z.uuid(),
   tournamentKey: z.string().min(1),
-  matchType: z.enum(["QUALIFICATION", "ELIMINATION", "PRACTICE"]),
+  matchType: z.enum(matchType),
   matchNumber: z.number().int().positive(),
   teamNumber: z.number().int().positive(),
   startTime: timestampSchema,
   notes: z.string(),
-  robotRoles: z.array(
-    z.enum(["CYCLING", "SCORING", "FEEDING", "DEFENDING", "IMMOBILE"]),
-  ),
-  mobility: z.enum(["TRENCH", "BUMP", "BOTH", "NONE"]),
-  climbPosition: z.enum(["SIDE", "MIDDLE"]).optional(),
-  climbSide: z.enum(["FRONT", "BACK"]).optional(),
-  beached: z.enum(["ON_FUEL", "ON_BUMP", "BOTH", "NEITHER"]),
-  feederTypes: z.array(z.enum(["CONTINUOUS", "STOP_TO_SHOOT", "DUMP"])),
-  intakeType: z.enum(["GROUND", "OUTPOST", "BOTH", "NEITHER"]),
+  robotRoles: z.array(z.enum(robotRoles)),
+  mobility: z.enum(mobility),
+  climbPosition: z.enum(climbPosition).optional(),
+  climbSide: z.enum(climbSide).optional(),
+  beached: z.enum(beached),
+  feederTypes: z.array(z.enum(feederTypes)),
+  intakeType: z.enum(intakeType),
   robotBrokeDescription: z.string().nullable().optional(),
   driverAbility: z.number().int(),
   accuracy: z.number().int().nullable().optional(),
   disrupts: z.boolean(),
   defenseEffectiveness: z.number().int(),
   scoresWhileMoving: z.boolean(),
-  autoClimb: z.enum(["NOT_ATTEMPTED", "FAILED", "SUCCEEDED"]),
-  endgameClimb: z.enum(["NOT_ATTEMPTED", "FAILED", "L1", "L2", "L3"]),
+  autoClimb: z.enum(autoClimb),
+  endgameClimb: z.enum(endgameClimb),
   appVersion: z.string().optional(),
   events: z.array(eventTupleSchema),
 });

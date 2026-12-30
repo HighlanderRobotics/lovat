@@ -1,4 +1,4 @@
-import { rankingPoints2026, rules2026 } from "@lovat/games/2026";
+import { rankingPoints2026, rules2026 } from "@lovat/analysis/2026";
 import { analysisBudget } from "../budget.js";
 import { loadDetailedReports } from "../repository.js";
 import { z } from "zod";

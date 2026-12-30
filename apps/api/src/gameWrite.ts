@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import type { Prisma } from "@lovat/db";
 import type { GameReportEnvelope } from "@lovat/api";
-import type { GamePack } from "@lovat/games";
+import type { GamePack } from "@lovat/analysis";
 import { recordAnalysisChange } from "./domain/effects.js";
 import { HttpError } from "./errors.js";
 export async function writeGameReport(

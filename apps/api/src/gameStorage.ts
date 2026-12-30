@@ -1,7 +1,7 @@
-import { compareReportGroups } from "@lovat/games";
+import { compareReportGroups } from "@lovat/analysis";
 import { boundedBatches } from "./batches.js";
 import type { PrismaClient, Prisma } from "@lovat/db";
-import type { GamePack, StoredGameReport } from "@lovat/games";
+import type { GamePack, StoredGameReport } from "@lovat/analysis";
 import type { AnalysisRequest } from "@lovat/api";
 import type { AccessScope } from "./auth.js";
 import { HttpError } from "./errors.js";

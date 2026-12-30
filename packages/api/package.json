@@ -37,14 +37,16 @@
     "generate": "npm run build && node tools/generate.mjs",
     "generate:check": "npm run build && node tools/generate.mjs --check",
     "lint": "tsc --noEmit --noUnusedLocals --noUnusedParameters",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "prebuild": "tsc -p ../games"
   },
   "engines": {
     "node": ">=22.20.0 <23 || >=24"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "9.1.0",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "@lovat/games": "file:../games"
   },
   "devDependencies": {
     "prettier": "3.9.9",

@@ -183,7 +183,7 @@ test("scoped results reject racing fills and preserve unrelated entries", async 
 
 test("per-metric Redis entries reuse overlaps and reject a Worker revision during a fill", async (t) => {
   const { createMetricCache } = await import("../dist/metric-cache.js");
-  const { games } = await import("@lovat/games");
+  const { games } = await import("@lovat/analysis");
   const prefix = "lovat:metric-spec:" + randomUUID() + ":";
   const state = createState(url.href, prefix);
   await state.connect();

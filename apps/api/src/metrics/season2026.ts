@@ -1,1 +1,1 @@
-export { season2026 } from "@lovat/games/2026";
+export { season2026 } from "@lovat/analysis/2026";

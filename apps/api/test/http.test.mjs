@@ -1,5 +1,5 @@
 import { startApi } from "../dist/runtime.js";
-import { legacyAnalysisInput } from "@lovat/games/2026";
+import { legacyAnalysisInput } from "@lovat/analysis/2026";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createApi } from "../dist/app.js";

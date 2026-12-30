@@ -1,5 +1,6 @@
-import { rules2026 } from "./rules.js";
-import { eventActions, type ReportSubmission } from "@lovat/api";
+import { rules2026 } from "@lovat/games/2026";
+import { eventActions } from "@lovat/games/2026";
+import type { ReportSubmission } from "@lovat/contracts/games/2026";
 export function plausible2026(
   data: Pick<ReportSubmission, "events" | "autoClimb" | "endgameClimb">,
   officialScore?: number,

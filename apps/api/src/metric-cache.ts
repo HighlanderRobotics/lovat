@@ -4,7 +4,7 @@ import {
   type AnalysisRequest,
   type AnalysisResponse,
 } from "@lovat/api";
-import type { GamePack } from "@lovat/games";
+import type { GamePack } from "@lovat/analysis";
 import { z } from "zod";
 import type { AccessScope } from "./auth.js";
 

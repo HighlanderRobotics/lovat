@@ -1,5 +1,5 @@
-import { rules2026 } from "./rules.js";
-import type { eventActions, eventPositions } from "@lovat/api";
+import { rules2026 } from "@lovat/games/2026";
+import type { eventActions, eventPositions } from "@lovat/games/2026";
 
 export interface AnalysisEvent {
   action: (typeof eventActions)[number];

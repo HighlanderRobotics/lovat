@@ -1,5 +1,5 @@
 import type { AnalysisRequest } from "@lovat/api";
-import type { StoredGameReport } from "@lovat/games";
+import type { StoredGameReport } from "@lovat/analysis";
 import type { AccessScope } from "../../auth.js";
 import type { ReadObservations } from "../reports/index.js";
 

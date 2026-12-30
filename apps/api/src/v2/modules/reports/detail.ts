@@ -1,6 +1,6 @@
 import type { OperationOutput } from "@lovat/contracts";
-import { games, GameError } from "@lovat/games";
-import { legacyAnalysisInput } from "@lovat/games/2026";
+import { games, GameError } from "@lovat/analysis";
+import { legacyAnalysisInput } from "@lovat/analysis/2026";
 import type { Transaction } from "../../platform/database.js";
 import { canonical, digest } from "../../platform/crypto.js";
 import { fail } from "../../platform/problem.js";

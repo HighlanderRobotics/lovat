@@ -1,4 +1,5 @@
-import { rules2026 } from "./rules.js";
+import * as game from "@lovat/games/2026";
+import { rules2026 } from "@lovat/games/2026";
 import { z } from "zod";
 import type { MetricMetadata } from "@lovat/api";
 import type { Facts } from "./facts.js";
@@ -13,35 +14,28 @@ import {
 const defineMetric = defineMetricFor<Facts>();
 const defineDerivedMetric = defineDerivedMetricFor<Facts>();
 
-function metadata(
-  id: string,
-  unit: string,
-  requires: string[],
-  aliases: string[] = [],
-): MetricMetadata {
+function metadata(id: game.MetricId, requires: string[]): MetricMetadata {
   return {
     id,
     label: id,
-    unit,
+    unit: game.metrics[id].unit,
     season: rules2026.season,
     version: 1,
-    aliases,
+    aliases: [...game.metrics[id].aliases],
     kind: "number",
-    precision: 2,
+    precision: game.metricPrecision,
     missing: "exclude",
     dependencies: [],
     requires,
   };
 }
 function numberMetric(
-  id: string,
-  unit: string,
+  id: game.MetricId,
   requires: string[],
   calculate: (facts: Facts) => number | null,
-  aliases: string[] = [],
 ) {
   return defineMetric({
-    metadata: metadata(id, unit, requires, aliases),
+    metadata: metadata(id, requires),
     output: z.number(),
     calculate,
     reports: mean,
@@ -50,14 +44,9 @@ function numberMetric(
       level === "team" ? recencyWeightedMean(values) : mean(values),
   });
 }
-function rateMetric(
-  id: string,
-  action: string,
-  start: string,
-  aliases: string[] = [],
-) {
+function rateMetric(id: game.MetricId, action: string, start: string) {
   return defineMetric({
-    metadata: metadata(id, "balls/second", ["events"], aliases),
+    metadata: metadata(id, ["events"]),
     output: z.number(),
     calculate: (f: Facts) => ({
       quantity: f.quantity[action] ?? 0,
@@ -96,15 +85,15 @@ const autoPoints = (f: Facts) =>
 const teleopPoints = (f: Facts) =>
   f.teleopPoints * ((accuracyPercent(f.report.accuracy) ?? 100) / 100);
 const endgamePoints = rules2026.endgamePoints;
-const eventCount = (id: string, action: string) =>
-  numberMetric(id, "count", ["events"], (f) => f.counts[action] ?? 0);
-const duration = (id: string, action: string) =>
-  numberMetric(id, "seconds", ["events"], (f) => f.durations[action] ?? 0);
+const eventCount = (id: game.MetricId, action: string) =>
+  numberMetric(id, ["events"], (f) => f.counts[action] ?? 0);
+const duration = (id: game.MetricId, action: string) =>
+  numberMetric(id, ["events"], (f) => f.durations[action] ?? 0);
 const fuelOutput = (f: Facts) =>
   (f.quantity.STOP_SCORING ?? 0) + (f.quantity.STOP_FEEDING ?? 0);
 
 function distribution(
-  id: string,
+  id: game.MetricId,
   options: readonly string[],
   calculate: (f: Facts) => readonly string[],
   requires: string[],
@@ -124,7 +113,7 @@ function distribution(
     );
   return defineMetric({
     metadata: {
-      ...metadata(id, "proportion", requires),
+      ...metadata(id, requires),
       kind: "distribution",
       breakdown: {
         selectionKind,
@@ -163,7 +152,6 @@ function distribution(
 export const season2026 = new MetricRegistry<Facts>([
   numberMetric(
     "rawLovatScore",
-    "points",
     ["events", "autoClimb", "endgameClimb"],
     (f) =>
       f.autoPoints +
@@ -173,43 +161,34 @@ export const season2026 = new MetricRegistry<Facts>([
   ),
   numberMetric(
     "rawAutoPoints",
-    "points",
     ["events", "autoClimb"],
     (f) =>
       f.autoPoints +
       (f.report.autoClimb === "SUCCEEDED" ? rules2026.autoClimbPoints : 0),
   ),
-  numberMetric("rawTeleopPoints", "points", ["events"], (f) => f.teleopPoints),
-  numberMetric(
-    "autoPoints",
-    "points",
-    ["events", "accuracy", "autoClimb"],
-    autoPoints,
-  ),
-  numberMetric("teleopPoints", "points", ["events", "accuracy"], teleopPoints),
+  numberMetric("rawTeleopPoints", ["events"], (f) => f.teleopPoints),
+  numberMetric("autoPoints", ["events", "accuracy", "autoClimb"], autoPoints),
+  numberMetric("teleopPoints", ["events", "accuracy"], teleopPoints),
   numberMetric(
     "totalPoints",
-    "points",
     ["events", "accuracy", "autoClimb", "endgameClimb"],
     (f) =>
       autoPoints(f) +
       teleopPoints(f) +
       (endgamePoints[f.report.endgameClimb] ?? 0),
   ),
-  rateMetric("fuelPerSecond", "STOP_SCORING", "START_SCORING", ["scoringRate"]),
+  rateMetric("fuelPerSecond", "STOP_SCORING", "START_SCORING"),
   rateMetric("feedingRate", "STOP_FEEDING", "START_FEEDING"),
-  numberMetric("accuracy", "percent", ["accuracy"], (f) =>
+  numberMetric("accuracy", ["accuracy"], (f) =>
     accuracyPercent(f.report.accuracy),
   ),
   numberMetric(
     "driverAbility",
-    "rating",
     ["driverAbility"],
     (f) => f.report.driverAbility,
   ),
   numberMetric(
     "defenseEffectiveness",
-    "rating",
     ["defenseEffectiveness"],
     (f) => f.report.defenseEffectiveness,
   ),
@@ -220,7 +199,7 @@ export const season2026 = new MetricRegistry<Facts>([
   duration("timeFeeding", "START_FEEDING"),
   defineDerivedMetric({
     metadata: {
-      ...metadata("totalDefenseTime", "seconds", []),
+      ...metadata("totalDefenseTime", []),
       dependencies: ["contactDefenseTime", "campingDefenseTime"],
     },
     output: z.number(),
@@ -232,59 +211,51 @@ export const season2026 = new MetricRegistry<Facts>([
     aggregate: (values, level) =>
       level === "team" ? recencyWeightedMean(values) : mean(values),
   }),
-  numberMetric("totalFuelOutputted", "balls", ["events"], fuelOutput, [
-    "totalFuelThroughput",
-  ]),
-  numberMetric("totalBallThroughput", "balls", ["events"], fuelOutput, [
-    "totalBallThroughPut",
-  ]),
+  numberMetric("totalFuelOutputted", ["events"], fuelOutput),
+  numberMetric("totalBallThroughput", ["events"], fuelOutput),
   numberMetric(
     "totalBallsFed",
-    "balls",
     ["events"],
     (f) => f.quantity.STOP_FEEDING ?? 0,
-    ["totalFuelFed"],
   ),
-  numberMetric("outpostIntakes", "count", ["events"], (f) => f.outpostIntakes),
-  numberMetric(
-    "autoClimbStartTime",
-    "secondsRemaining",
-    ["events", "autoClimb"],
-    (f) =>
-      f.report.autoClimb === "SUCCEEDED" && f.firstClimbAuto !== null
-        ? rules2026.autoEnd - f.firstClimbAuto
+  numberMetric("outpostIntakes", ["events"], (f) => f.outpostIntakes),
+  numberMetric("autoClimbStartTime", ["events", "autoClimb"], (f) =>
+    f.report.autoClimb === "SUCCEEDED" && f.firstClimbAuto !== null
+      ? rules2026.autoEnd - f.firstClimbAuto
+      : null,
+  ),
+  ...(
+    [
+      ["L1", "l1StartTime"],
+      ["L2", "l2StartTime"],
+      ["L3", "l3StartTime"],
+    ] as const
+  ).map(([level, id]) =>
+    numberMetric(id, ["events", "endgameClimb"], (f) =>
+      f.report.endgameClimb === level &&
+      f.firstClimbTeleop !== null &&
+      f.firstClimbTeleop <= rules2026.climbClockEnd
+        ? rules2026.climbClockEnd - f.firstClimbTeleop
         : null,
-  ),
-  ...["L1", "L2", "L3"].map((level) =>
-    numberMetric(
-      level.toLowerCase() + "StartTime",
-      "secondsRemaining",
-      ["events", "endgameClimb"],
-      (f) =>
-        f.report.endgameClimb === level &&
-        f.firstClimbTeleop !== null &&
-        f.firstClimbTeleop <= rules2026.climbClockEnd
-          ? rules2026.climbClockEnd - f.firstClimbTeleop
-          : null,
     ),
   ),
   distribution(
     "robotRole",
-    ["CYCLING", "SCORING", "FEEDING", "DEFENDING", "IMMOBILE"],
+    game.robotRoles,
     (f) => f.report.robotRoles,
     ["robotRoles"],
     "multiple",
   ),
   distribution(
     "feederType",
-    ["CONTINUOUS", "STOP_TO_SHOOT", "DUMP"],
+    game.feederTypes,
     (f) => f.report.feederTypes,
     ["feederTypes"],
     "multiple",
   ),
   distribution(
     "fieldTraversal",
-    ["TRENCH", "BUMP", "BOTH", "NONE"],
+    game.mobility,
     (f) => [f.report.fieldTraversal],
     ["fieldTraversal"],
   ),
@@ -294,12 +265,7 @@ export const season2026 = new MetricRegistry<Facts>([
     (f) => [f.report.endgameClimb],
     ["endgameClimb"],
   ),
-  distribution(
-    "beached",
-    ["ON_FUEL", "ON_BUMP", "BOTH", "NEITHER"],
-    (f) => [f.report.beached],
-    ["beached"],
-  ),
+  distribution("beached", game.beached, (f) => [f.report.beached], ["beached"]),
   distribution(
     "scoresWhileMoving",
     ["TRUE", "FALSE"],
@@ -312,16 +278,10 @@ export const season2026 = new MetricRegistry<Facts>([
     (f) => [String(f.report.disrupts).toUpperCase()],
     ["disrupts"],
   ),
-  distribution(
+  distribution("autoClimb", game.autoClimb, (f) => [f.report.autoClimb], [
     "autoClimb",
-    ["NOT_ATTEMPTED", "FAILED", "SUCCEEDED"],
-    (f) => [f.report.autoClimb],
-    ["autoClimb"],
-  ),
-  distribution(
+  ]),
+  distribution("intakeType", game.intakeType, (f) => [f.report.intakeType], [
     "intakeType",
-    ["GROUND", "OUTPOST", "BOTH", "NEITHER"],
-    (f) => [f.report.intakeType],
-    ["intakeType"],
-  ),
+  ]),
 ]);

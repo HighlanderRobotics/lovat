@@ -60,6 +60,7 @@ jobs:
             packages/api-client/package-lock.json
             packages/contracts/package-lock.json
             packages/db/package-lock.json
+            packages/analysis/package-lock.json
             packages/games/package-lock.json
 
       - run: npm ci
@@ -82,8 +83,10 @@ jobs:
       - run: npm ci && npm run generate:check && npm run build && npm test
         working-directory: packages/api-client
       - run: node scripts/check-api-dependencies.mjs
-      - run: npm test && npm run lint && npm run format:check
+      - run: npm ci && npm test && npm run lint && npm run format:check
         working-directory: packages/games
+      - run: npm test && npm run lint && npm run format:check
+        working-directory: packages/analysis
       - run: bun run test && bun run test:integration && bun run lint && bun run format:check && bun run inventory:check
         working-directory: apps/api
 

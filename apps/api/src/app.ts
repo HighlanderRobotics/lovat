@@ -5,7 +5,7 @@ import {
   type AnalysisRequest,
   type AnalysisResponse,
 } from "@lovat/api";
-import { games, type GameCatalog } from "@lovat/games";
+import { games, type GameCatalog } from "@lovat/analysis";
 import type { AccessScope, Authenticate } from "./auth.js";
 import type { MatchScouting } from "./services/matches/index.js";
 import { createAnalysisService } from "./services/analysis/index.js";

@@ -1,5 +1,5 @@
 import type { OperationOutput } from "@lovat/contracts";
-import { games, GameError } from "@lovat/games";
+import { games, GameError } from "@lovat/analysis";
 import type {
   Authorizer,
   Authorization,

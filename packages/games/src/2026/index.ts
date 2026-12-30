@@ -1,71 +1,96 @@
-import { normalizeTimeline } from "./timeline.js";
-import { plausible2026 } from "./assess.js";
-import { prediction2026 } from "./prediction.js";
-import { gameData2026Schema, eventActions, eventPositions } from "@lovat/api";
-import { defineGame } from "../pack.js";
-import { season2026 } from "./metrics.js";
-import { prepareFacts } from "./facts.js";
-import { rules2026 } from "./rules.js";
-export const game2026 = defineGame({
-  id: "frc-2026",
-  season: 2026,
-  version: 1,
-  label: "Lovat 2026",
-  report: { version: 1, schema: gameData2026Schema },
-  rules: {
-    allianceSize: rules2026.allianceSize,
-    periods: [...rules2026.periods],
-    scoring: {
-      autoClimbPoints: rules2026.autoClimbPoints,
-      endgamePoints: rules2026.endgamePoints,
-      accuracyPercent: [...rules2026.accuracyPercent],
-      ranking: {
-        ...rules2026.ranking,
-        scoreBonusThresholds: [...rules2026.ranking.scoreBonusThresholds],
-      },
-      reportFlagThreshold: rules2026.reportFlagThreshold,
-    },
-  },
-  metrics: season2026,
-  prediction: prediction2026,
-  assess: plausible2026,
-  check: (data, context) => {
-    normalizeTimeline(
-      data,
-      Math.min(
-        (context.endTime - context.startTime) / 1000,
-        rules2026.periods.reduce(
-          (sum, period) => sum + period.durationSeconds,
-          0,
-        ),
-      ),
-    );
-  },
-  prepare(report) {
-    const { data, ...identity } = report;
-    return prepareFacts({
-      ...identity,
-      ...data,
-      fieldTraversal: data.mobility,
-      accuracy: data.accuracy ?? null,
-      events: data.events.map(([time, action, position, quantity]) => ({
-        time,
-        action: eventActions[action],
-        position: eventPositions[position],
-        quantity: quantity ?? 0,
-        points: eventActions[action] === "STOP_SCORING" ? (quantity ?? 0) : 0,
-      })),
-    });
-  },
-});
-
-export * from "./facts.js";
-export * from "./metrics.js";
+// Tuple positions are a versioned Collection wire contract. Never reorder these.
+export const eventActions = [
+  "START_SCORING",
+  "STOP_SCORING",
+  "START_MATCH",
+  "START_CAMPING",
+  "STOP_CAMPING",
+  "START_DEFENDING",
+  "STOP_DEFENDING",
+  "INTAKE",
+  "OUTTAKE",
+  "DISRUPT",
+  "CROSS",
+  "CLIMB",
+  "START_FEEDING",
+  "STOP_FEEDING",
+] as const;
+export const eventPositions = [
+  "LEFT_TRENCH",
+  "LEFT_BUMP",
+  "HUB",
+  "RIGHT_TRENCH",
+  "RIGHT_BUMP",
+  "NEUTRAL_ZONE",
+  "DEPOT",
+  "OUTPOST",
+  "NONE",
+] as const;
+export const matchType = ["QUALIFICATION", "ELIMINATION", "PRACTICE"] as const;
+export const robotRoles = [
+  "CYCLING",
+  "SCORING",
+  "FEEDING",
+  "DEFENDING",
+  "IMMOBILE",
+] as const;
+export const mobility = ["TRENCH", "BUMP", "BOTH", "NONE"] as const;
+export const climbPosition = ["SIDE", "MIDDLE"] as const;
+export const climbSide = ["FRONT", "BACK"] as const;
+export const beached = ["ON_FUEL", "ON_BUMP", "BOTH", "NEITHER"] as const;
+export const feederTypes = ["CONTINUOUS", "STOP_TO_SHOOT", "DUMP"] as const;
+export const intakeType = ["GROUND", "OUTPOST", "BOTH", "NEITHER"] as const;
+export const autoClimb = ["NOT_ATTEMPTED", "FAILED", "SUCCEEDED"] as const;
+export const endgameClimb = [
+  "NOT_ATTEMPTED",
+  "FAILED",
+  "L1",
+  "L2",
+  "L3",
+] as const;
+export const quantityRequired = [
+  "STOP_SCORING",
+  "STOP_FEEDING",
+] as const satisfies readonly (typeof eventActions)[number][];
+export type EventAction = (typeof eventActions)[number];
+export type EventPosition = (typeof eventPositions)[number];
 export * from "./rules.js";
 
-export * from "./adapter.js";
-
-export * from "./prediction.js";
-
-export * from "./timeline.js";
-export * from "./assess.js";
+export const metrics = {
+  rawLovatScore: { unit: "points", aliases: [] },
+  rawAutoPoints: { unit: "points", aliases: [] },
+  rawTeleopPoints: { unit: "points", aliases: [] },
+  autoPoints: { unit: "points", aliases: [] },
+  teleopPoints: { unit: "points", aliases: [] },
+  totalPoints: { unit: "points", aliases: [] },
+  fuelPerSecond: { unit: "balls/second", aliases: ["scoringRate"] },
+  feedingRate: { unit: "balls/second", aliases: [] },
+  accuracy: { unit: "percent", aliases: [] },
+  driverAbility: { unit: "rating", aliases: [] },
+  defenseEffectiveness: { unit: "rating", aliases: [] },
+  volleysPerMatch: { unit: "count", aliases: [] },
+  feedsPerMatch: { unit: "count", aliases: [] },
+  contactDefenseTime: { unit: "seconds", aliases: [] },
+  campingDefenseTime: { unit: "seconds", aliases: [] },
+  timeFeeding: { unit: "seconds", aliases: [] },
+  totalDefenseTime: { unit: "seconds", aliases: [] },
+  totalFuelOutputted: { unit: "balls", aliases: ["totalFuelThroughput"] },
+  totalBallThroughput: { unit: "balls", aliases: ["totalBallThroughPut"] },
+  totalBallsFed: { unit: "balls", aliases: ["totalFuelFed"] },
+  outpostIntakes: { unit: "count", aliases: [] },
+  autoClimbStartTime: { unit: "secondsRemaining", aliases: [] },
+  l1StartTime: { unit: "secondsRemaining", aliases: [] },
+  l2StartTime: { unit: "secondsRemaining", aliases: [] },
+  l3StartTime: { unit: "secondsRemaining", aliases: [] },
+  robotRole: { unit: "proportion", aliases: [] },
+  feederType: { unit: "proportion", aliases: [] },
+  fieldTraversal: { unit: "proportion", aliases: [] },
+  climbResult: { unit: "proportion", aliases: [] },
+  beached: { unit: "proportion", aliases: [] },
+  scoresWhileMoving: { unit: "proportion", aliases: [] },
+  disrupts: { unit: "proportion", aliases: [] },
+  autoClimb: { unit: "proportion", aliases: [] },
+  intakeType: { unit: "proportion", aliases: [] },
+} as const;
+export type MetricId = keyof typeof metrics;
+export const metricPrecision = 2;

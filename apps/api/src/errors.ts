@@ -1,4 +1,4 @@
-import { GameError } from "@lovat/games";
+import { GameError } from "@lovat/analysis";
 export class HttpError extends Error {
   constructor(
     readonly status: number,

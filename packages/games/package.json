@@ -20,13 +20,7 @@
     "build": "tsc",
     "test": "npm run build && node --test test/*.test.mjs",
     "lint": "tsc --noEmit --noUnusedLocals --noUnusedParameters",
-    "format:check": "prettier --check .",
-    "prebuild": "npm --prefix ../api run build",
-    "postinstall": "npm --prefix ../api ci --include=dev && npm --prefix ../api run build"
-  },
-  "dependencies": {
-    "@lovat/api": "file:../api",
-    "zod": "4.6.7"
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
     "typescript": "5.9.3",

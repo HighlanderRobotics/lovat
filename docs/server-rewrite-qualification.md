@@ -27,9 +27,9 @@ Reproduce with the documented disposable-service guards and `bun --smol apps/api
 
 ## Annual game qualification
 
-The pure `@lovat/games` package now owns report codecs, timing/scoring rules, metric calculations/output schemas/aggregation and prediction. Public game descriptors include JSON Schemas. Generic reports persist the game/report versions and JSON data; 2026 version 1 uses explicit compatibility adapters. A new game version cannot accidentally select that adapter. Legacy analysis remains pinned to its version 1 contract.
+The pure `@lovat/analysis` package now owns report codecs, timing/scoring rules, metric calculations/output schemas/aggregation and prediction. Public game descriptors include JSON Schemas. Generic reports persist the game/report versions and JSON data; 2026 version 1 uses explicit compatibility adapters. A new game version cannot accidentally select that adapter. Legacy analysis remains pinned to its version 1 contract.
 
-A fictional 2099 game passes real Bun/Hono/PostgreSQL tests for different fields, timing, scoring, two-team alliances, structured metrics, prediction, old report upgrades, concurrent retries, conflicts, tenant denial and system plausibility flags. It is test-only. Clients and legacy training/schedule adapters are not automatically migrated; see [game development and remaining surfaces](../packages/games/README.md).
+A fictional 2099 game passes real Bun/Hono/PostgreSQL tests for different fields, timing, scoring, two-team alliances, structured metrics, prediction, old report upgrades, concurrent retries, conflicts, tenant denial and system plausibility flags. It is test-only. Clients and legacy training/schedule adapters are not automatically migrated; see [game development and remaining surfaces](../packages/analysis/README.md).
 
 ## Historical Node latency measurements
 

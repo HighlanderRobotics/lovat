@@ -4,9 +4,9 @@ import {
   type ReportSubmission,
 } from "@lovat/api";
 import type { Prisma } from "@lovat/db";
-import { plausible2026 } from "@lovat/games/2026";
+import { plausible2026 } from "@lovat/analysis/2026";
 
-export { normalizeTimeline } from "@lovat/games/2026";
+export { normalizeTimeline } from "@lovat/analysis/2026";
 export function canonicalPayload(
   report: ReportSubmission,
 ): Prisma.InputJsonObject {

@@ -1,4 +1,4 @@
-import { games, GameError } from "@lovat/games";
+import { games, GameError } from "@lovat/analysis";
 import type { OperationOutput } from "@lovat/contracts";
 import type { Transaction } from "../../platform/database.js";
 import { fail } from "../../platform/problem.js";

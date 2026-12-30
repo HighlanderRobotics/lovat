@@ -1,4 +1,5 @@
-import { eventActions, type ReportSubmission } from "@lovat/api";
+import { eventActions } from "@lovat/games/2026";
+import type { ReportSubmission } from "@lovat/contracts/games/2026";
 import { GameError } from "../errors.js";
 export function normalizeTimeline<
   T extends Pick<ReportSubmission, "events" | "appVersion">,

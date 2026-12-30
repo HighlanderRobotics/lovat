@@ -7,7 +7,7 @@ Ground-up implementation for [LVT-243](https://linear.app/highlander-robotics/is
 - `app.ts` registers Elysia routes and `runtime.ts` serves them with Bun. `http/` owns endpoint declarations, payload limits and authorization policies.
 - `services/` owns accounts, API keys, Collection, reports, schedules, onboarding, training, analysis, predictions, events, exports and Slack. The composition root lists each module and records route ownership.
 - `services/analysis/` uses public service interfaces. Matches delegates scouting observations to Reports, while Tournaments gets team names from Teams in one batch. Reports owns the legacy 2026 adapter selection and versioned report reads. `repository.ts` composes these interfaces for the API.
-- `@lovat/games` owns versioned rules, report validation, metrics, facts, aggregation and prediction. `metrics/` exposes 2026 compatibility adapters.
+- `@lovat/games` owns season constants. `@lovat/analysis` owns metrics, facts, aggregation and prediction. `metrics/` exposes 2026 compatibility adapters.
 - `domain/` owns report validation/persistence, grading and transactional effect creation.
 - `identity.ts`, `state.ts`, `signatures.ts` and `sockets.ts` provide identity, Redis, signed callbacks and training transport.
 - `@lovat/api` owns reusable report, Collection lifecycle, training, metric and error schemas. Its optional legacy export supplies the extracted OpenAPI definitions; its effects export defines the worker protocol.
@@ -72,7 +72,7 @@ For a new API feature, put reusable request/response definitions in `packages/ap
 
 ## Annual game updates
 
-See [game-module development](../../packages/games/README.md). The v3 game catalog, report envelope, analysis and prediction endpoints select a game contract. New payloads use versioned JSON storage. Legacy uploads reject non-2026 seasons with a client-update error. Clients and 2026-specific training/schedule adapters still need deliberate annual updates.
+See [game-module development](../../packages/analysis/README.md). The v3 game catalog, report envelope, analysis and prediction endpoints select a game contract. New payloads use versioned JSON storage. Legacy uploads reject non-2026 seasons with a client-update error. Clients and 2026-specific training/schedule adapters still need deliberate annual updates.
 
 ## Metric semantics
 

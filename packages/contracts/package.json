@@ -47,6 +47,10 @@
     "./workspace": {
       "types": "./dist/schemas/workspace.d.ts",
       "import": "./dist/schemas/workspace.js"
+    },
+    "./games/2026": {
+      "types": "./dist/schemas/games/2026.d.ts",
+      "import": "./dist/schemas/games/2026.js"
     }
   },
   "files": [
@@ -60,10 +64,12 @@
     "test": "node --test test/*.test.mjs",
     "generate:check": "node scripts/generate.mjs --check",
     "spec:generate": "node scripts/spec-status.mjs",
-    "spec:check": "node scripts/spec-status.mjs --check"
+    "spec:check": "node scripts/spec-status.mjs --check",
+    "precompile": "tsc -p ../games"
   },
   "dependencies": {
-    "@sinclair/typebox": "0.34.52"
+    "@sinclair/typebox": "0.34.52",
+    "@lovat/games": "file:../games"
   },
   "devDependencies": {
     "typescript": "5.9.3"

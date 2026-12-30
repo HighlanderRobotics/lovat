@@ -8,7 +8,7 @@ import { registerOverview } from "./overview.js";
 import { createPublicStatisticsReader } from "../official.js";
 import { registerGamePredictions } from "./gamePredictions.js";
 import { registerGameReports } from "./gameReports.js";
-import type { GameCatalog } from "@lovat/games";
+import type { GameCatalog } from "@lovat/analysis";
 import { createLegacyOpenApiDocument } from "@lovat/api/legacy";
 import { createOfficialReader, type OfficialReader } from "../official.js";
 import { ServiceRouter } from "../http/router.js";

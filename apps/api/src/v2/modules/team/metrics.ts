@@ -3,7 +3,7 @@ import { rankTeams } from "../../../services/analysis/ranking.js";
 import type { AccessScope } from "../../../auth.js";
 import { HttpError } from "../../../errors.js";
 import type { OperationOutput } from "@lovat/contracts";
-import { games, GameError } from "@lovat/games";
+import { games, GameError } from "@lovat/analysis";
 import type {
   Authorizer,
   Authorization,

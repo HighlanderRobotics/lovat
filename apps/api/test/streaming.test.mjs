@@ -1,11 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { game2026, legacyAnalysisInput, season2026 } from "@lovat/games/2026";
-import { compareReportGroups } from "@lovat/games";
+import {
+  game2026,
+  legacyAnalysisInput,
+  season2026,
+} from "@lovat/analysis/2026";
+import { compareReportGroups } from "@lovat/analysis";
 import { createRepository } from "../dist/repository.js";
 import { streamGameReports } from "../dist/gameStorage.js";
 import { createAnalysisService } from "../dist/analysis.js";
-import { fictionalGame } from "../../../packages/games/test/fixtures.mjs";
+import { fictionalGame } from "../../../packages/analysis/test/fixtures.mjs";
 import { report, event, scope } from "./fixtures.mjs";
 
 test("streamed 2026 metrics preserve every value, missing sample, dependency and recency weight", async () => {
