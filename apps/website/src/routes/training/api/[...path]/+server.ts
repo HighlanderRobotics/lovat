@@ -1,7 +1,7 @@
-import { env } from '$env/dynamic/private';
+import { env } from '#lib/server/env.ts';
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { trainingSocketUrl } from '$lib/server/trainingSocketUrl';
+import { trainingSocketUrl } from '#lib/server/trainingSocketUrl.ts';
 
 const handle: RequestHandler = async ({ params, request, url, fetch }) => {
 	if (!env.LOVAT_API_BASE)

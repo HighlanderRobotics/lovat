@@ -1,5 +1,5 @@
-import { sendSignedRequest } from '$lib/util/sendSignedRequest';
-import { apiErrorCode } from '$lib/util/apiError.js';
+import { sendSignedRequest } from '#lib/util/sendSignedRequest.ts';
+import { apiErrorCode } from '#lib/util/apiError.js';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 

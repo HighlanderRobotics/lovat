@@ -8,7 +8,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "ts:check": "tsc",
-    "test": "node scripts/test-ci.mjs",
+    "test": "node ../../scripts/check-svg-selectors.mjs && node scripts/test-ci.mjs",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -44,10 +44,10 @@
     "@types/react": "~19.3.0",
     "expo": "~58.1.1",
     "expo-build-properties": "~58.0.12",
-    "expo-constants": "~58.0.14",
+    "expo-constants": "~58.0.16",
     "expo-dev-client": "~58.0.23",
     "expo-file-system": "~58.0.18",
-    "expo-font": "~58.0.11",
+    "expo-font": "~58.0.12",
     "expo-haptics": "~58.0.8",
     "expo-image-picker": "~58.0.10",
     "expo-linear-gradient": "~58.0.4",
@@ -56,7 +56,7 @@
     "expo-router": "~58.1.0",
     "expo-screen-orientation": "~58.0.4",
     "expo-splash-screen": "~58.0.15",
-    "expo-status-bar": "~58.0.5",
+    "expo-status-bar": "~58.0.6",
     "javascript-time-ago": "^2.6.4",
     "jotai": "^3.0.1",
     "lucide-react-native": "1.86.0",
@@ -84,7 +84,6 @@
   "devDependencies": {
     "@babel/core": "^7.29.7",
     "@eslint/js": "^9.39.5",
-    "@expo/ngrok": "^4.1.3",
     "@react-native/jest-preset": "0.88.1",
     "@testing-library/react-native": "14.1.0",
     "@types/d3-path": "^3.1.1",
@@ -96,7 +95,7 @@
     "eslint-plugin-react": "^7.37.5",
     "jest": "30.5.2",
     "jest-expo": "58.0.16",
-    "jest-junit": "16.0.0",
+    "jest-junit": "17.0.0",
     "patch-package": "^8.0.1",
     "prettier": "^3.9.10",
     "test-renderer": "1.3.0",
@@ -106,5 +105,27 @@
   "resolutions": {
     "react-refresh": "~0.14.0"
   },
-  "packageManager": "npm@11.5.1"
+  "packageManager": "npm@11.5.1",
+  "overrides": {
+    "node-forge@1": "1.5.0",
+    "ws@7": "7.5.16",
+    "ws@8": "8.23.4",
+    "react-native-svg": {
+      "css-select": "7.0.0"
+    },
+    "css-select@7": {
+      "domutils": "4.1.2",
+      "css-what": "8.1.0"
+    },
+    "semver@6": "6.3.2",
+    "semver@7": "7.8.6",
+    "js-yaml@3": "3.15.3",
+    "js-yaml@4": "4.3.3",
+    "terser@5": "5.51.3",
+    "minimatch@9": "11.0.33",
+    "minimatch@10": "11.0.33",
+    "glob@10": "15.0.20",
+    "glob@13": "15.0.20",
+    "parse5@7": "8.1.1"
+  }
 }

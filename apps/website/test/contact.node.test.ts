@@ -1,5 +1,5 @@
 import { test, expect, vi, beforeEach } from 'vitest';
-import { env } from '$env/dynamic/private';
+import { env } from '#lib/server/env.ts';
 import { actions, load } from '../src/routes/(with-nav)/contact/+page.server';
 
 beforeEach(() => {

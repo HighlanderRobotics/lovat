@@ -5,6 +5,8 @@ export default defineConfig({
     name: "integration",
     include: ["test/**/*.integration.test.ts"],
     maxWorkers: 1,
+    fileParallelism: false,
+    sequence: { concurrent: false },
     setupFiles: ["./test/blockOutboundHttp.ts"],
   },
 });

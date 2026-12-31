@@ -1,4 +1,5 @@
-import { json, text, type Handle } from '@sveltejs/kit';
+import { json, text } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
 
 /**
  * CSRF protection copied from sveltekit but with the ability to turn it off for specific routes.
@@ -7,7 +8,7 @@ const csrf =
 	(allowedPaths: string[]): Handle =>
 	async ({ event, resolve }) => {
 		const forbidden =
-			event.request.method === 'POST' &&
+			['POST', 'PUT', 'PATCH', 'DELETE'].includes(event.request.method) &&
 			event.request.headers.get('origin') !== event.url.origin &&
 			isFormContentType(event.request) &&
 			!allowedPaths.includes(event.url.pathname);
@@ -31,7 +32,12 @@ function isContentType(request: Request, ...types: string[]) {
 	return types.includes(type);
 }
 function isFormContentType(request: Request) {
-	return isContentType(request, 'application/x-www-form-urlencoded', 'multipart/form-data');
+	return isContentType(
+		request,
+		'application/x-www-form-urlencoded',
+		'multipart/form-data',
+		'text/plain'
+	);
 }
 
 export const handle = csrf(['/api/slack/interaction']);

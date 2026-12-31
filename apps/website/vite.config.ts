@@ -1,3 +1,5 @@
+import node from '@sveltejs/adapter-node';
+import netlify from '@sveltejs/adapter-netlify';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { imagetools } from 'vite-imagetools';
 import { defineConfig } from 'vite';
@@ -29,6 +31,10 @@ export default defineConfig({
 				return [];
 			}
 		},
-		sveltekit()
+		sveltekit({
+			adapter: process.env.NETLIFY === 'true' ? netlify({ split: false, edge: false }) : node(),
+			// The server hook enforces same-origin form mutations except the signed Slack callback.
+			csrf: { trustedOrigins: ['*'] }
+		})
 	]
 });

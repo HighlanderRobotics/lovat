@@ -1,7 +1,7 @@
 import { describe, test, expect, vi } from 'vitest';
 import { createHmac } from 'node:crypto';
 import type { RequestEvent } from '@sveltejs/kit';
-import { env } from '$env/dynamic/private';
+import { env } from '#lib/server/env.ts';
 import { handle } from '../src/hooks.server';
 import { sendSignedRequest } from '../src/lib/util/sendSignedRequest';
 import { POST } from '../src/routes/(with-nav)/api/slack/interaction/+server';
@@ -22,29 +22,32 @@ function signingConfig() {
 }
 
 describe('routing and CSRF boundary', () => {
-	test.each(['application/x-www-form-urlencoded', 'multipart/form-data'])(
-		'rejects cross-origin %s without resolving or sending',
-		async (type) => {
-			const resolve = vi.fn();
-			const response = await handle({
-				event: event('/contact', {
-					method: 'POST',
-					headers: {
-						origin: 'https://evil.invalid',
-						'content-type': type,
-						accept: 'application/json'
-					}
-				}),
-				resolve
-			});
-			expect(response.status).toBe(403);
-			expect(await response.json()).toEqual({
-				message: 'Cross-site POST form submissions are forbidden'
-			});
-			expect(resolve).not.toHaveBeenCalled();
-			expect(fetch).not.toHaveBeenCalled();
-		}
-	);
+	test.each([
+		['POST', 'application/x-www-form-urlencoded'],
+		['POST', 'multipart/form-data'],
+		['PUT', 'text/plain'],
+		['PATCH', 'text/plain'],
+		['DELETE', 'text/plain']
+	])('rejects cross-origin %s %s without resolving or sending', async (method, type) => {
+		const resolve = vi.fn();
+		const response = await handle({
+			event: event('/contact', {
+				method,
+				headers: {
+					origin: 'https://evil.invalid',
+					'content-type': type,
+					accept: 'application/json'
+				}
+			}),
+			resolve
+		});
+		expect(response.status).toBe(403);
+		expect(await response.json()).toEqual({
+			message: `Cross-site ${method} form submissions are forbidden`
+		});
+		expect(resolve).not.toHaveBeenCalled();
+		expect(fetch).not.toHaveBeenCalled();
+	});
 	test.each(['/contact', '/api/slack/interaction'])(
 		'allows same-origin or signed Slack endpoint: %s',
 		async (path) => {
@@ -133,8 +136,11 @@ function slack(
 
 describe('Slack signature verification', () => {
 	test('missing payload and unconfigured integration fail without network', async () => {
-		const noPayload = slack();
-		noPayload.request = new Request(noPayload.url, { method: 'POST', body: new URLSearchParams() });
+		const valid = slack();
+		const noPayload = {
+			...valid,
+			request: new Request(valid.url, { method: 'POST', body: new URLSearchParams() })
+		};
 		await expect(POST(noPayload)).rejects.toMatchObject({ status: 400 });
 		const unconfigured = slack();
 		delete env.SLACK_SIGNING_SECRET;

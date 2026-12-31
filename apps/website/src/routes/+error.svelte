@@ -1,17 +1,18 @@
 <script lang="ts">
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
+	const error = $derived(page.error);
 </script>
 
 <svelte:head>
-	<title>{$page.error?.message || 'Error'} | Lovat</title>
+	<title>{error?.message || 'Error'} | Lovat</title>
 </svelte:head>
 
 <div class="full-center">
 	<div class="content">
 		<div class="sad-face">:(</div>
 		<h1>An error has occurred.</h1>
-		{#if $page.error != null}
-			<p>{$page.error.message}</p>
+		{#if error != null}
+			<p>{error.message}</p>
 		{/if}
 	</div>
 </div>

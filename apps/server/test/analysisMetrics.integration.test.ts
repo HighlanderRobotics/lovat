@@ -580,7 +580,7 @@ const edgeReport = async (
   return team;
 };
 
-describe.sequential("analysis boundaries and missing observations", () => {
+describe("analysis boundaries and missing observations", () => {
   it("keeps zero scores finite and ignores failed or missing climbs", async () => {
     const team = await edgeReport(
       { accuracy: null, autoClimb: "FAILED", endgameClimb: "FAILED" },

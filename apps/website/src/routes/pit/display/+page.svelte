@@ -1,12 +1,12 @@
 <script lang="ts">
-	import TimeAgo from '$lib/components/TimeAgo.svelte';
+	import TimeAgo from '#lib/components/TimeAgo.svelte';
 	import type { PageData } from './$types';
 	import Rankings from './Rankings.svelte';
 	import Webcast from './Webcast.svelte';
 	import MatchTimeline from './MatchTimeline.svelte';
 	import MatchCards from './MatchCards.svelte';
 	import { createQuery } from '@tanstack/svelte-query';
-	import type { PitDisplayData } from '$lib/util/pitDataType';
+	import type { PitDisplayData } from '#lib/util/pitDataType.ts';
 
 	export let data: PageData;
 

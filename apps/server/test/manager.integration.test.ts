@@ -176,7 +176,7 @@ const createKey = async (owner = "owner") => {
   return { token, row };
 };
 
-describe.sequential("API key management with real persistence and JWTs", () => {
+describe("API key management with real persistence and JWTs", () => {
   it("returns a new secret once and stores only its hash under the current user", async () => {
     const first = await createKey();
     const second = await createKey();
@@ -350,7 +350,7 @@ for (const kind of ["shared", "mutable"] as const) {
       ? db.sharedPicklist.findUnique({ where: { uuid } })
       : db.mutablePicklist.findUnique({ where: { uuid } });
 
-  describe.sequential(`${kind} picklist lifecycle and tenant isolation`, () => {
+  describe(`${kind} picklist lifecycle and tenant isolation`, () => {
     it("persists the authenticated author and round-trips the submitted values", async () => {
       const row = await createPicklist();
       expect(row.authorId).toBe(userIds.owner);

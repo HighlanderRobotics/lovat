@@ -23,7 +23,7 @@ See [Railway web hosting](../../docs/railway-web-hosting.md) for app-local Docke
 
 ## Testing
 
-Use Node 22.20.0 and run `npm ci`. `npm test` runs isolated Node tests for direct and reference link rewriting, preview destinations, paths/query/fragment preservation and protocol boundaries. `npm run test:coverage` enforces 100% line, branch and function coverage for the link plugin using Node’s built-in coverage. `npm run test:ci` typechecks browser tests, enforces that plugin coverage and runs the full Astro/Pagefind build.
+Use Node 22.24.0 and run `npm ci`. `npm test` runs isolated Node tests for direct and reference link rewriting, preview destinations, paths/query/fragment preservation and protocol boundaries. `npm run test:coverage` enforces 100% line, branch and function coverage for the link plugin using Node’s built-in coverage. `npm run test:ci` typechecks browser tests, enforces that plugin coverage and runs the full Astro/Pagefind build.
 
 For browser coverage, run `npx --no-install playwright install --no-shell chromium` once, start Docker, then run `npm run test:image`. This builds the production Caddy image with a local preview Website URL and checks the root redirect, real 404 status, every configured sidebar destination, local images and built-site search. The script binds an ephemeral loopback port and removes the container even on failure. No credentials or live services are required. Browser requests outside the local origin are blocked.
 

@@ -1,6 +1,6 @@
 import type { PageServerLoad } from './$types';
 import { z } from 'zod';
-import { getPitData } from '$lib/util/getPitData';
+import { getPitData } from '#lib/util/getPitData.ts';
 
 export const load: PageServerLoad = async ({ url }) => {
 	const queryParams = z

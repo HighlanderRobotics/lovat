@@ -50,3 +50,8 @@ tauri-plugin-haptics = "=2.4.2"
 [profile.dev]
 debug = 0
 incremental = false
+
+# GTK3 requires glib 0.18; use the exact upstream security backport until
+# Tauri can resolve a release carrying RUSTSEC-2024-0429's fix.
+[patch.crates-io]
+glib = { path = "vendor/glib-0.18.5" }

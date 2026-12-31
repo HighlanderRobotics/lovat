@@ -193,73 +193,63 @@ async function viewerGet(path: string, sourceIndex: number) {
     .set("X-Lovat-Error-Format", "json-v1");
 }
 
-describe.sequential(
-  "retained Collection → Server → Dashboard contracts",
-  () => {
-    it("persists Collection output and returns independently calculated analysis without cross-team private notes", async () => {
-      for (const key of ["current", "secondRobot", "otherSource"]) {
-        expect(reports[key]).toEqual(fixture.reports[key]);
-        expect((await upload(reports[key])).status).toBe(200);
-        const stored = await db.scoutReport.findUniqueOrThrow({
-          where: { uuid: reports[key].uuid },
-          include: { events: true },
-        });
-        expect(calculateReportTotalPoints(stored)).toBe(
-          fixture.expected.points[key],
-        );
-      }
-      const analysis = await viewerGet(
-        `/v1/analysis/picklist?tournamentKey=${tournamentKey}&flags=[]&totalPoints=1`,
-        0,
-      );
-      expect(analysis.status).toBe(200);
-      expect(analysis.body).toEqual(fixture.expected.analysis);
-      for (const index of [0, 1, 0]) {
-        const notes = await viewerGet(
-          `/v1/analysis/notes/team/${robots[0]}`,
-          index,
-        );
-        expect(notes.status).toBe(200);
-        const marker = index === 0 ? "alpha" : "bravo";
-        expect(notes.body.map((row: { notes: string }) => row.notes)).toEqual(
-          fixture.expected.visibleNotes[marker],
-        );
-        expect(JSON.stringify(notes.body)).not.toContain(
-          fixture.expected.visibleNotes[index === 0 ? "bravo" : "alpha"][0],
-        );
-      }
-      if (process.env.LOVAT_CONTRACT_OUTPUT_DIR) {
-        mkdirSync(process.env.LOVAT_CONTRACT_OUTPUT_DIR, { recursive: true });
-        writeFileSync(
-          resolve(
-            process.env.LOVAT_CONTRACT_OUTPUT_DIR,
-            "analysis.actual.json",
-          ),
-          JSON.stringify(analysis.body, null, 2),
-        );
-      }
-    });
-    it("accepts the retained old payload and removes its known orphaned start", async () => {
-      expect((await upload(reports.legacy)).status).toBe(200);
+describe("retained Collection → Server → Dashboard contracts", () => {
+  it("persists Collection output and returns independently calculated analysis without cross-team private notes", async () => {
+    for (const key of ["current", "secondRobot", "otherSource"]) {
+      expect(reports[key]).toEqual(fixture.reports[key]);
+      expect((await upload(reports[key])).status).toBe(200);
       const stored = await db.scoutReport.findUniqueOrThrow({
-        where: { uuid: reports.legacy.uuid },
-        include: { events: { orderBy: { time: "asc" } } },
+        where: { uuid: reports[key].uuid },
+        include: { events: true },
       });
-      expect(
-        stored.events.map((event) => [
-          event.time,
-          event.action,
-          event.quantity,
-        ]),
-      ).toEqual(fixture.expected.legacyStoredEvents);
+      expect(calculateReportTotalPoints(stored)).toBe(
+        fixture.expected.points[key],
+      );
+    }
+    const analysis = await viewerGet(
+      `/v1/analysis/picklist?tournamentKey=${tournamentKey}&flags=[]&totalPoints=1`,
+      0,
+    );
+    expect(analysis.status).toBe(200);
+    expect(analysis.body).toEqual(fixture.expected.analysis);
+    for (const index of [0, 1, 0]) {
+      const notes = await viewerGet(
+        `/v1/analysis/notes/team/${robots[0]}`,
+        index,
+      );
+      expect(notes.status).toBe(200);
+      const marker = index === 0 ? "alpha" : "bravo";
+      expect(notes.body.map((row: { notes: string }) => row.notes)).toEqual(
+        fixture.expected.visibleNotes[marker],
+      );
+      expect(JSON.stringify(notes.body)).not.toContain(
+        fixture.expected.visibleNotes[index === 0 ? "bravo" : "alpha"][0],
+      );
+    }
+    if (process.env.LOVAT_CONTRACT_OUTPUT_DIR) {
+      mkdirSync(process.env.LOVAT_CONTRACT_OUTPUT_DIR, { recursive: true });
+      writeFileSync(
+        resolve(process.env.LOVAT_CONTRACT_OUTPUT_DIR, "analysis.actual.json"),
+        JSON.stringify(analysis.body, null, 2),
+      );
+    }
+  });
+  it("accepts the retained old payload and removes its known orphaned start", async () => {
+    expect((await upload(reports.legacy)).status).toBe(200);
+    const stored = await db.scoutReport.findUniqueOrThrow({
+      where: { uuid: reports.legacy.uuid },
+      include: { events: { orderBy: { time: "asc" } } },
     });
-    it("rejects malformed current timelines without a partial database write", async () => {
-      expect((await upload(fixture.reports.malformed)).status).toBe(400);
-      expect(
-        await db.scoutReport.findUnique({
-          where: { uuid: fixture.reports.malformed.uuid },
-        }),
-      ).toBeNull();
-    });
-  },
-);
+    expect(
+      stored.events.map((event) => [event.time, event.action, event.quantity]),
+    ).toEqual(fixture.expected.legacyStoredEvents);
+  });
+  it("rejects malformed current timelines without a partial database write", async () => {
+    expect((await upload(fixture.reports.malformed)).status).toBe(400);
+    expect(
+      await db.scoutReport.findUnique({
+        where: { uuid: fixture.reports.malformed.uuid },
+      }),
+    ).toBeNull();
+  });
+});

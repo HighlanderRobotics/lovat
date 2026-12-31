@@ -2,13 +2,13 @@
 	import { onMount } from 'svelte';
 	import { Button } from 'magnolia-ui-svelte';
 	import QRCode from 'qrcode';
-	import Navbar from '$lib/Navbar.svelte';
-	import MatchVideo from '$lib/training/MatchVideo.svelte';
-	import TrainingBackdrop from '$lib/training/TrainingBackdrop.svelte';
-	import TrainingRoster from '$lib/training/TrainingRoster.svelte';
-	import TrainingResults from '$lib/training/TrainingResults.svelte';
-	import type { Credentials, Participant, Session, Video } from '$lib/training/types';
-	import { connectTrainingHost } from '$lib/training/hostConnection';
+	import Navbar from '#lib/Navbar.svelte';
+	import MatchVideo from '#lib/training/MatchVideo.svelte';
+	import TrainingBackdrop from '#lib/training/TrainingBackdrop.svelte';
+	import TrainingRoster from '#lib/training/TrainingRoster.svelte';
+	import TrainingResults from '#lib/training/TrainingResults.svelte';
+	import type { Credentials, Participant, Session, Video } from '#lib/training/types.ts';
+	import { connectTrainingHost } from '#lib/training/hostConnection.ts';
 
 	let step: 'start' | 'select' | 'session' | 'summary' = 'start';
 	let videos: Video[] = [];

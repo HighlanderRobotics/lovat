@@ -75,125 +75,122 @@ afterAll(async () => {
   await db.$disconnect();
 });
 
-describe.sequential(
-  "analysis cache isolation against disposable services",
-  () => {
-    it("separates function results by user and invalidates each entry", async () => {
-      let calculations = 0;
-      const config = {
-        argsSchema: z.object({}),
+describe("analysis cache isolation against disposable services", () => {
+  it("separates function results by user and invalidates each entry", async () => {
+    let calculations = 0;
+    const config = {
+      argsSchema: z.object({}),
+      createKey: () => ({
+        key: [fixtureId, "function"],
+        teamDependencies: [teamNumber],
+        tournamentDependencies: [tournamentKey],
+      }),
+      calculateAnalysis: async (_params: object, ctx: { user: User }) => {
+        calculations++;
+        return { viewer: ctx.user.id };
+      },
+      usesDataSource: true,
+      shouldCache: true,
+    };
+
+    expect(await runAnalysis(config, users[0], {})).toEqual({
+      viewer: users[0].id,
+    });
+    expect(await runAnalysis(config, users[0], {})).toEqual({
+      viewer: users[0].id,
+    });
+    expect(calculations).toBe(1);
+    expect(await runAnalysis(config, users[1], {})).toEqual({
+      viewer: users[1].id,
+    });
+    expect(calculations).toBe(2);
+
+    const rows = await db.cachedAnalysis.findMany({
+      where: { key: { contains: fixtureId } },
+      select: { key: true },
+    });
+    expect(rows).toHaveLength(2);
+    rows.forEach((row) => cacheKeys.add(row.key));
+
+    await invalidateCache(teamNumber, tournamentKey);
+    expect(
+      await db.cachedAnalysis.count({
+        where: { key: { contains: fixtureId } },
+      }),
+    ).toBe(0);
+    for (const key of cacheKeys) expect(await kv.get(key)).toBeNull();
+
+    expect(await runAnalysis(config, users[0], {})).toEqual({
+      viewer: users[0].id,
+    });
+    expect(calculations).toBe(3);
+  });
+
+  it("separates HTTP analysis misses and hits by user", async () => {
+    let calculations = 0;
+    const testApp = express();
+    testApp.use((req, _res, next) => {
+      (req as AuthenticatedRequest).user =
+        req.headers["x-test-viewer"] === "second" ? users[1] : users[0];
+      next();
+    });
+    testApp.get(
+      "/analysis",
+      createAnalysisHandler({
+        params: {},
         createKey: () => ({
-          key: [fixtureId, "function"],
+          key: [fixtureId, "handler"],
           teamDependencies: [teamNumber],
-          tournamentDependencies: [tournamentKey],
         }),
-        calculateAnalysis: async (_params: object, ctx: { user: User }) => {
+        calculateAnalysis: async (_params, ctx) => {
           calculations++;
           return { viewer: ctx.user.id };
         },
         usesDataSource: true,
         shouldCache: true,
-      };
+      }),
+    );
 
-      expect(await runAnalysis(config, users[0], {})).toEqual({
-        viewer: users[0].id,
-      });
-      expect(await runAnalysis(config, users[0], {})).toEqual({
-        viewer: users[0].id,
-      });
-      expect(calculations).toBe(1);
-      expect(await runAnalysis(config, users[1], {})).toEqual({
-        viewer: users[1].id,
-      });
-      expect(calculations).toBe(2);
-
-      const rows = await db.cachedAnalysis.findMany({
-        where: { key: { contains: fixtureId } },
-        select: { key: true },
-      });
-      expect(rows).toHaveLength(2);
-      rows.forEach((row) => cacheKeys.add(row.key));
-
-      await invalidateCache(teamNumber, tournamentKey);
-      expect(
-        await db.cachedAnalysis.count({
-          where: { key: { contains: fixtureId } },
-        }),
-      ).toBe(0);
-      for (const key of cacheKeys) expect(await kv.get(key)).toBeNull();
-
-      expect(await runAnalysis(config, users[0], {})).toEqual({
-        viewer: users[0].id,
-      });
-      expect(calculations).toBe(3);
-    });
-
-    it("separates HTTP analysis misses and hits by user", async () => {
-      let calculations = 0;
-      const testApp = express();
-      testApp.use((req, _res, next) => {
-        (req as AuthenticatedRequest).user =
-          req.headers["x-test-viewer"] === "second" ? users[1] : users[0];
-        next();
-      });
-      testApp.get(
-        "/analysis",
-        createAnalysisHandler({
-          params: {},
-          createKey: () => ({
-            key: [fixtureId, "handler"],
-            teamDependencies: [teamNumber],
-          }),
-          calculateAnalysis: async (_params, ctx) => {
-            calculations++;
-            return { viewer: ctx.user.id };
-          },
-          usesDataSource: true,
-          shouldCache: true,
-        }),
-      );
-
-      const waitForStoredCache = async (viewerId: string) => {
-        for (let attempt = 0; attempt < 40; attempt++) {
-          const row = await db.cachedAnalysis.findFirst({
-            where: {
-              key: {
-                contains: `analysis:v5:handler:${viewerId}:${fixtureId}:handler`,
-              },
+    const waitForStoredCache = async (viewerId: string) => {
+      for (let attempt = 0; attempt < 40; attempt++) {
+        const row = await db.cachedAnalysis.findFirst({
+          where: {
+            key: {
+              contains: `analysis:v5:handler:${viewerId}:${fixtureId}:handler`,
             },
-            select: { key: true },
-          });
-          if (row && (await kv.get(row.key)) !== null) return row.key;
-          await new Promise((resolve) => setTimeout(resolve, 50));
-        }
-        throw new Error(`Cache entry for ${viewerId} was not persisted`);
-      };
+          },
+          select: { key: true },
+        });
+        if (row && (await kv.get(row.key)) !== null) return row.key;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      throw new Error(`Cache entry for ${viewerId} was not persisted`);
+    };
 
-      const first = await request(testApp)
-        .get("/analysis")
-        .set("X-Lovat-Error-Format", "json-v1");
-      expect(first.status).toBe(200);
-      expect(first.headers["x-lovat-cache"]).toBe("miss");
-      expect(first.body.viewer).toBe(users[0].id);
+    const first = await request(testApp)
+      .get("/analysis")
+      .set("X-Lovat-Error-Format", "json-v1");
+    expect(first.status).toBe(200);
+    expect(first.headers["x-lovat-cache"]).toBe("miss");
+    expect(first.body.viewer).toBe(users[0].id);
 
-      // The HTTP response is sent before the handler finishes persisting its cache.
-      await waitForStoredCache(users[0].id);
+    // The HTTP response is sent before the handler finishes persisting its cache.
+    await waitForStoredCache(users[0].id);
 
-      const repeat = await request(testApp)
-        .get("/analysis")
-        .set("X-Lovat-Error-Format", "json-v1");
-      expect(repeat.headers["x-lovat-cache"]).toBe("hit");
-      expect(repeat.body.viewer).toBe(users[0].id);
-      expect(calculations).toBe(1);
+    const repeat = await request(testApp)
+      .get("/analysis")
+      .set("X-Lovat-Error-Format", "json-v1");
+    expect(repeat.headers["x-lovat-cache"]).toBe("hit");
+    expect(repeat.body.viewer).toBe(users[0].id);
+    expect(calculations).toBe(1);
 
-      const second = await request(testApp)
-        .get("/analysis")
-        .set("X-Lovat-Error-Format", "json-v1")
-        .set("x-test-viewer", "second");
-      expect(second.headers["x-lovat-cache"]).toBe("miss");
-      expect(second.body.viewer).toBe(users[1].id);
-      expect(calculations).toBe(2);
-      await waitForStoredCache(users[1].id);
-    });
-  },
-);
+    const second = await request(testApp)
+      .get("/analysis")
+      .set("X-Lovat-Error-Format", "json-v1")
+      .set("x-test-viewer", "second");
+    expect(second.headers["x-lovat-cache"]).toBe("miss");
+    expect(second.body.viewer).toBe(users[1].id);
+    expect(calculations).toBe(2);
+    await waitForStoredCache(users[1].id);
+  });
+});

@@ -1,5 +1,5 @@
 import type { Actions } from './$types';
-import { env } from '$env/dynamic/private';
+import { env } from '#lib/server/env.ts';
 import { error, redirect } from '@sveltejs/kit';
 
 export const actions = {

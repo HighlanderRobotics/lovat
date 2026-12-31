@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Phone from '$lib/components/Phone.svelte';
+	import Phone from '#lib/components/Phone.svelte';
 </script>
 
 <section>

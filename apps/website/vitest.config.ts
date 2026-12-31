@@ -5,10 +5,8 @@ import viteConfig from './vite.config';
 export default mergeConfig(
 	viteConfig,
 	defineConfig({
-		plugins: [svelteTesting()],
 		test: {
-			reporters: ['default', 'html'],
-			outputFile: { html: 'test-report/index.html' },
+			reporters: ['default', ['html', { outputDir: 'test-report' }]],
 			projects: [
 				{
 					extends: true,
@@ -21,6 +19,7 @@ export default mergeConfig(
 				},
 				{
 					extends: true,
+					plugins: [svelteTesting()],
 					test: {
 						name: 'components',
 						environment: 'jsdom',

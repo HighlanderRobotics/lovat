@@ -1,10 +1,10 @@
 import { beforeEach, afterEach, vi } from 'vitest';
-import { env } from '$env/dynamic/private';
+import { env } from '#lib/server/env.ts';
 
 // Per-worker mutable synthetic configuration; no real deployment secrets are loaded.
-vi.mock('$env/dynamic/private', () => ({ env: {} }));
+vi.mock('#lib/server/env.ts', () => ({ env: {} }));
 beforeEach(() => {
-	for (const key of Object.keys(env)) delete env[key];
+	for (const key of Object.keys(env) as (keyof typeof env)[]) delete env[key];
 	vi.stubGlobal(
 		'fetch',
 		vi.fn(() => {

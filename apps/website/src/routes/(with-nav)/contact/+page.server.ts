@@ -1,5 +1,5 @@
 import type { Actions, PageServerLoad } from './$types';
-import { env } from '$env/dynamic/private';
+import { env } from '#lib/server/env.ts';
 import { error, fail, redirect } from '@sveltejs/kit';
 
 export const load: PageServerLoad = () => ({

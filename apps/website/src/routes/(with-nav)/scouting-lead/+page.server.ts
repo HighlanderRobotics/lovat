@@ -1,4 +1,4 @@
-import { learnUrl } from '$lib/siteUrls';
+import { learnUrl } from '#lib/siteUrls.ts';
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 

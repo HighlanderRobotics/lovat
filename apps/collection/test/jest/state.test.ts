@@ -22,6 +22,7 @@ import { DriverAbility } from "../../lib/collection/DriverAbility";
 import { MatchEventPosition } from "../../lib/collection/MatchEventPosition";
 import { MatchEventType as Event } from "../../lib/collection/MatchEventType";
 import { makeReport, meta } from "./fixtures";
+import { splitScoutReportIntoCodes } from "../../lib/collection/qrPayload";
 
 jest.mock("../../lib/lovatAPI/reportLifecycle", () => ({
   syncReportLifecycle: jest.fn(async () => {}),
@@ -243,8 +244,6 @@ test("private answers survive a cold History rehydration without becoming public
   expect(recovered.meta.collection?.postMatch).toEqual(postMatch);
   expect(recovered.meta.collection?.sourceTeamNumber).toBe(8033);
   expect(recovered.scoutReport).not.toHaveProperty("postMatch");
-  const { splitScoutReportIntoCodes } =
-    await import("../../lib/collection/qrPayload");
   const decoded = JSON.parse(
     splitScoutReportIntoCodes(recovered.scoutReport, 80)
       .map((c) => c.data)

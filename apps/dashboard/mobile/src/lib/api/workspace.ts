@@ -5,6 +5,11 @@ import type { Form } from '../../features/forms/form-model';
 
 export const readForm = (id: string, signal: AbortSignal) =>
   request<Resource<Form>>(resourcePath('forms', id), { signal });
+export async function readFormPhoto(ref: string, signal?: AbortSignal) {
+  const result = await request<{ data: string }>('/v1/manager/form-photos?ref=' + encodeURIComponent(ref), { signal });
+  if (!/^data:image\/(jpeg|png|webp);base64,/.test(result.data)) throw new Error('Invalid photo');
+  return result.data;
+}
 export const deleteForm = (id: string, revision: string, commandId: string) =>
   request(resourcePath('forms', id), { method: 'DELETE', headers: {
     'If-Match': JSON.stringify(revision), 'Idempotency-Key': commandId,

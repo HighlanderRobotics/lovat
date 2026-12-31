@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { dashboardUrl } from '$lib/siteUrls';
+	import { dashboardUrl } from '#lib/siteUrls.ts';
 	import { Button } from 'magnolia-ui-svelte';
 </script>
 

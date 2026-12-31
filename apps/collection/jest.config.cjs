@@ -6,6 +6,7 @@ module.exports = {
   ],
   setupFilesAfterEnv: ["<rootDir>/test/jest/setup.ts"],
   moduleNameMapper: {
+    "^@babel/runtime/(.*)$": "<rootDir>/node_modules/@babel/runtime/$1",
     "^@lovat/forms$": "<rootDir>/../../packages/forms/dist/index.js",
     "^@lovat/games/2026$": "<rootDir>/../../packages/games/dist/2026/index.js",
     "^@lovat/contracts/report-transfer$":

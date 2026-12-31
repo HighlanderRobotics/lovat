@@ -32,7 +32,7 @@
     "@asteasolutions/zod-to-openapi": "^9.1.0",
     "@lovat/db": "file:../../packages/db",
     "@slack/web-api": "^8.1.1",
-    "axios": "^1.20.0",
+    "axios": "^1.22.0",
     "compression": "^1.8.2",
     "cors": "^2.8.6",
     "cross-env": "^10.1.0",
@@ -47,8 +47,8 @@
     "redis": "^6.2.1",
     "resend": "^6.30.0",
     "swagger-ui-express": "^5.0.1",
-    "ws": "^8.22.0",
-    "zod": "^4.6.5"
+    "ws": "^8.23.4",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -64,8 +64,8 @@
     "@types/ws": "^8.18.2",
     "@typescript-eslint/eslint-plugin": "^8.71.0",
     "@typescript-eslint/parser": "^8.71.0",
-    "@vitest/coverage-v8": "3.2.7",
-    "@vitest/ui": "3.2.7",
+    "@vitest/coverage-v8": "5.1.2",
+    "@vitest/ui": "5.1.2",
     "eslint": "^10.11.0",
     "eslint-plugin-unused-imports": "^4.4.1",
     "flatted": "3.4.4",
@@ -76,9 +76,21 @@
     "tsx": "^4.23.15",
     "typescript": "5.9.3",
     "typescript-eslint": "^8.71.0",
-    "vitest": "3.2.7"
+    "vitest": "5.1.2"
   },
   "engines": {
     "node": "22.20.0"
+  },
+  "overrides": {
+    "cross-spawn@7": "7.1.1",
+    "source-map-js@1": "1.2.2",
+    "brace-expansion@5": "5.0.12",
+    "js-yaml@4": "4.3.3",
+    "postcss-selector-parser@6": "6.1.6",
+    "postcss-selector-parser@7": "7.1.8",
+    "follow-redirects@1": "1.16.2",
+    "semver@7": "7.8.6",
+    "minimatch@10": "11.0.33",
+    "ip-address@10": "10.7.4"
   }
 }

@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@types/bun": "latest"
+    "@types/bun": "1.4.4"
   },
   "peerDependencies": {
     "typescript": "^5"
@@ -21,7 +21,15 @@
   "dependencies": {
     "@lovat/api": "file:../../packages/api",
     "@lovat/db": "file:../../packages/db",
-    "hono": "^4.13.13",
+    "hono": "^4.13.26",
     "zod": "4.6.7"
-  }
+  },
+  "overrides": {
+    "cross-spawn@7": "7.1.1",
+    "effect@3": "3.22.1",
+    "mysql2@3": "3.25.0",
+    "fast-uri@3": "3.1.9",
+    "zod": "4.6.7"
+  },
+  "packageManager": "bun@1.4.4"
 }

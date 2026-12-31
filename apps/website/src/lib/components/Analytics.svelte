@@ -1,15 +1,15 @@
 <script lang="ts">
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 
-	$: {
+	$effect(() => {
 		if (typeof gtag !== 'undefined') {
 			// eslint-disable-next-line
 			gtag('config', 'G-N8C6267EHH', {
 				page_title: document.title,
-				page_path: $page.url.pathname
+				page_path: page.url.pathname
 			});
 		}
-	}
+	});
 </script>
 
 <svelte:head>

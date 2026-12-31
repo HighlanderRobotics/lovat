@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
 	import { MagnoliaUIRoot } from 'magnolia-ui-svelte';
 

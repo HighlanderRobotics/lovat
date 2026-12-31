@@ -1,7 +1,7 @@
 {
 	"extends": "./tsconfig.json",
 	"compilerOptions": {
-		"types": ["node", "vitest/globals", "@testing-library/jest-dom", "gtag.js"],
+		"types": ["$app/types", "node", "vitest/globals", "@testing-library/jest-dom", "gtag.js"],
 		"checkJs": false
 	},
 	"include": [

@@ -1,4 +1,4 @@
-import { getPitData } from '$lib/util/getPitData';
+import { getPitData } from '#lib/util/getPitData.ts';
 import { z } from 'zod';
 
 export async function GET({ url }) {

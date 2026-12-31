@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import Recaptcha from '$lib/components/Recaptcha.svelte';
+	import Recaptcha from '#lib/components/Recaptcha.svelte';
 	import type { PageData, ActionData } from './$types';
 	import { Button, TextField } from 'magnolia-ui-svelte';
 

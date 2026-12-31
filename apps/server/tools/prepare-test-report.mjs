@@ -31,11 +31,13 @@ export async function prepareTestReport(
   if (!html.includes("</head>")) {
     throw new Error("Vitest HTML report is missing its closing head tag");
   }
-  const metadata = parse(
-    gunzipSync(
-      await readFile(new URL("html.meta.json.gz", reportDirectory)),
-    ).toString(),
-  );
+  const metadataPath = new URL("ui/html.meta.json.gz", reportDirectory);
+  // Vitest 5 places report assets under ui/; accept existing Vitest 3 reports.
+  const metadataBytes = await readFile(metadataPath).catch((error) => {
+    if (error.code !== "ENOENT") throw error;
+    return readFile(new URL("html.meta.json.gz", reportDirectory));
+  });
+  const metadata = parse(gunzipSync(metadataBytes).toString());
   const source = resolve(
     metadata.config.root,
     metadata.config.coverage.reportsDirectory,

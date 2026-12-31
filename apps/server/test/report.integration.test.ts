@@ -233,7 +233,7 @@ afterAll(async () => {
   await db.$disconnect();
 });
 
-describe.sequential("report upload against disposable services", () => {
+describe("report upload against disposable services", () => {
   it("persists the report and scoring event", async () => {
     const response = await request(app)
       .post("/v1/manager/scoutreports")
@@ -393,7 +393,7 @@ describe.sequential("report upload against disposable services", () => {
   });
 });
 
-describe.sequential("authenticated report access", () => {
+describe("authenticated report access", () => {
   const otherReportUuid = randomUUID();
   const ownDeleteUuid = randomUUID();
 

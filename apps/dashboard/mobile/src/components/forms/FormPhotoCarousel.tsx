@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image, type ImageSource } from 'expo-image';
 import { IconButton, styles } from '../ui';
 import { answerPhotos, photoIndex } from '../../features/forms/answer-photos';
-import { request } from '../../lib/api/client';
+import { readFormPhoto } from '../../lib/api/workspace';
 import { robotPhoto } from '../../features/competition/robot-photos';
 
 export function FormPhotoCarousel({ answer, event, label, previewOnly = false }: {
@@ -29,9 +29,8 @@ export function FormPhotoCarousel({ answer, event, label, previewOnly = false }:
     setFailed(false);
     setLoaded(undefined);
     const controller = new AbortController();
-    request<{data:string}>('/v1/manager/form-photos?ref='+encodeURIComponent(ref),{signal:controller.signal}).then(result => {
-      if (!/^data:image\/(jpeg|png|webp);base64,/.test(result.data)) throw new Error('Invalid photo');
-      if (!controller.signal.aborted) setLoaded({ref,data:result.data});
+    readFormPhoto(ref, controller.signal).then(data => {
+      if (!controller.signal.aborted) setLoaded({ref,data});
     }).catch(() => { if(!controller.signal.aborted) setFailed(true); });
     return () => controller.abort();
   },[ref,attempt]);

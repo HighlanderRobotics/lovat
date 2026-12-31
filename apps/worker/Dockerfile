@@ -1,5 +1,5 @@
 # Build from the repository root: docker build -f apps/worker/Dockerfile .
-FROM oven/bun:1.3.14-debian AS bun
+FROM oven/bun:1.4.4-debian AS bun
 
 FROM node:22.20.0-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*

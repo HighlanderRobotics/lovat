@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { env } from '$env/dynamic/private';
+import { env } from '#lib/server/env.ts';
 import { createHmac } from 'crypto';
 
 export async function sendSignedRequest(path: string, method: string, body: string) {

@@ -253,7 +253,7 @@ reports are preserved. New flags invalidate registered analysis caches; apply
 the report reliability migration before running this worker version.
 
 Build from the repository root with `docker build -f apps/worker/Dockerfile .`.
-The image pins Node 22.20.0 and Bun 1.3.14, builds the shared Prisma package
+The image pins Node 22.20.0 and Bun 1.4.4, builds the shared Prisma package
 before installing the worker with its frozen lockfile, checks TypeScript, and
 runs as the non-root `node` user. The Docker build context excludes local
 environment files, generated clients, dependency directories, and other apps.

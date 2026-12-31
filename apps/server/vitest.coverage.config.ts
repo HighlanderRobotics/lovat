@@ -4,8 +4,7 @@ export default defineConfig({
   test: {
     projects: ["./vitest.config.ts", "./vitest.integration.config.ts"],
     maxWorkers: 1,
-    reporters: ["default", "html"],
-    outputFile: { html: "test-report/index.html" },
+    reporters: ["default", ["html", { outputDir: "test-report" }]],
     coverage: {
       provider: "v8",
       reportsDirectory: "test-report/coverage",

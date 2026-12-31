@@ -1,5 +1,5 @@
 <script>
-	import { learnUrl } from '$lib/siteUrls';
+	import { learnUrl } from '#lib/siteUrls.ts';
 	import { onNavigate } from '$app/navigation';
 	import { Button, DensityProvider, Icon } from 'magnolia-ui-svelte';
 

@@ -1,8 +1,8 @@
 import { error, text } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { env } from '$env/dynamic/private';
+import { env } from '#lib/server/env.ts';
 import { createHmac } from 'crypto';
-import { sendSignedRequest } from '$lib/util/sendSignedRequest';
+import { sendSignedRequest } from '#lib/util/sendSignedRequest.ts';
 
 export const POST: RequestHandler = async (event) => {
 	const textRequest = await event.request.clone();
