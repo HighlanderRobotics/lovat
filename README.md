@@ -8,7 +8,8 @@
   <a href="https://lovat.app">Website</a> ·
   <a href="https://dashboard.lovat.app">Dashboard</a> ·
   <a href="https://learn.lovat.app">User guides</a> ·
-  <a href="docs/README.md">Developer docs</a>
+  <a href="docs/README.md">Developer docs</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
 [![CI](https://github.com/HighlanderRobotics/lovat/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/HighlanderRobotics/lovat/actions/workflows/ci.yml?query=branch%3Amain)
@@ -51,7 +52,7 @@ The version badges show the public iOS App Store release. Google Play versions c
 
 ## Working here
 
-1. Read [AGENTS.md](AGENTS.md) and the nearest app-local instructions before editing.
+1. Read [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md), and the nearest app-local instructions before editing.
 2. Follow the app's README or the [local development guide](docs/development/README.md) for tools, environment variables, and commands. Each app keeps its own lockfile.
 3. Run the affected app's checks and `./scripts/check-structure.sh` from the repo root.
 
