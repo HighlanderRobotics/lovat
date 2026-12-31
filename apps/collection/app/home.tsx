@@ -2,13 +2,10 @@ import {
   View,
   ScrollView,
   ActivityIndicator,
-  Platform,
   Pressable,
   Keyboard,
 } from "react-native";
 import TitleMedium from "../lib/components/text/TitleMedium";
-import TextField from "../lib/components/TextField";
-import LabelSmall from "../lib/components/text/LabelSmall";
 import Button from "../lib/components/Button";
 import Heading1Small from "../lib/components/text/Heading1Small";
 
@@ -38,7 +35,6 @@ import {
   useTeamStore,
   useTournamentStore,
 } from "../lib/storage/userStores";
-import { Picker } from "../lib/components/Picker";
 import {
   MatchIdentity,
   MatchIdentityLocalizationFormat,
@@ -46,7 +42,6 @@ import {
   localizeMatchIdentity,
   matchTypes,
 } from "../lib/models/match";
-import { AllianceColor, allianceColors } from "../lib/models/AllianceColor";
 import { ScoutReportMeta } from "../lib/models/ScoutReportMeta";
 import { Stack, router, useFocusEffect } from "expo-router";
 import "react-native-get-random-values";
@@ -55,7 +50,6 @@ import {
   ScouterScheduleMatch,
   getVerionsColor,
 } from "../lib/lovatAPI/getScouterSchedule";
-import { Picker as NativePicker } from "@react-native-picker/picker";
 import { useHistoryStore } from "../lib/storage/historyStore";
 import { useStartMatchEnabledStore } from "../lib/storage/userStores";
 import React from "react";
@@ -66,13 +60,14 @@ import {
   MatchSelectionMode,
   useMatchSelectionModeStore,
 } from "../lib/storage/userStores";
-import {
-  createGenericPersistantStore,
-  waitForStoreHydration,
-} from "../lib/storage/zustandStorage";
+import { waitForStoreHydration } from "../lib/storage/zustandStorage";
 import { checkMatchExists } from "../lib/lovatAPI/checkMatchExists";
-import { scheduledTeamsForAlliance } from "../lib/collection/scheduledTeams";
 import { resolveStartupRoute } from "../lib/collection/startup";
+import { CollectionModePicker } from "../lib/collection/ui/CollectionModePicker";
+import { SchedulePicker } from "../lib/collection/ui/SchedulePicker";
+import { ManualTargetSelection } from "../lib/collection/ui/ManualTargetSelection";
+import type { SelectionDetails } from "../lib/collection/selectionDetails";
+import { useFormCatalog } from "../lib/forms/useFormCatalog";
 
 export default function Home() {
   const { value: matchSelectionMode, setValue: setMatchSelectionMode } =
@@ -128,6 +123,11 @@ export default function Home() {
 
   const startMatchEnabled = useStartMatchEnabledStore((state) => state.value);
   const loadServices = getServiceLoader();
+  const {
+    forms,
+    loading: formsLoading,
+    refresh: refreshForms,
+  } = useFormCatalog(hydrated);
 
   useFocusEffect(
     useCallback(() => {
@@ -182,7 +182,29 @@ export default function Home() {
           <View
             style={{ flex: 1, flexDirection: "row", justifyContent: "center" }}
           >
-            <View style={{ alignItems: "stretch", flex: 1, maxWidth: 520 }}>
+            <View
+              style={{
+                alignItems: "stretch",
+                flex: 1,
+                maxWidth: 520,
+                gap: 16,
+                paddingTop: 16,
+              }}
+            >
+              <CollectionModePicker
+                forms={forms}
+                loading={formsLoading}
+                onOpen={refreshForms}
+                disabled={checkingMatch}
+                onChange={(form) => {
+                  if (form)
+                    router.push({
+                      pathname: "/forms",
+                      params: { formId: form.id },
+                    });
+                }}
+                onManageForms={() => router.push("/forms")}
+              />
               <View
                 // Checking changes pointerEvents as Home is replaced. Keep the
                 // native parent stable so Fabric cannot flatten/reparent its
@@ -196,7 +218,7 @@ export default function Home() {
                   onMetaChanged={onMetaChanged}
                 />
               </View>
-              <View style={{ gap: 8, paddingTop: 16 }}>
+              <View style={{ gap: 8 }}>
                 <Button
                   variant="primary"
                   disabled={!meta || !startMatchEnabled || checkingMatch}
@@ -230,12 +252,6 @@ export default function Home() {
                   }}
                 >
                   Scout this match
-                </Button>
-                <Button
-                  disabled={checkingMatch}
-                  onPress={() => router.push("/forms")}
-                >
-                  Custom forms
                 </Button>
                 <Button
                   variant="primary"
@@ -302,8 +318,6 @@ const AutomaticMatchSelection = ({
   const history = useHistoryStore((state) => state.history);
 
   const scouterSchedule = useScouterScheduleStore((state) => state.data);
-  const tournaments = useTournamentsStore((state) => state.data);
-
   const scouter = useScouterStore((state) => state.value);
 
   const selectedTournament = useTournamentStore((state) => state.value);
@@ -323,7 +337,6 @@ const AutomaticMatchSelection = ({
   }, [scouterScheduleForTournament, scouter]);
 
   const nextMatch = useMemo(() => {
-    console.log({ history });
     if (!history || history.length === 0) return matchesWithScouter[0] ?? null;
     if (!scouterScheduleForTournament) return null;
 
@@ -404,17 +417,8 @@ const AutomaticMatchSelection = ({
 
   useEffect(() => {
     if (!nextMatch || selectedMatch) return;
-    console.log("Setting match", nextMatch?.matchIdentity.matchNumber);
     setSelectedMatch(nextMatch);
   }, [matchesWithScouter, nextMatch]);
-
-  const tournament = useMemo(() => {
-    if (!selectedMatch || !tournaments) return null;
-
-    return tournaments.find(
-      (t) => t.key === selectedMatch.matchIdentity.tournamentKey,
-    );
-  }, [selectedMatch, tournaments]);
 
   useEffect(() => {
     const selectedScouterMatch = scouter
@@ -440,257 +444,101 @@ const AutomaticMatchSelection = ({
     }
   }, [matchesWithScouter]);
 
-  if (!scouter || !tournaments) return null;
+  if (!scouter) return null;
 
   const selectedScouterMatch = selectedMatch?.scouters[scouter.uuid];
 
   return (
-    <View style={{ alignItems: "center", justifyContent: "center", flex: 1 }}>
-      {tournament && (
+    <ScrollView
+      style={{ flex: 1 }}
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{
+        flexGrow: 1,
+        justifyContent: "center",
+        gap: 16,
+        paddingVertical: 12,
+      }}
+    >
+      {selectedTournament && (
         <Heading1Small
           color={colors.body.default}
           style={{ textAlign: "center" }}
         >
-          {tournament.date.split("-")[0]} {tournament.name}
+          {selectedTournament.date.split("-")[0]} {selectedTournament.name}
         </Heading1Small>
       )}
-
-      {selectedMatch && selectedScouterMatch && (
+      {selectedScouterMatch && (
         <TitleMedium style={{ textAlign: "center" }}>
           Scouting {selectedScouterMatch.teamNumber}
         </TitleMedium>
       )}
-
-      <View
-        style={{
-          height: 200,
-          width: "100%",
-          justifyContent: "center",
-          alignItems: "center",
-        }}
-      >
-        {matchesWithScouter.length >= 1 && selectedMatch != null ? (
-          <NativePicker
-            style={{
-              width: "100%",
-              height: "100%",
-              backgroundColor: "transparent",
-            }}
-            selectedValue={
-              selectedMatch && matchKeyOf(selectedMatch.matchIdentity)
-            }
-            key={
-              Platform.OS === "ios"
-                ? selectedMatch && matchKeyOf(selectedMatch.matchIdentity)
-                : undefined
-            }
-            onValueChange={(val: string) => {
-              const match = matchesWithScouter.find(
-                (match) => matchKeyOf(match.matchIdentity) === val,
-              );
-              setSelectedMatch(match ?? null);
-            }}
-            itemStyle={{ color: colors.onBackground.default }}
-          >
-            {matchesWithScouter.map((match) => (
-              <NativePicker.Item
-                key={matchKeyOf(match.matchIdentity)}
-                label={localizeMatchIdentity(
-                  match.matchIdentity,
-                  MatchIdentityLocalizationFormat.Long,
-                )}
-                value={matchKeyOf(match.matchIdentity)}
-                color={colors.onBackground.default}
-              />
-            ))}
-          </NativePicker>
-        ) : (
-          <View style={{ width: 250, alignItems: "center" }}>
-            <Heading1Small style={{ textAlign: "center" }}>
-              No matches found
-            </Heading1Small>
-            <BodyMedium style={{ textAlign: "center" }}>
-              You haven&apos;t been assigned a scouter schedule by a scouting
-              lead. Tap below to enter a match&apos;s details manually.
-            </BodyMedium>
-          </View>
-        )}
-      </View>
-    </View>
+      <SchedulePicker
+        label="Match"
+        options={matchesWithScouter.map((match) => ({
+          value: matchKeyOf(match.matchIdentity),
+          label: localizeMatchIdentity(
+            match.matchIdentity,
+            MatchIdentityLocalizationFormat.Long,
+          ),
+          description: "Team " + match.scouters[scouter.uuid].teamNumber,
+        }))}
+        selected={selectedMatch ? matchKeyOf(selectedMatch.matchIdentity) : ""}
+        onChange={(key) =>
+          setSelectedMatch(
+            matchesWithScouter.find(
+              (m) => matchKeyOf(m.matchIdentity) === key,
+            ) ?? null,
+          )
+        }
+        emptyTitle="No matches found"
+        emptyDescription="No schedule has been assigned. Enter details manually to scout a match."
+      />
+    </ScrollView>
   );
 };
 
-type ManualMatchSelectionProps = {
+const ManualMatchSelection = ({
+  onChanged,
+}: {
   onChanged: (meta: ScoutReportMeta | null) => void;
-};
-
-const useAllianceColorChoice = createGenericPersistantStore<AllianceColor>(
-  "allianceColorChoice",
-  AllianceColor.Red,
-);
-
-const ManualMatchSelection = (props: ManualMatchSelectionProps) => {
-  const [matchType, setMatchType] = useState(MatchType.Qualifier);
-  const [matchNumber, setMatchNumber] = useState("");
-  const [teamNumber, setTeamNumber] = useState("");
-  const { value: allianceColor, setValue: setAllianceColor } =
-    useAllianceColorChoice();
+}) => {
   const tournament = useTournamentStore((state) => state.value);
   const scouter = useScouterStore((state) => state.value);
-  const schedule = useMatchScheduleStore((state) => state.data);
-  const scheduledMatch =
-    schedule?.tournamentKey === tournament?.key
-      ? schedule?.matches.find(
-          (match) =>
-            match.matchNumber === Number(matchNumber) &&
-            match.matchType ===
-              matchTypes.find((type) => type.type === matchType)?.num,
-        )
-      : undefined;
-
-  /**
-   * Teams the match schedule lists for the selected alliance. The schedule is
-   * persisted on the device, so this keeps working offline; when there is no
-   * cached schedule or alliance data the team field falls back to text entry.
-   */
-  const scheduledAllianceTeams = useMemo(() => {
-    const scheduledAlliance =
-      allianceColor === AllianceColor.Red ? "red" : "blue";
-
-    return scheduledTeamsForAlliance(
-      scheduledMatch?.teams,
-      scheduledAlliance,
-    ).map((teamNumber) => teamNumber.toString());
-  }, [scheduledMatch, allianceColor]);
-
-  // Only keep a team number that belongs to the selected alliance. Clearing
-  // instead of defaulting to the first team makes the scout confirm the robot,
-  // which matters offline where the server cannot reject a mismatched team.
-  const selectedTeamNumber =
-    scheduledAllianceTeams.length > 0 &&
-    !scheduledAllianceTeams.includes(teamNumber)
-      ? ""
-      : teamNumber;
-
-  useEffect(() => {
-    const parsedTeamNumber = Number(selectedTeamNumber);
-    const parsedMatchNumber = Number(matchNumber);
-
-    if (!Number.isSafeInteger(parsedTeamNumber) || parsedTeamNumber <= 0) {
-      props.onChanged(null);
-      return;
-    }
-
-    if (!Number.isSafeInteger(parsedMatchNumber) || parsedMatchNumber <= 0) {
-      props.onChanged(null);
-      return;
-    }
-
-    if (!tournament) {
-      props.onChanged(null);
-      return;
-    }
-
-    if (!scouter) {
-      props.onChanged(null);
-      return;
-    }
-
-    props.onChanged({
-      scouterUUID: scouter.uuid,
-      allianceColor,
-      teamNumber: parsedTeamNumber,
-      matchIdentity: {
-        matchNumber: parsedMatchNumber,
-        matchType,
-        tournamentKey: tournament.key,
-      },
-    });
-  }, [
-    matchType,
-    matchNumber,
-    selectedTeamNumber,
-    allianceColor,
-    tournament,
-    scouter,
-  ]);
-
+  const change = useCallback(
+    (details: SelectionDetails | null) => {
+      if (
+        !details?.matchIdentity ||
+        !details.teamNumber ||
+        !details.allianceColor ||
+        !scouter
+      ) {
+        onChanged(null);
+        return;
+      }
+      onChanged({
+        scouterUUID: scouter.uuid,
+        teamNumber: details.teamNumber,
+        matchIdentity: details.matchIdentity,
+        allianceColor: details.allianceColor,
+      });
+    },
+    [scouter, onChanged],
+  );
   return (
-    <ScrollView style={{ flex: 1, paddingTop: 14 }}>
-      {tournament ? (
-        <Heading1Small>
-          {tournament.date.split("-")[0]} {tournament.name}
-        </Heading1Small>
-      ) : (
-        <Heading1Small>--</Heading1Small>
-      )}
-      <View style={{ height: 8 }} />
-      <TextField
-        placeholder="Match number"
-        value={matchNumber}
-        onChangeText={(text) => setMatchNumber(text)}
-        keyboardType="number-pad"
-      />
-      <View style={{ height: 16 }} />
-
-      <Picker
-        options={matchTypes.map((type) => ({
-          label: type.localizedDescription,
-          value: type.type,
-        }))}
-        selected={matchType}
-        onChange={(val) => setMatchType(val)}
-      />
-
-      <View style={{ height: 16 }} />
-      <LabelSmall>Alliance</LabelSmall>
-      <View style={{ height: 8 }} />
-      <Picker
-        options={allianceColors.map((color) => ({
-          label: color.localizedDescription,
-          value: color.color,
-        }))}
-        selected={allianceColor}
-        onChange={(val) => setAllianceColor(val)}
-      />
-
-      <View style={{ height: 16 }} />
-      {scheduledAllianceTeams.length > 0 && (
-        <>
-          <LabelSmall>Team number</LabelSmall>
-          <View style={{ height: 8 }} />
-        </>
-      )}
-      {scheduledAllianceTeams.length > 0 ? (
-        <Picker
-          options={scheduledAllianceTeams.map((number) => ({
-            label: number,
-            value: number,
-          }))}
-          selected={selectedTeamNumber}
-          onChange={(val) => setTeamNumber(val)}
-        />
-      ) : (
-        <TextField
-          label="Team number"
-          placeholder="8033"
-          value={teamNumber}
-          onChangeText={(text) => setTeamNumber(text)}
-          keyboardType="number-pad"
-        />
-      )}
-      {scheduledMatch && scheduledAllianceTeams.length === 0 && (
-        <BodyMedium style={{ marginTop: 8 }}>
-          Match teams:{" "}
-          {scheduledMatch.teams
-            .map((team) =>
-              team.alliance
-                ? `${team.number} (${team.alliance})`
-                : team.number.toString(),
-            )
-            .join(", ")}
-        </BodyMedium>
-      )}
+    <ScrollView
+      style={{ flex: 1 }}
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{ paddingVertical: 12, gap: 16 }}
+    >
+      <Heading1Small
+        style={{ textAlign: "center" }}
+        color={colors.body.default}
+      >
+        {tournament
+          ? tournament.date.split("-")[0] + " " + tournament.name
+          : "--"}
+      </Heading1Small>
+      <ManualTargetSelection kind="lovat" onChanged={change} />
     </ScrollView>
   );
 };

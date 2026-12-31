@@ -5,6 +5,7 @@ import {
   ArrowUpFromLine,
   Bomb,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
@@ -29,6 +30,7 @@ import FeedAlgae from "../../assets/feed_algae";
 const standardIcons = {
   arrow_back_ios: ChevronLeft,
   arrow_forward_ios: ChevronRight,
+  chevron_down: ChevronDown,
   chevron_right: ChevronRight,
   bomb: Bomb,
   camping: Tent,
