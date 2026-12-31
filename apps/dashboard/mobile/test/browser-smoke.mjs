@@ -195,6 +195,7 @@ try {
   assert.equal(await mountedTabs.count(), 1, 'only Home mounts at launch');
   await home.getByRole('button', { name: 'Qualification 12 LAST MATCH' }).waitFor();
   const homeCard = home.getByTestId('dashboard-match-card').filter({ hasText: 'Qualification 12' });
+  assert.equal(await home.getByTestId('dashboard-match-card').count(), 2, 'Home displays two real match cards');
   const cardLayout = async card => {
     const parts = ['heading', 'alliance-blue', 'alliance-red'];
     return Promise.all(parts.map(part => card.getByTestId('match-card-' + part).evaluate(el => ({
@@ -311,7 +312,7 @@ try {
     const bounds = await Promise.all(cells.map(cell => cell.boundingBox()));
     assert.ok(row && list && bounds.every(cell => cell &&
       Math.abs(cell.height - cell.width * 22 / 40) < 1 &&
-      Math.abs(cell.width - (row.width - 47) / 6) < 1), 'the six cells keep the Figma 40:22 aspect ratio');
+      Math.abs(cell.width - (row.width - 94) / 6) < 1), 'the six cells keep the Figma 40:22 aspect ratio');
     for (const i of [1, 2, 3, 4, 5]) {
       assert.ok(Math.abs(bounds[i].x - bounds[i - 1].x - bounds[i - 1].width) < 1,
         'adjacent station cells touch');
@@ -320,10 +321,13 @@ try {
     assert.ok(matchNumber && Math.abs(matchNumber.x - row.x) < 1 &&
       Math.abs(bounds[0].x - matchNumber.x - matchNumber.width - 7) < 1,
       'match numbers sit to the left of one connected station grid');
+    const gridLeft = bounds[0].x;
+    const gridRight = bounds.at(-1).x + bounds.at(-1).width;
     assert.ok(Math.abs(row.x - list.x - 16) < 1 &&
       Math.abs(row.x + row.width - (list.x + list.width - 16)) < 1 &&
-      Math.abs(bounds.at(-1).x + bounds.at(-1).width - row.x - row.width) < 1,
-      'coverage spans the screen within standard gutters');
+      Math.abs(row.x + row.width - gridRight - 47) < 1 &&
+      Math.abs((gridLeft + gridRight) / 2 - (list.x + list.width / 2)) < 1,
+      'the matrix is centered with equal side columns within standard gutters');
     assert.equal(await scheduleCoverage.evaluate(el => el.scrollWidth <= el.clientWidth), true);
     const border = await emptyCell.evaluate(el => {
       const { borderRightWidth, borderRightColor } = getComputedStyle(el);
@@ -334,13 +338,17 @@ try {
     for (const cell of [submittedCell, emptyCell]) {
       const mark = await cell.locator('img').first().boundingBox();
       assert.ok(mark && Math.abs(mark.width - mark.height) < 1 &&
-        Math.abs(mark.width - (row.width - 47) / 6 * 12 / 40) < 1, 'icons scale with station cells');
+        Math.abs(mark.width - (row.width - 94) / 6 * 12 / 40) < 1, 'icons scale with station cells');
     }
     return bounds[0].height;
   }
   const fullCellHeight = await checkCoverageWidth();
   const separator = await scheduleCoverage.getByTestId('scouting-shift-separator').first().boundingBox();
-  assert.ok(separator && separator.height <= 1 && separator.width > 300, 'shifts are separated by a thin line');
+  const matrixRow = await coverageRow.boundingBox();
+  assert.ok(separator && matrixRow && separator.height <= 1 &&
+    Math.abs(separator.width - matrixRow.width + 94) < 1 &&
+    Math.abs(separator.x + separator.width / 2 - matrixRow.x - matrixRow.width / 2) < 1,
+    'shifts are separated by a centered thin line matching the station grid');
   const dividerSpacing = await scheduleCoverage.getByTestId('scouting-shift-separator').first().evaluate(el => {
     const { marginTop, marginBottom } = getComputedStyle(el);
     return [marginTop, marginBottom];

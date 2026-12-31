@@ -8,13 +8,42 @@ test('Home uses event-wide status, skips practice, and does not claim an unfinis
   const schedule = [make('event_qm1', 'Completed'), make('event_pm2', 'Upcoming'),
     make('event_qm2', 'Upcoming'), make('event_qm3', 'Upcoming', [8033])];
   assert.deepEqual(homeMatchCards(schedule, 8033).map(({ match, label }) => [match.key, label]), [
-    ['event_qm1', 'Last match'], ['event_qm2', 'Next scheduled match'], ['event_qm3', 'Next for 8033'],
+    ['event_qm1', 'Last match'], ['event_qm2', 'Next scheduled match'],
   ]);
 });
 
-test('Home includes a separately confirmed live match and deduplicates the next team match', () => {
+test('Home prioritizes the confirmed live match and next match over the completed match', () => {
   const schedule = [make('event_qm1', 'Completed'), make('event_qm2', 'In progress'), make('event_qm3', 'Upcoming', [8033])];
-  assert.deepEqual(homeMatchCards(schedule, 8033).map(({ label }) => label), ['Last match', 'Live', 'Next match']);
+  assert.deepEqual(homeMatchCards(schedule, 8033).map(({ label }) => label), ['Live', 'Next match']);
+});
+
+test('Home shows two distinct upcoming matches before tournament play begins', () => {
+  const schedule = [make('event_pm1', 'Upcoming'), make('event_qm1', 'Upcoming'),
+    make('event_qm2', 'Upcoming', [8033]), make('event_qm3', 'Upcoming')];
+  assert.deepEqual(homeMatchCards(schedule, 8033).map(({ match, label }) => [match.key, label]), [
+    ['event_qm1', 'Next scheduled match'], ['event_qm2', 'Next for 8033'],
+  ]);
+  assert.deepEqual(homeMatchCards(schedule, undefined).map(({ match }) => match.key), ['event_qm1', 'event_qm2']);
+});
+
+test('Home shows last and previous when all official matches are complete', () => {
+  const schedule = ['1', '2', '3'].map(number => make('event_qm' + number, 'Completed'));
+  assert.deepEqual(homeMatchCards(schedule, 8033).map(({ match, label }) => [match.key, label]), [
+    ['event_qm3', 'Last match'], ['event_qm2', 'Previous match'],
+  ]);
+});
+
+test('Home fills the second slot with last or another live match when no future match is available', () => {
+  const live = make('event_qm2', 'In progress');
+  const last = make('event_qm1', 'Completed');
+  assert.deepEqual(homeMatchCards([last, live], 8033).map(({ label }) => label), ['Live', 'Last match']);
+  assert.deepEqual(homeMatchCards([live, make('event_qm3', 'In progress')], 8033).map(({ label }) => label), ['Live', 'Live']);
+});
+
+test('Home never fabricates another card when the schedule has fewer than two official matches', () => {
+  const upcoming = make('event_qm1', 'Upcoming', [8033]);
+  assert.deepEqual(homeMatchCards([upcoming, upcoming, make('event_pm1', 'Upcoming')], 8033).map(({ match }) => match.key), ['event_qm1']);
+  assert.deepEqual(homeMatchCards([], 8033), []);
 });
 
 test('official scores are never mixed with estimates, even when only one alliance posted', () => {

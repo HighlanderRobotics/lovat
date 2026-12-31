@@ -12,13 +12,13 @@ import { type Match,type Slot } from '../../lib/api';
 import { useDashboard } from '../../lib/navigation/navigation';
 import { useLoad } from '../../lib/data/load';
 import { coverageItems,type CoverageItem,type ShiftRange } from '../../features/scouting/coverage-groups';
+import { coverageDimensions,coverageGeometry,coverageMaxRowWidth,coverageSideWidth } from '../../features/scouting/coverage-layout';
 
 export function CoverageSchedule({ current, hasFooter, alliance, legendOpen, closeLegend }: { current: boolean; hasFooter: boolean; legendOpen: boolean; closeLegend: () => void; alliance: Pick<ReturnType<typeof useLoad<AllianceState>>, 'data' | 'loading' | 'reload'> }) {
   const { event, matches, roster, scheduleState, go } = useDashboard();
   const [focusedKey, setFocused] = useState<string>();
   const [listWidth, setListWidth] = useState(393);
-  const chipWidth = (listWidth - gridInset * 2 - matchColumnWidth - matchColumnGap) / stations.length;
-  const iconScale = Math.min(1.75, Math.max(0.8, chipWidth / figmaChipWidth));
+  const { gridWidth, iconScale } = coverageGeometry(listWidth);
   const focused = !scheduleState.unconfirmed ? matches.find(match => match.key === focusedKey) : undefined;
   // Match rows contain the actual coverage. Shift ranges only decorate the group boundaries.
   const shifts = useLoad(current && !scheduleState.unconfirmed && matches.length ? event?.key ?? null : null, signal => scouting.listShifts<ShiftRange>(event!.key, signal));
@@ -30,9 +30,9 @@ export function CoverageSchedule({ current, hasFooter, alliance, legendOpen, clo
   const entries = useMemo(() => showCoverage ? coverageItems(matches, shifts.data?.data) : [],
     [showCoverage, matches, shifts.data]);
   const renderItem = useCallback<ListRenderItem<CoverageItem>>(({ item }) => item.kind === 'separator'
-    ? <View testID="scouting-shift-separator" style={matrix.separator} />
+    ? <View testID="scouting-shift-separator" style={[matrix.separator, { width: gridWidth }]} />
     : <CoverageRow match={item.match} first={item.first} last={item.last} focus={setFocused} iconScale={iconScale}
-        partnerStations={partnerRows.get(item.match.key)} submissions={coverageRows.get(item.match.key)} />, [iconScale, partnerRows, coverageRows]);
+        partnerStations={partnerRows.get(item.match.key)} submissions={coverageRows.get(item.match.key)} />, [gridWidth, iconScale, partnerRows, coverageRows]);
   return <>
     <FlatList testID="scouting-coverage-list" style={styles.flexText} contentContainerStyle={[matrix.list, hasFooter && matrix.listAboveFooter]}
       onLayout={event => setListWidth(event.nativeEvent.layout.width)}
@@ -145,23 +145,21 @@ const CoverageRow = memo(function CoverageRow({ match, first, last, focus, iconS
       <Text numberOfLines={1} style={matrix.label}>{matchLabel}</Text>
     </Pressable>
     {stations.map(renderStation)}
+    <View accessible={false} pointerEvents="none" style={matrix.trailingGutter} />
   </View>;
 });
 
 const gridLine = 'rgba(255, 255, 255, 0.12)';
 const stroke = StyleSheet.hairlineWidth;
-const figmaChipWidth = 40;
-const gridInset = 16;
-const matchColumnWidth = 40;
-const matchColumnGap = 7;
-const chipHeight = 22; // Figma's 21px beta button plus the grid border.
+const { chipWidth: figmaChipWidth, chipHeight, inset: gridInset, labelWidth: matchColumnWidth, labelGap: matchColumnGap } = coverageDimensions;
 const matrix = StyleSheet.create({
   list: { paddingHorizontal: gridInset, paddingTop: 4, paddingBottom: 24 },
   listAboveFooter: { paddingBottom: 64 },
-  separator: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 14 },
+  separator: { alignSelf: 'center', height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 14 },
   help: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   helpIcon: { width: 18, height: 18 },
-  row: { flexDirection: 'row', alignItems: 'center' },
+  row: { width: '100%', maxWidth: coverageMaxRowWidth, alignSelf: 'center', flexDirection: 'row', alignItems: 'center' },
+  trailingGutter: { width: coverageSideWidth, flexShrink: 0 },
   matchNumber: { width: matchColumnWidth, marginRight: matchColumnGap, alignItems: 'flex-end', justifyContent: 'center' },
   label: { fontSize: 14, fontWeight: '500', color: colors.text },
   cell: { flexGrow: 1, flexBasis: 0, minWidth: 0, aspectRatio: figmaChipWidth / chipHeight, alignItems: 'center', justifyContent: 'center',

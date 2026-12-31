@@ -600,10 +600,10 @@ try {
       await manage.waitFor();
       assert.equal(await manage.textContent(), 'Manage assignments', 'keep the original text button');
       const button = await manage.boundingBox();
-      const grid = await coverage.getByText(/^Quals /).first().boundingBox();
+      const grid = await coverage.getByTestId(/^scouting-coverage-row-/).filter({ has: page.getByRole('button', { name: 'Qualification 12', exact: true }) }).boundingBox();
       const dock = await page.getByRole('tab', { name: 'Scouting', exact: true }).boundingBox();
       assert.ok(button && grid && dock);
-      assert.ok(Math.abs(grid.x - button.x - 12) <= 2, 'footer aligns with the coverage card');
+      assert.ok(Math.abs(grid.x + grid.width / 2 - button.x - button.width / 2) <= 2, 'footer and coverage matrix are centered');
       assert.ok(dock.y - (button.y + button.height) >= 8, 'leave a gap above the tab bar');
     } finally { releaseShiftRanges(); shiftRangesGate = undefined; }
     const last = coverage.getByRole('button', { name: 'Qualification 110', exact: true });
