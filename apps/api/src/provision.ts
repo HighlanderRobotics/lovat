@@ -37,14 +37,38 @@ export function createProvisioner(
         "INVALID_IDENTITY",
         "Identity profile does not match the token",
       );
-    await db.user.upsert({
-      where: { id: subject },
-      create: {
-        id: subject,
-        email: profile.data.email,
-        emailVerified: profile.data.email_verified,
-      },
-      update: {},
-    });
+    // A different provider may authenticate the same email. Never assign its
+    // privileges by email alone, including case variants of an existing address.
+    if (subject.startsWith("google-oauth2|")) {
+      const existing = await db.user.findFirst({
+        where: { email: { equals: profile.data.email, mode: "insensitive" } },
+        select: { id: true },
+      });
+      if (existing && existing.id !== subject)
+        throw new HttpError(
+          409,
+          "ACCOUNT_LINK_REQUIRED",
+          "An account already uses this email. Sign in using your original login method, then link Google in Settings when available.",
+        );
+    }
+    try {
+      await db.user.upsert({
+        where: { id: subject },
+        create: {
+          id: subject,
+          email: profile.data.email,
+          emailVerified: profile.data.email_verified,
+        },
+        update: {},
+      });
+    } catch (error) {
+      if (error instanceof Error && "code" in error && error.code === "P2002")
+        throw new HttpError(
+          409,
+          "ACCOUNT_LINK_REQUIRED",
+          "An account already uses this email. Sign in using your original login method, then link Google in Settings when available.",
+        );
+      throw error;
+    }
   };
 }

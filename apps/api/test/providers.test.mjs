@@ -85,3 +85,34 @@ test("profile hydration checks subject and provider failures before any database
   });
   assert.equal(writes, 1);
 });
+
+test("a Google sign-in cannot take over an existing password account by email", async () => {
+  let writes = 0;
+  const email = "fixture@example.invalid";
+  const subject = "google-oauth2|fixture";
+  const provision = createProvisioner(
+    {
+      user: {
+        findFirst: async ({ where }) => {
+          assert.equal(where.email.mode, "insensitive");
+          return { id: "auth0|original" };
+        },
+        upsert: async () => {
+          writes++;
+        },
+      },
+    },
+    "https://auth.test.invalid/",
+    async () =>
+      Response.json({
+        sub: subject,
+        email,
+        email_verified: true,
+      }),
+  );
+  await assert.rejects(provision("synthetic", subject), {
+    code: "ACCOUNT_LINK_REQUIRED",
+    status: 409,
+  });
+  assert.equal(writes, 0);
+});

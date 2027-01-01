@@ -131,6 +131,18 @@ describe("authentication dependencies and failures", () => {
     ).toBe(500);
   });
 
+  it("explains a duplicate-email login instead of returning an unknown error", async () => {
+    mocks.upsert.mockRejectedValue(
+      Object.assign(new Error("duplicate email"), { code: "P2002" }),
+    );
+    mocks.findUnique.mockResolvedValue(null);
+    const result = await request(app)
+      .get("/protected")
+      .auth("valid-jwt", { type: "bearer" });
+    expect(result.status).toBe(409);
+    expect(result.body.code).toBe("ACCOUNT_LINK_REQUIRED");
+  });
+
   it("hashes API keys and increments their usage without checking a JWT", async () => {
     const res = await request(app)
       .get("/protected")

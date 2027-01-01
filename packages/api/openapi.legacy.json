@@ -4327,6 +4327,12 @@
                     "teamContext": {
                       "type": "string"
                     },
+                    "canLinkGoogle": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
                     "switchTeams": {
                       "type": "array",
                       "items": {
@@ -4396,6 +4402,16 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Sign in using the original account provider (account linking required)",
             "content": {
               "application/json": {
                 "schema": {

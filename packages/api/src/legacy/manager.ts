@@ -41,6 +41,7 @@ export function registerManagerPaths(registry: OpenAPIRegistry) {
     email: z.string().email(),
     role: z.string(),
     teamContext: z.string().optional(),
+    canLinkGoogle: z.literal(true).optional(),
     switchTeams: z
       .array(
         z.object({
@@ -242,6 +243,10 @@ export function registerManagerPaths(registry: OpenAPIRegistry) {
         content: { "application/json": { schema: ProfileSchema.nullable() } },
       },
       401: { description: "Unauthorized" },
+      409: {
+        description:
+          "Sign in using the original account provider (account linking required)",
+      },
     },
     security: [{ bearerAuth: [] }],
   });

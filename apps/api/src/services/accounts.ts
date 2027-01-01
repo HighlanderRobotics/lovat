@@ -19,7 +19,10 @@ import {
   protectPilotAccount,
 } from "../domain/teamSwitch.js";
 
-export function registerAccounts(router: ServiceRouter) {
+export function registerAccounts(
+  router: ServiceRouter,
+  accountLinkEnabled = false,
+) {
   router.add("PUT", "/v1/manager/users/:id", "lead", async (ctx) => {
     const data = input(
       z.object({ username: z.string().trim().min(1).max(120) }).strict(),
@@ -108,6 +111,9 @@ export function registerAccounts(router: ServiceRouter) {
       email,
       role,
       team: registered,
+      ...(accountLinkEnabled && id.startsWith("auth0|")
+        ? { canLinkGoogle: true }
+        : {}),
       ...(context !== undefined ? { teamContext: context } : {}),
       ...(canSwitch(row)
         ? {

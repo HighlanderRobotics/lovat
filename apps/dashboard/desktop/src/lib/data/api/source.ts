@@ -100,6 +100,7 @@ export function userFromApi(profile: LovatUserProfile): UserSummary {
 		teamName: profile.team?.name ?? null,
 		role: role === 'admin' || role === 'member' ? role : null,
 		...(profile.switchTeams ? { switchTeams: profile.switchTeams } : {}),
+		...(profile.canLinkGoogle === true ? { canLinkGoogle: true } : {}),
 	};
 }
 

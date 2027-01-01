@@ -27,6 +27,7 @@ export const userRoleNames: Record<UserRole, string> = {
 
 export interface LovatUserProfile {
 	teamContext?: string;
+	canLinkGoogle?: boolean;
 	switchTeams?: TeamSwitchOption[];
 	email: string;
 	username?: string | null;
@@ -43,6 +44,7 @@ export function userProfileFromJson(json: any): LovatUserProfile {
 			? { name: json.team.team.name, number: json.team.team.number }
 			: null,
 		role: json.role ?? null,
+		...(json.canLinkGoogle === true ? { canLinkGoogle: true } : {}),
 		...(typeof json.teamContext === 'string'
 			? { teamContext: json.teamContext }
 			: {}),

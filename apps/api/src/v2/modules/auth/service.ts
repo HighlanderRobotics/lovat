@@ -179,6 +179,24 @@ export class AuthService {
           where: { id: proof.subject },
           include: { team: { include: { team: true } } },
         });
+        if (
+          !legacy &&
+          proof.subject.startsWith("google-oauth2|") &&
+          identityProof.email
+        ) {
+          const conflict = await tx.user.findFirst({
+            where: {
+              email: { equals: identityProof.email, mode: "insensitive" },
+            },
+            select: { id: true },
+          });
+          if (conflict)
+            fail(
+              409,
+              "account_link_required",
+              "Sign in using your original Lovat login, then link Google in Settings when available.",
+            );
+        }
         identity = await tx.appIdentity.create({
           data: {
             issuer: proof.issuer,

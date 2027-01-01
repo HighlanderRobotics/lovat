@@ -1,3 +1,4 @@
+import { registerAccountLink, type AccountLinkOptions } from "./accountLink.js";
 import type { FormPhotoBucket } from "./formPhotos.js";
 import { registerCustomForms } from "./customForms.js";
 import { registerPostMatch } from "./postMatch.js";
@@ -30,6 +31,7 @@ import { registerSlack, type SlackOptions } from "./slack.js";
 import { registerTraining } from "./training.js";
 export interface ServiceOptions {
   baseUrl: string;
+  accountLink?: AccountLinkOptions;
   formPhotos?: FormPhotoBucket;
   commit: string;
   analyze: Analyze;
@@ -46,7 +48,8 @@ export function createServices(options: ServiceOptions) {
   const legacyAnalyze: Analyze = (scope, request) =>
     options.analyze(scope, { ...request, gameVersion: 1 });
   const modules: [string, () => void][] = [
-    ["accounts", () => registerAccounts(router)],
+    ["accounts", () => registerAccounts(router, Boolean(options.accountLink))],
+    ["accountLink", () => registerAccountLink(router, options.accountLink)],
     [
       "overview",
       () =>

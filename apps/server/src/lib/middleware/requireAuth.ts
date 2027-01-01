@@ -137,6 +137,20 @@ export const requireAuth = async (
       });
 
       if (!user) {
+        if (
+          error instanceof Error &&
+          "code" in error &&
+          error.code === "P2002"
+        ) {
+          res.status(409).json({
+            code: "ACCOUNT_LINK_REQUIRED",
+            message:
+              "An account already uses this email. Sign in using your original login method.",
+            displayError:
+              "An account already uses this email. Sign in using your original login method.",
+          });
+          return;
+        }
         res.status(500).send("Internal server error");
         return;
       }

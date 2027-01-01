@@ -2,6 +2,7 @@ import * as accounts from '../../lib/api/accounts';
 import { useState } from 'react';
 import { readTeamSwitchOptions } from '@lovat/dashboard-core';
 import { Text } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
 import { Button, Dialog, Page, Row, styles } from '../../components/ui';
 import { useLoad } from '../../lib/data/load';
 import { useDashboard } from '../../lib/navigation/navigation';
@@ -46,6 +47,10 @@ export function Settings({ current }: { current: boolean }) {
       <Row card title="Manage my Team" onPress={() => go({ name: 'manage-team' })} />
     </>}
     {section('Account')}
+    {profile.canLinkGoogle === true && <Row card title="Link Google account" onPress={() => {
+      try { void WebBrowser.openBrowserAsync(accounts.googleLinkUrl()).catch(() => notice('Could not open account linking.', true)); }
+      catch { notice('Could not open account linking.', true); }
+    }} />}
     <Row card title="Contact us" onPress={() => go({ name: 'contact' })} />
     <Row card title="Legal" onPress={() => go({ name: 'legal' })} />
     <Row card title="Log out" onPress={() => setLogout(true)} />

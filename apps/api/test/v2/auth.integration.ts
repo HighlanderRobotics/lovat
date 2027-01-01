@@ -70,6 +70,7 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
     `auth0|${suffix}-one`,
     `auth0|${suffix}-two`,
     `auth0|${suffix}-new`,
+    `google-oauth2|${suffix}-collision`,
   ];
   const teamNumbers = [
     1900000000 + Math.floor(Math.random() * 100000),
@@ -270,6 +271,50 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
       expect(
         (await db.appReceipt.findFirstOrThrow({ where: { key } })).result,
       ).not.toHaveProperty("sessionToken");
+    }
+    // A signed, verified Google email cannot create a parallel workspace identity
+    // when it belongs to an existing password account.
+    {
+      const installationId = crypto.randomUUID();
+      const challenge = await call("/auth/challenges", "POST", {
+        clientId,
+        installationId,
+      });
+      challengeIds.push(challenge.body.data.challengeId);
+      const access = await sign(subjects[3], "https://api.lovat.app", {
+        azp: clientId,
+      });
+      const idToken = await sign(subjects[3], clientId, {
+        nonce: challenge.body.data.nonce,
+        auth_time: Math.floor(Date.now() / 1000),
+        email_verified: true,
+        email: `${suffix}-0@example.invalid`.toUpperCase(),
+        name: "Independent Google identity",
+      });
+      const registrationKey = crypto.randomUUID();
+      registrationKeys.push(registrationKey);
+      const result = await call(
+        "/auth/sessions",
+        "POST",
+        {
+          challengeId: challenge.body.data.challengeId,
+          idToken,
+          installation: {
+            id: installationId,
+            platform: "ios",
+            appVersion: "test",
+          },
+        },
+        {
+          Authorization: `Bearer ${access}`,
+          "Idempotency-Key": registrationKey,
+        },
+      );
+      expect(result.response.status).toBe(409);
+      expect(result.body.code).toBe("account_link_required");
+      expect(
+        await db.appIdentity.count({ where: { issuer, subject: subjects[3] } }),
+      ).toBe(0);
     }
     const first = sessions[0];
     expect(

@@ -58,6 +58,12 @@ function cachedQuery<T>(
 
 export const profilePath = '/v1/manager/profile';
 
+export function googleLinkUrl() {
+	const url = new URL('/v1/account-link/google', api.baseUrl);
+	if (url.protocol !== 'https:') throw new Error('Account linking requires HTTPS');
+	return url.href;
+}
+
 export function getCachedUserProfile(): LovatUserProfile | null {
 	return api.cachedData(profilePath, undefined, userProfileFromJson);
 }

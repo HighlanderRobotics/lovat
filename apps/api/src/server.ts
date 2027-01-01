@@ -1,3 +1,4 @@
+import { configuredAccountLink } from "./services/accountLink.js";
 import { createProvisioner } from "./provision.js";
 import { startApi } from "./runtime.js";
 import { createOfficialReader } from "./official.js";
@@ -42,6 +43,8 @@ const useMetricCache = process.env.LOVAT_METRIC_CACHE === "1";
 const state = createState(redisUrl, prefix, {
   guardMetricRevisionsInPostgres: useMetricCache,
 });
+const accountLink = configuredAccountLink(process.env, issuer, state.oauth);
+if (accountLink) origins.push(new URL(accountLink.baseUrl).origin);
 const identity = createIdentityService(db, {
   issuer,
   audience,
@@ -86,6 +89,7 @@ const v2 = await startV2({
   env: process.env,
 });
 const services = createServices({
+  accountLink,
   formPhotos: configuredFormPhotoBucket(process.env),
   slack: {
     baseUrl: process.env.BASE_URL ?? "https://api.lovat.app",

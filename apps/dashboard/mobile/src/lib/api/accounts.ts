@@ -1,5 +1,6 @@
 import type {OperationInput, OperationOutput} from "@lovat/contracts";
 import { request } from './client';
+import { apiOrigin } from '../api-origin';
 export { setTeamContext, observeTeamContext } from './client';
 import type { Person, Profile } from './types';
 import { requestApp } from './session-client';
@@ -12,6 +13,11 @@ const keyPath = manager + 'apikey';
 const sourcePath = manager + 'settings/sources';
 export type ApiKey = { uuid: string; name: string; createdAt?: string };
 
+export function googleLinkUrl() {
+  const url = new URL('/v1/account-link/google', apiOrigin);
+  if (url.protocol !== 'https:') throw new Error('Account linking requires HTTPS.');
+  return url.href;
+}
 export const getProfile = () => request<Profile | null>(manager + 'profile');
 export const switchTeam = (teamNumber: number) => request<{ teamNumber: number; revision: number }>(manager + 'team-switch', { method: 'POST', body: { teamNumber } });
 export const requireProfile = () => request<Profile>(manager + 'profile');

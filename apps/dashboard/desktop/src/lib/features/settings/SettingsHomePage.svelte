@@ -9,7 +9,21 @@
 	import type { RouteName } from '#lib/app/routing/routes.ts';
 	import type { DataSources } from '#lib/data/model.ts';
 	import { signOut } from '#lib/features/settings/signOut.ts';
-	import { switchTeam } from '#lib/api/endpoints.ts';
+	import { googleLinkUrl, switchTeam } from '#lib/api/endpoints.ts';
+	import { isTauri } from '#lib/config.ts';
+	let linkError = $state(false);
+	async function linkGoogle() {
+		linkError = false;
+		try {
+			const url = googleLinkUrl();
+			if (isTauri) {
+				const { openUrl } = await import('@tauri-apps/plugin-opener');
+				await openUrl(url);
+			} else window.open(url, '_blank', 'noopener,noreferrer');
+		} catch {
+			linkError = true;
+		}
+	}
 
 	let {
 		session,
@@ -118,6 +132,16 @@
 	{/if}
 {/snippet}
 
+{#snippet googleLink()}
+	{#if user?.canLinkGoogle}
+		<button class="row" onclick={() => void linkGoogle()}>
+			<span class="title">Link Google account</span>
+			<img src="/design-assets/111c6.svg" width="24" height="24" alt="" />
+		</button>
+		{#if linkError}<p role="alert">Could not open account linking.</p>{/if}
+	{/if}
+{/snippet}
+
 {#snippet row(title: string, value: string, route: RouteName | null)}
 	<button class="row" disabled={!route} onclick={() => route && open(route)}>
 		<span class="title">{title}</span>
@@ -199,6 +223,7 @@
 				<Card title="Account">
 					{@render profile()}
 					{@render teamSwitcher()}
+					{@render googleLink()}
 					{@render row('Contact us', '', 'settings.contact')}
 					{#if route === 'settings.message-sent'}<p role="status">
 							Message sent
@@ -252,6 +277,7 @@
 			{/if}
 
 			<h2>Account</h2>
+			{@render googleLink()}
 			{@render row('Contact us', '', 'settings.contact')}
 			{#if route === 'settings.message-sent'}<p role="status">
 					Message sent

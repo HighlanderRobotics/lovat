@@ -45,7 +45,8 @@ export async function dispatch(
     .digest("hex");
   const limitedPublic =
     endpoint.policy === "public" &&
-    (endpoint.path.endsWith("/checkcode") ||
+    (endpoint.path.startsWith("/v1/account-link/") ||
+      endpoint.path.endsWith("/checkcode") ||
       endpoint.path.endsWith("/emailTeamCode") ||
       (endpoint.method === "POST" &&
         endpoint.path.endsWith("/training/sessions")));
