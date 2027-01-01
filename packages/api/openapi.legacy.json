@@ -1831,16 +1831,77 @@
             "required": true,
             "name": "tournamentKey",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "match",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "red",
+                "blue",
+                "tie"
+              ]
+            },
+            "required": false,
+            "name": "outcome",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ],
+              "description": "Return the 2026 match-level simulation input without applying any scenario"
+            },
+            "required": false,
+            "description": "Return the 2026 match-level simulation input without applying any scenario",
+            "name": "details",
+            "in": "query"
           }
         ],
         "responses": {
           "200": {
-            "description": "Qual ranking prediction",
+            "description": "Qual ranking prediction or RankSim match-level data when details=true",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {}
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {}
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "season": {
+                          "type": "number",
+                          "enum": [
+                            2026
+                          ]
+                        },
+                        "eventId": {
+                          "type": "string"
+                        },
+                        "matches": {
+                          "type": "array",
+                          "items": {}
+                        }
+                      },
+                      "required": [
+                        "season",
+                        "eventId",
+                        "matches"
+                      ]
+                    }
+                  ]
                 }
               }
             }

@@ -48,6 +48,7 @@ export const dashboardTabs: readonly Tab[] = [
 			{ label: 'Match predictor', route: 'strategy.predictor' },
 			{ label: 'Alliance viewer', route: 'strategy.alliance' },
 			{ label: 'Predicted rankings', route: 'strategy.rankings' },
+			{ label: 'RankSim', route: 'strategy.ranksim' },
 		],
 	},
 ];

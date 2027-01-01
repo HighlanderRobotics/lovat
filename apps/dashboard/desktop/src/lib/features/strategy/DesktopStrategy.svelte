@@ -48,6 +48,7 @@
 			route:
 				| 'strategy.plans'
 				| 'strategy.rankings'
+				| 'strategy.ranksim'
 				| 'strategy.predictor'
 				| 'strategy.alliance',
 		) => void;
@@ -158,7 +159,7 @@
 			</section>
 			<section class="surface">
 				<h2>Tools</h2>
-				{#each [{ route: 'strategy.predictor', label: 'Match predictor' }, { route: 'strategy.alliance', label: 'Alliance viewer' }, { route: 'strategy.rankings', label: 'Predicted qualification rankings' }] as entry (entry.route)}
+				{#each [{ route: 'strategy.predictor', label: 'Match predictor' }, { route: 'strategy.alliance', label: 'Alliance viewer' }, { route: 'strategy.rankings', label: 'Predicted qualification rankings' }, { route: 'strategy.ranksim', label: 'RankSim' }] as entry (entry.route)}
 					<button
 						class="menu-entry"
 						onclick={() =>
@@ -166,7 +167,8 @@
 								entry.route as
 									| 'strategy.predictor'
 									| 'strategy.alliance'
-									| 'strategy.rankings',
+									| 'strategy.rankings'
+									| 'strategy.ranksim',
 							)}
 						><span>{entry.label}</span><span aria-hidden="true">›</span></button
 					>
@@ -302,6 +304,9 @@
 					variant="secondary"
 					disabled={loading || !session.event}
 					onclick={onrun}>Recalculate</Button
+				>
+				<Button variant="secondary" onclick={() => ontool('strategy.ranksim')}
+					>Open RankSim</Button
 				>
 			</aside>
 		</div>

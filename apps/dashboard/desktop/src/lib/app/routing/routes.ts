@@ -90,6 +90,13 @@ const definitions = {
 		title: 'Predicted Qual Rankings',
 		tab: 'Strategy',
 	},
+	'strategy.ranksim': {
+		path: '/dashboard/strategy/rank-sim',
+		feature: 'strategy',
+		parent: 'strategy.home',
+		title: 'RankSim',
+		tab: 'Strategy',
+	},
 	'strategy.board': {
 		path: '/dashboard/strategy/board',
 		feature: 'strategy',

@@ -36,3 +36,9 @@ export {
   type OperationOutput,
 } from "./operations/index.js";
 export type { OperationDefinition } from "./operations/http.js";
+export {
+  RankSimulationData,
+  parseRankSimulationData,
+  type RankSimulationMatch,
+  type RankSimulationOutcome,
+} from "./schemas/rank-simulation.js";

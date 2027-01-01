@@ -136,13 +136,31 @@ export function registerAnalysisPaths(registry: OpenAPIRegistry) {
     request: {
       query: z.object({
         tournamentKey: z.string(),
+        match: z.string().optional(),
+        outcome: z.enum(["red", "blue", "tie"]).optional(),
+        details: z
+          .literal("true")
+          .optional()
+          .describe(
+            "Return the 2026 match-level simulation input without applying any scenario",
+          ),
       }),
     },
     responses: {
       200: {
-        description: "Qual ranking prediction",
+        description:
+          "Qual ranking prediction or RankSim match-level data when details=true",
         content: {
-          "application/json": { schema: z.array(z.any()) },
+          "application/json": {
+            schema: z.union([
+              z.array(z.any()),
+              z.object({
+                season: z.literal(2026),
+                eventId: z.string(),
+                matches: z.array(z.any()),
+              }),
+            ]),
+          },
         },
       },
       400: { description: "Invalid parameters" },

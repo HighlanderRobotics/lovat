@@ -2,6 +2,7 @@
 // and status handling mirror apps/dashboard/lib/reusable/lovat_api.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+import { parseRankSimulationData, type RankSimulationData } from '@lovat/contracts';
 import type { QualificationRanking, QualificationRankingMode } from '#lib/data/model.ts';
 import { AutoPath } from '#lib/models/autoPath.ts';
 import { GameMatchIdentity, type Alliance, MatchType } from '#lib/models/match.ts';
@@ -956,6 +957,22 @@ export function qualificationForecastQuery(eventId: string): CachedQuery<Qualifi
 		'/v1/analysis/qualrankingprediction',
 		{ tournamentKey: eventId },
 		(json) => Array.isArray(json) ? json : []
+	);
+}
+
+/** Fetch once per event; all what-if edits are local. */
+export function rankSimulationQuery(eventId: string): CachedQuery<RankSimulationData> {
+	return cachedQuery(
+		['rankSimulation', eventId],
+		'rank simulation',
+		'/v1/analysis/qualrankingprediction',
+		{ tournamentKey: eventId, details: 'true' },
+		(json) => {
+			const parsed = parseRankSimulationData(json);
+			if (!parsed || parsed.eventId !== eventId)
+				throw new LovatAPIException('Rank simulation is unavailable on this API.');
+			return parsed;
+		}
 	);
 }
 

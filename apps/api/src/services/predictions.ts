@@ -19,6 +19,7 @@ import { season2026 } from "../metrics/season2026.js";
 import { analyzeReports } from "../metrics/engine.js";
 import { sourceFilter } from "./reports.js";
 import { prediction, csv } from "../domain/prediction.js";
+import { rankSimulationData } from "../domain/rankSimulation.js";
 import { rankingSchema, type OfficialReader } from "../official.js";
 import { HttpError } from "../errors.js";
 const names = ["red1", "red2", "red3", "blue1", "blue2", "blue3"] as const;
@@ -253,6 +254,16 @@ export function registerPredictions(
     "session",
     async (ctx) => {
       const event = input(identifier, ctx.query.tournamentKey);
+      const details =
+        ctx.query.details === undefined
+          ? false
+          : input(z.literal("true"), ctx.query.details) === "true";
+      if (details && !event.startsWith("2026"))
+        throw new HttpError(
+          422,
+          "UNSUPPORTED_SEASON",
+          "Rank simulation is not available for this season",
+        );
       const selectedMatch =
         ctx.query.match === undefined
           ? undefined
@@ -261,6 +272,12 @@ export function registerPredictions(
         ctx.query.outcome === undefined
           ? undefined
           : input(z.enum(["red", "blue", "tie"]), ctx.query.outcome);
+      if (details && (selectedMatch || selectedOutcome))
+        throw new HttpError(
+          400,
+          "INVALID_SCENARIO",
+          "Apply scenarios locally using rank simulation data",
+        );
       if (Boolean(selectedMatch) !== Boolean(selectedOutcome))
         throw new HttpError(
           400,
@@ -284,10 +301,12 @@ export function registerPredictions(
           "INVALID_SCENARIO",
           "Select a qualification match at this event",
         );
-      if (!teams.length) return [];
+      if (!teams.length)
+        return details ? { season: 2026, eventId: event, matches: [] } : [];
       if (teams.length > 100)
         throw new HttpError(413, "TOO_MANY_TEAMS", "Select a smaller event");
       const data = await calculate(ctx, teams, ["totalPoints"], true);
+      if (details) return rankSimulationData(event, matches, data);
       const rankings = new Map(
         teams.map((teamNumber) => [
           teamNumber,

@@ -6,6 +6,7 @@ import ReportPage from '#lib/features/reports/ReportPage.svelte';
 import MatchPage from '#lib/features/reports/MatchPage.svelte';
 import AdministrationPage from '#lib/features/administration/AdministrationPage.svelte';
 import PicklistsPage from '#lib/features/picklists/PicklistsPage.svelte';
+import RankSimulationPage from '#lib/features/strategy/rank-simulation/RankSimulationPage.svelte';
 import StrategyPage from '#lib/features/strategy/StrategyPage.svelte';
 import FormsPage from '#lib/features/forms/FormsPage.svelte';
 import ScouterProfile from '#lib/features/scouting/ScouterProfile.svelte';
@@ -52,6 +53,10 @@ export const featureScreens: Partial<Record<RouteName, FeatureScreen>> = {
 	'match.pre.blue': { component: MatchPage },
 	'match.pre.red': { component: MatchPage },
 	'scouting.alliance': { component: ScoutingAlliancePage },
+	'strategy.ranksim': {
+		component: RankSimulationPage,
+		preload: (session) => session.ensureLoaded(),
+	},
 	'scouting.shifts': { component: ShiftPage },
 	'alliances.home': { component: AlliancesPage },
 	'alliances.bracket': { component: AlliancesPage },

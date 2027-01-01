@@ -1,0 +1,428 @@
+<script lang="ts">
+	import { Button, SearchField } from '@highlanderrobotics/magnolia-svelte/v2';
+	import { untrack } from 'svelte';
+	import type {
+		RankSimulationData,
+		RankSimulationOutcome,
+	} from '@lovat/contracts';
+	import type { FeaturePageProps } from '#lib/app/screens.ts';
+	import { rankSimulationQuery } from '#lib/api/endpoints.ts';
+	import Page from '#lib/shared/workspace/Page.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
+	import {
+		demoRankSimulation,
+		simulateRanks,
+		type Overrides,
+	} from './model.ts';
+	import MatchOutcomeRow from './MatchOutcomeRow.svelte';
+	import RankingsTable from './RankingsTable.svelte';
+
+	let { session, onaction, desktop = false }: FeaturePageProps = $props();
+	const eventId = $derived(session.event?.id);
+	const ownTeam = $derived(session.user?.team ?? undefined);
+	const names = $derived(
+		new Map((session.roster ?? []).map((t) => [t.number, t.name])),
+	);
+	let data = $state<RankSimulationData | null>(null);
+	let overrides = $state<Record<string, RankSimulationOutcome>>({});
+	let loading = $state(false),
+		error = $state(''),
+		refresh = $state(0);
+	let loadedEvent: string | undefined;
+	const filters = ['Upcoming', 'My team', 'Changed', 'Played'] as const;
+	let filter = $state<(typeof filters)[number]>('Upcoming');
+	let matchSearch = $state(''),
+		teamSearch = $state('');
+
+	$effect(() => {
+		const id = eventId;
+		const scenario = session.data.kind;
+		session.dataRevision;
+		refresh;
+		let active = true;
+		untrack(() => {
+			if (loadedEvent !== id) {
+				data = null;
+				overrides = {};
+				filter = 'Upcoming';
+				matchSearch = teamSearch = '';
+				loadedEvent = id;
+			}
+			error = '';
+			loading = false;
+			if (!id || !id.startsWith('2026')) {
+				data = null;
+				return;
+			}
+			loading = true;
+			void (async () => {
+				try {
+					let result: RankSimulationData;
+					if (scenario === 'mock') {
+						await session.loadSchedule();
+						if (session.schedule?.eventId !== id)
+							throw new Error('Schedule unavailable');
+						result = demoRankSimulation(session.schedule, session.standings);
+					} else {
+						result = await rankSimulationQuery(id).fn();
+					}
+					if (!active || eventId !== id) return;
+					data = result;
+					const valid = new Set(
+						result.matches.filter((m) => !m.completed).map((m) => m.key),
+					);
+					overrides = Object.fromEntries(
+						Object.entries(overrides).filter(([key]) => valid.has(key)),
+					);
+				} catch (cause) {
+					if (active)
+						error =
+							cause instanceof Error
+								? cause.message
+								: 'Could not load rank simulation';
+				} finally {
+					if (active) loading = false;
+				}
+			})();
+		});
+		return () => {
+			active = false;
+		};
+	});
+
+	const matches = $derived(data?.matches ?? []);
+	const baseline = $derived(simulateRanks(matches));
+	const result = $derived(simulateRanks(matches, overrides as Overrides));
+	const original = $derived(
+		new Map(baseline.rows.map((r) => [r.teamNumber, r.rank])),
+	);
+	const changedCount = $derived(Object.keys(overrides).length);
+	const own = $derived(result.rows.find((r) => r.teamNumber === ownTeam));
+	const ownBaseline = $derived(ownTeam ? original.get(ownTeam) : undefined);
+	const visibleMatches = $derived(
+		matches.filter((match) => {
+			if (filter === 'Played' ? !match.completed : match.completed)
+				return false;
+			if (
+				filter === 'My team' &&
+				![...match.red.teams, ...match.blue.teams].includes(ownTeam ?? -1)
+			)
+				return false;
+			if (filter === 'Changed' && !overrides[match.key]) return false;
+			const query = matchSearch.trim().toLowerCase();
+			const teams = [...match.red.teams, ...match.blue.teams];
+			return (
+				!query ||
+				`Q${match.number} ${teams.map((team) => team + ' ' + (names.get(team) ?? '')).join(' ')}`
+					.toLowerCase()
+					.includes(query)
+			);
+		}),
+	);
+	const visibleRankings = $derived(
+		result.rows.filter(
+			(row) =>
+				!teamSearch ||
+				`${row.teamNumber} ${names.get(row.teamNumber) ?? ''}`
+					.toLowerCase()
+					.includes(teamSearch.trim().toLowerCase()),
+		),
+	);
+	const upcoming = $derived(matches.filter((m) => !m.completed).length);
+	function change(key: string, outcome?: RankSimulationOutcome) {
+		if (outcome) overrides = { ...overrides, [key]: outcome };
+		else {
+			const next = { ...overrides };
+			delete next[key];
+			overrides = next;
+		}
+	}
+	const signed = (n: number) => (n > 0 ? '+' + n : String(n));
+</script>
+
+<Page
+	title="RankSim"
+	large={desktop}
+	titleRowActions={desktop}
+	back={() => onaction({ type: 'navigation.back' })}
+>
+	{#snippet actions()}
+		<Button
+			variant="secondary"
+			disabled={loading || !eventId}
+			onclick={() => refresh++}>Refresh</Button
+		>
+	{/snippet}
+	{#if !eventId}
+		<EmptyState title="Select a tournament" />
+	{:else if !eventId.startsWith('2026')}
+		<EmptyState title="RankSim unavailable for this season" />
+	{:else if !data && loading}
+		<div class="empty" role="status">Loading match predictions…</div>
+	{:else if !data && error}
+		<div class="empty" role="alert">
+			<p>{error}</p>
+			<Button variant="secondary" onclick={() => refresh++}>Retry</Button>
+		</div>
+	{:else if data && !matches.length}
+		<EmptyState title="No qualification matches" />
+	{:else if data}
+		<div class="summary">
+			<div>
+				<span class="eyebrow">{session.event?.name ?? 'Tournament'}</span>
+				<strong
+					>{upcoming} remaining <span class="muted">·</span>
+					{changedCount} changed</strong
+				>
+			</div>
+			<div class="own-summary" aria-live="polite" aria-atomic="true">
+				{#if ownTeam}
+					<small>#{ownTeam} projected rank</small>
+					<strong data-testid="ranksim-own-rank"
+						>{own?.rank == null ? '—' : '#' + own.rank}
+						{#if ownBaseline != null && own?.rank != null && ownBaseline !== own.rank}
+							<span
+								class:positive={ownBaseline > own.rank}
+								class:negative={ownBaseline < own.rank}
+								>{signed(ownBaseline - own.rank)}</span
+							>
+						{/if}
+					</strong>
+				{/if}
+			</div>
+			<Button
+				variant="secondary"
+				disabled={!changedCount}
+				onclick={() => (overrides = {})}>Reset scenario</Button
+			>
+		</div>
+		{#if error}<p role="alert" class="message">
+				Could not refresh: {error}
+			</p>{/if}
+		{#if result.incompleteMatches}<p class="message" role="status">
+				{result.incompleteMatches} match{result.incompleteMatches === 1
+					? ''
+					: 'es'} lack complete prediction or result data. Rankings are partial; unknown
+				bonuses are not counted.
+			</p>{/if}
+		<div class="simulation-grid" class:desktop>
+			<section class="panel" aria-label="Match outcomes">
+				<div class="panel-heading">
+					<h2>Match outcomes</h2>
+					<span>{visibleMatches.length} matches</span>
+				</div>
+				<SearchField
+					label="Search matches"
+					placeholder="Search match or team"
+					bind:value={matchSearch}
+				/>
+				<div class="filters" role="group" aria-label="Match filter">
+					{#each filters as choice}
+						<button
+							type="button"
+							aria-pressed={filter === choice}
+							onclick={() => (filter = choice)}>{choice}</button
+						>
+					{/each}
+				</div>
+				<div class="matches-list">
+					{#each visibleMatches as match (match.key)}
+						<MatchOutcomeRow
+							{match}
+							override={overrides[match.key]}
+							{ownTeam}
+							{names}
+							onchange={(next) => change(match.key, next)}
+						/>
+					{:else}<EmptyState
+							title={matchSearch
+								? 'No matching matches'
+								: filter === 'Changed'
+									? 'No changes yet'
+									: 'No matches'}
+						/>{/each}
+				</div>
+			</section>
+			<section class="panel rankings" aria-label="Simulated rankings">
+				<div class="panel-heading">
+					<h2>Simulated rankings</h2>
+					<span>{result.rows.length} teams</span>
+				</div>
+				<SearchField
+					label="Search projected teams"
+					placeholder="Search teams"
+					bind:value={teamSearch}
+				/>
+				<RankingsTable
+					{visibleRankings}
+					{original}
+					{ownTeam}
+					{names}
+					onlookup={(team) => onaction({ type: 'lookup.team', team })}
+				/>
+				<div class="footnote">
+					Δ vs. automatic forecast. Ranked by RP/match; scores approximate
+					tiebreaks and bonus RPs are estimates.{session.data.kind === 'mock'
+						? ' Sample data.'
+						: ''}
+				</div>
+			</section>
+		</div>
+	{/if}
+</Page>
+
+<style>
+	.summary {
+		display: flex;
+		gap: 18px;
+		align-items: center;
+		justify-content: space-between;
+		padding: 12px 16px;
+		margin-bottom: 12px;
+		border: 1px solid var(--mg-line-subtle, #424242);
+		border-radius: 10px;
+		background: var(--mg-surface, #292929);
+	}
+	.summary > div {
+		min-width: 0;
+		display: grid;
+		gap: 2px;
+	}
+	.summary strong {
+		font-weight: 500;
+		font-size: 18px;
+	}
+	.eyebrow,
+	.muted,
+	.own-summary small {
+		color: var(--mg-fg-secondary, #aaa);
+		font-size: 12px;
+	}
+	.own-summary strong {
+		font:
+			600 22px/1.2 Heebo,
+			sans-serif;
+	}
+	.own-summary strong span {
+		font-size: 13px;
+		margin-left: 5px;
+	}
+	.message {
+		margin: 0 0 10px;
+		color: var(--mg-fg-secondary, #b7b7b7);
+		font-size: 12px;
+		line-height: 1.4;
+	}
+	.simulation-grid {
+		display: grid;
+		gap: 14px;
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.simulation-grid.desktop {
+		grid-template-columns: minmax(340px, 1.07fr) minmax(385px, 1fr);
+		align-items: stretch;
+		height: clamp(380px, calc(100dvh - 245px), 900px);
+	}
+	.panel {
+		padding: 12px;
+		border: 1px solid var(--mg-line-subtle, #424242);
+		border-radius: 10px;
+		background: var(--mg-surface, #252525);
+		display: flex;
+		flex-direction: column;
+		gap: 9px;
+		min-width: 0;
+		min-height: 0;
+	}
+	.panel-heading {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 10px;
+	}
+	.panel-heading h2 {
+		margin: 0;
+		font:
+			600 17px/1.4 Heebo,
+			sans-serif;
+	}
+	.panel-heading span {
+		color: var(--mg-fg-secondary, #aaa);
+		font-size: 12px;
+		white-space: nowrap;
+	}
+	.filters {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+	}
+	.filters button {
+		background: none;
+		border: 1px solid var(--mg-line-subtle, #424242);
+		border-radius: 6px;
+		padding: 5px 9px;
+		color: var(--mg-fg-secondary, #bbb);
+		cursor: pointer;
+		font:
+			500 12px/16px Heebo,
+			sans-serif;
+	}
+	.filters button[aria-pressed='true'] {
+		background: var(--mg-control-selected, #414141);
+		color: var(--mg-fg-primary, #eee);
+	}
+	.filters button:focus-visible {
+		outline: 2px solid var(--mg-fg-primary, #eee);
+		outline-offset: 2px;
+	}
+	.matches-list {
+		display: grid;
+		gap: 8px;
+		align-content: start;
+		overflow: auto;
+		flex: 1;
+		min-height: 0;
+		scrollbar-gutter: stable;
+	}
+	.positive {
+		color: #8ddca0;
+		font-weight: 600;
+	}
+	.negative {
+		color: #f39794;
+		font-weight: 600;
+	}
+	.footnote {
+		color: var(--mg-fg-secondary, #aaa);
+		font-size: 11px;
+		line-height: 1.4;
+		padding-top: 3px;
+	}
+	.empty {
+		min-height: 150px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		flex-direction: column;
+		color: var(--mg-fg-secondary, #aaa);
+	}
+	@media (max-width: 970px) {
+		.simulation-grid.desktop {
+			grid-template-columns: 1fr;
+			height: auto;
+		}
+		.panel {
+			max-height: 70dvh;
+		}
+	}
+	@media (max-width: 560px) {
+		.summary {
+			flex-wrap: wrap;
+			gap: 10px;
+		}
+		.panel {
+			padding: 9px;
+		}
+	}
+</style>
