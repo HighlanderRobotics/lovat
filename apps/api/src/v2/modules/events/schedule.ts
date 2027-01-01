@@ -16,6 +16,10 @@ import { allows } from "../../platform/sources.js";
 import { fail } from "../../platform/problem.js";
 import { session, type RouteBinding } from "../../platform/routes.js";
 import type { PreferencesService } from "../preferences/service.js";
+import {
+  eventRosterRevision,
+  rosterRobotBuildSelection,
+} from "./roster-revision.js";
 
 type Schedule = OperationOutput<"events.matches">;
 type Item = Schedule["items"][number];
@@ -110,6 +114,7 @@ export function createEventScheduleService(
           startDate: true,
           endDate: true,
           officialDataUpdatedAt: true,
+          robotBuilds: rosterRobotBuildSelection,
           teams: {
             select: { teamNumber: true, team: { select: { name: true } } },
             orderBy: { teamNumber: "asc" },
@@ -606,8 +611,10 @@ export function createEventScheduleService(
         ),
       );
       if (hasPractice) supported.add("practice");
-      const rosterRevision = digest(
-        canonical({ event: ref, roster: event.teams }),
+      const rosterRevision = eventRosterRevision(
+        ref,
+        event.teams,
+        event.robotBuilds,
       );
       const scheduleStatus: Schedule["scheduleStatus"] = !supported.size
         ? "not_published"

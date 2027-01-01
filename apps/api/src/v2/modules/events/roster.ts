@@ -1,5 +1,8 @@
 import type { Database } from "../../platform/database.js";
-import { canonical, digest } from "../../platform/crypto.js";
+import {
+  eventRosterRevision,
+  rosterRobotBuildSelection,
+} from "./roster-revision.js";
 import { cursorCodec } from "../../platform/http.js";
 import { resourceIds } from "../../platform/mapping.js";
 import { fail } from "../../platform/problem.js";
@@ -37,9 +40,7 @@ export function eventRoster(
           startDate: true,
           endDate: true,
           officialDataUpdatedAt: true,
-          robotBuilds: {
-            select: { id: true, teamNumber: true, displayName: true },
-          },
+          robotBuilds: rosterRobotBuildSelection,
           teams: {
             orderBy: { teamNumber: "asc" },
             select: { teamNumber: true, team: { select: { name: true } } },
@@ -65,12 +66,10 @@ export function eventRoster(
         startsOn: event.startDate.toISOString().slice(0, 10),
         endsOn: event.endDate.toISOString().slice(0, 10),
       };
-      const rosterRevision = digest(
-        canonical({
-          event: ref,
-          roster: event.teams,
-          robotBuilds: event.robotBuilds,
-        }),
+      const rosterRevision = eventRosterRevision(
+        ref,
+        event.teams,
+        event.robotBuilds,
       );
       let start = 0;
       if (context.query.cursor) {

@@ -2575,6 +2575,47 @@ test("real HTTP/PG/Redis: challenge replay, source preferences, concurrent edits
         "If-None-Match": roster.response.headers.get("etag")!,
       });
       expect(unchanged.response.status).toBe(304);
+      // An event-local build changes both projections even without changing the roster.
+      const build = await db.eventRobotBuild.create({
+        data: {
+          tournamentKey: eventKey,
+          teamNumber: teamNumbers[0],
+          providerParticipantKey: `frc${teamNumbers[1]}B`,
+          parentTeamNumber: teamNumbers[1],
+          variant: "B",
+          displayName: `${teamNumbers[1]}B`,
+        },
+      });
+      await redis.del(
+        namespace + ":rate:" + digest("read:" + fresh.body.data.user.id),
+      );
+      const aliasedRoster = await call(rosterPath, "GET", undefined, headers);
+      expect(aliasedRoster.response.status).toBe(200);
+      expect(aliasedRoster.body.data.items[0].robotBuildId).toBe(build.id);
+      expect(aliasedRoster.body.data.rosterRevision).not.toBe(
+        roster.body.data.rosterRevision,
+      );
+      const aliasedSchedule = await call(
+        eventSchedulePath + "?limit=1",
+        "GET",
+        undefined,
+        headers,
+      );
+      expect(aliasedSchedule.response.status).toBe(200);
+      expect(aliasedSchedule.body.data.filterOptions.rosterRevision).toBe(
+        aliasedRoster.body.data.rosterRevision,
+      );
+      expect(
+        (
+          await call(
+            rosterPath + "&cursor=" + roster.body.data.nextCursor,
+            "GET",
+            undefined,
+            headers,
+          )
+        ).response.status,
+      ).toBe(409);
+      await db.eventRobotBuild.delete({ where: { id: build.id } });
       await db.teamTournament.deleteMany({
         where: { tournamentKey: eventKey, teamNumber: teamNumbers[1] },
       });
