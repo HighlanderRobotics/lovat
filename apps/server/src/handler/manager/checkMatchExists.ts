@@ -4,6 +4,11 @@ import { Request, Response } from "express";
 import prismaClient from "../../prismaClient.js";
 import { MatchType } from "@lovat/db";
 
+export const legacyMatchSelectorSchema = z
+  .union([z.literal("true"), z.literal("false"), z.boolean()])
+  .transform((value) => value === true || value === "true")
+  .optional();
+
 export const checkMatchExists = async (
   req: Request,
   res: Response,
@@ -14,10 +19,7 @@ export const checkMatchExists = async (
         tournamentKey: z.string(),
         teamNumber: z.coerce.number().int(),
         matchNumber: z.coerce.number().int(),
-        isElim: z
-          .union([z.literal("true"), z.literal("false"), z.boolean()])
-          .transform((value) => value === true || value === "true")
-          .optional(),
+        isElim: legacyMatchSelectorSchema,
         matchType: z.nativeEnum(MatchType).optional(),
       })
       .refine(

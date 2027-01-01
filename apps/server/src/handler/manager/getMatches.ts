@@ -477,11 +477,9 @@ export const getMatches = async (
 
     // If teams are filtered, the array will be sparse and has to be condensed
     const denseFormattedMatches: typeof finalFormattedMatches = [];
-    if (params.data.teamFilter) {
-      for (const match of finalFormattedMatches) {
-        if (match) {
-          denseFormattedMatches.push(match);
-        }
+    for (const match of finalFormattedMatches) {
+      if (match) {
+        denseFormattedMatches.push(match);
       }
     }
 

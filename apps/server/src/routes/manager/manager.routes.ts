@@ -37,7 +37,10 @@ import {
   TournamentSchema,
 } from "../../lib/prisma-zod.js";
 import { requireVerifiedTeam } from "../../lib/middleware/requireVerifiedTeam.js";
-import { checkMatchExists } from "../../handler/manager/checkMatchExists.js";
+import {
+  checkMatchExists,
+  legacyMatchSelectorSchema,
+} from "../../handler/manager/checkMatchExists.js";
 
 const router = Router();
 
@@ -187,11 +190,9 @@ registry.registerPath({
       tournamentKey: z.string(),
       teamNumber: z.coerce.number().int(),
       matchNumber: z.coerce.number().int(),
-      isElim: z
-        .union([z.literal("true"), z.literal("false"), z.boolean()])
-        .transform((value) => value === true || value === "true")
-        .optional()
-        .describe("Legacy match selector; provide this or matchType."),
+      isElim: legacyMatchSelectorSchema.describe(
+        "Legacy match selector; provide this or matchType.",
+      ),
       matchType: z
         .enum(["QUALIFICATION", "ELIMINATION", "PRACTICE"])
         .optional(),

@@ -22,7 +22,7 @@ const { getUsers } = await import("../src/handler/manager/getUsers.js");
 const { getProfile } = await import("../src/handler/manager/getProfile.js");
 const { getTeamCode } = await import("../src/handler/manager/getTeamCode.js");
 const { deleteUser } = await import("../src/handler/manager/deleteUser.js");
-const { checkMatchExists } =
+const { checkMatchExists, legacyMatchSelectorSchema } =
   await import("../src/handler/manager/checkMatchExists.js");
 const { checkOnlyOneInstanceOfScouter } =
   await import("../src/handler/manager/checkOnlyInstanceOfScouter.js");
@@ -417,4 +417,10 @@ describe("scouter assignment uniqueness", () => {
       ),
     ).rejects.toThrow();
   });
+});
+
+it("accepts boolean values in the shared legacy match selector schema", () => {
+  expect(legacyMatchSelectorSchema.parse(true)).toBe(true);
+  expect(legacyMatchSelectorSchema.parse(false)).toBe(false);
+  expect(legacyMatchSelectorSchema.safeParse("unknown").success).toBe(false);
 });

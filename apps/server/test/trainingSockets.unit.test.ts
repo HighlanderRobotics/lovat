@@ -381,3 +381,25 @@ it("lets the controller finish WebSocket handshakes after the HTTP server closes
   expect(client.close).toHaveBeenCalledWith(1001, "Server restarting");
   expect(client.terminate).not.toHaveBeenCalled();
 });
+
+it("waits for both overlapping client snapshots before completing shutdown", async () => {
+  mocks.servers[0].close.mockImplementation((callback) => callback?.());
+  const releases: ((value: object) => void)[] = [];
+  mocks.snapshot.mockImplementation(
+    () => new Promise<object>((resolve) => releases.push(resolve)),
+  );
+  const first = authenticate(connect().client);
+  const second = authenticate(connect({ ip: "127.0.0.2" }).client);
+  expect(releases).toHaveLength(2);
+  let finished = false;
+  const closed = control.close().then(() => {
+    finished = true;
+  });
+  releases[0]({ status: "LOBBY" });
+  await first;
+  expect(finished).toBe(false);
+  releases[1]({ status: "LOBBY" });
+  await second;
+  await closed;
+  expect(finished).toBe(true);
+});

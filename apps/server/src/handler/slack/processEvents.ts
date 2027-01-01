@@ -32,7 +32,7 @@ export const processEvent = async (
           workspaceId: params.team_id,
         },
       });
-    } else if (params.event.type === "channel_deleted") {
+    } else {
       await prismaClient.slackSubscription.deleteMany({
         where: {
           channelId: params.event.channel,

@@ -183,3 +183,23 @@ it("returns 400 for malformed JSON without logging the submitted body or reachin
   expect(mocks.findUnique).not.toHaveBeenCalled();
   expect(mocks.findMany).not.toHaveBeenCalled();
 });
+
+it("reports a non-Error rejection without an original stack or private payload", async () => {
+  mocks.findUnique.mockRejectedValueOnce("private payload");
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const response = await request(app)
+    .get("/v1/manager/profile")
+    .set("X-Lovat-Error-Format", "json-v1");
+  expect(response.status).toBe(500);
+  expect(mocks.reportError).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      name: "NonErrorFailure",
+      message: "Internal server error",
+    }),
+    undefined,
+    { method: "GET", code: "INTERNAL_SERVER_ERROR" },
+  );
+  expect(JSON.stringify(mocks.reportError.mock.calls)).not.toContain(
+    "private payload",
+  );
+});

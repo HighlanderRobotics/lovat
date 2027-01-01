@@ -813,3 +813,159 @@ it("treats unknown population feeding quantities as zero", async () => {
     await averageAllTeamFast(testUser, { metric: Metric.totalBallsFed }),
   ).toBe(0);
 });
+
+it("sorts repeated climbs and aggregates multiple matches per tournament without source restrictions", async () => {
+  const events = [150, 20, 140, 10].map((time) => ({
+    action: "CLIMB" as const,
+    position: "NONE" as const,
+    time,
+    points: 0,
+    quantity: null,
+  }));
+  const climbed = {
+    ...report,
+    events,
+    autoClimb: "SUCCEEDED" as const,
+    endgameClimb: "L1" as const,
+  };
+  db.teamMatchData.findMany.mockResolvedValue([
+    { ...rows()[0], scoutReports: [climbed] },
+    { ...rows()[0], key: "m2", scoutReports: [climbed] },
+  ]);
+  const user = { ...testUser, teamSourceRule: { mode: "EXCLUDE", items: [] } };
+  const teams = [971, 254];
+  expect(
+    await averageManyFast(user, {
+      teams,
+      metrics: [Metric.autoClimbStartTime, Metric.l1StartTime],
+    }),
+  ).toMatchObject({
+    [Metric.autoClimbStartTime]: { 254: 13 },
+    [Metric.l1StartTime]: { 254: 18 },
+  });
+  for (const [metric, expected] of [
+    [Metric.autoClimbStartTime, 13],
+    [Metric.l1StartTime, 18],
+  ] as const) {
+    expect((await arrayAndAverageTeams(user, { teams, metric }))[254]).toEqual({
+      average: expected,
+      timeLine: ["m1", "m2"].map((match) => ({
+        match,
+        dataPoint: expected,
+        tournamentName: "Test",
+      })),
+    });
+  }
+  expect(db.teamMatchData.findMany).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      select: expect.objectContaining({
+        scoutReports: expect.objectContaining({
+          where: {
+            training: false,
+            reliability: { in: ["VERIFIED", "UNVERIFIED"] },
+          },
+        }),
+      }),
+    }),
+  );
+  expect(
+    calculateScoutReportMetrics(climbed, [
+      Metric.autoClimbStartTime,
+      Metric.l1StartTime,
+    ]),
+  ).toEqual({
+    [Metric.autoClimbStartTime]: 143,
+    [Metric.l1StartTime]: 13,
+  });
+});
+
+it("uses the earliest scoring stop for an unordered single-report volley timeline", () => {
+  const events = [
+    { action: "STOP_SCORING" as const, time: 100, quantity: 12 },
+    { action: "START_SCORING" as const, time: 10, quantity: null },
+    { action: "STOP_SCORING" as const, time: 50, quantity: 8 },
+  ].map((event) => ({ ...event, position: "NONE" as const, points: 0 }));
+  expect(
+    calculateScoutReportMetrics({ ...report, events }, [Metric.fuelPerSecond]),
+  ).toEqual({ [Metric.fuelPerSecond]: 0.5 });
+});
+
+it.each([Metric.totalFuelOutputted, Metric.totalBallThroughput])(
+  "sums multiple fuel events from the same report (%s)",
+  async (metric) => {
+    db.$queryRawUnsafe.mockResolvedValue(
+      [3, 5].map((quantity) => ({
+        tournamentKey: "2026test",
+        scoutReportUuid: "report",
+        quantity,
+      })),
+    );
+    expect(await averageAllTeamFast(testUser, { metric })).toBe(8);
+  },
+);
+
+it.each([
+  [Metric.fuelPerSecond, "SCORING"],
+  [Metric.feedingRate, "FEEDING"],
+  [Metric.timeFeeding, "FEEDING"],
+] as const)(
+  "ignores sub-threshold and unfinished population intervals (%s)",
+  async (metric, action) => {
+    db.$queryRawUnsafe.mockResolvedValue([
+      {
+        scoutReportUuid: "r",
+        action: `START_${action}`,
+        time: 10,
+        quantity: null,
+      },
+      {
+        scoutReportUuid: "r",
+        action: `STOP_${action}`,
+        time: 10.25,
+        quantity: 2,
+      },
+      {
+        scoutReportUuid: "r",
+        action: `START_${action}`,
+        time: 20,
+        quantity: null,
+      },
+    ]);
+    expect(await averageAllTeamFast(testUser, { metric })).toBe(0);
+  },
+);
+
+it("ignores unfinished defense intervals and retains complete intervals", async () => {
+  db.$queryRawUnsafe.mockResolvedValue([
+    { scoutReportUuid: "r", action: "START_DEFENDING", time: 10 },
+    { scoutReportUuid: "r", action: "STOP_DEFENDING", time: 14 },
+    { scoutReportUuid: "r", action: "START_CAMPING", time: 20 },
+  ]);
+  expect(
+    await averageAllTeamFast(testUser, { metric: Metric.totalDefenseTime }),
+  ).toBe(4);
+});
+
+it("ignores short and unfinished feeding intervals when calculating match metrics", async () => {
+  db.teamMatchData.findMany.mockResolvedValue([
+    {
+      ...rows()[0],
+      scoutReports: [
+        {
+          ...report,
+          events: [
+            { action: "START_FEEDING", time: 10 },
+            { action: "STOP_FEEDING", time: 10.25, quantity: 0 },
+            { action: "START_FEEDING", time: 20 },
+          ],
+        },
+      ],
+    },
+  ]);
+  expect(
+    await averageManyFast(testUser, {
+      teams: [254],
+      metrics: [Metric.timeFeeding],
+    }),
+  ).toEqual({ [Metric.timeFeeding]: { 254: 0 } });
+});

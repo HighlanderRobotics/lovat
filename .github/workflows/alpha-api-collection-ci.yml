@@ -99,6 +99,9 @@ jobs:
       - name: Build legacy Server for local rollback rehearsal
         run: npm ci && npm run build
         working-directory: apps/server
+      - name: Enforce legacy Server unit coverage
+        run: npm run typecheck:test && npm run test:report:prepare && npm run test:coverage:unit
+        working-directory: apps/server
       - name: Rehearse traffic rollback without schema rollback
         run: bun run test:rollout
         working-directory: apps/api

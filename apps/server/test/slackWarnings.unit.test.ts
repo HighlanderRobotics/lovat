@@ -140,3 +140,15 @@ it("logs infrastructure failures without rejecting report ingestion", async () =
   ).resolves.toBeUndefined();
   expect(console.error).toHaveBeenCalledWith(expect.any(Error));
 });
+
+it("ignores unsupported warning types before making requests", async () => {
+  await sendWarningToSlack(
+    "UNKNOWN" as WarningType,
+    1,
+    254,
+    "2026test",
+    "report",
+  );
+  expect(db.teamMatchData.findMany).not.toHaveBeenCalled();
+  expect(db.post).not.toHaveBeenCalled();
+});

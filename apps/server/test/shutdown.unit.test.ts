@@ -255,3 +255,24 @@ it("reports an HTTP drain failure after closing the other clients", async () => 
   expect(s.exit).toHaveBeenCalledExactlyOnceWith(1);
   expect(s.cleanup[2]).toHaveBeenCalledOnce();
 });
+
+it("does not exit a second time if cleanup resolves after the deadline", async () => {
+  const s = setup();
+  let release!: () => void;
+  s.cleanup[0].mockImplementation(
+    () =>
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+  );
+  const done = s.shutdown();
+  s.finishHttp();
+  s.finishSockets();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(s.cleanup[0]).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(10_000);
+  await done;
+  release();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(s.exit).toHaveBeenCalledExactlyOnceWith(1);
+});

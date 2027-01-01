@@ -447,3 +447,50 @@ it("selects a secondary role when the leading role was already encountered", asy
   );
   expect(row).toMatchObject({ mainRole: "FEEDING", secondaryRole: "SCORING" });
 });
+
+it("counts repeated historical reports and ignores match counts for teams without visible reports", async () => {
+  mocks.teamMatchData.findMany.mockResolvedValue([]);
+  mocks.get.mockResolvedValue({
+    data: [{ team_number: 254 }, { team_number: 971 }],
+  });
+  mocks.scoutReport.findMany.mockResolvedValue([
+    { ...report, robotRoles: ["SCORING"] },
+    { ...report, uuid: "report2", robotRoles: ["SCORING"] },
+  ]);
+  mocks.teamMatchData.groupBy.mockResolvedValue([
+    { teamNumber: 254, _count: { key: 1 } },
+    { teamNumber: 971, _count: { key: 3 } },
+  ]);
+  const response = await invoke(getTeamCSV, {
+    query: { tournamentKey: "2026test" },
+  });
+  expect(response.statusCode).toBe(200);
+  expect(parse(response.body)).toEqual([
+    expect.objectContaining({
+      teamNumber: "254",
+      numMatches: "1",
+      numReports: "2",
+      mainRole: "SCORING",
+      secondaryRole: "NONE",
+    }),
+  ]);
+});
+
+it("does not count a scheduled match with no visible reports", async () => {
+  mocks.teamMatchData.findMany.mockResolvedValue([
+    { teamNumber: 254, scoutReports: [report] },
+    { teamNumber: 254, scoutReports: [] },
+    { teamNumber: 971, scoutReports: [] },
+  ]);
+  const response = await invoke(getTeamCSV, {
+    query: { tournamentKey: "2026test" },
+  });
+  expect(response.statusCode).toBe(200);
+  expect(parse(response.body)).toEqual([
+    expect.objectContaining({
+      teamNumber: "254",
+      numMatches: "1",
+      numReports: "1",
+    }),
+  ]);
+});

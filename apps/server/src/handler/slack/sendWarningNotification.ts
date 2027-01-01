@@ -14,6 +14,9 @@ export async function sendWarningToSlack(
   tournamentKey: string,
   reportUuid: string,
 ): Promise<void> {
+  // BREAK is currently the only supported warning type. Reject unknown runtime values
+  // before reading subscriptions or posting a message.
+  if (warning !== WarningType.BREAK) return;
   try {
     const upcomingAlliancePartners = await getUpcomingAlliancePartners(
       teamNumber,
@@ -61,18 +64,16 @@ export async function sendWarningToSlack(
 
       // Call the chat.postMessage method using the built-in WebClient
       if (thread == null || thread == undefined) {
-        if (warning == WarningType.BREAK) {
-          result = await client.chat.postMessage({
-            channel: channel.channelId,
-            // robotBrokeDesc needs to be filtered because old versions of Collection will send it as null, or it might be undefined
-            text: `Heads up! *${scouterName}* reported your alliance partner in *${partnerMatchLabel}*, team *${teamNumber}*, broke in *Q${matchNumber}*.\n${
-              report.robotBrokeDescription &&
-              report.robotBrokeDescription.trim() !== ""
-                ? `> ${report.robotBrokeDescription}`
-                : "> no reason specified"
-            }`,
-          });
-        }
+        result = await client.chat.postMessage({
+          channel: channel.channelId,
+          // robotBrokeDesc needs to be filtered because old versions of Collection will send it as null, or it might be undefined
+          text: `Heads up! *${scouterName}* reported your alliance partner in *${partnerMatchLabel}*, team *${teamNumber}*, broke in *Q${matchNumber}*.\n${
+            report.robotBrokeDescription &&
+            report.robotBrokeDescription.trim() !== ""
+              ? `> ${report.robotBrokeDescription}`
+              : "> no reason specified"
+          }`,
+        });
         const subscriptionIdent = `${channel.channelId}_B`;
 
         await prismaClient.slackNotificationThread.create({
@@ -86,19 +87,17 @@ export async function sendWarningToSlack(
         });
       } else {
         // when there have already been problems reported about a team, we just send a message to the thread instead of having multiple messages
-        if (warning == WarningType.BREAK) {
-          result = await client.chat.postMessage({
-            channel: channel.channelId,
-            thread_ts: thread.messageId,
-            // robotBrokeDesc needs to be filtered because old versions of Collection will send it as null, or it might be undefined
-            text: `Also reported by *${scouterName}* in *Q${matchNumber}*:\n${
-              report.robotBrokeDescription &&
-              report.robotBrokeDescription.trim() !== ""
-                ? `> ${report.robotBrokeDescription}`
-                : "> no reason specified"
-            }`,
-          });
-        }
+        result = await client.chat.postMessage({
+          channel: channel.channelId,
+          thread_ts: thread.messageId,
+          // robotBrokeDesc needs to be filtered because old versions of Collection will send it as null, or it might be undefined
+          text: `Also reported by *${scouterName}* in *Q${matchNumber}*:\n${
+            report.robotBrokeDescription &&
+            report.robotBrokeDescription.trim() !== ""
+              ? `> ${report.robotBrokeDescription}`
+              : "> no reason specified"
+          }`,
+        });
       }
     }
   } catch (error) {
