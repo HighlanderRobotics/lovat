@@ -372,7 +372,7 @@ try {
       console.error(JSON.stringify({ calls, screen: (await page.locator('body').innerText()).slice(0, 500) }));
       throw error;
     });
-  await page.getByTestId('dashboard-home').getByRole('button', { name: 'Qualification 12 LAST MATCH', exact: true }).waitFor();
+  await page.getByTestId('dashboard-home').getByRole('button', { name: 'Qualification 13 NEXT SCHEDULED MATCH', exact: true }).waitFor();
   assert.equal(calls.authorize, 1);
   assert.equal(calls.token, 1);
   assert.ok(calls.profile > 0);

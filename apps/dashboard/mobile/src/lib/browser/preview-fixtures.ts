@@ -74,6 +74,9 @@ export function fixtureRequest(path: string, method = 'GET') {
     }] });
     case eventPath + '/alliances': return respond({ alliances: [{ teams: [9901, 9902, 9903], backup: null }, { teams: [9904, 9905, 9906], backup: null }] });
     case '/v1/manager/matches/' + previewEvent.key: return respond([match(11, true), match(12, true), match(13, false), match(14, false), null, match(1, false, 1)]);
+    case '/v1/manager/workspace/post-match': return respond({ items: [{ id: 'post-match', revision: 'preview-post-match', deleted: false,
+      value: { id: 'post-match', questions: [{ ...form.questions[0], title: 'Post-match driver rating' }] } }], nextSkip: null });
+    case '/v1/manager/post-match-responses': return respond({ items: [], nextSkip: null });
     case '/v1/manager/workspace/forms': return respond({ items: [resource], nextSkip: null });
     case '/v1/manager/workspace/forms/' + form.id: return respond(resource);
     case '/v1/manager/workspace/templates':

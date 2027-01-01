@@ -111,7 +111,7 @@ export function Page({ title, titleControl, back, action, large, children, foote
   return <View style={styles.fill}>
     {backdrop}
     <View style={styles.topbar}>
-      <View style={[styles.side, !!wideActions && { width: typeof wideActions === 'number' ? wideActions : 88 }]}>{back && <IconButton label="Back" icon="Back" onPress={back} />}</View>
+      <View style={[styles.side, !large && !!wideActions && { width: typeof wideActions === 'number' ? wideActions : 88 }]}>{back && <IconButton label="Back" icon="Back" onPress={back} />}</View>
       {!large && (titleControl || <Text style={styles.title} numberOfLines={1}>{title}</Text>)}
       <View style={[styles.side, styles.right, !!wideActions && { width: typeof wideActions === 'number' ? wideActions : 88 }]}>{action}</View>
     </View>

@@ -193,8 +193,9 @@ try {
   assert.equal((await logoArtwork.boundingBox()).width, 24);
   const mountedTabs = phoneHome.getByTestId(/^dashboard-tab-scene-/);
   assert.equal(await mountedTabs.count(), 1, 'only Home mounts at launch');
-  await home.getByRole('button', { name: 'Qualification 12 LAST MATCH' }).waitFor();
-  const homeCard = home.getByTestId('dashboard-match-card').filter({ hasText: 'Qualification 12' });
+  await home.getByRole('button', { name: 'Qualification 13 NEXT SCHEDULED MATCH' }).waitFor();
+  const homeCard = home.getByTestId('dashboard-match-card').filter({ hasText: 'Qualification 13' });
+  await home.getByRole('button', { name: 'Qualification 14 NEXT FOR 9901' }).waitFor();
   assert.equal(await home.getByTestId('dashboard-match-card').count(), 2, 'Home displays two real match cards');
   const cardLayout = async card => {
     const parts = ['heading', 'alliance-blue', 'alliance-red'];
@@ -222,22 +223,8 @@ try {
     }
   }
   const finalScores = { red: 'Red official score: 142', blue: 'Blue official score: 121' };
-  await checkRightScores(homeCard, finalScores);
-  const homeRP = homeCard.getByTestId('match-card-right-score-red');
-  const earnedRP = homeRP.getByRole('img', { name: 'Red Energized: earned', exact: true });
-  const emptyRP = homeRP.getByRole('img', { name: 'Red Supercharged: not earned', exact: true });
-  assert.equal(await homeRP.getByRole('img').count(), 3);
-  for (const point of [earnedRP, emptyRP]) {
-    const glyph = await point.boundingBox();
-    assert.ok(glyph && glyph.width === 12 && glyph.height === 12, 'Home uses equal-size ranking circles');
-  }
-  assert.equal(await earnedRP.locator('svg').count(), 1, 'earned ranking bonuses have a check');
-  assert.equal(await emptyRP.locator('svg').count(), 0, 'unearned ranking bonuses are empty circles');
-  for (const name of ['Demo Highlanders', 'Demo Circuits', 'Demo Mechanics', 'Demo Switchbacks', 'Demo Bearings', 'Demo Assembly']) {
-    await homeCard.getByText(name, { exact: true }).waitFor();
-  }
   await home.getByRole('button', { name: /Qualification 13 NEXT SCHEDULED MATCH/ }).waitFor();
-  const nextHomeScore = home.getByTestId('dashboard-match-card').filter({ hasText: 'Qualification 13' });
+  const nextHomeScore = home.getByTestId('dashboard-match-card').filter({ hasText: 'Qualification 14' });
   const predictions = { red: 'Red predicted score: 138', blue: 'Blue predicted score: 126' };
   for (const side of ['red', 'blue']) {
     await nextHomeScore.getByTestId('match-card-right-score-' + side).getByText('Predicted', { exact: true }).waitFor();
@@ -249,7 +236,7 @@ try {
       'missing forecast RPs stay visible and are not marked as losses');
   }
   await phoneHome.setViewportSize({ width: 320, height: 852 });
-  await checkRightScores(homeCard, finalScores);
+  await checkRightScores(homeCard, predictions);
   await checkRightScores(nextHomeScore, predictions);
   for (const card of [homeCard, nextHomeScore]) {
     assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth), 'full match cards fit a narrow phone');
@@ -261,6 +248,19 @@ try {
   const lookupCard = phoneHome.getByTestId('dashboard-match-card').filter({ hasText: 'Qualification 12' }).filter({ visible: true });
   await lookupCard.waitFor();
   await checkRightScores(lookupCard, finalScores);
+  const lookupRP = lookupCard.getByTestId('match-card-right-score-red');
+  const earnedRP = lookupRP.getByRole('img', { name: 'Red Energized: earned', exact: true });
+  const emptyRP = lookupRP.getByRole('img', { name: 'Red Supercharged: not earned', exact: true });
+  assert.equal(await lookupRP.getByRole('img').count(), 3);
+  for (const point of [earnedRP, emptyRP]) {
+    const glyph = await point.boundingBox();
+    assert.ok(glyph && glyph.width === 12 && glyph.height === 12, 'Home uses equal-size ranking circles');
+  }
+  assert.equal(await earnedRP.locator('svg').count(), 1, 'earned ranking bonuses have a check');
+  assert.equal(await emptyRP.locator('svg').count(), 0, 'unearned ranking bonuses are empty circles');
+  for (const name of ['Demo Highlanders', 'Demo Circuits', 'Demo Mechanics', 'Demo Switchbacks', 'Demo Bearings', 'Demo Assembly']) {
+    await lookupCard.getByText(name, { exact: true }).waitFor();
+  }
   assert.deepEqual(await cardLayout(lookupCard), homeCardLayout, 'Home and Team Lookup use the same match layout');
 
   await phoneHome.getByRole('button', { name: 'Back', exact: true }).last().click();
@@ -312,22 +312,22 @@ try {
     const bounds = await Promise.all(cells.map(cell => cell.boundingBox()));
     assert.ok(row && list && bounds.every(cell => cell &&
       Math.abs(cell.height - cell.width * 22 / 40) < 1 &&
-      Math.abs(cell.width - (row.width - 94) / 6) < 1), 'the six cells keep the Figma 40:22 aspect ratio');
+      Math.abs(cell.width - (row.width - 79) / 6) < 1), 'the six cells keep the Figma 40:22 aspect ratio');
     for (const i of [1, 2, 3, 4, 5]) {
       assert.ok(Math.abs(bounds[i].x - bounds[i - 1].x - bounds[i - 1].width) < 1,
         'adjacent station cells touch');
     }
     const matchNumber = await coverageRow.getByRole('button', { name: 'Qualification 12', exact: true }).boundingBox();
     assert.ok(matchNumber && Math.abs(matchNumber.x - row.x) < 1 &&
-      Math.abs(bounds[0].x - matchNumber.x - matchNumber.width - 7) < 1,
+      Math.abs(bounds[0].x - matchNumber.x - matchNumber.width - 3) < 1,
       'match numbers sit to the left of one connected station grid');
     const gridLeft = bounds[0].x;
     const gridRight = bounds.at(-1).x + bounds.at(-1).width;
-    assert.ok(Math.abs(row.x - list.x - 16) < 1 &&
-      Math.abs(row.x + row.width - (list.x + list.width - 16)) < 1 &&
-      Math.abs(row.x + row.width - gridRight - 47) < 1 &&
+    assert.ok(Math.abs(row.x - list.x) < 1 &&
+      Math.abs(row.x + row.width - (list.x + list.width)) < 1 &&
+      Math.abs(row.x + row.width - gridRight - 39.5) < 1 &&
       Math.abs((gridLeft + gridRight) / 2 - (list.x + list.width / 2)) < 1,
-      'the matrix is centered with equal side columns within standard gutters');
+      'the matrix is centered with equal side columns without reducing its original size');
     assert.equal(await scheduleCoverage.evaluate(el => el.scrollWidth <= el.clientWidth), true);
     const border = await emptyCell.evaluate(el => {
       const { borderRightWidth, borderRightColor } = getComputedStyle(el);
@@ -338,7 +338,7 @@ try {
     for (const cell of [submittedCell, emptyCell]) {
       const mark = await cell.locator('img').first().boundingBox();
       assert.ok(mark && Math.abs(mark.width - mark.height) < 1 &&
-        Math.abs(mark.width - (row.width - 94) / 6 * 12 / 40) < 1, 'icons scale with station cells');
+        Math.abs(mark.width - (row.width - 79) / 6 * 12 / 40) < 1, 'icons scale with station cells');
     }
     return bounds[0].height;
   }
@@ -346,7 +346,7 @@ try {
   const separator = await scheduleCoverage.getByTestId('scouting-shift-separator').first().boundingBox();
   const matrixRow = await coverageRow.boundingBox();
   assert.ok(separator && matrixRow && separator.height <= 1 &&
-    Math.abs(separator.width - matrixRow.width + 94) < 1 &&
+    Math.abs(separator.width - matrixRow.width + 79) < 1 &&
     Math.abs(separator.x + separator.width / 2 - matrixRow.x - matrixRow.width / 2) < 1,
     'shifts are separated by a centered thin line matching the station grid');
   const dividerSpacing = await scheduleCoverage.getByTestId('scouting-shift-separator').first().evaluate(el => {
@@ -360,6 +360,12 @@ try {
   await phoneHome.setViewportSize({ width: 393, height: 852 });
   assert.equal(await submittedCell.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(121, 63, 62)');
   assert.equal(await emptyCell.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(41, 41, 41)');
+  const postMatch = phoneHome.getByRole('button', { name: 'Post-match questions', exact: true });
+  await postMatch.click();
+  await phoneHome.getByText('Post-match driver rating', { exact: true }).waitFor();
+  await phoneHome.getByRole('tab', { name: 'Responses', exact: true }).last().click();
+  await phoneHome.getByText('No responses yet', { exact: true }).waitFor();
+  await phoneHome.getByRole('button', { name: 'Back', exact: true }).last().click();
   const mainAlliance = phoneHome.getByRole('button', { name: /^Scouting alliance/ });
   await mainAlliance.waitFor();
   await phoneHome.getByRole('tab', { name: 'Responses', exact: true }).click();
@@ -590,6 +596,7 @@ try {
   await desktop.getByText('No timeline available', { exact: true }).waitFor();
   await desktop.getByRole('button', { name: /^Forms/ }).click();
   await desktop.getByRole('button', { name: 'Forms library', exact: true }).click();
+  assert.equal(await desktop.getByRole('button', { name: /Post-match questions/ }).count(), 0);
   await desktop.getByText('Sample pit scouting', { exact: true }).click();
   await desktop.getByText('Intake consistency', { exact: true }).waitFor();
   await desktop.getByRole('button', { name: /Intake consistency/ }).click();

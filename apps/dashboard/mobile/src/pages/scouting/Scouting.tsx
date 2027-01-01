@@ -1,3 +1,4 @@
+import { PostMatchQuestions } from '../../components/scouting/PostMatchQuestions';
 import { CoverageInfoButton, CoverageSchedule } from '../../components/scouting/ScoutingCoverage';
 import { Directory,DirectoryDialog,type DirectoryMode } from '../../components/scouting/ScouterDirectory';
 import { useEffect, useState } from 'react';
@@ -15,6 +16,7 @@ export function Scouting({ current }: { current: boolean }) {
   const { profile, event, go, matches, scheduleState } = useDashboard();
   const [tab, setTab] = useState(tabs[0]);
   const [legendOpen, setLegendOpen] = useState(false);
+  const [postMatch, setPostMatch] = useState(false);
   const [dialog, setDialog] = useState<DirectoryMode>();
   const [generation, setGeneration] = useState(0);
   const admin = profile.role === 'SCOUTING_LEAD';
@@ -35,7 +37,8 @@ export function Scouting({ current }: { current: boolean }) {
   }, [scope]);
   const hasPending = alliance.data?.pending.some(item => item.direction === 'incoming') ?? false;
   const showInfo = tab === 'Schedule' && matches.length > 0 && !scheduleState.unconfirmed;
-  return <Page title="Scouting" large wideActions={showInfo && admin && event ? 132 : true} scroll={false}
+  const actionWidth = 44 * (2 + Number(showInfo) + Number(tab === 'Scouters' || !!(admin && event && tab === 'Schedule')));
+  return <Page title="Scouting" large wideActions={actionWidth} scroll={false}
     action={<View testID="scouting-header-actions" style={{ flexDirection: 'row' }}>
       {showInfo && <CoverageInfoButton onPress={() => setLegendOpen(true)} />}
       {tab === 'Scouters' && <IconButton label="Archived scouters" icon="Archive" onPress={() => go({ name: 'scouters', archived: true })} />}
@@ -44,6 +47,7 @@ export function Scouting({ current }: { current: boolean }) {
           icon="ScoutingAlliance" onPress={() => go({ name: 'scouting-alliance' })} />
         {hasPending && <View testID="scouting-alliance-pending-dot" pointerEvents="none" style={scoutingStyles.pendingDot} />}
       </View>}
+      <IconButton label="Post-match questions" icon="Forms" onPress={() => setPostMatch(true)} />
       <IconButton label="Scan QR codes" icon="Scan" onPress={() => go({ name: 'report-scanner' })} />
     </View>}
     sticky={<Segmented items={tabs} selected={tab} onSelect={setTab} />}>
@@ -60,6 +64,7 @@ export function Scouting({ current }: { current: boolean }) {
         </FloatingFooter>}
       </View>;
     }} />
+    {postMatch && <PostMatchQuestions key={profile.id + ':' + profile.team?.team.number} close={() => setPostMatch(false)} canEdit={admin} />}
     {!!dialog && <DirectoryDialog mode={dialog} archived={false} close={() => setDialog(undefined)} saved={() => {
       setDialog(undefined); setGeneration(value => value + 1);
     }} />}

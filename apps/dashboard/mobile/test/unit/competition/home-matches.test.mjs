@@ -4,39 +4,55 @@ import { displayMatchScores, finishedTeamSchedule, homeMatchCards } from '../../
 
 const make = (key, phase, red = []) => ({ key, phase, red: red.map(number => ({ number })), blue: [] });
 
-test('Home uses event-wide status, skips practice, and does not claim an unfinished match is live', () => {
+const selected = (schedule, team = 8033) =>
+  homeMatchCards(schedule, team).map(({ match, label }) => [match.key, label]);
+
+test('Home shows the next scheduled match and the next distinct match for the registered team', () => {
   const schedule = [make('event_qm1', 'Completed'), make('event_pm2', 'Upcoming'),
     make('event_qm2', 'Upcoming'), make('event_qm3', 'Upcoming', [8033])];
-  assert.deepEqual(homeMatchCards(schedule, 8033).map(({ match, label }) => [match.key, label]), [
-    ['event_qm1', 'Last match'], ['event_qm2', 'Next scheduled match'],
+  assert.deepEqual(selected(schedule), [
+    ['event_qm2', 'Next scheduled match'], ['event_qm3', 'Next for 8033'],
+  ]);
+  assert.deepEqual(selected(schedule, 1678), [
+    ['event_qm2', 'Next scheduled match'], ['event_qm1', 'Previous match'],
   ]);
 });
 
-test('Home prioritizes the confirmed live match and next match over the completed match', () => {
-  const schedule = [make('event_qm1', 'Completed'), make('event_qm2', 'In progress'), make('event_qm3', 'Upcoming', [8033])];
-  assert.deepEqual(homeMatchCards(schedule, 8033).map(({ label }) => label), ['Live', 'Next match']);
+test('Home prioritizes upcoming matches even if play is currently live', () => {
+  const schedule = [make('event_qm1', 'Completed'), make('event_qm2', 'In progress'),
+    make('event_qm3', 'Upcoming', [8033]), make('event_qm4', 'Upcoming', [8033])];
+  assert.deepEqual(selected(schedule), [
+    ['event_qm3', 'Next scheduled match'], ['event_qm4', 'Next for 8033'],
+  ]);
 });
 
-test('Home shows two distinct upcoming matches before tournament play begins', () => {
+test('Home falls back to previous when the next team match is already shown', () => {
+  const schedule = [make('event_qm1', 'Completed'), make('event_qm2', 'Upcoming', [8033]),
+    make('event_qm3', 'Upcoming', [1678])];
+  assert.deepEqual(selected(schedule), [
+    ['event_qm2', 'Next scheduled match'], ['event_qm1', 'Previous match'],
+  ]);
+});
+
+test('Home shows the first two upcoming matches in chronological order before play begins', () => {
   const schedule = [make('event_pm1', 'Upcoming'), make('event_qm1', 'Upcoming'),
-    make('event_qm2', 'Upcoming', [8033]), make('event_qm3', 'Upcoming')];
-  assert.deepEqual(homeMatchCards(schedule, 8033).map(({ match, label }) => [match.key, label]), [
-    ['event_qm1', 'Next scheduled match'], ['event_qm2', 'Next for 8033'],
+    make('event_qm2', 'Upcoming'), make('event_qm3', 'Upcoming', [8033])];
+  assert.deepEqual(selected(schedule), [
+    ['event_qm1', 'Next scheduled match'], ['event_qm2', 'Upcoming match'],
   ]);
-  assert.deepEqual(homeMatchCards(schedule, undefined).map(({ match }) => match.key), ['event_qm1', 'event_qm2']);
 });
 
-test('Home shows last and previous when all official matches are complete', () => {
+test('Home shows two most recent results oldest to latest when all official matches are complete', () => {
   const schedule = ['1', '2', '3'].map(number => make('event_qm' + number, 'Completed'));
-  assert.deepEqual(homeMatchCards(schedule, 8033).map(({ match, label }) => [match.key, label]), [
-    ['event_qm3', 'Last match'], ['event_qm2', 'Previous match'],
+  assert.deepEqual(selected(schedule), [
+    ['event_qm2', 'Previous match'], ['event_qm3', 'Last match'],
   ]);
 });
 
-test('Home fills the second slot with last or another live match when no future match is available', () => {
+test('Home fills the second slot with a previous or another live match if no upcoming match is left', () => {
   const live = make('event_qm2', 'In progress');
   const last = make('event_qm1', 'Completed');
-  assert.deepEqual(homeMatchCards([last, live], 8033).map(({ label }) => label), ['Live', 'Last match']);
+  assert.deepEqual(homeMatchCards([last, live], 8033).map(({ label }) => label), ['Live', 'Previous match']);
   assert.deepEqual(homeMatchCards([live, make('event_qm3', 'In progress')], 8033).map(({ label }) => label), ['Live', 'Live']);
 });
 

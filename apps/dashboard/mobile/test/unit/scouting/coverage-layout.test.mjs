@@ -8,7 +8,9 @@ test('schedule coverage has symmetric gutters and six proportional cells on narr
     const outside = (width - rowWidth) / 2;
     const left = outside + coverageSideWidth;
     const right = width - left - gridWidth;
-    assert.ok(outside >= coverageDimensions.inset);
+    assert.ok(outside >= 0);
+    const originalWidth = width - 2 * coverageDimensions.inset - coverageDimensions.labelWidth - coverageDimensions.labelGap;
+    assert.equal(gridWidth, Math.min(originalWidth, coverageDimensions.chipWidth * coverageDimensions.stations * coverageDimensions.maxIconScale));
     assert.equal(left, right);
     assert.equal(gridWidth, cellWidth * coverageDimensions.stations);
     assert.ok(cellWidth > 0);

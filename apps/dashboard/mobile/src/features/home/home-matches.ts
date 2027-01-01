@@ -6,31 +6,39 @@ type Card = { match: Match; label: string };
 export function homeMatchCards(schedule: readonly Match[], team: number | undefined): Card[] {
   const matches = [...new Map(schedule.filter(match => !/_pm\d+$/i.test(match.key))
     .map(match => [match.key, match])).values()];
+  // The schedule is already in event ordinal order. Keep two distinct real
+  // matches, prioritizing upcoming play for the user's registered team.
   const completed = matches.filter(match => match.phase === 'Completed');
-  const last = completed.at(-1);
   const live = matches.filter(match => match.phase === 'In progress');
   const upcoming = matches.filter(match => match.phase === 'Upcoming');
-  const nextOwn = team == null ? undefined : upcoming.find(match =>
-    [...match.red, ...match.blue].some(slot => slot.number === team));
+  const last = completed.at(-1);
   const cards: Card[] = [];
   const add = (match: Match | undefined, label: string) => {
     if (cards.length < 2 && match && !cards.some(card => card.match.key === match.key)) cards.push({ match, label });
   };
-  // Keep the live/next pair while a match is running; otherwise show last/next.
-  // Before or after the tournament (or gaps in its schedule), fill the other
-  // slot with a real, distinct match rather than a placeholder or a duplicate.
-  if (live.length) {
-    add(live[0], 'Live');
-    add(upcoming[0], 'Next match');
-    add(last, 'Last match');
-  } else {
-    add(last, 'Last match');
-    add(upcoming[0], 'Next scheduled match');
+  if (!live.length && !upcoming.length) {
+    // Completed event: the two most recent matches, oldest first.
+    for (const match of completed.slice(-2)) add(match, match === last ? 'Last match' : 'Previous match');
+    return cards;
   }
+  if (!completed.length && !live.length) {
+    // Before play starts, the first two matches in schedule order.
+    for (const match of upcoming.slice(0, 2)) add(match, match === upcoming[0] ? 'Next scheduled match' : 'Upcoming match');
+    return cards;
+  }
+
+  const next = upcoming[0];
+  add(next, 'Next scheduled match');
+  const nextOwn = team == null ? undefined : upcoming.find(match =>
+    match.key !== next?.key && [...match.red, ...match.blue].some(slot => slot.number === team));
   add(nextOwn, 'Next for ' + team);
+  // If there is no separate upcoming team match, show the most recent result.
+  // At the very end of live play, keep the running match visible as well.
+  if (!next) add(live[0], 'Live');
+  add(last, 'Previous match');
   for (const match of live) add(match, 'Live');
   for (const match of upcoming) add(match, 'Upcoming match');
-  for (const match of [...completed].reverse()) add(match, match.key === last?.key ? 'Last match' : 'Previous match');
+  for (const match of [...completed].reverse()) add(match, 'Previous match');
   return cards;
 }
 

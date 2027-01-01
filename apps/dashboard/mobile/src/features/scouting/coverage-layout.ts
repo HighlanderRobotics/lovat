@@ -1,5 +1,5 @@
-// Center the six station cells independently of the match number column. The
-// matching trailing gutter keeps the grid centered at every phone/tablet width.
+// Retain the station widths from before the centering change. Distribute
+// the former left label column and both outer margins evenly around the grid.
 export const coverageDimensions = {
   inset: 16,
   labelWidth: 40,
@@ -11,12 +11,14 @@ export const coverageDimensions = {
 } as const;
 
 const { inset, labelWidth, labelGap, chipWidth, stations, maxIconScale } = coverageDimensions;
-export const coverageSideWidth = labelWidth + labelGap;
+export const coverageSideWidth = inset + (labelWidth + labelGap) / 2;
+export const coverageLabelGap = 3;
 export const coverageMaxRowWidth = 2 * coverageSideWidth + chipWidth * stations * maxIconScale;
 
 export function coverageGeometry(listWidth: number) {
-  const rowWidth = Math.max(0, Math.min(coverageMaxRowWidth, listWidth - inset * 2));
-  const gridWidth = Math.max(0, rowWidth - coverageSideWidth * 2);
+  const rowWidth = Math.max(0, Math.min(coverageMaxRowWidth, listWidth));
+  const sideWidth = Math.min(coverageSideWidth, rowWidth / 2);
+  const gridWidth = Math.max(0, rowWidth - sideWidth * 2);
   const cellWidth = gridWidth / stations;
   const iconScale = Math.min(maxIconScale, Math.max(0.8, cellWidth / chipWidth));
   return { rowWidth, gridWidth, cellWidth, iconScale };

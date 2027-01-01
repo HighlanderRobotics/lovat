@@ -12,7 +12,7 @@ import { type Match,type Slot } from '../../lib/api';
 import { useDashboard } from '../../lib/navigation/navigation';
 import { useLoad } from '../../lib/data/load';
 import { coverageItems,type CoverageItem,type ShiftRange } from '../../features/scouting/coverage-groups';
-import { coverageDimensions,coverageGeometry,coverageMaxRowWidth,coverageSideWidth } from '../../features/scouting/coverage-layout';
+import { coverageDimensions,coverageGeometry,coverageMaxRowWidth,coverageSideWidth,coverageLabelGap } from '../../features/scouting/coverage-layout';
 
 export function CoverageSchedule({ current, hasFooter, alliance, legendOpen, closeLegend }: { current: boolean; hasFooter: boolean; legendOpen: boolean; closeLegend: () => void; alliance: Pick<ReturnType<typeof useLoad<AllianceState>>, 'data' | 'loading' | 'reload'> }) {
   const { event, matches, roster, scheduleState, go } = useDashboard();
@@ -39,12 +39,12 @@ export function CoverageSchedule({ current, hasFooter, alliance, legendOpen, clo
       data={entries} keyExtractor={coverageKey} renderItem={renderItem}
       onRefresh={() => { alliance.reload(); shifts.reload(); scheduleState.reload(); }} refreshing={scheduleState.loading || alliance.loading}
       initialNumToRender={16} maxToRenderPerBatch={12} windowSize={3}
-      ListHeaderComponent={<>
+      ListHeaderComponent={<View style={matrix.header}>
         <Message {...scheduleState} retry={scheduleState.reload}
           empty={!event ? 'Choose a tournament' : !scheduleState.loading && !matches.length ? 'Schedule not available' : undefined} />
         {shifts.error && <Message error={shifts.error} retry={shifts.reload} />}
         {scheduleState.unconfirmed && <Message empty="Scouting coverage needs a fresh schedule." />}
-      </>} />
+      </View>} />
     <Dialog open={legendOpen} title="How to read this table" close={closeLegend}>
       <DialogContents>
         <LegendRow label="No one assigned" scouters={[]} />
@@ -142,7 +142,7 @@ const CoverageRow = memo(function CoverageRow({ match, first, last, focus, iconS
   return <View testID={'scouting-coverage-row-' + match.key} style={matrix.row}>
     <Pressable accessibilityRole="button" accessibilityLabel={match.label}
       onPress={() => focus(match.key)} style={matrix.matchNumber}>
-      <Text numberOfLines={1} style={matrix.label}>{matchLabel}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={matrix.label}>{matchLabel}</Text>
     </Pressable>
     {stations.map(renderStation)}
     <View accessible={false} pointerEvents="none" style={matrix.trailingGutter} />
@@ -151,16 +151,17 @@ const CoverageRow = memo(function CoverageRow({ match, first, last, focus, iconS
 
 const gridLine = 'rgba(255, 255, 255, 0.12)';
 const stroke = StyleSheet.hairlineWidth;
-const { chipWidth: figmaChipWidth, chipHeight, inset: gridInset, labelWidth: matchColumnWidth, labelGap: matchColumnGap } = coverageDimensions;
+const { chipWidth: figmaChipWidth, chipHeight, inset: gridInset } = coverageDimensions;
 const matrix = StyleSheet.create({
-  list: { paddingHorizontal: gridInset, paddingTop: 4, paddingBottom: 24 },
+  list: { paddingTop: 4, paddingBottom: 24 },
+  header: { paddingHorizontal: gridInset },
   listAboveFooter: { paddingBottom: 64 },
   separator: { alignSelf: 'center', height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 14 },
   help: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   helpIcon: { width: 18, height: 18 },
   row: { width: '100%', maxWidth: coverageMaxRowWidth, alignSelf: 'center', flexDirection: 'row', alignItems: 'center' },
   trailingGutter: { width: coverageSideWidth, flexShrink: 0 },
-  matchNumber: { width: matchColumnWidth, marginRight: matchColumnGap, alignItems: 'flex-end', justifyContent: 'center' },
+  matchNumber: { width: coverageSideWidth - coverageLabelGap, marginRight: coverageLabelGap, flexShrink: 0, alignItems: 'flex-end', justifyContent: 'center' },
   label: { fontSize: 14, fontWeight: '500', color: colors.text },
   cell: { flexGrow: 1, flexBasis: 0, minWidth: 0, aspectRatio: figmaChipWidth / chipHeight, alignItems: 'center', justifyContent: 'center',
     borderRightWidth: stroke, borderBottomWidth: stroke, borderColor: gridLine, backgroundColor: colors.panel, overflow: 'hidden' },
