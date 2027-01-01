@@ -20,7 +20,11 @@ SCANNER_STATUS = "Scan QR codes from Lovat Collection"
 SCOUTING_HEADER_ACTION = "Scan QR codes"
 CAMERA = "android.permission.CAMERA"
 PERMISSION_CONTROLLERS = ("com.android.permissioncontroller", "com.google.android.permissioncontroller")
-DENY_BUTTON_IDS = {f"{package}:id/permission_deny_button" for package in PERMISSION_CONTROLLERS}
+DENY_BUTTON_IDS = {
+    f"{package}:id/{button}"
+    for package in PERMISSION_CONTROLLERS
+    for button in ("permission_deny_button", "permission_deny_and_dont_ask_again_button")
+}
 # Input is a series of visible button labels; the last regex is an independent
 # screen/content anchor. Each case starts again from the fixture Home.
 CASES = (
@@ -181,6 +185,10 @@ def self_test():
     deny = '<node package="{0}" resource-id="{0}:id/permission_deny_button" clickable="true" enabled="true" bounds="[10,20][40,60]"/>'
     for package in PERMISSION_CONTROLLERS:
         assert permission_deny_button(deny.format(package), None, None) == (25, 40)
+        permanent = deny.format(package).replace("permission_deny_button", "permission_deny_and_dont_ask_again_button")
+        assert permission_deny_button(permanent, None, None) == (25, 40)
+        allow = deny.format(package).replace("permission_deny_button", "permission_allow_foreground_only_button")
+        assert permission_deny_button(allow, None, None) is None
     assert permission_deny_button(deny.format(PACKAGE), None, None) is None
     assert permission_deny_button(deny.format(PERMISSION_CONTROLLERS[0]).replace('enabled="true"', 'enabled="false"'), None, None) is None
     assert len({name for name, *_ in CASES}) == len(CASES)
