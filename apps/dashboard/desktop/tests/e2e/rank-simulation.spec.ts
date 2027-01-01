@@ -22,6 +22,8 @@ test('RankSim edits several matches and immediately updates the right-hand ranki
 		rankings.boundingBox(),
 	]);
 	expect(right!.x).toBeGreaterThanOrEqual(left!.x + left!.width);
+	expect(right!.width / (left!.width + right!.width)).toBeGreaterThan(0.25);
+	expect(right!.width / (left!.width + right!.width)).toBeLessThan(0.34);
 	const table = rankings.getByRole('table', {
 		name: 'Projected qualification rankings',
 	});
@@ -42,11 +44,12 @@ test('RankSim edits several matches and immediately updates the right-hand ranki
 	const outcome = state.endsWith('red') ? 'blue' : 'red';
 	const opponent = outcome === 'blue' ? 'red' : 'blue';
 	const team = await modeled
-		.locator('.alliance.' + opponent + ' .team strong')
+		.locator('.alliance.' + opponent + ' .sim-team strong')
 		.first()
 		.innerText();
 	const rp = table.locator('tr[data-team="' + team + '"] td').nth(3);
 	const initialRp = Number.parseInt(await rp.innerText());
+	await expect(modeled.locator('[data-desktop-match-row]')).toBeVisible();
 	const loss = state.endsWith('tie') ? 1 : 3;
 
 	await modeled
@@ -55,6 +58,8 @@ test('RankSim edits several matches and immediately updates the right-hand ranki
 	await expect(
 		modeled.getByRole('button', { name: new RegExp(outcome + ' wins') }),
 	).toHaveAttribute('aria-pressed', 'true');
+	await expect(modeled.locator('.alliance.' + outcome)).toHaveClass(/winning/);
+	await expect(modeled.locator('.alliance.' + opponent)).toHaveClass(/losing/);
 	await expect
 		.poll(async () => Number.parseInt(await rp.innerText()))
 		.toBe(initialRp - loss);

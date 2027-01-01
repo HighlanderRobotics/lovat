@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { RankSimulationOutcome } from '@lovat/contracts';
 	import type { MatchCardForecast } from './matchForecast.ts';
 	import type {
 		ScheduledMatch,
@@ -18,6 +19,7 @@
 		selectedTeam,
 		prediction,
 		emphasizeWinner = true,
+		simulation,
 		onteam,
 	}: {
 		match: ScheduledMatch;
@@ -26,7 +28,13 @@
 		selectedTeam?: number;
 		prediction?: MatchCardForecast;
 		emphasizeWinner?: boolean;
-		onteam: (team: number) => void;
+		simulation?: {
+			outcome: RankSimulationOutcome | null;
+			scores: Record<'blue' | 'red', number | null>;
+			rankingPoints: Record<'blue' | 'red', number | null>;
+			onselect?: (color: 'blue' | 'red') => void;
+		};
+		onteam?: (team: number) => void;
 	} = $props();
 
 	const names = $derived(
@@ -36,19 +44,25 @@
 	const official = $derived(
 		final ? matchScoreboard(eventId, match) : undefined,
 	);
-	const score = $derived({
-		blue: final ? (official?.blue.score ?? null) : (prediction?.blue ?? null),
-		red: final ? (official?.red.score ?? null) : (prediction?.red ?? null),
-	});
+	const score = $derived(
+		simulation?.scores ?? {
+			blue: final ? (official?.blue.score ?? null) : (prediction?.blue ?? null),
+			red: final ? (official?.red.score ?? null) : (prediction?.red ?? null),
+		},
+	);
 	const winner = $derived(
-		!final ||
-			score.blue == null ||
-			score.red == null ||
-			score.blue === score.red
-			? null
-			: score.blue > score.red
-				? 'blue'
-				: 'red',
+		simulation
+			? simulation.outcome === 'tie'
+				? null
+				: simulation.outcome
+			: !final ||
+				  score.blue == null ||
+				  score.red == null ||
+				  score.blue === score.red
+				? null
+				: score.blue > score.red
+					? 'blue'
+					: 'red',
 	);
 	const colors = ['blue', 'red'] as const;
 	function coverage(station: StationScouting | undefined) {
@@ -58,7 +72,11 @@
 	}
 </script>
 
-<div class="match-alliances" data-desktop-alliance-strip>
+<div
+	class="match-alliances"
+	class:simulation={!!simulation}
+	data-desktop-alliance-strip
+>
 	{#each colors as color}
 		{@const stations =
 			color === 'blue' ? match.blueStations : match.redStations}
@@ -76,37 +94,46 @@
 					{@const station = stations.find((item) => item.team === number)}
 					{@const name = names.get(number)}
 					<div class="team-slot">
-						<span
-							class="coverage"
-							title={station?.submitted
-								? 'Report submitted'
-								: station?.scouter
-									? 'Report pending'
-									: 'No assigned scouter'}
-						>
-							<CoverageMarkers
-								scouters={coverage(station)}
-								blue={color === 'blue'}
-							/>
-							{#if station && station.externalReports > 0}<small
-									aria-label={`${station.externalReports} external reports`}
-									>+{station.externalReports}</small
-								>{/if}
-						</span>
-						<button
-							type="button"
-							class:selected={number === selectedTeam}
-							title={name}
-							onclick={() => onteam(number)}
-						>
-							<strong>{number}</strong>
-							{#if name}<span>{name}</span>{/if}
-						</button>
+						{#if !simulation}<span
+								class="coverage"
+								title={station?.submitted
+									? 'Report submitted'
+									: station?.scouter
+										? 'Report pending'
+										: 'No assigned scouter'}
+							>
+								<CoverageMarkers
+									scouters={coverage(station)}
+									blue={color === 'blue'}
+								/>
+								{#if station && station.externalReports > 0}<small
+										aria-label={`${station.externalReports} external reports`}
+										>+{station.externalReports}</small
+									>{/if}
+							</span>{/if}
+						{#if simulation}<div
+								class="sim-team"
+								class:selected={number === selectedTeam}
+								title={name}
+							>
+								<strong>{number}</strong>{#if name}<span>{name}</span>{/if}
+							</div>{:else}<button
+								type="button"
+								class:selected={number === selectedTeam}
+								title={name}
+								onclick={() => onteam?.(number)}
+							>
+								<strong>{number}</strong>
+								{#if name}<span>{name}</span>{/if}
+							</button>{/if}
 					</div>
 				{/each}
 			</div>
 			<div class="score-block">
-				{#if bonuses?.length}
+				{#if simulation}<small class="sim-rp"
+						>{simulation.rankingPoints[color] ?? '—'}
+						{final ? 'RP' : 'bonus RP'}</small
+					>{:else if bonuses?.length}
 					<div
 						class="bonuses"
 						aria-label={`${color === 'blue' ? 'Blue' : 'Red'} ${final ? '' : 'projected '}ranking bonuses`}
@@ -139,7 +166,10 @@
 						{/each}
 					</div>
 				{/if}
-				<div class="score" class:winning-score={winner === color}>
+				<div
+					class="score"
+					class:winning-score={!simulation && winner === color}
+				>
 					<strong
 						>{score[color] == null ? '—' : Math.round(score[color])}</strong
 					>
@@ -148,6 +178,15 @@
 					{/if}
 				</div>
 			</div>
+			{#if simulation?.onselect}
+				<button
+					type="button"
+					class="select-alliance"
+					aria-label={'Q' + match.number + ' ' + color + ' wins'}
+					aria-pressed={winner === color}
+					onclick={() => simulation?.onselect?.(color)}
+				></button>
+			{/if}
 		</div>
 	{/each}
 </div>
@@ -215,7 +254,8 @@
 		font-size: 9px;
 		line-height: 10px;
 	}
-	.team-slot button {
+	.team-slot button,
+	.sim-team {
 		display: grid;
 		min-width: 0;
 		padding: 0;
@@ -228,7 +268,8 @@
 			500 var(--match-team-number-size, 18px)/20px Heebo,
 			sans-serif;
 	}
-	.team-slot button span {
+	.team-slot button span,
+	.sim-team span {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -236,7 +277,8 @@
 			400 var(--match-team-name-size, 12px)/14px Roboto,
 			sans-serif;
 	}
-	.team-slot button.selected strong {
+	.team-slot button.selected strong,
+	.sim-team.selected strong {
 		text-decoration: underline;
 		text-underline-offset: 3px;
 	}
@@ -303,5 +345,40 @@
 		position: absolute;
 		inset: 4px 3px;
 		background: currentColor;
+	}
+	.simulation .alliance {
+		position: relative;
+		padding: 8px;
+	}
+	.simulation .alliance.winning {
+		background: color-mix(in srgb, var(--alliance) 80%, white);
+		box-shadow: inset 0 0 0 2px #ffffffa0;
+	}
+	.simulation .alliance.losing {
+		background: color-mix(in srgb, var(--alliance) 46%, #171717);
+	}
+	.simulation .score-block {
+		flex-direction: column;
+		gap: 1px;
+	}
+	.sim-rp {
+		font-size: 10px;
+		white-space: nowrap;
+		color: inherit;
+	}
+	.select-alliance {
+		position: absolute;
+		inset: 0;
+		border: 0;
+		border-radius: inherit;
+		background: transparent;
+		cursor: pointer;
+	}
+	.select-alliance:hover {
+		box-shadow: inset 0 0 0 1px #ffffff90;
+	}
+	.select-alliance:focus-visible {
+		outline: 2px solid white;
+		outline-offset: 2px;
 	}
 </style>

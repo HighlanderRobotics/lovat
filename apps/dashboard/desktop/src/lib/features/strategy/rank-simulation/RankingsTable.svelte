@@ -3,6 +3,7 @@
 	import { rankingScore, type SimulatedTeam } from './model.ts';
 
 	let {
+		compact = false,
 		visibleRankings,
 		original,
 		ownTeam,
@@ -11,6 +12,7 @@
 		onfocus,
 		impactTeam,
 	}: {
+		compact?: boolean;
 		visibleRankings: SimulatedTeam[];
 		original: ReadonlyMap<number, number | null>;
 		ownTeam?: number;
@@ -26,13 +28,16 @@
 	const signed = (n: number) => (n > 0 ? '+' + n : String(n));
 </script>
 
-<div class="table-wrapper">
+<div class="table-wrapper" class:compact>
 	<table aria-label="Projected qualification rankings">
 		<thead
 			><tr
-				><th scope="col">Rank</th><th scope="col">Team</th><th scope="col">Δ</th
-				>{#if onfocus}<th scope="col">Focus</th>{/if}<th scope="col">RP</th><th
-					scope="col">RP/match</th
+				><th scope="col" title="Rank">{compact ? '#' : 'Rank'}</th><th
+					scope="col">Team</th
+				><th scope="col">Δ</th>{#if onfocus}<th scope="col">Focus</th>{/if}<th
+					scope="col">RP</th
+				><th scope="col" title="Ranking points per match"
+					>{compact ? 'RP/M' : 'RP/match'}</th
 				><th scope="col">W–L–T</th></tr
 			></thead
 		>
@@ -45,6 +50,7 @@
 						<button
 							type="button"
 							class="team-link"
+							title={names.get(row.teamNumber)}
 							onclick={() => onlookup(row.teamNumber)}
 							><strong>{row.teamNumber}</strong><span
 								>{names.get(row.teamNumber) ?? '—'}</span
@@ -193,6 +199,25 @@
 		font-weight: 600;
 	}
 
+	.compact table {
+		font-size: 11px;
+	}
+	.compact th,
+	.compact td {
+		padding: 6px 4px;
+	}
+	.compact .team-link {
+		display: grid;
+		gap: 0;
+		line-height: 15px;
+	}
+	.compact .team-link span {
+		max-width: 96px;
+	}
+	.compact .focus-team {
+		width: 21px;
+		height: 21px;
+	}
 	@media (max-width: 560px) {
 		.team-link span {
 			max-width: 70px;

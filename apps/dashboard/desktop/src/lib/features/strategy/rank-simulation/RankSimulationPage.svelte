@@ -24,9 +24,8 @@
 	let { session, onaction, desktop = false }: FeaturePageProps = $props();
 	const eventId = $derived(session.event?.id);
 	const ownTeam = $derived(session.user?.team ?? undefined);
-	const names = $derived(
-		new Map((session.roster ?? []).map((t) => [t.number, t.name])),
-	);
+	const teams = $derived(session.roster ?? []);
+	const names = $derived(new Map(teams.map((t) => [t.number, t.name])));
 	let data = $state<RankSimulationData | null>(null);
 	let overrides = $state<Record<string, RankSimulationOutcome>>({});
 	let loading = $state(false),
@@ -339,9 +338,10 @@
 					{#each visibleMatches as match (match.key)}
 						<MatchOutcomeRow
 							{match}
+							eventId={data.eventId}
+							{teams}
 							override={overrides[match.key]}
 							{ownTeam}
-							{names}
 							impact={showImpact ? impacts.get(match.key) : undefined}
 							{impactTeam}
 							onchange={(next) => change(match.key, next)}
@@ -366,6 +366,7 @@
 					bind:value={teamSearch}
 				/>
 				<RankingsTable
+					compact={desktop}
 					{visibleRankings}
 					{original}
 					{ownTeam}
@@ -380,8 +381,10 @@
 					onlookup={(team) => onaction({ type: 'lookup.team', team })}
 				/>
 				<div class="footnote">
-					Δ vs. automatic forecast. Ranked by RP/match; scores approximate
-					tiebreaks and bonus RPs are estimates.{session.data.kind === 'mock'
+					Select an alliance to change its outcome. Scores and bonus RPs remain
+					fixed. Δ vs. automatic forecast. Ranked by RP/match; scores
+					approximate tiebreaks and bonus RPs are estimates.{session.data
+						.kind === 'mock'
 						? ' Sample data.'
 						: ''}
 				</div>
@@ -438,9 +441,9 @@
 		grid-template-columns: minmax(0, 1fr);
 	}
 	.simulation-grid.desktop {
-		grid-template-columns: minmax(340px, 1.07fr) minmax(385px, 1fr);
+		grid-template-columns: minmax(0, 1fr) minmax(255px, 30%);
 		align-items: stretch;
-		height: clamp(380px, calc(100dvh - 245px), 900px);
+		height: max(380px, calc(100dvh - 245px));
 	}
 	.panel {
 		padding: 12px;
@@ -541,7 +544,7 @@
 		flex-direction: column;
 		color: var(--mg-fg-secondary, #aaa);
 	}
-	@media (max-width: 970px) {
+	@media (max-width: 999px) {
 		.simulation-grid.desktop {
 			grid-template-columns: 1fr;
 			height: auto;

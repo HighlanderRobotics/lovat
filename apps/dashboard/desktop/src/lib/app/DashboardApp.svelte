@@ -400,7 +400,7 @@
 	// implemented screens may participate in the responsive desktop grid.
 	const wideFrame = $derived(desktopLayout && !!Screen);
 	const frameWidth = $derived(
-		wideFrame ? Math.min(1168, windowWidth - desktopRailWidth - 64) : 393,
+		wideFrame ? windowWidth - desktopRailWidth - 48 : 393,
 	);
 	const scale = $derived(Math.min(width / 393, 1));
 	const displayHeight = $derived(

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { ComponentProps } from 'svelte';
 	import type { MatchCardForecast } from './matchForecast.ts';
 	import type { ScheduledMatch, TeamSummary } from '#lib/data/model.ts';
 	import MatchAlliances from './MatchAlliances.svelte';
@@ -10,6 +11,8 @@
 		selectedTeam,
 		prediction,
 		ownNext = false,
+		simulation,
+		simulationStatus,
 		onopen,
 		onteam,
 	}: {
@@ -19,8 +22,10 @@
 		selectedTeam?: number;
 		prediction?: MatchCardForecast;
 		ownNext?: boolean;
-		onopen: () => void;
-		onteam: (team: number) => void;
+		simulation?: ComponentProps<typeof MatchAlliances>['simulation'];
+		simulationStatus?: string;
+		onopen?: () => void;
+		onteam?: (team: number) => void;
 	} = $props();
 
 	const title = $derived(
@@ -48,17 +53,21 @@
 <div
 	class="desktop-match-row"
 	class:live={status === 'LIVE'}
+	class:simulation={!!simulation}
 	data-desktop-match-row
 >
 	<div class="metadata">
-		<button
-			class="match-title"
-			type="button"
-			aria-label={`${title}, ${status.toLowerCase()}`}
-			onclick={onopen}>{title}</button
-		>
+		{#if onopen}<button
+				class="match-title"
+				type="button"
+				aria-label={`${title}, ${status.toLowerCase()}`}
+				onclick={onopen}>{title}</button
+			>{:else}<span class="match-title">{title}</span>{/if}
 		<span class="secondary"
-			><span class="badge" class:live={status === 'LIVE'}>{status}</span
+			><span
+				class="badge"
+				class:state={!!simulation}
+				class:live={status === 'LIVE'}>{simulationStatus ?? status}</span
 			>{#if time}<small title={time}>{time}</small>{/if}</span
 		>
 	</div>
@@ -68,22 +77,23 @@
 		{teams}
 		{selectedTeam}
 		{prediction}
-		emphasizeWinner={false}
+		emphasizeWinner={!!simulation}
+		{simulation}
 		{onteam}
 	/>
-	<button
-		class="chevron"
-		type="button"
-		aria-label={`Open ${title}`}
-		onclick={onopen}
-	>
-		<img
-			src="/design-assets/match-schedule/chevron-right.svg"
-			width="16"
-			height="16"
-			alt=""
-		/>
-	</button>
+	{#if onopen}<button
+			class="chevron"
+			type="button"
+			aria-label={`Open ${title}`}
+			onclick={onopen}
+		>
+			<img
+				src="/design-assets/match-schedule/chevron-right.svg"
+				width="16"
+				height="16"
+				alt=""
+			/>
+		</button>{/if}
 </div>
 
 <style>
@@ -154,5 +164,30 @@
 		height: 32px;
 		align-items: center;
 		justify-content: center;
+	}
+	.desktop-match-row.simulation {
+		grid-template-columns: minmax(88px, 14%) minmax(0, 1fr);
+		container-type: inline-size;
+	}
+	.simulation .secondary {
+		flex-wrap: wrap;
+	}
+	.simulation .badge {
+		white-space: normal;
+	}
+	@container (max-width: 570px) {
+		.simulation .metadata {
+			grid-column: 1 / -1;
+			display: flex;
+			justify-content: space-between;
+		}
+		.simulation :global(.match-alliances) {
+			grid-column: 1 / -1;
+		}
+	}
+	@container (max-width: 390px) {
+		.simulation :global(.match-alliances) {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 </style>

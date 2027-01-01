@@ -68,12 +68,17 @@ const wideRoutes = [
 	'/dashboard/strategy',
 	'/dashboard/strategy/predictor',
 	'/dashboard/strategy/plans',
+	'/dashboard/strategy/rank-sim',
+	'/dashboard/strategy/comparison',
+	'/dashboard/strategy/sandbox',
+	'/dashboard/strategy/history',
+	'/dashboard/scouting/validation',
 	'/dashboard/settings',
 	'/dashboard/settings/tournament',
 	'/dashboard/api-keys',
 ];
 
-for (const width of [1050, 1440]) {
+for (const width of [1050, 1440, 1920]) {
 	test(`primary desktop pages use the wide canvas at ${width}px`, async ({
 		page,
 	}) => {
@@ -91,6 +96,11 @@ for (const width of [1050, 1440]) {
 			expect(frame?.width, path).toBeGreaterThan(width * 0.65);
 			expect(frame!.x, path).toBeGreaterThanOrEqual(rail!.width + 24);
 			expect(frame!.x + frame!.width, path).toBeLessThanOrEqual(width - 23);
+			expect(
+				Math.abs(frame!.width - (width - rail!.width - 48)),
+				path,
+			).toBeLessThan(2);
+			expect(frame!.height, path).toBeGreaterThanOrEqual(858);
 		}
 	});
 }
