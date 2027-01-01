@@ -113,3 +113,24 @@ scouting forecast snapshots for model accuracy; verified field/video alignment
 for synchronized replay; explicit robot-build continuity for prior-based
 ratings; event attribution for historical pit form responses; cross-workspace
 permissions and durable audited changes for coordinated picklists/validation.
+
+## Second alpha implementation pass
+
+| Capability | Integrated scope |
+| --- | --- |
+| Individual trends / reliability | [Robot metric comparisons](desktop-robot-metrics.md) use one authorized batch, per-match values, last-four windows and eligible counts. Coverage and the observed immobile-role distribution are not a fabricated failure probability. |
+| Review and correction | A lead can record audited, reasoned corrections and review dispositions on own-team 2026 reports with current selected-source checks. Captured observations remain immutable, and pending annotations do not alter analysis or automatically establish scout confidence. |
+| Collaboration | [Shared strategy resources](../strategy-collaboration.md) persist event-scoped draft actions with revision checks, explicitly publish personal watch groups and briefs, and permit separately approved partner rank-order merges into the recipient's new list. Private notes and ratings are not shared automatically. |
+| Forms / readiness | New form submissions retain a validated tournament. Event-scoped match and pit ratings/readiness use observed values and preserve missingness. Old pit responses without event attribution remain unknown. Custom rating weights are calculated on the server, but configurations stay local and cannot be published through clients whose legacy weighted-list contracts omit them. |
+| Private forecasts | [Team forecast history](private-forecast-history.md) captures the first own-team scouting estimate before a confirmed future qualification; verified official timing and unchanged lineups gate error metrics. No revocable partner report enters the persistent estimate. |
+| Seed distributions | [Rank distribution](rank-distribution.md) applies the supported 2026 ranking rules, reproducible sampled outcomes, held-out chronological validation against baselines and bounds for unresolved tiebreaks. Distributions are withheld without sufficient evidence. They do not predict actual captain selection decisions or claim cross-event calibration. |
+| Historical districts | [District points](district-points.md) imports TBA's published points and advancement snapshots; missing snapshots do not become estimated cutoffs. Historical imports require the worker/backfill to run. |
+
+Remaining real-world prerequisites: cross-season rating continuity needs verified
+build/rebuild attribution and replay benchmarks; automatic video synchronization
+needs an aligned per-match recording rather than the grouped representative path;
+map-based pit scouting needs an authoritative venue map; shared custom-weight
+lists need compatible clients and a versioned persisted contract. Audited review
+annotations are not silent metric corrections or statistical confidence weights.
+These are deliberate data and compatibility boundaries, not simulated production
+capabilities. No 2027 scoring rules are inferred before official kickoff.

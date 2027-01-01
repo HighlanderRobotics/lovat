@@ -105,13 +105,14 @@
 			!team.robotBuildId &&
 				demo &&
 				!activeWorkspaceForms.some((f) => f.id === demoPitFormId)
-				? [...activeWorkspaceForms, samplePitForm()]
+				? [...activeWorkspaceForms, samplePitForm(session.event?.id)]
 				: team.robotBuildId
 					? []
 					: activeWorkspaceForms,
 			team,
 			standing,
 			record,
+			session.event?.id ?? '',
 		),
 	);
 	const formOptions = $derived(formsData.seasons[0]?.forms ?? []);

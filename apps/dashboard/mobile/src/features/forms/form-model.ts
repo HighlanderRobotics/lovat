@@ -1,7 +1,7 @@
 import {questionKinds, type QuestionDraft} from "@lovat/forms";
 export const types = questionKinds;
 export type Question = QuestionDraft & {id:string};
-export type Response = { id: string; formId: string; version: number; team: number | null; match: string | null; alliance: 'red' | 'blue' | null; scouter: string; receivedAt: string; voided?: boolean; answers: Record<string, string | number | string[] | null>; questions: Question[] };
+export type Response = { id: string; formId: string; version: number; tournamentKey?: string; team: number | null; match: string | null; alliance: 'red' | 'blue' | null; scouter: string; receivedAt: string; voided?: boolean; answers: Record<string, string | number | string[] | null>; questions: Question[] };
 export type FormTarget = 'team' | 'match' | 'alliance';
 export type FormShift = {
   id: string;

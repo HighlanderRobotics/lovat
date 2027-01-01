@@ -57,7 +57,7 @@
 					<th
 						scope="col"
 						title={column.kind === 'scouting'
-							? 'Scout metric · selected sources · samples unavailable'
+							? 'Scout metric · completed qualifications · selected sources'
 							: 'Official qualification results'}
 						aria-sort={sort === column.id
 							? ascending
@@ -107,14 +107,16 @@
 					{#each shown as column (column.id)}
 						{@const cell = row.cells[column.id]}
 						<td
-							class:positive={column.id === 'scoreChange' &&
+							class:positive={(column.id === 'scoreChange' ||
+								column.id.startsWith('change:')) &&
 								(cell?.value ?? 0) > 0}
-							class:negative={column.id === 'scoreChange' &&
+							class:negative={(column.id === 'scoreChange' ||
+								column.id.startsWith('change:')) &&
 								(cell?.value ?? 0) < 0}
 							title={cell?.samples !== undefined
 								? `${cell.samples} of ${cell.eligible} completed qualifications with a known value`
 								: column.kind === 'scouting'
-									? 'Sample count not returned by the authorized API'
+									? 'Load the selected scout metrics to view observations and sample counts'
 									: column.label}
 						>
 							{formatCell(column.id, cell?.value)}

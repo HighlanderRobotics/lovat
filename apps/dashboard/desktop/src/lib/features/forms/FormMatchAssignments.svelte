@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formResponseInEvent } from '@lovat/forms';
 	import CoverageLegend from '#lib/features/scouting/CoverageLegend.svelte';
 	import CoverageMarkers from '#lib/features/scouting/CoverageMarkers.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -132,7 +133,11 @@
 			isScouted: form.responses.some(
 				(response) =>
 					!response.voided &&
-					(response.match === match.key || response.match === match.label) &&
+					response.match === match.key &&
+					formResponseInEvent(
+						response,
+						match.key.replace(/_(?:qm|em)\d+$/, ''),
+					) &&
 					response.scouter === name &&
 					(form.target === 'alliance'
 						? response.alliance === station

@@ -10,6 +10,7 @@ export interface FormResponse {
 	id: string;
 	formId: string;
 	version: number;
+	tournamentKey?: string;
 	team: number | null;
 	match: string | null;
 	alliance: 'red' | 'blue' | null;

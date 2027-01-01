@@ -52,6 +52,8 @@ export class FormsStore {
 					? 'demo'
 					: `${user?.team ?? 'none'}:${user?.email ?? 'anonymous'}`;
 			const summaries = data.kind === 'mock' ? await data.listForms() : [];
+			const fixtureEvent =
+				data.kind === 'mock' ? (await data.currentEvent()).id : undefined;
 			const questions = sampleQuestions();
 			const seeded: FormDefinition[] = summaries.map((summary, index) => {
 				const definition: FormDefinition = {
@@ -74,13 +76,15 @@ export class FormsStore {
 							id: `${summary.id}:response:${i}`,
 							formId: summary.id,
 							version: 1,
+							tournamentKey: fixtureEvent,
 							team:
 								summary.target === 'alliance'
 									? null
 									: [8033, 5940, 114, 1323][i],
 							alliance:
 								summary.target === 'alliance' ? (i % 2 ? 'red' : 'blue') : null,
-							match: summary.target === 'team' ? null : `Q${i + 1}`,
+							match:
+								summary.target === 'team' ? null : `${fixtureEvent}_qm${i + 1}`,
 							scouter: ['Collin C', 'Jack S', 'Leo K', 'Ted E'][i],
 							receivedAt: new Date(
 								Date.UTC(2026, 10, 23, 20, i * 10),

@@ -1,3 +1,4 @@
+import { formResponseInEvent } from '@lovat/forms';
 import { TeamMatchCard } from '../../components/competition/TeamMatchCard';
 import { MetricTile } from '../../components/competition/MetricTile';
 import * as competition from '../../lib/api/competition';
@@ -53,10 +54,10 @@ export function TeamPage({ number }: { number: number }) {
   const chartScores = useMemo(() => qualificationScores(teamMatches, number), [teamMatches, number]);
   const eventKey = event?.key;
   const visibleForms = useMemo(() => (team.robotBuildId ? [] : (forms.data ?? [])).map(({ value }) => ({ id: value.id, name: value.name, responses: value.responses.filter(response => {
-    if (response.voided) return false;
-    if (response.match && eventKey && !response.match.startsWith(eventKey + '_')) return false;
-    if (response.team === number) return true;
-    return response.alliance && teamMatches.some(match => match.key === response.match && match[response.alliance!].some(slot => slot.number === number));
+    if (response.voided || response.formId !== value.id || !formResponseInEvent(response,eventKey)) return false;
+    if (value.target === 'team') return response.team === number && response.match === null && response.alliance === null;
+    if (value.target === 'match') return response.team === number && response.alliance === null && teamMatches.some(match => match.key === response.match);
+    return response.team === null && response.alliance && teamMatches.some(match => match.key === response.match && match[response.alliance!].some(slot => slot.number === number));
   }) })), [forms.data, eventKey, number, teamMatches, team.robotBuildId]);
   const selectedForm = visibleForms.find(form => form.id === formId);
   const waitingForForm = !!formId && forms.loading;

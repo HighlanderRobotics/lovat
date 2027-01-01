@@ -21,7 +21,7 @@ test('historical explorer uses catalog, handles missing official snapshots, and 
 	).toContainText('not been imported or is unavailable');
 	await expect(
 		details.getByRole('region', { name: 'District points and qualification' }),
-	).toContainText('not official district point totals');
+	).toContainText('No authoritative district points');
 	await page
 		.getByRole('searchbox', { name: 'Search history' })
 		.fill('not-a-tournament');

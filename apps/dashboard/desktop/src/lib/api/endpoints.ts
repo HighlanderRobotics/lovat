@@ -1008,15 +1008,19 @@ export interface PicklistBreakdownEntry {
 export interface PicklistAnalysisTeam {
 	teamNumber: number;
 	result: number;
+	/** A custom-weighted score is unavailable when any required metric is missing. */
+	hasCompleteScore?: boolean;
 	zScoresWeighted: PicklistBreakdownEntry[];
 	zScoresUnweighted: PicklistBreakdownEntry[];
 	flags: PicklistBreakdownEntry[];
 }
 
-function picklistQuery(flags: string[], weights: PicklistWeight[]) {
+type CustomMetricWeight = { id: string; weight: number };
+function picklistQuery(flags: string[], weights: PicklistWeight[], customWeights: CustomMetricWeight[] = []) {
 	return {
 		...tournamentQuery(),
 		flags: JSON.stringify(flags),
+		...(customWeights.length ? { customWeights: JSON.stringify(customWeights) } : {}),
 		...Object.fromEntries(weights.map((w) => [w.path, String(w.value)]))
 	};
 }
@@ -1027,24 +1031,32 @@ function picklistTeamsFromJson(json: any): PicklistAnalysisTeam[] {
 	return json.teams.map((t: any) => ({
 		teamNumber: t.team,
 		result: t.result ?? 0,
+		...(t.result === null ? { hasCompleteScore: false } : {}),
 		zScoresWeighted: entries(t.breakdown),
 		zScoresUnweighted: entries(t.unweighted),
 		flags: entries(t.flags)
 	}));
 }
 
-export function picklistAnalysisQuery(flags: string[], weights: PicklistWeight[]): CachedQuery<PicklistAnalysisTeam[]> {
+export function picklistAnalysisQuery(flags: string[], weights: PicklistWeight[], customWeights: CustomMetricWeight[] = []): CachedQuery<PicklistAnalysisTeam[]> {
 	const path = '/v1/analysis/picklist';
 	return {
-		key: ['picklistAnalysis', flags, weights.map((w) => [w.path, w.value]), currentTournament.value?.key ?? null],
+		key: ['picklistAnalysis', flags, weights.map((w) => [w.path, w.value]), currentTournament.value?.key ?? null, customWeights],
 		label: 'picklist analysis',
 		fn: async () => {
-			const r = await api.get(path, picklistQuery(flags, weights));
+			const query = picklistQuery(flags, weights, customWeights);
+			const r = customWeights.length
+				? await api.resource('GET', path + '?' + new URLSearchParams(Object.entries(query).filter((entry): entry is [string,string] => typeof entry[1] === 'string')).toString())
+				: await api.get(path, query);
 			if (r.status !== 200) raise(r, 'Failed to get picklist analysis');
-			return picklistTeamsFromJson(r.json());
+			const result = r.json<{ customWeightsApplied?: unknown; teams?: unknown }>();
+			const applied = result.customWeightsApplied;
+			if (customWeights.length && (!Array.isArray(applied) || customWeights.some(item => !applied.includes(item.id)) || applied.length !== customWeights.length)) throw new Error('This server does not support the selected custom form weights.');
+			if (!Array.isArray(result.teams)) throw new Error('Invalid picklist response.');
+			return picklistTeamsFromJson(result);
 		},
-		cached: () => api.cachedData(path, picklistQuery(flags, weights), picklistTeamsFromJson),
-		cachedAt: () => api.cachedTimestamp(path, picklistQuery(flags, weights))
+		cached: () => customWeights.length ? null : api.cachedData(path, picklistQuery(flags, weights), picklistTeamsFromJson),
+		cachedAt: () => customWeights.length ? null : api.cachedTimestamp(path, picklistQuery(flags, weights))
 	};
 }
 

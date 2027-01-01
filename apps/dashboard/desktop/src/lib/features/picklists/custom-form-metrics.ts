@@ -3,134 +3,32 @@ import type { EventSchedule } from '#lib/data/model.ts';
 import type { FormDefinition } from '#lib/features/forms/domain.ts';
 import { lovatAPI, raise } from '#lib/api/client.ts';
 
-export interface RatingSummary {
-	/** Mean of per-match means; several scouts in one match do not overpower other matches. */
-	mean: number;
-	observations: number;
-	matches: number;
-}
-export interface CustomRatingMetric {
-	id: string;
-	label: string;
-	minimum: number;
-	maximum: number;
-	teams: Map<number, RatingSummary>;
-}
-type MetricSamples = Omit<CustomRatingMetric, 'teams'> & {
-	teams: Map<number, Map<string, { sum: number; count: number }>>;
-};
+import { formRatingMetrics, type CustomRatingMetric } from '@lovat/forms';
+export type { CustomRatingMetric } from '@lovat/forms';
 
-// Team-scope form responses lack a persisted event ID. Alliance forms have no
-// individual robot target. Only canonical, confirmed team-in-match observations
-// can be attributed to a robot at this event.
 export function deriveCustomRatings(
 	eventId: string,
 	schedule: EventSchedule,
 	forms: readonly FormDefinition[],
-) {
+	roster: readonly number[] = [],
+): CustomRatingMetric[] {
 	if (schedule.eventId !== eventId)
 		throw new Error('Schedule event does not match this workspace.');
 	const slots = new Map<string, Set<number>>();
+	const teams = new Set(roster);
 	for (const match of schedule.matches) {
 		const suffix = match.key.slice(eventId.length + 1);
-		if (match.key.startsWith(eventId + '_') && /^(qm|em)[1-9]\d*$/.test(suffix))
-			slots.set(match.key, new Set([...match.red, ...match.blue]));
-	}
-	const metrics = new Map<string, MetricSamples>();
-	for (const form of forms) {
-		if (form.target !== 'match' || form.local || !Array.isArray(form.responses))
-			continue;
-		const seen = new Set<string>();
-		for (const response of form.responses) {
-			if (
-				response.formId !== form.id ||
-				response.voided ||
-				!response.match ||
-				response.alliance !== null ||
-				!response.team ||
-				!slots.get(response.match)?.has(response.team) ||
-				!Number.isInteger(response.version) ||
-				response.version < 1 ||
-				response.version > form.version ||
-				seen.has(response.id) ||
-				!response.answers ||
-				!Array.isArray(response.questions)
-			)
-				continue;
-			seen.add(response.id);
-			for (const question of response.questions) {
-				const { id, title, kind, minimum, maximum } = question;
-				if (
-					kind !== 'Rating' ||
-					!Number.isFinite(minimum) ||
-					!Number.isFinite(maximum) ||
-					minimum >= maximum
-				)
-					continue;
-				const answer = response.answers[id];
-				if (
-					typeof answer !== 'number' ||
-					!Number.isInteger(answer) ||
-					answer < minimum ||
-					answer > maximum
-				)
-					continue;
-				// Do not combine different question versions, scales, or titles.
-				const key = JSON.stringify([
-					form.id,
-					response.version,
-					id,
-					title,
-					minimum,
-					maximum,
-				]);
-				let metric = metrics.get(key);
-				if (!metric) {
-					metric = {
-						id: key,
-						label: `${form.name} · ${title} (v${response.version}, ${minimum}–${maximum})`,
-						minimum,
-						maximum,
-						teams: new Map(),
-					};
-					metrics.set(key, metric);
-				}
-				let matchSamples = metric.teams.get(response.team);
-				if (!matchSamples) {
-					matchSamples = new Map();
-					metric.teams.set(response.team, matchSamples);
-				}
-				const sample = matchSamples.get(response.match) ?? { sum: 0, count: 0 };
-				sample.sum += answer;
-				sample.count++;
-				matchSamples.set(response.match, sample);
-			}
+		if (
+			match.key.startsWith(eventId + '_') &&
+			/^(qm|em)[1-9]\d*$/.test(suffix)
+		) {
+			const scheduled = new Set([...match.red, ...match.blue]);
+			slots.set(match.key, scheduled);
+			for (const team of scheduled) teams.add(team);
 		}
 	}
-	return [...metrics.values()]
-		.map(({ teams, ...metric }): CustomRatingMetric => ({
-			...metric,
-			teams: new Map(
-				[...teams].map(([team, matchSamples]) => {
-					const values = [...matchSamples.values()];
-					return [
-						team,
-						{
-							mean:
-								values.reduce(
-									(sum, value) => sum + value.sum / value.count,
-									0,
-								) / values.length,
-							observations: values.reduce((sum, value) => sum + value.count, 0),
-							matches: values.length,
-						},
-					];
-				}),
-			),
-		}))
-		.sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
+	return formRatingMetrics({ event: eventId, matches: slots, teams }, forms);
 }
-
 interface FormPage {
 	items: { id: string; value: FormDefinition; deleted: boolean }[];
 	nextSkip: number | null;
@@ -148,7 +46,10 @@ export async function loadCustomRatings(
 		if (!isCurrent()) throw new Error('Workspace changed.');
 	};
 	check();
-	const schedule = await data.listSchedule(eventId);
+	const [schedule, roster] = await Promise.all([
+		data.listSchedule(eventId),
+		data.listTeams(eventId),
+	]);
 	check();
 	const forms = new Map<string, FormDefinition>();
 	let skip: number | null = 0;
@@ -175,5 +76,33 @@ export async function loadCustomRatings(
 		skip = page.nextSkip;
 	}
 	check();
-	return deriveCustomRatings(eventId, schedule, [...forms.values()]);
+	return deriveCustomRatings(
+		eventId,
+		schedule,
+		[...forms.values()],
+		roster.map((team) => team.number),
+	);
+}
+
+export function selectedCustomWeights(
+	weights: Readonly<Record<string, number>>,
+) {
+	return Object.entries(weights).flatMap(([key, weight]) =>
+		key.startsWith('custom:') && weight > 0
+			? [{ id: key.slice(7), weight }]
+			: [],
+	);
+}
+export function customWeightLabel(
+	id: string,
+	ratings: readonly CustomRatingMetric[],
+) {
+	const known = ratings.find((metric) => metric.id === id);
+	if (known) return known.label;
+	try {
+		const [form, version, question, minimum, maximum, target] = JSON.parse(id);
+		return `${target === 'team' ? 'Pit' : 'Match'} rating · ${question} (v${version}, ${minimum}–${maximum})`;
+	} catch {
+		return 'Unavailable custom rating';
+	}
 }

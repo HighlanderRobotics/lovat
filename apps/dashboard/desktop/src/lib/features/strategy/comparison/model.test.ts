@@ -114,14 +114,131 @@ describe('event team comparison', () => {
 			buildRows(roster, [], '2026wrong', data)[0].observations,
 		).toHaveLength(0);
 	});
-	it('uses only ranked known scout values, with no invented sample count', () => {
-		const rows = buildRows(roster, [], '2026test', undefined, {
-			totalPoints: [{ team: 1, name: 'Team 1', value: 0, rank: 1 }],
+	it('joins only exact completed qualification stations in the active event and preserves known zero', () => {
+		const rows = buildRows(
+			roster,
+			[],
+			'2026test',
+			schedule([
+				match(1, 100, 50),
+				match(2, 100, 80),
+				match(3, 100, 80),
+				match(4, 100, 80),
+				match(5, 100, 80),
+				match(6, 100, 80),
+				match(7, 100, 80, { phase: 'upcoming' }),
+			]),
+			{
+				eventId: '2026test',
+				metricIds: ['totalPoints', 'immobileRoleShare', 'reportCoverage'],
+				verifiedOnly: false,
+				teams: {
+					'1': {
+						'2026test_qm1_0': {
+							totalPoints: 0,
+							immobileRoleShare: 0,
+							reportCoverage: 1,
+						},
+						'2026test_qm2_0': {
+							totalPoints: 50,
+							immobileRoleShare: 20,
+							reportCoverage: 1,
+						},
+						'2026test_qm3_0': { totalPoints: 60, reportCoverage: 1 },
+						'2026test_qm4_0': { totalPoints: null },
+						'2026test_qm5_0': { totalPoints: 80, reportCoverage: 1 },
+						'2026test_qm6_0': { totalPoints: 100, reportCoverage: 1 },
+						'2026test_qm7_0': { totalPoints: 1000, reportCoverage: 1 },
+						'2026test_qm4_3': { totalPoints: 900, reportCoverage: 1 },
+						'2026wrong_qm4_0': { totalPoints: 1000 },
+					},
+					'2': {},
+					'3': {},
+				},
+			},
+		);
+		const [row, missing, unplayed] = rows;
+		expect(row.cells['scout:totalPoints']).toEqual({
+			value: 58,
+			samples: 5,
+			eligible: 6,
 		});
-		expect(rows[0].cells['scout:totalPoints']).toEqual({ value: 0 });
-		expect(rows[1].cells['scout:totalPoints']).toEqual({ value: null });
-		expect(rows[2].cells.allianceScore.value).toBeNull();
+		expect(row.cells['recent:totalPoints']).toEqual({
+			value: 80,
+			samples: 3,
+			eligible: 4,
+		});
+		expect(row.cells['change:totalPoints']).toEqual({
+			value: null,
+			samples: 3,
+			eligible: 4,
+		});
+		expect(row.cells['scout:immobileRoleShare']).toEqual({
+			value: 10,
+			samples: 2,
+			eligible: 6,
+		});
+		expect(row.cells['scout:reportCoverage']).toEqual({
+			value: (5 / 6) * 100,
+			samples: 5,
+			eligible: 6,
+		});
+		expect(missing.cells['scout:totalPoints']).toEqual({
+			value: null,
+			samples: 0,
+			eligible: 6,
+		});
+		expect(missing.cells['scout:reportCoverage']).toEqual({
+			value: 0,
+			samples: 0,
+			eligible: 6,
+		});
+		expect(unplayed.cells['scout:reportCoverage'].value).toBeNull();
+		expect(
+			trendSeries(rows, [1, 2], 'totalPoints').series.map((s) => s.values),
+		).toEqual([
+			[0, 50, 60, null, 80, 100],
+			[null, null, null, null, null, null],
+		]);
+		expect(
+			scatterPoints(rows, 'scout:totalPoints', 'allianceScore', [1]),
+		).toEqual([{ label: '1 =unsafe', x: 58, y: 100, highlighted: true }]);
+		expect(csv(rows, ['scout:totalPoints'])).toContain('1,"\'=unsafe",58,5,6');
 	});
+	it('does not merge event aliases, old event observations or unloaded metrics', () => {
+		const data = schedule([
+			match(1, 100, 50, { red: [8033, 9987], blue: [2] }),
+		]);
+		const teams = [team(8033), team(9987, '8033B')];
+		const series = {
+			eventId: '2026test',
+			metricIds: ['totalPoints'],
+			verifiedOnly: true,
+			teams: {
+				'8033': { '2026test_qm1_1': { totalPoints: 99 } },
+				'9987': { '2026test_qm1_1': { totalPoints: 11 } },
+			},
+		};
+		const rows = buildRows(teams, [], '2026test', data, series);
+		expect(rows[0].cells['scout:totalPoints']).toEqual({
+			value: null,
+			samples: 0,
+			eligible: 1,
+		});
+		expect(rows[1].cells['scout:totalPoints']).toEqual({
+			value: 11,
+			samples: 1,
+			eligible: 1,
+		});
+		expect(rows[1].cells['scout:driverAbility']).toEqual({ value: null });
+		expect(
+			buildRows(teams, [], '2026test', data, {
+				...series,
+				eventId: '2026else',
+			})[1].cells['scout:totalPoints'],
+		).toEqual({ value: null });
+	});
+
 	it('sorts missing values last, permits pinning and filtering, and caps selection', () => {
 		const rows = buildRows(
 			roster,

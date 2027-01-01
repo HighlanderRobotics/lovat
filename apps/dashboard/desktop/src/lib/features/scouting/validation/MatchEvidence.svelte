@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button, SearchField } from '@highlanderrobotics/magnolia-svelte/v2';
+	import ReportReviewDialog from '#lib/features/reports/review/ReportReviewDialog.svelte';
 	import {
 		compareAlliance,
 		filterObservations,
@@ -20,6 +21,7 @@
 		mock,
 		eventId,
 		partialIndex,
+		reviewContext,
 		openMatch,
 		openReport,
 	}: {
@@ -34,9 +36,15 @@
 		mock: boolean;
 		eventId: string | undefined;
 		partialIndex: boolean;
+		reviewContext: string;
 		openMatch: () => void;
 		openReport: (id: string, team: number) => void;
 	} = $props();
+	let reviewReport = $state('');
+	$effect(() => {
+		reviewContext;
+		reviewReport = '';
+	});
 	let noteQuery = $state('');
 	let issuesOnly = $state(false);
 	const sides = ['red', 'blue'] as const;
@@ -89,6 +97,14 @@
 								>{reliabilityLabel(item.reliability, item.flagged)}</span
 							>
 						</button>
+						{#if !mock}<button
+								type="button"
+								aria-label={'Review report ' +
+									item.id +
+									' from ' +
+									item.scouter}
+								onclick={() => (reviewReport = item.id)}>Review</button
+							>{/if}
 					{/each}
 					{#if slot.ownReports > quality.indexed.filter((row) => row.matchKey === slot.key).length}
 						<small
@@ -192,6 +208,12 @@
 			</p>{/each}
 	{/if}
 </div>
+
+{#if reviewReport && !mock}<ReportReviewDialog
+		reportId={reviewReport}
+		contextKey={reviewContext}
+		close={() => (reviewReport = '')}
+	/>{/if}
 
 <style>
 	.heading {

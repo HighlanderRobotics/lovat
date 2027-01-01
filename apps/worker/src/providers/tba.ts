@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  districtEventPoints,
+  districtRankings,
+  districtAdvancement,
+} from "@lovat/api";
 
 const baseUrl = "https://www.thebluealliance.com/api/v3";
 
@@ -296,6 +301,30 @@ export function createTbaClient({
       return get(
         `district/${encodeURIComponent(districtKey)}/teams/simple`,
         z.array(tbaTeamSchema),
+        options,
+      );
+    },
+
+    getDistrictRankings(districtKey: string, options?: RequestOptions) {
+      return get(
+        `district/${encodeURIComponent(districtKey)}/rankings`,
+        districtRankings,
+        options,
+      );
+    },
+
+    getDistrictAdvancement(districtKey: string, options?: RequestOptions) {
+      return get(
+        `district/${encodeURIComponent(districtKey)}/advancement`,
+        districtAdvancement,
+        options,
+      );
+    },
+
+    getEventDistrictPoints(eventKey: string, options?: RequestOptions) {
+      return get(
+        `event/${encodeURIComponent(eventKey)}/district_points`,
+        districtEventPoints,
         options,
       );
     },

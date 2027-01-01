@@ -51,7 +51,7 @@ export function registerAnalysisPaths(registry: OpenAPIRegistry) {
   ]);
   const PicklistEntrySchema = z.object({
     team: z.number(),
-    result: z.number(),
+    result: z.number().nullable(),
     breakdown: z.array(z.object({ type: z.string(), result: z.number() })),
     unweighted: z.array(z.object({ type: z.string(), result: z.number() })),
     flags: z.array(z.object({ type: z.string(), result: z.number() })),
@@ -178,6 +178,12 @@ export function registerAnalysisPaths(registry: OpenAPIRegistry) {
       query: z.object({
         tournamentKey: z.string().optional(),
         flags: z.string().optional(),
+        customWeights: z
+          .string()
+          .optional()
+          .describe(
+            "JSON array of authorized event-scoped form metric IDs and weights; unobserved teams have null scores.",
+          ),
         stage: z.string().optional(),
         totalPoints: z.coerce.number().optional(),
         autoPoints: z.coerce.number().optional(),
@@ -202,7 +208,10 @@ export function registerAnalysisPaths(registry: OpenAPIRegistry) {
         description: "Picklist ranking results",
         content: {
           "application/json": {
-            schema: z.object({ teams: z.array(PicklistEntrySchema) }),
+            schema: z.object({
+              teams: z.array(PicklistEntrySchema),
+              customWeightsApplied: z.array(z.string()).optional(),
+            }),
           },
         },
       },

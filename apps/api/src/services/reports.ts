@@ -1,3 +1,4 @@
+import { registerReportReview } from "./reports/review.js";
 import { savePostMatchResponse } from "./postMatch.js";
 import { postMatchSubmission } from "@lovat/api/dashboard";
 import { write2026Report } from "../gameAdapters/2026Write.js";
@@ -145,6 +146,7 @@ async function slot(
   return row ?? notFound("Match not found");
 }
 export function registerReports(router: ServiceRouter) {
+  registerReportReview(router);
   const load = async (ctx: Context) => {
     const data = input(loadReportSchema, ctx.body);
     const actor = await scout(ctx);

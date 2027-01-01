@@ -341,6 +341,7 @@
 							{mock}
 							{eventId}
 							partialIndex={snapshot.partial}
+							reviewContext={`${session.user?.team}:${session.user?.email}:${session.dataRevision}:${eventId}`}
 							openReport={(id, team) => report(id, team, selected!.match.key)}
 							openMatch={() =>
 								onaction({

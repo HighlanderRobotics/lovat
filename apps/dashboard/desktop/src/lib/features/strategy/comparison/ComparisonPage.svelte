@@ -4,14 +4,16 @@
 		Checkbox,
 		MultiSelect,
 		SearchField,
+		Select,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import { untrack } from 'svelte';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import type { EventSchedule } from '#lib/data/model.ts';
+	import { readRobotSeries } from '#lib/api/comparison.ts';
 	import {
-		getTournamentMetricRanks,
-		type MetricRanking,
-	} from '#lib/api/endpoints.ts';
+		ROBOT_COVERAGE,
+		type RobotSeries,
+	} from '#lib/api/comparison-types.ts';
 	import Page from '#lib/shared/workspace/Page.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import RefreshButton from '#lib/shared/loading/RefreshButton.svelte';
@@ -28,6 +30,8 @@
 		officialColumns,
 		orderRows,
 		scoutingColumns,
+		scoutingMetrics,
+		rowSummary,
 		toggleTeam,
 	} from './model.ts';
 	import MetricTable from './MetricTable.svelte';
@@ -46,7 +50,14 @@
 		ascending = $state(true);
 	let refresh = $state(0);
 	let schedule = $state<EventSchedule>();
-	let scoutMetrics = $state<Record<string, MetricRanking[]>>({});
+	let scoutMetrics = $state<RobotSeries>();
+	let scoutRefresh = $state(0);
+	let verifiedOnly = $state(false),
+		requestedVerified = $state(false);
+	let trendMetric = $state('score');
+	let onlyCompared = $state(false),
+		requestedTeamKey = $state('');
+	let requestedEvent = $state<string>();
 	let loading = $state(false),
 		scoutLoading = $state(false);
 	let error = $state(''),
@@ -55,15 +66,6 @@
 	let loadedEvent: string | undefined;
 	let requestedMetrics = $state<string[]>([]);
 	const roster = $derived(session.roster ?? []);
-	const result = $derived(
-		buildRows(roster, session.standings, eventId ?? '', schedule, scoutMetrics),
-	);
-	const displayed = $derived(
-		orderRows(result, sort, ascending, selected, pin, search),
-	);
-	const selectedRows = $derived(
-		selected.flatMap((n) => result.find((r) => r.team.number === n) ?? []),
-	);
 	const availableColumns = $derived(canScout ? columns : officialColumns);
 	const columnChoices = $derived(
 		availableColumns.map((c) => ({
@@ -74,10 +76,66 @@
 		})),
 	);
 	const scoutChoices = $derived(
-		visible
-			.filter((c) => c.startsWith('scout:'))
-			.map((c) => c.slice(6))
-			.sort(),
+		[
+			...new Set(
+				scoutingColumns
+					.filter((c) => visible.includes(c.id))
+					.map((c) => c.metric),
+			),
+		].sort(),
+	);
+	const rosterKey = $derived(
+		roster
+			.map((t) => t.number)
+			.sort((a, b) => a - b)
+			.join(','),
+	);
+	const targetTeamKey = $derived(
+		onlyCompared
+			? roster
+					.filter((t) => selected.includes(t.number))
+					.map((t) => t.number)
+					.sort((a, b) => a - b)
+					.join(',')
+			: rosterKey,
+	);
+	const scoutPending = $derived(
+		scoutChoices.join(',') !== requestedMetrics.join(',') ||
+			verifiedOnly !== requestedVerified ||
+			targetTeamKey !== requestedTeamKey ||
+			eventId !== requestedEvent,
+	);
+	const currentScoutMetrics = $derived(scoutPending ? undefined : scoutMetrics);
+	const result = $derived(
+		buildRows(
+			roster,
+			session.standings,
+			eventId ?? '',
+			schedule,
+			currentScoutMetrics,
+		),
+	);
+	const displayed = $derived(
+		orderRows(result, sort, ascending, selected, pin, search),
+	);
+	const selectedRows = $derived(
+		selected.flatMap((n) => result.find((r) => r.team.number === n) ?? []),
+	);
+	const trendOptions = $derived([
+		{ value: 'score', label: 'Alliance score' },
+		{ value: 'opponent', label: 'Opponent score' },
+		{ value: 'auto', label: 'Alliance auto' },
+		...scoutingMetrics
+			.filter(
+				(m) =>
+					m.id !== ROBOT_COVERAGE &&
+					currentScoutMetrics?.metricIds.includes(m.id) &&
+					scoutChoices.includes(m.id),
+			)
+			.map((m) => ({ value: m.id, label: 'Scout ' + m.label })),
+	]);
+	const currentTrend = $derived(
+		trendOptions.find((o) => o.value === trendMetric) ?? trendOptions[0],
 	);
 	const rosterReady = $derived(
 		session.roster !== undefined && !session.rosterFailed,
@@ -120,8 +178,15 @@
 					own != null && roster.some((t) => t.number === own) ? [own] : [];
 				search = '';
 				if (!canScout)
-					changeColumns(visible.filter((c) => !c.startsWith('scout:')));
+					changeColumns(
+						visible.filter((c) => officialColumns.some((o) => o.id === c)),
+					);
+				else if (!scoutChoices.length)
+					changeColumns([...visible, 'scout:totalPoints']);
 				requestedMetrics = [];
+				requestedTeamKey = '';
+				requestedEvent = undefined;
+				trendMetric = 'score';
 			}
 			if (!event) return;
 			loading = true;
@@ -174,28 +239,47 @@
 		};
 	});
 
-	// Deliberate batch loading on user demand: no per-team history fanout.
+	// Explicit, one batched roster request; no requests for each selected robot.
 	$effect(() => {
 		const event = eventId;
 		const ids = requestedMetrics;
+		const key = requestedTeamKey;
+		const eventAtRequest = requestedEvent;
+		const verified = requestedVerified;
 		const revision = session.dataRevision;
-		refresh;
+		scoutRefresh;
 		let active = true;
 		untrack(() => {
-			scoutMetrics = {};
+			scoutMetrics = undefined;
 			scoutError = '';
 			scoutLoading = false;
-			if (!event || !canScout || !ids.length) return;
+			if (
+				!event ||
+				event !== eventAtRequest ||
+				!canScout ||
+				!ids.length ||
+				!key ||
+				!rosterReady ||
+				key.split(',').some((n) => !roster.some((t) => t.number === Number(n)))
+			)
+				return;
 			scoutLoading = true;
-			void getTournamentMetricRanks(event, ids)
+			void readRobotSeries(event, key.split(',').map(Number), ids, verified)
 				.then((data) => {
-					if (active && event === eventId && revision === session.dataRevision)
+					if (
+						active &&
+						event === eventId &&
+						revision === session.dataRevision &&
+						key === requestedTeamKey
+					)
 						scoutMetrics = data;
 				})
-				.catch(() => {
+				.catch((cause: unknown) => {
 					if (active)
 						scoutError =
-							'Scout metrics could not be loaded for this event and source selection.';
+							cause instanceof Error
+								? cause.message
+								: 'Scout metrics could not be loaded for this event and source selection.';
 				})
 				.finally(() => {
 					if (active) scoutLoading = false;
@@ -205,9 +289,6 @@
 			active = false;
 		};
 	});
-	const scoutPending = $derived(
-		scoutChoices.join(',') !== requestedMetrics.join(','),
-	);
 	async function exportRows() {
 		exportError = '';
 		if (!eventId) return;
@@ -234,6 +315,7 @@
 			refreshing={loading || scoutLoading}
 			onclick={() => {
 				refresh++;
+				scoutRefresh++;
 				void session.refreshEvent().catch(() => {});
 			}}
 		/>
@@ -287,7 +369,7 @@
 					disabled={!displayed.length ||
 						loading ||
 						scoutLoading ||
-						scoutPending}
+						(scoutChoices.length > 0 && (scoutPending || !currentScoutMetrics))}
 					onclick={exportRows}>Export CSV</Button
 				>
 			</div>
@@ -295,22 +377,68 @@
 		{#if canScout && scoutChoices.length}
 			<div class="scout-toolbar">
 				<p class="notice">
-					Scout metrics use your configured source filters, restricted to this
-					tournament. The API returns numeric aggregates, but not sample counts.
-					Missing values are shown as —.
+					Scout metrics are individual robot estimates in completed
+					qualifications, restricted to your configured sources and this exact
+					event. One known observation per robot-match; counts are known /
+					eligible, not submitted report totals. Last 4 uses the four most
+					recent qualification appearances, even if unscouted.
 				</p>
-				{#if scoutPending || scoutError}
-					<Button
-						variant="secondary"
-						disabled={scoutLoading}
-						onclick={() => {
-							requestedMetrics = [...scoutChoices];
-							refresh++;
-						}}>Load selected scout metrics</Button
-					>
-				{/if}
-				{#if scoutLoading}<p role="status">Loading scout metrics…</p>{/if}
+				<Checkbox
+					label="Verified reports only"
+					checked={verifiedOnly}
+					onchange={() => {
+						verifiedOnly = !verifiedOnly;
+					}}
+				/>
+				<Checkbox
+					label="Only compared teams"
+					checked={onlyCompared}
+					onchange={() => {
+						onlyCompared = !onlyCompared;
+					}}
+				/>
+				{#if onlyCompared}<p class="notice">
+						Analyze only the selected robots, useful when a large event exceeds
+						the analysis budget. Other teams' scout values stay unavailable.
+					</p>{/if}
+				<Button
+					variant="secondary"
+					disabled={scoutLoading ||
+						loading ||
+						!rosterReady ||
+						!schedule ||
+						!targetTeamKey}
+					onclick={() => {
+						requestedMetrics = [...scoutChoices];
+						requestedVerified = verifiedOnly;
+						requestedTeamKey = targetTeamKey;
+						requestedEvent = eventId;
+						scoutRefresh++;
+					}}>Load selected scout metrics</Button
+				>
+				{#if scoutLoading}<p role="status">
+						Loading robot-match observations…
+					</p>{/if}
 				{#if scoutError}<p role="alert">{scoutError}</p>{/if}
+				{#if scoutMetrics && scoutPending}<p role="status">
+						Load the selected metrics to apply the new columns or reliability
+						filter.
+					</p>{/if}
+				{#if currentScoutMetrics}<p class="notice">
+						Loaded {Object.keys(currentScoutMetrics.teams).length} teams: {currentScoutMetrics.verifiedOnly
+							? 'Verified reports only'
+							: 'Verified and unverified reports'}.
+					</p>{/if}
+				{#if scoutChoices.includes('immobileRoleShare')}<p class="notice">
+						Observed immobile role is the mean percentage of accepted reports
+						tagged immobile in each robot-match; this is not robot failure
+						probability. Empty role distributions are unknown.
+					</p>{/if}
+				{#if scoutChoices.includes(ROBOT_COVERAGE)}<p class="notice">
+						Scored-report coverage is the share of eligible qualification
+						appearances with an accepted score observation in the selected
+						sources, not robot reliability.
+					</p>{/if}
 			</div>
 		{/if}
 		{#if exportError}<p role="alert">{exportError}</p>{/if}
@@ -332,6 +460,18 @@
 		/>
 		<div class="compare-heading">
 			<h2>Compare teams ({selectedRows.length}/{MAX_COMPARE})</h2>
+			<div class="metric-select">
+				<Select
+					label="Comparison trend metric"
+					items={trendOptions}
+					bind:value={
+						() => currentTrend.value,
+						(v) => {
+							if (v) trendMetric = v;
+						}
+					}
+				/>
+			</div>
 			{#if selected.length}
 				<Button
 					variant="tertiary"
@@ -343,6 +483,7 @@
 		</div>
 		<div class="selection">
 			{#each selectedRows as row (row.team.number)}
+				{@const summary = rowSummary(row, currentTrend.value)}
 				<div class="selected-card">
 					<div class="card-title">
 						<strong>{row.team.number}</strong><Button
@@ -354,23 +495,23 @@
 					<div class="readings">
 						<span
 							>Overall <b
-								>{formatCell('allianceScore', row.cells.allianceScore.value)}</b
+								>{formatCell(currentTrend.value, summary.overall.value)}</b
 							><small
-								>{row.cells.allianceScore.samples}/{row.cells.allianceScore
-									.eligible} known</small
+								>{summary.overall.samples ?? '—'}/{summary.overall.eligible ??
+									'—'} known</small
 							></span
 						>
 						<span
 							>Last 4 <b
-								>{formatCell('recentScore', row.cells.recentScore.value)}</b
+								>{formatCell(currentTrend.value, summary.recent.value)}</b
 							><small
-								>{row.cells.recentScore.samples}/{row.cells.recentScore
-									.eligible} known</small
+								>{summary.recent.samples ?? '—'}/{summary.recent.eligible ??
+									'—'} known</small
 							></span
 						>
 						<span
 							>Change <b
-								>{formatCell('scoreChange', row.cells.scoreChange.value)}</b
+								>{formatCell(currentTrend.value, summary.change.value)}</b
 							></span
 						>
 					</div>
@@ -383,13 +524,15 @@
 		<ComparisonCharts
 			rows={result}
 			{selected}
+			trendMetric={currentTrend.value}
+			trendLabel={currentTrend.label}
 			available={[
 				...officialColumns.map((c) => c.id),
 				...scoutingColumns
 					.filter(
 						(c) =>
 							visible.includes(c.id) &&
-							Object.hasOwn(scoutMetrics, c.id.slice(6)),
+							currentScoutMetrics?.metricIds.includes(c.metric),
 					)
 					.map((c) => c.id),
 			]}
@@ -430,6 +573,9 @@
 	}
 	.scout-toolbar p {
 		flex: 1 1 320px;
+	}
+	.metric-select {
+		width: min(100%, 240px);
 	}
 	.compare-heading {
 		display: flex;

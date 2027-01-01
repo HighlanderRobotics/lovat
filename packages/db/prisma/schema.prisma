@@ -289,6 +289,11 @@ model DistrictSeason {
   abbreviation String
   name         String
 
+  pointsRankings          Json?
+  pointsRankingsUpdatedAt DateTime?
+  advancement             Json?
+  advancementUpdatedAt    DateTime?
+
   season      Season       @relation(fields: [seasonYear], references: [year])
   teamSeasons TeamSeason[]
   tournaments Tournament[]
@@ -351,6 +356,8 @@ model Tournament {
   officialRankings   Json?
   rankingsUpdatedAt  DateTime?
   awards             Json?
+  districtPoints          Json?
+  districtPointsUpdatedAt DateTime?
 
   officialDataUpdatedAt DateTime?
   officialDataRevision  Int       @default(0)

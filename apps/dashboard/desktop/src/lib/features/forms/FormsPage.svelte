@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formResponseInEvent } from '@lovat/forms';
 	import FormAttachment from '#lib/features/team-lookup/FormAttachment.svelte';
 	import { answerPhotos } from '#lib/features/team-lookup/answerPhotos.ts';
 	import PostMatchQuestions from './PostMatchQuestions.svelte';
@@ -1151,7 +1152,13 @@
 		{:else if form.target === 'team' && route === 'forms.assignments.team'}
 			{@const submitted = new Set(
 				form.responses
-					.filter((response) => !response.voided)
+					.filter(
+						(response) =>
+							!response.voided &&
+							formResponseInEvent(response, session.event?.id) &&
+							response.match === null &&
+							response.alliance === null,
+					)
 					.map((response) => response.team),
 			)}
 			{@const assigned = assignmentTeams.filter(
@@ -1239,7 +1246,9 @@
 		{:else if form.target === 'team'}
 			<p class="notice">
 				{assignmentTeams.filter((t) => t.assignee !== 'Unassigned').length} / {assignmentTeams.length}
-				teams assigned · {form.responses.filter((r) => !r.voided).length} submitted
+				teams assigned · {form.responses.filter(
+					(r) => !r.voided && formResponseInEvent(r, session.event?.id),
+				).length} submitted
 			</p>
 			{#if admin}<NumberField
 					label="Maximum teams per scouter"

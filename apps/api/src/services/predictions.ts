@@ -11,7 +11,17 @@ import {
   identifier,
   type Context,
 } from "../http/router.js";
-import { legacyAnalysisScope as accessScope } from "../auth.js";
+import {
+  legacyAnalysisScope as accessScope,
+  accessScope as verifiedScope,
+} from "../auth.js";
+import { restrictToTournament } from "./analysis/scope.js";
+import { customMetricWeightsSchema } from "@lovat/api/dashboard";
+import {
+  authorizedFormRatings,
+  customWeightForTeam,
+  customWeightStats,
+} from "./formRatingWeights.js";
 import type { AnalysisResponse } from "@lovat/api";
 import type { Analyze } from "./analysis.js";
 import { autoPaths, parseJson } from "./analysis.js";
@@ -27,8 +37,12 @@ const numeric = season2026
   .metadata()
   .filter((m) => m.kind === "number")
   .map((m) => m.id);
-const value = (data: AnalysisResponse, team: number, id: string) => {
-  const n = data.teams[String(team)]?.metrics[id]?.value;
+const value = (
+  data: AnalysisResponse | undefined,
+  team: number,
+  id: string,
+) => {
+  const n = data?.teams[String(team)]?.metrics[id]?.value;
   return typeof n === "number" ? n : 0;
 };
 const weights: Record<string, string> = {
@@ -164,11 +178,28 @@ export function registerPredictions(
   router.add("GET", "/v1/analysis/picklist", "session", async (ctx) => {
     if (!ctx.query.tournamentKey) return { teams: [] };
     const event = input(identifier, ctx.query.tournamentKey);
+    const custom = parseJson(
+      customMetricWeightsSchema,
+      ctx.query.customWeights,
+      [],
+    ).filter((weight) => weight.weight > 0);
     const slots = await ctx.db.teamMatchData.groupBy({
       by: ["teamNumber"],
       where: { tournamentKey: event, matchType: { not: "PRACTICE" } },
     });
-    const teams = slots.map((s) => s.teamNumber);
+    const teams = [
+      ...new Set([
+        ...slots.map((s) => s.teamNumber),
+        ...(custom.length
+          ? (
+              await ctx.db.teamTournament.findMany({
+                where: { tournamentKey: event },
+                select: { teamNumber: true },
+              })
+            ).map((row) => row.teamNumber)
+          : []),
+      ]),
+    ];
     if (teams.length > 100)
       throw new HttpError(413, "TOO_MANY_TEAMS", "Select a smaller event");
     if (!teams.length) return { teams: [] };
@@ -182,7 +213,7 @@ export function registerPredictions(
         ),
       }))
       .filter((w) => w.weight !== 0);
-    if (!active.length)
+    if (!active.length && !custom.length)
       throw new HttpError(
         400,
         "EMPTY_WEIGHTS",
@@ -190,9 +221,31 @@ export function registerPredictions(
       );
     const flags = parseJson(z.array(z.string()).max(64), ctx.query.flags, []);
     const known = flags.filter((flag) => numeric.includes(flag));
-    const data = await calculate(ctx, teams, [
-      ...new Set([...active.map((w) => w.metric), ...known]),
-    ]);
+    const requested = [...new Set([...active.map((w) => w.metric), ...known])];
+    const customStats = custom.length
+      ? customWeightStats(
+          await authorizedFormRatings(
+            ctx,
+            event,
+            await ctx.db.teamMatchData.findMany({
+              where: { tournamentKey: event, matchType: { not: "PRACTICE" } },
+              select: { teamNumber: true, matchNumber: true, matchType: true },
+            }),
+            custom,
+          ),
+          teams,
+        )
+      : [];
+    const data = custom.length
+      ? requested.length
+        ? await analyze(restrictToTournament(verifiedScope(user(ctx)), event), {
+            teams,
+            metrics: requested,
+            season: 2026,
+            timeline: false,
+          })
+        : undefined
+      : await calculate(ctx, teams, requested);
     const ranks = flags.includes("rank")
       ? ((await official(event, "rankings", rankingSchema)).rankings ?? [])
       : [];
@@ -209,6 +262,9 @@ export function registerPredictions(
       };
     });
     return {
+      ...(custom.length
+        ? { customWeightsApplied: custom.map((item) => item.id) }
+        : {}),
       teams: teams
         .map((team) => {
           const unweighted = stats.map((w) => ({
@@ -222,12 +278,17 @@ export function registerPredictions(
             ...w,
             result: w.result * stats[i].weight,
           }));
+          const extra = customWeightForTeam(customStats, team);
+          const combined = [...breakdown, ...extra.breakdown];
           return {
             team,
-            result: breakdown.reduce((s, w) => s + w.result, 0),
-            breakdown,
-            unweighted,
+            result: extra.complete
+              ? combined.reduce((s, w) => s + w.result, 0)
+              : null,
+            breakdown: combined,
+            unweighted: [...unweighted, ...extra.unweighted],
             flags: [
+              ...extra.flags,
               ...known.map((flag) => ({
                 type: flag,
                 result: value(data, team, flag),
@@ -245,7 +306,11 @@ export function registerPredictions(
             ],
           };
         })
-        .sort((a, b) => b.result - a.result || a.team - b.team),
+        .sort(
+          (a, b) =>
+            (b.result ?? -Infinity) - (a.result ?? -Infinity) ||
+            a.team - b.team,
+        ),
     };
   });
   router.add(

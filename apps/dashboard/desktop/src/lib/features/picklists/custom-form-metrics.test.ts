@@ -159,6 +159,7 @@ describe('authorized form loading', () => {
 		const connected = {
 			kind: 'api',
 			listSchedule: vi.fn(async () => schedule),
+			listTeams: vi.fn(async () => [{ number: 8033 }]),
 		} as unknown as DashboardDataSource;
 		resource.mockResolvedValueOnce({
 			ok: true,
@@ -193,6 +194,7 @@ describe('authorized form loading', () => {
 		const connected = {
 			kind: 'api',
 			listSchedule: vi.fn(async () => schedule),
+			listTeams: vi.fn(async () => [{ number: 8033 }]),
 		} as unknown as DashboardDataSource;
 		let active = true;
 		resource.mockImplementationOnce(async () => {
@@ -212,4 +214,24 @@ describe('authorized form loading', () => {
 		).rejects.toThrow('connected workspace');
 		expect(resource).toHaveBeenCalledTimes(1);
 	});
+});
+
+test('only attached pit ratings at this event are used, including roster-only teams', () => {
+	const pit = form(
+		[
+			response('attached', null, 0, { tournamentKey: eventId, team: 9999 }),
+			response('other', null, 10, { tournamentKey: '2025test', team: 9999 }),
+			response('unknown', null, 10, { team: 9999 }),
+			response('conflict', eventId + '_qm1', 10, { tournamentKey: eventId }),
+		],
+		{ target: 'team' },
+	);
+	const [metric] = deriveCustomRatings(eventId, schedule, [pit], [9999]);
+	expect(metric.target).toBe('team');
+	expect(metric.teams.get(9999)).toEqual({
+		mean: 0,
+		observations: 1,
+		matches: 0,
+	});
+	expect(metric.teams.get(8033)).toBeUndefined();
 });

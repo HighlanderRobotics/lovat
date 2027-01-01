@@ -1,3 +1,4 @@
+import { formResponseInEvent } from '@lovat/forms';
 import { lovatAPI, raise } from '#lib/api/client.ts';
 import { demoPitFormId } from '#lib/auth/pitPreviewReturn.ts';
 import {
@@ -142,7 +143,7 @@ const demoPitRows: PitDemoRow[] = [
 ];
 
 /** Read-only fixtures: never write a demo resource or mix it with event analytics. */
-export function samplePitForm(): FormDefinition {
+export function samplePitForm(event?: string): FormDefinition {
 	const questions = sampleQuestions();
 	questions[3].options = [
 		['shooter', 'Shooter'],
@@ -168,6 +169,7 @@ export function samplePitForm(): FormDefinition {
 				id: demoPitFormId + ':' + (index + 1),
 				formId: demoPitFormId,
 				version: 1,
+				tournamentKey: event,
 				team,
 				match: null,
 				alliance: null,
@@ -252,6 +254,7 @@ export function workspaceLookup(
 	team: TeamSummary,
 	standing?: TeamStanding,
 	record?: string | null,
+	event?: string,
 ): LookupData {
 	const reports: Report[] = [];
 	const available = forms.flatMap((form) => {
@@ -259,6 +262,9 @@ export function workspaceLookup(
 			(response) =>
 				response.team === team.number &&
 				response.formId === form.id &&
+				(event === undefined || formResponseInEvent(response, event)) &&
+				(form.target === 'team' ? response.match === null : !!response.match) &&
+				response.alliance === null &&
 				!response.voided,
 		);
 		if (!responses.length || !form.committed || form.target === 'alliance')

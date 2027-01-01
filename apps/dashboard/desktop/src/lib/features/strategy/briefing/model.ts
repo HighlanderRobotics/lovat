@@ -1,3 +1,4 @@
+import { formResponseInEvent } from '@lovat/forms';
 import type { EventSchedule, MatchSummary } from '#lib/data/model.ts';
 import type { FormDefinition } from '#lib/features/forms/domain.ts';
 import type { Note } from '#lib/api/endpoints.ts';
@@ -129,10 +130,11 @@ export function priorNotes(
 			keys.has(note.matchIdentity.toMediumKey()),
 	);
 }
-/** Forms are workspace-wide; without event metadata they are not current-event pit coverage. */
+/** Count only event-attached team-target observations; old pit records remain unscoped. */
 export function workspacePitForms(
 	forms: readonly FormDefinition[],
 	team: number,
+	event: string | undefined,
 ) {
 	return forms
 		.filter((form) => form.committed && form.target === 'team' && !form.local)
@@ -143,6 +145,9 @@ export function workspacePitForms(
 				(response) =>
 					response.formId === form.id &&
 					response.team === team &&
+					response.match == null &&
+					response.alliance == null &&
+					formResponseInEvent(response, event) &&
 					!response.voided,
 			).length,
 		}));

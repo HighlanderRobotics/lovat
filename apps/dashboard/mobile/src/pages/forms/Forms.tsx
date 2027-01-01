@@ -1,3 +1,4 @@
+import { formResponseInEvent } from '@lovat/forms';
 import { ListSeparator } from '../../components/ListSeparator';
 import * as workspaceApi from '../../lib/api/workspace';
 import * as scouting from '../../lib/api/scouting';
@@ -128,7 +129,7 @@ export function CreateForm({ current }: { current: boolean }) {
 
 const blankQuestion = (): Question => ({ id: randomUUID(), kind: '', title: '', hint: '', required: false, minimum: 0, maximum: 10, maxPhotos: 1, options: [] });
 export function FormPage({ id, current }: { id: string; current: boolean }) {
-  const { back, go, notice, roster, matches, scheduleState } = useDashboard();
+  const { back, go, notice, roster, matches, scheduleState, event } = useDashboard();
   const journal = useFormSave(id, current);
   const canEdit = journal.admin && !journal.locked;
   const result = useLoad(current ? id : null, signal => workspaceApi.readForm(id, signal));
@@ -151,7 +152,7 @@ export function FormPage({ id, current }: { id: string; current: boolean }) {
   const form = record?.value;
   const teamRows = [...roster.values()].map(item => {
     const assigned = form?.assignments[String(item.number)] ?? [];
-    const submitted = form?.responses.some(response => !response.voided && response.team === item.number) ?? false;
+    const submitted = form?.responses.some(response => !response.voided && response.team === item.number && response.match === null && response.alliance === null && formResponseInEvent(response,event?.key)) ?? false;
     return { ...item, assigned, submitted };
   });
   const list = teamRows.filter(item => filter === 'All' || (filter === 'Assigned' && item.assigned.length) ||

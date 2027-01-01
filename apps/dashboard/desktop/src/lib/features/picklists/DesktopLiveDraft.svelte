@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { untrack, onMount } from 'svelte';
+	import { readSharedDraft, writeSharedDraft } from './draft-sync.ts';
 	import {
 		Button,
 		Dialog,
@@ -22,27 +23,75 @@
 
 	interface Props {
 		partition: string;
+		eventId: string;
+		shared: boolean;
 		teams: number[];
 		roster?: { number: number; name: string }[];
 		scores?: Record<number, number | undefined>;
 		assessments: Assessments;
 		editable: boolean;
 	}
-	let { partition, teams, roster, scores, assessments, editable }: Props =
-		$props();
+	let {
+		partition,
+		eventId,
+		shared,
+		teams,
+		roster,
+		scores,
+		assessments,
+		editable,
+	}: Props = $props();
 	// The caller keys this component by account, event and picklist.
 	let plan = $state(
 		untrack(() =>
 			parseDraft(
-				loadDraft(partition, 'live-draft', null),
+				shared ? null : loadDraft(partition, 'live-draft', null),
 				teams,
 				roster ? [...teams, ...roster.map((row) => row.number)] : undefined,
 			),
 		),
 	);
+	let revision = $state('new');
+	let loaded = $state(false);
+	let pending = $state(false);
+	let alive = true;
+	let generation = 0;
+	let refreshBusy = false;
+	const mayWrite = $derived(editable && loaded && !pending);
+	let timer: ReturnType<typeof setInterval> | undefined;
+	async function refresh() {
+		if (!shared || pending || !alive || refreshBusy) return;
+		refreshBusy = true;
+		const request = ++generation;
+		try {
+			const row = await readSharedDraft(eventId);
+			if (!alive || pending || request !== generation) return;
+			revision = row?.revision ?? 'new';
+			plan = row ? parseDraft(row.value, teams, undefined) : newDraft(teams);
+			loaded = true;
+			error = '';
+		} catch (e) {
+			if (!alive || request !== generation) return;
+			loaded = false;
+			error =
+				e instanceof Error ? e.message : 'Could not load the shared draft.';
+		} finally {
+			refreshBusy = false;
+		}
+	}
 	onMount(() => {
-		if (editable && !loadDraft(partition, 'live-draft', null))
-			error = saveDraft(partition, 'live-draft', plan) ?? '';
+		if (shared) {
+			void refresh();
+			timer = setInterval(refresh, 3000);
+		} else {
+			loaded = true;
+			if (editable && !loadDraft(partition, 'live-draft', null))
+				error = saveDraft(partition, 'live-draft', plan) ?? '';
+		}
+		return () => {
+			alive = false;
+			clearInterval(timer);
+		};
 	});
 	let query = $state('');
 	let team = $state<number | null>(null);
@@ -89,10 +138,31 @@
 				.reverse()
 				.find((row) => row.captain && row.second === undefined),
 	);
-	function persist(next: typeof plan) {
-		if (!editable) return;
-		plan = next;
-		error = saveDraft(partition, 'live-draft', plan) ?? '';
+	async function persist(next: typeof plan) {
+		if (!mayWrite) return;
+		if (!shared) {
+			plan = next;
+			error = saveDraft(partition, 'live-draft', plan) ?? '';
+			return;
+		}
+		pending = true;
+		generation++;
+		const commandId = crypto.randomUUID();
+		try {
+			const saved = await writeSharedDraft(eventId, next, revision, commandId);
+			if (!alive) return;
+			plan = parseDraft(saved.value, teams, undefined);
+			revision = saved.revision;
+			error = '';
+		} catch (e) {
+			if (!alive) return;
+			loaded = false;
+			error =
+				(e instanceof Error ? e.message : 'Save failed') +
+				' Reload before recording another action.';
+		} finally {
+			pending = false;
+		}
 	}
 	function open(number: number) {
 		team = number;
@@ -110,7 +180,13 @@
 	<div class="toolbar">
 		<div>
 			<strong>Alliance selection</strong><small
-				>Local to this device · Not synced with your team</small
+				>{shared
+					? pending
+						? 'Saving…'
+						: loaded
+							? 'Shared with your team · Updates every 3 seconds'
+							: 'Waiting for shared draft'
+					: 'Local practice draft'}</small
 			>
 		</div>
 		<SearchField
@@ -120,12 +196,12 @@
 		/>
 		<Button
 			variant="secondary"
-			disabled={!editable || !plan.actions.length}
+			disabled={!mayWrite || !plan.actions.length}
 			onclick={() => persist(undoDraft(plan))}>Undo last action</Button
 		>
 		<Button
 			variant="secondary"
-			disabled={!editable}
+			disabled={!mayWrite}
 			onclick={() => (confirmReset = true)}>Reset draft</Button
 		>
 	</div>
@@ -165,7 +241,7 @@
 								{#if editable}<td
 										><button
 											class="draft-action"
-											disabled={status !== 'Available'}
+											disabled={!mayWrite || status !== 'Available'}
 											onclick={() => open(number)}
 											aria-label={'Record draft action for ' + number}
 											>Record</button
@@ -246,14 +322,14 @@
 	{#snippet actions()}<Button variant="secondary" onclick={() => (team = null)}
 			>Cancel</Button
 		><Button
-			disabled={!editable || !target || !canRecord(plan, target)}
+			disabled={!mayWrite || !target || !canRecord(plan, target)}
 			onclick={record}>Record action</Button
 		>{/snippet}
 </Dialog>
-<Dialog bind:open={confirmReset} title="Reset local draft?">
+<Dialog bind:open={confirmReset} title="Reset draft?">
 	<p>
-		This clears the recorded picks and replaces the pre-draft snapshot with the
-		current picklist.
+		This clears the recorded picks for this tournament and replaces the
+		pre-draft snapshot with the current picklist.
 	</p>
 	{#snippet actions()}<Button
 			variant="secondary"

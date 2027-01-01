@@ -10,6 +10,7 @@
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import Page from '#lib/shared/workspace/Page.svelte';
 	import DesktopReportBody from './DesktopReportBody.svelte';
+	import ReportReviewDialog from './review/ReportReviewDialog.svelte';
 	import {
 		getScoutReportAnalysis,
 		getScoutReportsByLongMatchKey,
@@ -54,6 +55,13 @@
 		flagSaving = $state(false);
 	let generation = 0;
 	const partition = $derived(`${session.user?.team}:${session.user?.email}`);
+	let reviewOpen = $state(false);
+	const reviewContext = $derived(partition + ':' + session.dataRevision);
+	$effect(() => {
+		id;
+		reviewContext;
+		reviewOpen = false;
+	});
 	async function load() {
 		const request = ++generation;
 		analysis = undefined;
@@ -171,6 +179,10 @@
 >
 	{#snippet actions()}
 		{#if desktop}
+			{#if session.user?.role === 'admin' && session.data.kind === 'api' && id}<Button
+					variant="secondary"
+					onclick={() => (reviewOpen = true)}>Review history</Button
+				>{/if}
 			<Button
 				variant="secondary"
 				disabled={!id || flagged === undefined || flagSaving}
@@ -279,6 +291,13 @@
 			body="No scoring values are inferred from submission status."
 		/>{/if}
 </Page>
+{#if reviewOpen && session.user?.role === 'admin' && session.data.kind === 'api'}
+	<ReportReviewDialog
+		reportId={id}
+		contextKey={reviewContext}
+		close={() => (reviewOpen = false)}
+	/>
+{/if}
 
 <style>
 	.tabs.desktop button {

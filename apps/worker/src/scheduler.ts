@@ -3,6 +3,10 @@ import { importAllTeams } from "./jobs/teams";
 import { importTournaments } from "./jobs/tournaments";
 import { importTeamSeasons } from "./jobs/team-seasons";
 import { importDistricts, importDistrictTeams } from "./jobs/districts";
+import {
+  importDistrictPoints,
+  importEventDistrictPoints,
+} from "./jobs/district-points";
 import { importTournamentTeams } from "./jobs/tournament-teams";
 import { importTournamentDetails } from "./jobs/tournament-details";
 import { importMatches } from "./jobs/matches";
@@ -18,6 +22,8 @@ export const jobKinds = [
   "team-seasons",
   "districts",
   "district-teams",
+  "district-points",
+  "event-district-points",
   "tournament-teams",
   "tournament-details",
   "matches",
@@ -125,7 +131,13 @@ export async function reconcileSchedule(
     }),
     db.tournament.findMany({
       where: { seasonYear: year },
-      select: { key: true, startDate: true, endDate: true, timezone: true },
+      select: {
+        key: true,
+        startDate: true,
+        endDate: true,
+        timezone: true,
+        districtSeasonKey: true,
+      },
     }),
     db.importJob.findMany(),
   ]);
@@ -151,8 +163,10 @@ export async function reconcileSchedule(
     await ensure("districts", String(year), day);
   }
 
-  for (const district of districts)
+  for (const district of districts) {
     await ensure("district-teams", district.key, day);
+    await ensure("district-points", district.key, 6 * hour);
+  }
 
   for (const tournament of tournaments) {
     const cadence = tournamentCadence(tournament, now);
@@ -161,6 +175,8 @@ export async function reconcileSchedule(
     await ensure("tournament-teams", tournament.key, cadence.roster);
     await ensure("tournament-details", tournament.key, cadence.roster);
     await ensure("matches", tournament.key, cadence.matches);
+    if (tournament.districtSeasonKey)
+      await ensure("event-district-points", tournament.key, cadence.roster);
   }
 }
 
@@ -236,6 +252,10 @@ export async function executeImport(
         year,
         year < new Date().getUTCFullYear(),
       );
+    case "district-points":
+      return importDistrictPoints(job.targetKey, dependencies);
+    case "event-district-points":
+      return importEventDistrictPoints(job.targetKey, dependencies);
     case "district-teams":
       return importDistrictTeams(job.targetKey, dependencies);
     case "tournament-teams":
@@ -260,10 +280,11 @@ async function refreshInterval(db: PrismaClient, job: ImportJob, now: Date) {
   )
     return null;
   if (
-    job.kind === "district-teams" &&
+    ["district-teams", "district-points"].includes(job.kind) &&
     Number(job.targetKey.slice(0, 4)) < now.getUTCFullYear()
   )
     return null;
+  if (job.kind === "district-points") return 6 * hour;
   if (job.kind === "teams" || job.kind === "team-seasons") return 7 * day;
   if (job.kind === "tournaments") return 6 * hour;
   if (job.kind === "districts" || job.kind === "district-teams") return day;

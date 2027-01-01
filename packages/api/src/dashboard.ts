@@ -124,6 +124,8 @@ export const formResponseSchema = z
     id,
     formId: id,
     version: z.number().int().positive(),
+    // Absent on historical responses; never infer an event for old pit data.
+    tournamentKey: id.optional(),
     team: z.number().int().positive().nullable(),
     match: id.nullable(),
     alliance: z.enum(["red", "blue"]).nullable(),
@@ -257,17 +259,145 @@ export const templateSchema = z
     questions: questions.min(1),
   })
   .strict();
+const rosterNumber = z.number().int().positive().safe();
+const rosterOrder = z
+  .array(rosterNumber)
+  .max(300)
+  .refine((teams) => new Set(teams).size === teams.length, "Duplicate teams");
+const draftActionSchema = z.union([
+  z.object({ team: rosterNumber, slot: z.literal("crossed") }).strict(),
+  z
+    .object({
+      team: rosterNumber,
+      slot: z.enum(["captain", "first", "second"]),
+      alliance: z.number().int().min(1).max(8),
+    })
+    .strict(),
+]);
+export const liveDraftSchema = z
+  .object({
+    id,
+    eventId: id,
+    baseline: rosterOrder,
+    actions: z.array(draftActionSchema).max(300),
+  })
+  .strict()
+  .superRefine((plan, ctx) => {
+    const used = new Set<number>(),
+      slots = new Set<string>();
+    for (const action of plan.actions) {
+      const key =
+        "alliance" in action ? action.alliance + ":" + action.slot : null;
+      if (
+        used.has(action.team) ||
+        (key && slots.has(key)) ||
+        ("alliance" in action &&
+          action.slot !== "captain" &&
+          !slots.has(action.alliance + ":captain")) ||
+        ("alliance" in action &&
+          action.slot === "second" &&
+          !slots.has(action.alliance + ":first"))
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Invalid draft action sequence",
+        });
+        return;
+      }
+      used.add(action.team);
+      if (key) slots.add(key);
+    }
+  });
+export const partnerMergeProposalSchema = z
+  .object({
+    id: z.string().uuid(),
+    eventId: id,
+    recipientTeam: rosterNumber,
+    name: z.string().trim().min(1).max(100),
+    teams: rosterOrder.min(1),
+  })
+  .strict();
+export const partnerMergeApprovalSchema = z
+  .object({
+    revision: id,
+    teams: rosterOrder.min(1),
+    name: z.string().trim().min(1).max(100),
+  })
+  .strict();
+export type LiveDraftDocument = z.infer<typeof liveDraftSchema>;
+export type PartnerMergeProposal = z.infer<typeof partnerMergeProposalSchema>;
+export type PartnerMergeApproval = z.infer<typeof partnerMergeApprovalSchema>;
+
+const watchGroupSchema = z
+  .object({
+    id,
+    name: z.string().trim().min(1).max(40),
+    color: z.enum(["purple", "cyan", "yellow", "green", "orange", "pink"]),
+    teams: rosterOrder.min(1),
+  })
+  .strict();
+export const watchGroupsSchema = z
+  .object({
+    id,
+    eventId: id,
+    groups: z
+      .array(watchGroupSchema)
+      .max(12)
+      .refine(
+        (groups) =>
+          new Set(groups.map((group) => group.id)).size === groups.length &&
+          new Set(groups.map((group) => group.name.toLowerCase())).size ===
+            groups.length,
+        "Watch groups must have unique names and identifiers",
+      ),
+  })
+  .strict();
+const briefText = z.string().max(2000);
+export const matchBriefSchema = z
+  .object({
+    id,
+    eventId: id,
+    matchKey: id,
+    brief: z
+      .object({
+        priority: briefText,
+        deadline: briefText,
+        autonomous: briefText,
+        teleop: briefText,
+        endgame: briefText,
+        contingency: briefText,
+        opposition: briefText,
+        roles: z
+          .record(z.string().regex(/^\d+$/), briefText)
+          .refine((roles) => Object.keys(roles).length <= 3),
+        checks: z
+          .array(z.number().int().min(0).max(4))
+          .max(5)
+          .refine((c) => new Set(c).size === c.length),
+        confirmed: z.boolean(),
+      })
+      .strict()
+      .refine((brief) => !brief.confirmed || brief.checks.length === 5),
+  })
+  .strict();
+
 export const resourceSchemas = {
   forms: formSchema,
   templates: templateSchema,
   strategies: strategySchema,
   "post-match": postMatchDefinition,
+  "live-drafts": liveDraftSchema,
+  "watch-groups": watchGroupsSchema,
+  "match-briefs": matchBriefSchema,
 };
 export const kindSchema = z.enum([
   "forms",
   "templates",
   "strategies",
   "post-match",
+  "live-drafts",
+  "watch-groups",
+  "match-briefs",
 ]);
 
 export type DashboardForm = z.infer<typeof formSchema>;
@@ -309,3 +439,27 @@ export const metricRankingsSchema = z.object({
     ),
   ),
 });
+
+export { formRatingMetrics, type CustomRatingMetric } from "@lovat/forms";
+export const customMetricIdSchema = z.tuple([
+  id,
+  z.number().int().positive(),
+  id,
+  z.number().int(),
+  z.number().int(),
+  z.enum(["team", "match"]),
+]);
+export const customMetricWeightsSchema = z
+  .array(
+    z
+      .object({
+        id: z.string().min(1).max(512),
+        weight: z.number().min(0).max(10),
+      })
+      .strict(),
+  )
+  .max(8)
+  .refine(
+    (items) => new Set(items.map((item) => item.id)).size === items.length,
+    "Duplicate custom metrics",
+  );

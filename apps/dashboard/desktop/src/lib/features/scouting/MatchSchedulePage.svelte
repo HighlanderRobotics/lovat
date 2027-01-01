@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import WatchGroupsEditor from './watch-groups/WatchGroupsEditor.svelte';
+	import SharedStrategySnapshot from '#lib/shared/workspace/SharedStrategySnapshot.svelte';
 	import {
 		localEventPartition,
 		matchingWatchGroups,
@@ -254,6 +255,23 @@
 						onchange={updateWatchGroups}
 						disabled={!watchScope}
 					/>{/key}
+				{#if watchScope && session.data.kind === 'api' && session.event}
+					{#key watchScope}<SharedStrategySnapshot
+							kind="watch-groups"
+							id={session.event.id}
+							label="watch groups"
+							value={{
+								id: session.event.id,
+								eventId: session.event.id,
+								groups: activeGroups,
+							}}
+							editable={session.user?.role === 'admin'}
+							oncopy={(value) =>
+								updateWatchGroups(
+									normalizeWatchGroups((value as { groups?: unknown })?.groups),
+								)}
+						/>{/key}
+				{/if}
 			{/if}
 			<Button disabled={refreshing} onclick={refresh}>Refresh</Button>
 		</div>

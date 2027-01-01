@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PrivateForecastHistory from './PrivateForecastHistory.svelte';
 	import { Button, Select } from '@highlanderrobotics/magnolia-svelte/v2';
 	import { untrack } from 'svelte';
 	import type { DashboardSession } from '#lib/app/session.svelte.ts';
@@ -273,6 +274,7 @@
 		{/if}
 	{/if}
 </section>
+<PrivateForecastHistory {session} />
 
 <style>
 	.forecast-panel {

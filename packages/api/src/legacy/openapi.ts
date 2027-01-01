@@ -11,6 +11,7 @@ extendZodWithOpenApi(z);
 
 import { registerPrismaSchemas } from "./models.js";
 import { registerAnalysisPaths } from "./analysis.js";
+import { registerForecastHistoryPaths } from "./forecasts.js";
 import { registerCsvPaths } from "./csv.js";
 import { registerScoutreportPaths } from "./scoutreport.js";
 import { registerTeamLookupPaths } from "./teamLookup.js";
@@ -26,6 +27,7 @@ import { registerScoutreportsPaths } from "./scoutreports.js";
 import { registerSettingsPaths } from "./settings.js";
 import { registerTournamentsPaths } from "./tournaments.js";
 import { registerSlackPaths } from "./slack.js";
+import { registerStrategyCollaborationPaths } from "./strategyCollaboration.js";
 
 export function createLegacyOpenApiDocument(options: {
   version: string;
@@ -89,12 +91,14 @@ export function createLegacyOpenApiDocument(options: {
   });
 
   registerAnalysisPaths(registry);
+  registerForecastHistoryPaths(registry);
   registerCsvPaths(registry);
   registerScoutreportPaths(registry);
   registerTeamLookupPaths(registry);
   registerApikeyPaths(registry);
   registerManagerPaths(registry);
   registerMutablepicklistsPaths(registry);
+  registerStrategyCollaborationPaths(registry);
   registerOnboardingPaths(registry);
   registerPicklistsPaths(registry);
   registerRegisteredteamsPaths(registry);

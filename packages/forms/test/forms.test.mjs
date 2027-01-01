@@ -92,3 +92,35 @@ test("shift rules preserve inclusive conflicts and distinct stations", () => {
     validateShifts([{ ...shift, slots: { R1: ["a"], B1: ["a"] } }], "match"),
   );
 });
+
+test("form response scope never attributes historical pit or short-label matches to an event", async () => {
+  const { formResponseInEvent } = await import("../dist/index.js");
+  assert.equal(formResponseInEvent({ match: null }, "2026test"), false);
+  assert.equal(
+    formResponseInEvent({ match: null, tournamentKey: "2026test" }, "2026test"),
+    true,
+  );
+  assert.equal(
+    formResponseInEvent({ match: "2026test_qm12" }, "2026test"),
+    true,
+  );
+  assert.equal(formResponseInEvent({ match: "Q12" }, "2026test"), false);
+  assert.equal(
+    formResponseInEvent(
+      { match: "2026test_qm12", tournamentKey: "2026other" },
+      "2026test",
+    ),
+    false,
+  );
+  assert.equal(
+    formResponseInEvent({ match: "2026testx_qm12" }, "2026test"),
+    false,
+  );
+  assert.equal(
+    formResponseInEvent(
+      { match: null, tournamentKey: "2026other" },
+      "2026test",
+    ),
+    false,
+  );
+});

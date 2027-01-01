@@ -108,8 +108,10 @@ describe('match readiness brief', () => {
 			committed: true,
 			target: 'team',
 			responses: [
+				{ formId: 'f', team: 1, tournamentKey: '2026test' },
 				{ formId: 'f', team: 1 },
-				{ formId: 'f', team: 1, voided: true },
+				{ formId: 'f', team: 1, tournamentKey: '2026other' },
+				{ formId: 'f', team: 1, tournamentKey: '2026test', voided: true },
 				{ formId: 'f', team: 2 },
 				{ formId: 'other', team: 1 },
 			],
@@ -123,6 +125,7 @@ describe('match readiness brief', () => {
 					{ ...form, id: 'z', local: true },
 				],
 				1,
+				'2026test',
 			),
 		).toEqual([{ id: 'f', name: 'Pit', responses: 1 }]);
 	});

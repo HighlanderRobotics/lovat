@@ -410,6 +410,7 @@ export function registerCustomForms(
           id: body.id,
           formId: id,
           version: captured.version,
+          tournamentKey: body.tournamentKey,
           team: body.team,
           match: body.match,
           alliance: body.alliance,

@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  districtEventPoints,
+  districtRankings,
+  districtAdvancement,
+} from "@lovat/api";
 import { eventRobotName } from "@lovat/db";
 import {
   ServiceRouter,
@@ -40,6 +45,7 @@ export function registerCatalog(router: ServiceRouter) {
         where,
         take: page.take,
         skip: page.skip,
+        omit: { districtPoints: true, districtPointsUpdatedAt: true },
         orderBy: [{ date: "asc" }, { key: "asc" }],
       }),
       ctx.db.tournament.count({ where }),
@@ -60,6 +66,58 @@ export function registerCatalog(router: ServiceRouter) {
     );
     return { tournaments, count };
   });
+  router.add(
+    "GET",
+    "/v1/manager/tournament/:tournament/districtpoints",
+    "session",
+    async (ctx) => {
+      const event = await ctx.db.tournament.findUnique({
+        where: { key: ctx.params.tournament },
+        select: {
+          key: true,
+          districtPoints: true,
+          districtPointsUpdatedAt: true,
+          district: {
+            select: {
+              key: true,
+              name: true,
+              seasonYear: true,
+              pointsRankings: true,
+              pointsRankingsUpdatedAt: true,
+              advancement: true,
+              advancementUpdatedAt: true,
+            },
+          },
+        },
+      });
+      if (!event) notFound("TOURNAMENT_NOT_FOUND");
+      const district = event.district;
+      const timestamp = (value: Date | null) => value?.toISOString() ?? null;
+      return {
+        eventKey: event.key,
+        event: {
+          points:
+            districtEventPoints.safeParse(event.districtPoints).data ?? null,
+          updatedAt: timestamp(event.districtPointsUpdatedAt),
+        },
+        district: district
+          ? {
+              key: district.key,
+              name: district.name,
+              seasonYear: district.seasonYear,
+              rankings:
+                districtRankings.safeParse(district.pointsRankings).data ??
+                null,
+              rankingsUpdatedAt: timestamp(district.pointsRankingsUpdatedAt),
+              advancement:
+                districtAdvancement.safeParse(district.advancement).data ??
+                null,
+              advancementUpdatedAt: timestamp(district.advancementUpdatedAt),
+            }
+          : null,
+      };
+    },
+  );
   router.add(
     "GET",
     "/v1/manager/tournament/:tournament/teams",

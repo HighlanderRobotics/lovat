@@ -97,3 +97,36 @@ test('comparison only uses authorized lists at the active event and preserves se
 	expect(store.picklistId).toBe('own');
 	expect(store.picklist?.teams).toEqual([114, 8033]);
 });
+
+test('passes selected custom weights to server, retains missing scores and refuses legacy share', async () => {
+	const store = new PicklistsStore();
+	const api = { kind: 'api' } as DashboardDataSource;
+	const id = JSON.stringify(['form', 1, 'rating', 0, 10, 'team']);
+	const customKey = 'custom:' + id;
+	analyze.mockResolvedValueOnce([
+		{
+			teamNumber: 114,
+			result: 0,
+			hasCompleteScore: false,
+			zScoresWeighted: [],
+			zScoresUnweighted: [],
+			flags: [],
+		},
+		{
+			teamNumber: 8033,
+			result: 0,
+			zScoresWeighted: [],
+			zScoresUnweighted: [],
+			flags: [],
+		},
+	]);
+	const ranked = await store.getWeightedRankings(api, { [customKey]: 5 });
+	expect(analyze.mock.calls.at(-1)?.[2]).toEqual([{ id, weight: 5 }]);
+	expect(ranked.scores[114]).toBeUndefined();
+	expect(ranked.scores[8033]).toBe(0);
+	expect(ranked.teams).toEqual([8033, 114]);
+	store.picklist!.weights = { [customKey]: 5 };
+	await expect(store.share(api, 'admin')).rejects.toThrow(
+		'local to this device',
+	);
+});

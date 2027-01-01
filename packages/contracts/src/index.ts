@@ -42,3 +42,16 @@ export {
   type RankSimulationMatch,
   type RankSimulationOutcome,
 } from "./schemas/rank-simulation.js";
+export {
+  PrivateForecastHistory,
+  parsePrivateForecastHistory,
+} from "./schemas/private-forecast.js";
+export type {
+  ReportReviewField,
+  ReportReviewInput,
+  ReportReviewValue,
+  ReportReviewEntry,
+  ReportReviewEvent,
+  ReportReviewSnapshot,
+  ReportReviewSaveResult,
+} from "./schemas/report-review.js";

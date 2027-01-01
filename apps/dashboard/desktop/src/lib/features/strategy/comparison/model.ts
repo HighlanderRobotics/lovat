@@ -1,10 +1,14 @@
-import type { MetricRanking } from '#lib/api/endpoints.ts';
+import {
+	ROBOT_COVERAGE,
+	ROBOT_IMMOBILE,
+	type RobotSeries,
+} from '#lib/api/comparison-types.ts';
 import type {
 	EventSchedule,
 	TeamStanding,
 	TeamSummary,
 } from '#lib/data/model.ts';
-import { metricCategories } from '#lib/metrics.ts';
+import { abbreviatedNameWithUnits, metricCategories } from '#lib/metrics.ts';
 
 export const officialColumns = [
 	{ id: 'rank', label: 'Rank', kind: 'official' },
@@ -20,13 +24,37 @@ export const officialColumns = [
 	{ id: 'allianceAuto', label: 'Avg alliance auto', kind: 'official' },
 ] as const;
 export type OfficialMetric = (typeof officialColumns)[number]['id'];
-export const scoutingColumns = metricCategories.flatMap(({ metrics }) =>
-	metrics.map((m) => ({
-		id: 'scout:' + m.path,
+export const scoutingMetrics = [
+	...metricCategories.flatMap(({ metrics }) =>
+		metrics.map((m) => ({ id: m.path, label: abbreviatedNameWithUnits(m) })),
+	),
+	{ id: ROBOT_IMMOBILE, label: 'Observed immobile role (%)' },
+	{ id: ROBOT_COVERAGE, label: 'Scored-report coverage (%)' },
+];
+export const scoutingColumns = scoutingMetrics.flatMap((m) => [
+	{
+		id: 'scout:' + m.id,
 		kind: 'scouting' as const,
-		label: 'Scout ' + m.abbreviatedLocalizedName,
-	})),
-);
+		label: 'Scout ' + m.label,
+		metric: m.id,
+	},
+	...(m.id === ROBOT_COVERAGE
+		? []
+		: [
+				{
+					id: 'recent:' + m.id,
+					kind: 'scouting' as const,
+					label: 'Last 4 · ' + m.label,
+					metric: m.id,
+				},
+				{
+					id: 'change:' + m.id,
+					kind: 'scouting' as const,
+					label: 'Change · ' + m.label,
+					metric: m.id,
+				},
+			]),
+]);
 export const columns = [...officialColumns, ...scoutingColumns];
 export const defaultColumns: string[] = [
 	'rank',
@@ -40,6 +68,8 @@ export const MAX_COMPARE = 5;
 export const MAX_VISIBLE_COLUMNS = 12;
 
 export interface Observation {
+	stationKey: string;
+	scout: Readonly<Record<string, number | null>>;
 	match: string;
 	number: number;
 	score: number | null;
@@ -74,13 +104,37 @@ function mean(values: (number | null)[]): Cell {
 	};
 }
 
+export function metricSummary(
+	values: (number | null)[],
+	loaded = true,
+): { overall: Cell; recent: Cell; change: Cell } {
+	if (!loaded)
+		return {
+			overall: { value: null },
+			recent: { value: null },
+			change: { value: null },
+		} satisfies Record<string, Cell>;
+	const overall = mean(values),
+		recent = mean(values.slice(-4));
+	const change: Cell = {
+		value:
+			recent.samples === recent.eligible &&
+			recent.value !== null &&
+			overall.value !== null
+				? recent.value - overall.value
+				: null,
+		samples: recent.samples,
+		eligible: recent.eligible,
+	};
+	return { overall, recent, change };
+}
 /** Only completed qualifications for the exact selected event. Unknown score is not a loss or zero. */
 export function buildRows(
 	roster: readonly TeamSummary[],
 	standings: readonly TeamStanding[],
 	eventId: string,
 	schedule?: EventSchedule,
-	scouted: Readonly<Record<string, MetricRanking[]>> = {},
+	scouted?: RobotSeries,
 ): ComparisonRow[] {
 	const official = new Map(
 		standings
@@ -88,6 +142,7 @@ export function buildRows(
 			.map((r) => [r.team.number, r]),
 	);
 	const observations = new Map<number, Observation[]>();
+	const authorized = scouted?.eventId === eventId ? scouted : undefined;
 	const seen = new Set<string>();
 	for (const match of [
 		...(schedule?.eventId === eventId ? schedule.matches : []),
@@ -101,10 +156,19 @@ export function buildRows(
 		seen.add(match.key);
 		for (const side of ['red', 'blue'] as const) {
 			const other = side === 'red' ? 'blue' : 'red';
-			for (const team of new Set(match[side])) {
-				if (match[other].includes(team)) continue;
+			for (const [index, team] of match[side].entries()) {
+				if (
+					index > 2 ||
+					match[other].includes(team) ||
+					match[side].indexOf(team) !== match[side].lastIndexOf(team)
+				)
+					continue;
+				const stationKey = match.key + '_' + (index + (side === 'red' ? 0 : 3));
+				const scout = authorized?.teams[String(team)]?.[stationKey] ?? {};
 				const list = observations.get(team) ?? [];
 				list.push({
+					stationKey,
+					scout,
 					match: match.label,
 					number: match.number,
 					score: score(match.scores?.[side].score),
@@ -116,17 +180,6 @@ export function buildRows(
 		}
 	}
 
-	const scoutValues = new Map<string, Map<number, number>>();
-	for (const [metric, rows] of Object.entries(scouted)) {
-		scoutValues.set(
-			'scout:' + metric,
-			new Map(
-				rows
-					.filter((r) => r.value !== null && Number.isFinite(r.value))
-					.map((r) => [r.team, r.value]),
-			),
-		);
-	}
 	return [...new Map(roster.map((team) => [team.number, team])).values()].map(
 		(team) => {
 			const rows = observations.get(team.number) ?? [];
@@ -191,11 +244,29 @@ export function buildRows(
 				),
 				allianceAuto: mean(rows.map((r) => r.auto)),
 			};
-			for (const c of scoutingColumns) {
-				cells[c.id] = {
-					value: scoutValues.get(c.id)?.get(team.number) ?? null,
-				};
+			for (const metric of scoutingMetrics) {
+				const loaded =
+					authorized?.metricIds.includes(metric.id) &&
+					schedule?.eventId === eventId &&
+					Object.hasOwn(authorized.teams, String(team.number));
+				const values = rows.map((r) => r.scout[metric.id] ?? null);
+				const summary = metricSummary(values, Boolean(loaded));
+				if (metric.id === ROBOT_COVERAGE) {
+					cells['scout:' + metric.id] =
+						loaded && values.length
+							? {
+									value: (summary.overall.samples! / values.length) * 100,
+									samples: summary.overall.samples,
+									eligible: values.length,
+								}
+							: { value: null };
+				} else {
+					cells['scout:' + metric.id] = summary.overall;
+					cells['recent:' + metric.id] = summary.recent;
+					cells['change:' + metric.id] = summary.change;
+				}
 			}
+
 			return { team, observations: rows, cells };
 		},
 	);
@@ -269,7 +340,7 @@ export function scatterPoints(
 export function trendSeries(
 	rows: readonly ComparisonRow[],
 	selected: readonly number[],
-	metric: 'score' | 'opponent' | 'auto',
+	metric: string,
 ) {
 	// Align the teams by their own qualification appearance (rather than event
 	// schedule ordinal); missing observations remain explicit holes.
@@ -281,14 +352,31 @@ export function trendSeries(
 		labels: Array.from({ length }, (_, i) => String(i + 1)),
 		series: teams.map(({ team, observations }) => ({
 			label: String(team.number),
-			values: Array.from(
-				{ length },
-				(_, i) => observations[i]?.[metric] ?? null,
+			values: Array.from({ length }, (_, i) =>
+				reading(observations[i], metric),
 			),
 		})),
 	};
 }
 
+function reading(
+	observation: Observation | undefined,
+	metric: string,
+): number | null {
+	if (!observation) return null;
+	if (metric === 'score' || metric === 'opponent' || metric === 'auto')
+		return observation[metric];
+	return observation.scout[metric] ?? null;
+}
+export function rowSummary(row: ComparisonRow, metric: string) {
+	if (metric === 'score' || metric === 'opponent' || metric === 'auto')
+		return metricSummary(row.observations.map((r) => reading(r, metric)));
+	return {
+		overall: row.cells['scout:' + metric] ?? { value: null },
+		recent: row.cells['recent:' + metric] ?? { value: null },
+		change: row.cells['change:' + metric] ?? { value: null },
+	};
+}
 export function formatCell(id: string, value: number | null | undefined) {
 	if (value == null || !Number.isFinite(value)) return '—';
 	return ['rank', 'rp', 'played', 'team'].includes(id)
@@ -310,7 +398,7 @@ export function csv(
 		'Team',
 		'Name',
 		...descriptors.flatMap((c) =>
-			c.kind === 'official' && !['rank', 'rp', 'played'].includes(c.id)
+			!['rank', 'rp', 'played'].includes(c.id)
 				? [c.label, c.label + ' valid samples', c.label + ' eligible matches']
 				: [c.label],
 		),
@@ -324,8 +412,7 @@ export function csv(
 				...descriptors.flatMap((c) => {
 					const cell = cells[c.id];
 					const value = cell?.value ?? '';
-					return c.kind === 'official' &&
-						!['rank', 'rp', 'played'].includes(c.id)
+					return !['rank', 'rp', 'played'].includes(c.id)
 						? [value, cell?.samples ?? '', cell?.eligible ?? '']
 						: [value];
 				}),

@@ -3,6 +3,7 @@
 	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import DesktopLiveDraft from './DesktopLiveDraft.svelte';
+	import PartnerMerge from './PartnerMerge.svelte';
 	import {
 		Button,
 		Dialog,
@@ -25,6 +26,8 @@
 	import { copy } from '#lib/features/forms/domain.ts';
 	import {
 		loadCustomRatings,
+		selectedCustomWeights,
+		customWeightLabel,
 		type CustomRatingMetric,
 	} from './custom-form-metrics.ts';
 	import {
@@ -67,7 +70,9 @@
 		confirmation = $state<'unlock' | 'reset' | 'delete' | null>(null),
 		dragged = $state<number>();
 	const hasWeight = $derived(
-		picklistWeights.some((metric) => (weights[metric.localizedName] ?? 3) > 0),
+		picklistWeights.some(
+			(metric) => (weights[metric.localizedName] ?? 3) > 0,
+		) || selectedCustomWeights(weights).length > 0,
 	);
 	type Preview = Awaited<ReturnType<typeof store.getWeightedRankings>>;
 	let preview = $state<{ weights: typeof weights; rankings: Preview }>();
@@ -200,8 +205,10 @@
 		if (pointerId !== null && current) current.teams = [...originalOrder];
 	});
 	const rows = $derived(
-		store.picklists.filter((item) =>
-			item.name.toLowerCase().includes(query.toLowerCase()),
+		store.picklists.filter(
+			(item) =>
+				item.name.toLowerCase().includes(query.toLowerCase()) &&
+				store.availableAtEvent(item, session.event?.id),
 		),
 	);
 	const back = () => onaction({ type: 'navigation.back' });
@@ -281,11 +288,28 @@
 			? ratings.find((item) => item.id === ratingId)
 			: undefined,
 	);
+	const customWeights = $derived(selectedCustomWeights(weights));
 	const availableRatings = $derived(
-		(ratingsScope === activeRatingsScope ? ratings : []).filter((item) =>
-			current?.teams.some((number) => item.teams.has(number)),
+		(ratingsScope === activeRatingsScope ? ratings : []).filter(
+			(item) =>
+				editing || current?.teams.some((number) => item.teams.has(number)),
 		),
 	);
+	function addCustomWeight(id: string) {
+		if (
+			!id ||
+			!canLoadRatings ||
+			customWeights.length >= 8 ||
+			!ratings.some((metric) => metric.id === id)
+		)
+			return;
+		weights = { ...weights, ['custom:' + id]: 3 };
+	}
+	function removeCustomWeight(id: string) {
+		const next = { ...weights };
+		delete next['custom:' + id];
+		weights = next;
+	}
 	function selectRating(id: string) {
 		ratingId = id;
 		if (
@@ -429,7 +453,9 @@
 			case 'custom-rating':
 				return rating?.teams.get(number)?.mean;
 			case 'rating-samples':
-				return rating?.teams.get(number)?.matches;
+				return rating?.target === 'team'
+					? rating.teams.get(number)?.observations
+					: rating?.teams.get(number)?.matches;
 			case 'partner':
 				return compareRanks.get(number);
 			case 'delta':
@@ -580,6 +606,20 @@
 				{#if session.event && store.partition}<Button
 						onclick={() => (liveDraft = true)}>Live draft</Button
 					>{/if}
+				{#if admin && session.data.kind === 'api' && session.event && current.teams.length && session.user?.team && store.canCompare(current, session.event.id)}
+					{#key localPartition}<PartnerMerge
+							eventId={session.event.id}
+							teams={current.teams}
+							listName={current.name}
+							ownTeam={session.user.team}
+							onmerged={() => {
+								store.loaded = false;
+								void store
+									.load(session.data, session.user, session.event!.id)
+									.catch((e) => (error = String(e)));
+							}}
+						/>{/key}
+				{/if}
 				<Button variant="secondary" onclick={() => (settings = true)}
 					>Picklist settings</Button
 				>
@@ -677,9 +717,15 @@
 								<Button
 									variant="secondary"
 									onclick={() => {
-										weights = criteriaWeights(
-											round as keyof typeof roundCriteria,
-										);
+										weights = {
+											...criteriaWeights(round as keyof typeof roundCriteria),
+											...Object.fromEntries(
+												customWeights.map((item) => [
+													'custom:' + item.id,
+													item.weight,
+												]),
+											),
+										};
 									}}>{criteria.label}</Button
 								>
 							{/each}
@@ -717,6 +763,79 @@
 							</span>
 						</label>
 					{/each}
+					{#if canLoadRatings}<section
+							class="custom-weights"
+							aria-label="Custom form weights"
+						>
+							<h2>Custom form weights</h2>
+							<Button
+								variant="secondary"
+								disabled={ratingsLoading}
+								onclick={refreshRatings}
+								>{ratingsLoaded
+									? 'Reload form ratings'
+									: 'Load form ratings'}</Button
+							>
+							{#if ratingsLoading}<small role="status"
+									>Loading authorized ratings…</small
+								>
+							{:else if ratingsError}<small role="alert">{ratingsError}</small>
+							{:else if ratingsLoaded && availableRatings.length && customWeights.length < 8}
+								<Select
+									label="Add form rating weight"
+									items={[
+										{ value: '', label: 'Choose rating' },
+										...availableRatings
+											.filter(
+												(item) =>
+													!customWeights.some(
+														(weight) => weight.id === item.id,
+													),
+											)
+											.map((item) => ({ value: item.id, label: item.label })),
+									]}
+									bind:value={() => '', (value) => addCustomWeight(value ?? '')}
+								/>
+							{:else if ratingsLoaded && !availableRatings.length}<small
+									>No event-scoped ratings are available.</small
+								>{/if}
+							{#each customWeights as weight (weight.id)}
+								<div class="custom-weight-row">
+									<label class="weight"
+										><span>{customWeightLabel(weight.id, ratings)}</span><output
+											>{weight.weight}</output
+										>
+										<span
+											class="weight-control"
+											style:--weight-progress={weightPosition(weight.weight)}
+										>
+											<input
+												type="range"
+												min="1"
+												max="10"
+												step="1"
+												aria-label={customWeightLabel(weight.id, ratings)}
+												value={weight.weight}
+												oninput={(event) =>
+													(weights = {
+														...weights,
+														['custom:' + weight.id]:
+															event.currentTarget.valueAsNumber,
+													})}
+											/>
+										</span>
+									</label>
+									<Button
+										variant="secondary"
+										onclick={() => removeCustomWeight(weight.id)}>Remove</Button
+									>
+								</div>
+							{/each}
+							{#if customWeights.length}<small
+									>Server-calculated weights · Teams missing any selected rating
+									have no score · Saved on this device</small
+								>{/if}
+						</section>{/if}
 					<section
 						class="ranking-preview"
 						aria-label="Weighted ranking preview"
@@ -800,8 +919,11 @@
 								onclick={() =>
 									onaction({ type: 'lookup.team', team: store.picklistTeam })}
 								><span
-									>{picklistWeights.find((metric) => metric.path === item.type)
-										?.localizedName ?? item.type}</span
+									>{item.type.startsWith('custom:')
+										? customWeightLabel(item.type.slice(7), ratings)
+										: (picklistWeights.find(
+												(metric) => metric.path === item.type,
+											)?.localizedName ?? item.type)}</span
 								><strong>{shown(item.result)}</strong><img
 									src="/design-assets/ee233.svg"
 									width="16"
@@ -816,6 +938,8 @@
 		{:else if showLiveDraft}
 			{#key localPartition}<DesktopLiveDraft
 					partition={localPartition}
+					eventId={session.event?.id ?? ''}
+					shared={session.data.kind === 'api'}
 					teams={current?.teams ?? []}
 					roster={session.roster}
 					scores={current?.scores}
@@ -881,7 +1005,7 @@
 					{:else if ratingsError}<small role="alert">{ratingsError}</small>
 					{:else if ratingsLoaded && availableRatings.length}
 						<Select
-							label="Match form rating"
+							label="Form rating"
 							items={[
 								{ value: '', label: 'No form rating' },
 								...availableRatings.map((item) => ({
@@ -892,11 +1016,13 @@
 							bind:value={() => ratingId, (value) => selectRating(value ?? '')}
 						/>
 					{:else if ratingsLoaded}<small role="status"
-							>No event-scoped numeric match form ratings for these teams.</small
+							>No event-scoped numeric form ratings for these teams.</small
 						>{/if}
 					{#if rating}<small
-							>Mean of match averages · Sample counts shown · Reference only,
-							does not change pick score</small
+							>{rating.target === 'match'
+								? 'Mean of match averages'
+								: 'Mean of event pit observations'} · Sample counts shown · Reference
+							only</small
 						>{/if}
 				</section>
 			{/if}
@@ -1087,7 +1213,9 @@
 										<td>{sample ? shown(sample.mean) : '—'}</td>
 										<td
 											>{sample
-												? `${sample.matches} matches · ${sample.observations} ratings`
+												? rating.target === 'match'
+													? `${sample.matches} matches · ${sample.observations} ratings`
+													: `${sample.observations} ratings`
 												: '—'}</td
 										>
 									{/if}
@@ -1341,6 +1469,18 @@
 </Dialog>
 
 <style>
+	.custom-weights {
+		display: grid;
+		gap: 10px;
+		margin-bottom: 16px;
+	}
+	.custom-weight-row {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 12px;
+	}
+
 	.rating-toolbar {
 		display: flex;
 		align-items: center;

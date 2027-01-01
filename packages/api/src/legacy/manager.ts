@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { districtPointsResponse } from "../district-points.js";
 import type { OpenAPIRegistry } from "@asteasolutions/zod-to-openapi";
 import { TeamMatchDataSchema, TeamSchema, TournamentSchema } from "./models.js";
 
@@ -138,6 +139,23 @@ export function registerManagerPaths(registry: OpenAPIRegistry) {
         },
       },
       401: { description: "Unauthorized" },
+    },
+    security: [{ bearerAuth: [] }],
+  });
+  registry.registerPath({
+    method: "get",
+    path: "/v1/manager/tournament/{tournament}/districtpoints",
+    tags: ["Manager - Tournaments"],
+    summary:
+      "Stored event points, district rankings and published advancement snapshots from The Blue Alliance",
+    request: { params: z.object({ tournament: z.string() }) },
+    responses: {
+      200: {
+        description: "Provider snapshots; null indicates unavailable data",
+        content: { "application/json": { schema: districtPointsResponse } },
+      },
+      401: { description: "Unauthorized" },
+      404: { description: "Tournament not found" },
     },
     security: [{ bearerAuth: [] }],
   });

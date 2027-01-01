@@ -60,7 +60,7 @@ test('desktop picklists sort, compare and keep local assessments and draft actio
 	await expect(rows).toContainText('Practice observation');
 	await live.getByRole('button', { name: 'Live draft', exact: true }).click();
 	const draft = live.getByRole('region', { name: 'Live draft', exact: true });
-	await expect(draft).toContainText('Local to this device');
+	await expect(draft).toContainText('Local practice draft');
 	const draftRows = draft
 		.getByRole('region', { name: 'Draft rankings' })
 		.locator('tbody tr');

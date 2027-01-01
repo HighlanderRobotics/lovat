@@ -1,4 +1,4 @@
-import {validateShifts} from "@lovat/forms";
+import {validateShifts,formResponseInEvent} from "@lovat/forms";
 import type { Match, Scout } from '../../lib/api';
 import type { Form, FormShift, FormTarget } from './form-model';
 
@@ -24,7 +24,7 @@ export function validateFormShifts(shifts: FormShift[],target: FormTarget) {retu
 
 export function formSchedule(form: Form, matches: Match[], scouts: Scout[]) {
   const names = new Map(scouts.map(scout => [scout.uuid, scout.name]));
-  const responseIndex = new Set(form.responses.filter(response => !response.voided).map(response =>
+  const responseIndex = new Set(form.responses.filter(response => !response.voided && response.match && formResponseInEvent(response,response.match.replace(/_(?:qm|em)\d+$/, ''))).map(response =>
     JSON.stringify([response.match, form.target === 'alliance' ? response.alliance : response.team, response.scouter])));
   const rows = matches.filter(match => match.qualification || /_em\d+$/.test(match.key)).map(match => {
     const shift = matchingShift(form.shifts, match);
@@ -34,8 +34,7 @@ export function formSchedule(form: Form, matches: Match[], scouts: Scout[]) {
       const teams = 'index' in station ? lineup.slice(station.index, station.index + 1) : lineup;
       const assigned = (shift?.slots[station.key] ?? []).map(id => {
         const name = names.get(id) ?? id;
-        const submitted = [match.key, match.label].some(key => [id, name].some(person =>
-          responseIndex.has(JSON.stringify([key, target, person]))));
+        const submitted = [id, name].some(person => responseIndex.has(JSON.stringify([match.key, target, person])));
         return { id, name, submitted };
       });
       return { ...station, teams, assigned };

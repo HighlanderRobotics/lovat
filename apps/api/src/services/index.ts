@@ -1,3 +1,4 @@
+import { registerPicklistMerge } from "./picklistMerge.js";
 import { registerAccountLink, type AccountLinkOptions } from "./accountLink.js";
 import type { FormPhotoBucket } from "./formPhotos.js";
 import { registerCustomForms } from "./customForms.js";
@@ -23,6 +24,7 @@ import { registerEvents } from "./events.js";
 import { registerOnboarding } from "./onboarding.js";
 import { registerPicklists } from "./picklists.js";
 import { registerPredictions } from "./predictions.js";
+import { registerPrivateForecasts } from "./privateForecasts.js";
 import { registerReports } from "./reports.js";
 import { registerSettings } from "./settings.js";
 import { registerShifts } from "./shifts.js";
@@ -69,6 +71,7 @@ export function createServices(options: ServiceOptions) {
     ["catalog", () => registerCatalog(router)],
     ["collection", () => registerCollection(router)],
     ["picklists", () => registerPicklists(router)],
+    ["picklistMerge", () => registerPicklistMerge(router)],
     ["reports", () => registerReports(router)],
     ["gameReports", () => registerGameReports(router, options.gameCatalog)],
     [
@@ -81,6 +84,7 @@ export function createServices(options: ServiceOptions) {
     ["scoutingAlliances", () => registerScoutingAlliances(router)],
     ["analysis", () => registerAnalysis(router, legacyAnalyze, official)],
     ["predictions", () => registerPredictions(router, legacyAnalyze, official)],
+    ["privateForecasts", () => registerPrivateForecasts(router, legacyAnalyze)],
     ["training", () => registerTraining(router)],
     ["events", () => registerEvents(router, legacyAnalyze, official)],
     ["onboarding", () => registerOnboarding(router, website)],

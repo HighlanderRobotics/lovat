@@ -19,6 +19,7 @@
 		type Briefing,
 	} from './model.ts';
 	import PartnerReadiness from './PartnerReadiness.svelte';
+	import SharedStrategySnapshot from '#lib/shared/workspace/SharedStrategySnapshot.svelte';
 
 	let {
 		session,
@@ -166,6 +167,27 @@
 						: 'Draft'}</small
 				>
 			</div>
+			{#if key && session.event && session.data.kind === 'api'}
+				{#key key}<SharedStrategySnapshot
+						kind="match-briefs"
+						id={session.event.id + ':' + match.key}
+						label="brief"
+						value={{
+							id: session.event.id + ':' + match.key,
+							eventId: session.event.id,
+							matchKey: match.key,
+							brief: draft,
+						}}
+						editable={session.user?.role === 'admin'}
+						oncopy={(value) =>
+							save(
+								normalizeBriefing(
+									(value as { brief?: unknown })?.brief,
+									alliance,
+								),
+							)}
+					/>{/key}
+			{/if}
 			<Button variant="secondary" onclick={print}>Print brief</Button>
 		</div>
 		<div class="briefing-grid">

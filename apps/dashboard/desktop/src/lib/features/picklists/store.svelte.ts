@@ -13,6 +13,7 @@ import {
 	type PicklistAnalysisTeam,
 } from '#lib/api/endpoints.ts';
 import { picklistWeights, picklistWeightNames } from '#lib/metrics.ts';
+import { selectedCustomWeights } from './custom-form-metrics.ts';
 import {
 	picklistScores,
 	rankedPicklistTeams,
@@ -100,9 +101,28 @@ export class PicklistsStore {
 			'selected-picklist',
 			this.picklistId,
 		);
-		if (this.picklists.some((item) => item.id === selected))
+		if (
+			this.picklists.some(
+				(item) => item.id === selected && this.availableAtEvent(item, eventId),
+			)
+		)
 			this.picklistId = selected;
-		await this.loadSelected(data);
+		else
+			this.picklistId =
+				this.picklists.find((item) => this.availableAtEvent(item, eventId))
+					?.id ?? '';
+		try {
+			await this.loadSelected(data);
+		} catch (error) {
+			if (
+				!this.picklist ||
+				!selectedCustomWeights(this.picklist.weights).length
+			)
+				throw error;
+			this.picklist.scores = {};
+			this.picklist.contributions = undefined;
+			this.picklistId = '';
+		}
 		this.loaded = true;
 	}
 	async loadSelected(data: DashboardDataSource) {
@@ -122,12 +142,25 @@ export class PicklistsStore {
 				current,
 				await this.getWeightedRankings(data, current.weights),
 			);
+		} else if (selectedCustomWeights(current.weights).length) {
+			if (current.eventId !== this.activeEventId)
+				throw new Error(
+					'Open this custom-weight picklist at its original event.',
+				);
+			await this.analyze(data);
 		} else if (!current.unlocked && current.scores) {
 			current.teams = rankedPicklistTeams(current.teams, current.scores);
 		}
 	}
+	availableAtEvent(item: Picklist, eventId: string | undefined) {
+		return (
+			!selectedCustomWeights(item.weights).length ||
+			(!!eventId && eventId === item.eventId)
+		);
+	}
 	canCompare(item: Picklist, eventId: string | undefined) {
-		if (!eventId || !this.partition) return false;
+		if (!eventId || !this.partition || !this.availableAtEvent(item, eventId))
+			return false;
 		return item.source !== 'mutable'
 			? !item.eventId || item.eventId === eventId
 			: item.eventId === eventId;
@@ -175,16 +208,20 @@ export class PicklistsStore {
 			const scores = picklistScores(picklistTeams, weights);
 			return { scores, teams: rankedPicklistTeams(picklistTeams, scores) };
 		}
-		const query = picklistAnalysisQuery(
-			[],
-			picklistWeights.map((item) => ({
-				...item,
-				value: weights[item.localizedName] ?? 3,
-			})),
-		);
+		const standard = picklistWeights.map((item) => ({
+			...item,
+			value: weights[item.localizedName] ?? 3,
+		}));
+		const custom = selectedCustomWeights(weights);
+		const query = custom.length
+			? picklistAnalysisQuery([], standard, custom)
+			: picklistAnalysisQuery([], standard);
 		const results = await query.fn();
 		const scores = Object.fromEntries(
-			results.map((item) => [item.teamNumber, item.result]),
+			results.map((item) => [
+				item.teamNumber,
+				item.hasCompleteScore === false ? undefined : item.result,
+			]),
 		);
 		return {
 			contributions: results,
@@ -219,6 +256,10 @@ export class PicklistsStore {
 		const current = this.picklist;
 		if (!current) return;
 		if (data.kind === 'api') {
+			if (selectedCustomWeights(current.weights).length)
+				throw new Error(
+					'Custom-weight picklists are local to this device. Older shared picklist clients cannot preserve these weights.',
+				);
 			if (current.unlocked)
 				throw new Error(
 					'Sharing a converted manual draft is not available on this connection.',

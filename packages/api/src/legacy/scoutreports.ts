@@ -1,3 +1,8 @@
+import {
+  reportReviewCommand,
+  reportReviewSnapshot,
+  reportReviewSaveResult,
+} from "../reportReview.js";
 import { z } from "zod";
 import type { OpenAPIRegistry } from "@asteasolutions/zod-to-openapi";
 import {
@@ -6,6 +11,58 @@ import {
 } from "./models.js";
 
 export function registerScoutreportsPaths(registry: OpenAPIRegistry) {
+  registry.registerPath({
+    method: "get",
+    path: "/v1/manager/scoutreports/{uuid}/review",
+    security: [{ bearerAuth: [] }],
+    tags: ["Manager - Scout Reports"],
+    summary:
+      "Read own-team report review history and preserved capture evidence",
+    request: {
+      params: z.object({ uuid: z.string() }),
+      query: z.object({
+        skip: z.coerce.number().int().nonnegative().optional(),
+      }),
+    },
+    responses: {
+      200: {
+        description:
+          "Source-scoped review history; corrections do not change analysis",
+        content: { "application/json": { schema: reportReviewSnapshot } },
+      },
+      403: { description: "Verified scouting lead required" },
+      404: { description: "Report not found or outside selected sources" },
+    },
+  });
+  registry.registerPath({
+    method: "put",
+    path: "/v1/manager/scoutreports/{uuid}/review",
+    security: [{ bearerAuth: [] }],
+    tags: ["Manager - Scout Reports"],
+    summary: "Append an audited correction annotation with a reason",
+    request: {
+      params: z.object({ uuid: z.string() }),
+      headers: z.object({
+        "if-match": z.string(),
+        "idempotency-key": z.uuid(),
+      }),
+      body: {
+        content: { "application/json": { schema: reportReviewCommand } },
+      },
+    },
+    responses: {
+      200: {
+        description: "Annotation recorded; raw capture remains unchanged",
+        content: { "application/json": { schema: reportReviewSaveResult } },
+      },
+      400: { description: "Invalid review" },
+      403: { description: "Verified scouting lead required" },
+      404: { description: "Report or event not found within selected sources" },
+      409: { description: "Idempotency or active-team conflict" },
+      412: { description: "Review changed on another device" },
+      428: { description: "If-Match required" },
+    },
+  });
   const ScoutReportCreateSchema = z.object({
     uuid: z.string(),
     tournamentKey: z.string(),

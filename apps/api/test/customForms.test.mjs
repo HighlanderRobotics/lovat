@@ -256,6 +256,7 @@ test("offline capture uses historical questions and retries do not duplicate", a
   const responses = await x.responses();
   assert.equal(responses.length, 1);
   assert.equal(responses[0].version, 1);
+  assert.equal(responses[0].tournamentKey, x.body.tournamentKey);
   assert.equal(responses[0].questions[0].maximum, 5);
   await assert.rejects(
     x.submit({ ...x.body, answers: { rating: 3 } }),

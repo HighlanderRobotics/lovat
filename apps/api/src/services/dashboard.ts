@@ -18,7 +18,14 @@ import {
   responses,
   writeResponse,
 } from "./formResponses.js";
-import { kindSchema, resourceSchemas, formSchema } from "@lovat/api/dashboard";
+import {
+  kindSchema,
+  resourceSchemas,
+  formSchema,
+  liveDraftSchema,
+  watchGroupsSchema,
+  matchBriefSchema,
+} from "@lovat/api/dashboard";
 
 const path = "/v1/manager/workspace/:kind";
 function readable(ctx: Context) {
@@ -48,6 +55,10 @@ function record(row: {
 }
 export function registerDashboard(router: ServiceRouter) {
   router.add("GET", path, "verified", async (ctx) => {
+    if (
+      ["live-drafts", "watch-groups", "match-briefs"].includes(ctx.params.kind)
+    )
+      notFound("Read shared strategy items by event");
     if (ctx.params.kind === "post-match") writable(ctx);
     const skip = input(
       z.coerce.number().int().min(0).max(100000).default(0),
@@ -76,6 +87,28 @@ export function registerDashboard(router: ServiceRouter) {
     };
   });
   router.add("GET", path + "/:id", "verified", async (ctx) => {
+    if (
+      ["live-drafts", "watch-groups", "match-briefs"].includes(ctx.params.kind)
+    ) {
+      writable(ctx);
+      const membership = await ctx.db.teamTournament.findUnique({
+        where: {
+          teamNumber_tournamentKey: {
+            teamNumber: team(ctx),
+            tournamentKey:
+              ctx.params.kind === "match-briefs"
+                ? ctx.params.id.split(":")[0]
+                : ctx.params.id,
+          },
+        },
+      });
+      if (!membership)
+        throw new HttpError(
+          403,
+          "EVENT_REQUIRED",
+          "Your team must attend this tournament",
+        );
+    }
     if (ctx.params.kind === "post-match") writable(ctx);
     const row = await ctx.db.dashboardResource.findFirst({
       where: { ...readable(ctx), id: ctx.params.id },
@@ -295,6 +328,120 @@ export function registerDashboard(router: ServiceRouter) {
               "Choose active scouters from your team",
             );
         }
+        if (kind === "live-drafts") {
+          if (deleting)
+            throw new HttpError(
+              400,
+              "INVALID_REQUEST",
+              "Reset the draft instead of deleting it",
+            );
+          const draft = input(liveDraftSchema, value);
+          if (draft.id !== draft.eventId)
+            throw new HttpError(
+              400,
+              "INVALID_EVENT",
+              "Draft must be keyed by tournament",
+            );
+          const roster = await tx.teamTournament.findMany({
+            where: { tournamentKey: draft.eventId },
+            select: { teamNumber: true },
+          });
+          const allowed = new Set(roster.map(({ teamNumber }) => teamNumber));
+          if (!allowed.has(owner))
+            throw new HttpError(
+              403,
+              "EVENT_REQUIRED",
+              "Your team must attend this tournament",
+            );
+          if (
+            [...draft.baseline, ...draft.actions.map((a) => a.team)].some(
+              (number) => !allowed.has(number),
+            )
+          )
+            throw new HttpError(
+              400,
+              "INVALID_TEAM",
+              "Only event roster teams can enter the draft",
+            );
+        }
+        if (kind === "watch-groups" || kind === "match-briefs") {
+          if (deleting)
+            throw new HttpError(
+              400,
+              "INVALID_REQUEST",
+              "Publish an empty revision to clear this item",
+            );
+          const item =
+            kind === "watch-groups"
+              ? input(watchGroupsSchema, value)
+              : input(matchBriefSchema, value);
+          const roster = await tx.teamTournament.findMany({
+            where: { tournamentKey: item.eventId },
+            select: { teamNumber: true },
+          });
+          const allowed = new Set(roster.map(({ teamNumber }) => teamNumber));
+          if (!allowed.has(owner))
+            throw new HttpError(
+              403,
+              "EVENT_REQUIRED",
+              "Your team must attend this tournament",
+            );
+          if ("groups" in item) {
+            if (
+              item.id !== item.eventId ||
+              item.groups.some((group) =>
+                group.teams.some((number) => !allowed.has(number)),
+              )
+            )
+              throw new HttpError(
+                400,
+                "INVALID_EVENT",
+                "Watch groups must be from this event",
+              );
+          } else {
+            if (item.id !== item.eventId + ":" + item.matchKey)
+              throw new HttpError(
+                400,
+                "INVALID_MATCH",
+                "Brief must be keyed by event and match",
+              );
+            const ownSlot = await tx.teamMatchData.findFirst({
+              where: {
+                teamNumber: owner,
+                tournamentKey: item.eventId,
+                OR: [
+                  { matchKey: item.matchKey },
+                  { key: { startsWith: item.matchKey + "_" } },
+                ],
+                matchType: { not: "PRACTICE" },
+              },
+              select: { matchKey: true, alliance: true },
+            });
+            if (!ownSlot?.matchKey || !ownSlot.alliance)
+              throw new HttpError(
+                403,
+                "MATCH_REQUIRED",
+                "Only teams in this match may publish a brief",
+              );
+            const slots = await tx.teamMatchData.findMany({
+              where: { matchKey: ownSlot.matchKey, alliance: ownSlot.alliance },
+              select: { teamNumber: true },
+            });
+            const participants = new Set(
+              slots.map((row) => String(row.teamNumber)),
+            );
+            if (
+              Object.keys(item.brief.roles).some(
+                (number) => !participants.has(number),
+              )
+            )
+              throw new HttpError(
+                400,
+                "INVALID_TEAM",
+                "Assign roles only to your official alliance",
+              );
+          }
+        }
         const revision = randomUUID();
         const payload = (storedValue ??
           current!.payload) as Prisma.InputJsonValue;
@@ -302,7 +449,7 @@ export function registerDashboard(router: ServiceRouter) {
           kind === "strategies" && value && "private" in value
             ? value.private
             : false;
-        if (kind === "strategies" && value && "eventId" in value) {
+        if (kind === "strategies" && value && "matchKey" in value) {
           const event = await tx.tournament.findUnique({
             where: { key: value.eventId },
             select: { key: true },

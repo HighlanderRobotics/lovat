@@ -122,7 +122,7 @@
 					(note) => note.type === 'breakDescription',
 				)}
 				{@const pit =
-					available && forms ? workspacePitForms(forms, team) : null}
+					available && forms ? workspacePitForms(forms, team, event) : null}
 				<article>
 					<button class="partner-link" onclick={() => onlookup(team)}
 						><b>{team}</b>
@@ -151,7 +151,7 @@
 							</dd>
 						</div>
 						<div>
-							<dt>Workspace pit forms</dt>
+							<dt>Event pit forms</dt>
 							<dd>
 								{pit
 									? pit.filter((form) => form.responses > 0).length +
@@ -198,7 +198,7 @@
 						{/if}
 						{#if pit?.length}
 							<details>
-								<summary>Pit forms (all workspace responses)</summary>
+								<summary>Pit forms at this event</summary>
 								{#each pit as form (form.id)}
 									<div class="pit-row">
 										<span>{form.name}</span><b>{form.responses} responses</b>
@@ -206,8 +206,8 @@
 								{/each}
 							</details>
 							<p class="hint">
-								Form responses are not event-dated in the current API. Open team
-								lookup for their content.
+								Pit observations are event-scoped, not proof of readiness before
+								this match. Older responses without an event are not counted.
 							</p>
 						{:else if available && forms}<p class="hint">
 								No committed team-target forms in the workspace.

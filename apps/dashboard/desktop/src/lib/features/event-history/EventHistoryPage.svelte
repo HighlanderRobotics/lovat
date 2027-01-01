@@ -17,6 +17,7 @@
 		type HistoryEvent,
 	} from './model.ts';
 	import { loadSeasonHistory } from './data.ts';
+	import DistrictPointsPanel from './DistrictPointsPanel.svelte';
 
 	let { session, onaction, desktop = false }: FeaturePageProps = $props();
 	const currentYear = new Date().getFullYear();
@@ -438,14 +439,12 @@
 							class="panel"
 							aria-label="District points and qualification"
 						>
-							<h3>District points and qualification</h3>
-							<p>
-								Unavailable in Lovat: the existing event catalog stores district
-								affiliation and event results, but not official district point
-								totals, qualification cutoffs, or district projections. Use the
-								linked public provider for published points and qualification
-								status.
-							</p>
+							<DistrictPointsPanel
+								{selected}
+								context={accountContext}
+								mock={session.data.kind === 'mock'}
+								{team}
+							/>
 						</section>
 					</section>
 				{/if}

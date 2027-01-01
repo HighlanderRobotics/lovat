@@ -14,11 +14,17 @@
 		rows,
 		selected,
 		available,
-	}: { rows: ComparisonRow[]; selected: number[]; available: string[] } =
-		$props();
+		trendMetric,
+		trendLabel,
+	}: {
+		rows: ComparisonRow[];
+		selected: number[];
+		available: string[];
+		trendMetric: string;
+		trendLabel: string;
+	} = $props();
 	let x = $state('allianceScore'),
 		y = $state('winRate');
-	let metric = $state<'score' | 'opponent' | 'auto'>('score');
 	const axes = $derived(
 		columns
 			.filter(
@@ -34,15 +40,10 @@
 			? scatterPoints(rows, xAxis.value, yAxis.value, selected)
 			: [],
 	);
-	const trend = $derived(trendSeries(rows, selected, metric));
+	const trend = $derived(trendSeries(rows, selected, trendMetric));
 	const hasTrend = $derived(
 		trend.series.some((s) => s.values.some((v) => v !== null)),
 	);
-	const trendOptions = [
-		{ value: 'score', label: 'Alliance score' },
-		{ value: 'opponent', label: 'Opponent score' },
-		{ value: 'auto', label: 'Alliance auto' },
-	];
 	const fixed = (n: number) => n.toFixed(1);
 </script>
 
@@ -85,18 +86,7 @@
 	</section>
 	<section class="chart-card">
 		<h2>Qualification trends</h2>
-		<div class="metric">
-			<Select
-				label="Trend metric"
-				items={trendOptions}
-				bind:value={
-					() => metric,
-					(v) => {
-						if (v === 'score' || v === 'opponent' || v === 'auto') metric = v;
-					}
-				}
-			/>
-		</div>
+		<strong>{trendLabel}</strong>
 		<p>
 			Team's own qualification appearance, earliest first. Missing results leave
 			gaps.
@@ -136,9 +126,6 @@
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 8px;
-	}
-	.metric {
-		width: min(100%, 240px);
 	}
 	p {
 		color: var(--mg-fg-secondary, #b7b7b7);

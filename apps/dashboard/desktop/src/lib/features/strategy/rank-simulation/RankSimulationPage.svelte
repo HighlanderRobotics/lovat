@@ -19,6 +19,7 @@
 	} from './model.ts';
 	import MatchOutcomeRow from './MatchOutcomeRow.svelte';
 	import RankingsTable from './RankingsTable.svelte';
+	import SeedDistribution from './SeedDistribution.svelte';
 
 	let { session, onaction, desktop = false }: FeaturePageProps = $props();
 	const eventId = $derived(session.event?.id);
@@ -36,6 +37,7 @@
 	let filter = $state<(typeof filters)[number]>('Upcoming');
 	let showImpact = $state(false);
 	let showStress = $state(false);
+	let showDistribution = $state(false);
 	let focusTeam = $state<number | undefined>();
 	let matchSearch = $state(''),
 		teamSearch = $state('');
@@ -53,6 +55,7 @@
 				filter = 'Upcoming';
 				showImpact = false;
 				showStress = false;
+				showDistribution = false;
 				focusTeam = undefined;
 				matchSearch = teamSearch = '';
 				loadedEvent = id;
@@ -233,10 +236,27 @@
 					onclick={() => (showStress = !showStress)}
 					>{showStress ? 'Hide stress tests' : 'Stress test'}</Button
 				>
-				{#if showStress}<span
+				<Button
+					variant="secondary"
+					onclick={() => (showDistribution = !showDistribution)}
+					>{showDistribution
+						? 'Hide seed distribution'
+						: 'Seed distribution'}</Button
+				>
+				{#if showStress || showDistribution}<span
 						>#{impactTeam} · select a focus team in the standings</span
 					>{/if}
 			</div>
+			{#if showDistribution}
+				<SeedDistribution
+					{data}
+					user={session.user ?? undefined}
+					{overrides}
+					focus={impactTeam}
+					{names}
+					mock={session.data.kind === 'mock'}
+				/>
+			{/if}
 			{#if showStress}
 				<section class="stress-panel" aria-label="Focused team stress tests">
 					<p>
@@ -351,7 +371,9 @@
 					{ownTeam}
 					{names}
 					onfocus={desktop &&
-					(showStress || (showImpact && filter !== 'Played'))
+					(showDistribution ||
+						showStress ||
+						(showImpact && filter !== 'Played'))
 						? (team) => (focusTeam = team)
 						: undefined}
 					{impactTeam}
