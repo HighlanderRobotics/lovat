@@ -75,6 +75,10 @@ test('RankSim edits several matches and immediately updates the right-hand ranki
 	await second.getByRole('button', { name: / tie$/ }).click();
 	await outcomes.getByRole('button', { name: 'Changed', exact: true }).click();
 	await expect(matches).toHaveCount(2);
+	const reset = modeled.getByRole('button', { name: /reset to prediction$/ });
+	await expect(reset).toBeEnabled();
+	await reset.click();
+	await expect(matches).toHaveCount(1);
 	await page
 		.getByRole('button', { name: 'Reset scenario', exact: true })
 		.click();

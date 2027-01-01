@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { ComponentProps } from 'svelte';
+	import type { ComponentProps, Snippet } from 'svelte';
 	import type { MatchCardForecast } from './matchForecast.ts';
 	import type { ScheduledMatch, TeamSummary } from '#lib/data/model.ts';
 	import MatchAlliances from './MatchAlliances.svelte';
@@ -13,6 +13,7 @@
 		ownNext = false,
 		simulation,
 		simulationStatus,
+		metadataActions,
 		onopen,
 		onteam,
 	}: {
@@ -24,6 +25,7 @@
 		ownNext?: boolean;
 		simulation?: ComponentProps<typeof MatchAlliances>['simulation'];
 		simulationStatus?: string;
+		metadataActions?: Snippet;
 		onopen?: () => void;
 		onteam?: (team: number) => void;
 	} = $props();
@@ -70,6 +72,7 @@
 				class:live={status === 'LIVE'}>{simulationStatus ?? status}</span
 			>{#if time}<small title={time}>{time}</small>{/if}</span
 		>
+		{#if metadataActions}{@render metadataActions()}{/if}
 	</div>
 	<MatchAlliances
 		{match}

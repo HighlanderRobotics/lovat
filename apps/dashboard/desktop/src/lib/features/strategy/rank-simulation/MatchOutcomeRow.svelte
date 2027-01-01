@@ -72,7 +72,40 @@
 			},
 			onselect: match.completed ? undefined : onchange,
 		}}
-	/>
+	>
+		{#snippet metadataActions()}
+			{#if !match.completed}
+				<div
+					class="outcomes"
+					role="group"
+					aria-label={'Q' + match.number + ' outcome controls'}
+				>
+					<button
+						type="button"
+						class="tie"
+						aria-pressed={outcome === 'tie'}
+						onclick={() => onchange('tie')}
+						aria-label={'Q' + match.number + ' tie'}>Tie</button
+					>
+					<button
+						type="button"
+						class="reset"
+						disabled={!override}
+						onclick={() => onchange(undefined)}
+						aria-label={'Q' + match.number + ' reset to prediction'}
+						title="Reset to prediction"
+					>
+						<img
+							src="/design-assets/match-schedule/refresh.svg"
+							width="16"
+							height="16"
+							alt=""
+						/>
+					</button>
+				</div>
+			{/if}
+		{/snippet}
+	</MatchRow>
 	{#if impact && impactTeam != null}
 		<div class="rank-impact" aria-label={'Rank impact for team ' + impactTeam}>
 			<strong
@@ -81,27 +114,6 @@
 					: '–' + impact.worst}</strong
 			>
 			<span>Blue #{impact.blue} · Tie #{impact.tie} · Red #{impact.red}</span>
-		</div>
-	{/if}
-	{#if !match.completed}
-		<div
-			class="outcomes"
-			role="group"
-			aria-label={'Q' + match.number + ' outcome'}
-		>
-			<button
-				type="button"
-				class="auto"
-				aria-pressed={!override}
-				onclick={() => onchange(undefined)}
-				aria-label={'Q' + match.number + ' use prediction'}>Auto</button
-			>
-			<button
-				type="button"
-				aria-pressed={override === 'tie'}
-				onclick={() => onchange('tie')}
-				aria-label={'Q' + match.number + ' tie'}>Tie</button
-			>
 		</div>
 	{/if}
 </section>
@@ -128,30 +140,39 @@
 		font-size: 13px;
 	}
 	.outcomes {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(64px, 88px));
-		justify-content: end;
+		display: flex;
+		align-items: center;
 		gap: 4px;
-		margin-top: 4px;
 	}
 	.outcomes button {
-		border: 1px solid transparent;
-		border-radius: 5px;
+		display: inline-grid;
+		place-items: center;
+		height: 24px;
+		border-radius: 4px;
 		background: var(--mg-control, #343434);
-		padding: 6px 4px;
+		border: 1px solid transparent;
 		color: var(--mg-fg-secondary, #bdbdbd);
 		font:
-			500 12px/16px Heebo,
+			500 11px/16px Heebo,
 			sans-serif;
 		cursor: pointer;
+		padding: 0 8px;
 	}
-	.outcomes button:hover {
+	.outcomes button.reset {
+		width: 24px;
+		padding: 0;
+		background: transparent;
+	}
+	.outcomes button:disabled {
+		opacity: 0.4;
+		cursor: default;
+	}
+	.outcomes button:not(:disabled):hover {
 		background: var(--mg-control-selected, #424242);
 	}
 	.outcomes button[aria-pressed='true'] {
-		border-color: #aaa;
-		color: var(--mg-fg-primary, #f2f2f2);
-		background: #454545;
+		border-color: var(--mg-fg-secondary, #aaa);
+		color: var(--mg-fg-primary, #eee);
 	}
 	.outcomes button:focus-visible {
 		outline: 2px solid var(--mg-fg-primary, #eee);
