@@ -48,3 +48,17 @@ export const knownOfficialScore = (score: unknown) =>
   typeof score === "number" && Number.isFinite(score) && score >= 0
     ? score
     : null;
+
+export type TeamSwitchOption = {
+  number: number;
+  name: string;
+  role: "SCOUTING_LEAD" | "ANALYST";
+};
+
+export function readTeamSwitchOptions(input: unknown): TeamSwitchOption[] | undefined {
+  if (!Array.isArray(input)) return undefined;
+  const options = input.filter((row): row is TeamSwitchOption =>
+    !!row && typeof row === "object" && (row.number === 8033 || row.number === 8433)
+    && typeof row.name === "string" && ["SCOUTING_LEAD", "ANALYST"].includes(row.role));
+  return options.length === 2 && new Set(options.map(row => row.number)).size === 2 ? options : undefined;
+}

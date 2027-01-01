@@ -34,6 +34,7 @@ export type SessionRow = AppSession & {
 };
 export type Authorization = {
   sessionId: string;
+  pilotManaged?: boolean;
   identityId: string;
   issuer: string;
   subject: string;
@@ -249,7 +250,27 @@ export class Authorizer {
         )
       : null;
     if (membership && !preference) fail(503, "source_preferences_unavailable");
+    const pilot = row.identity.legacyUserId
+      ? await this.db.user.findUnique({
+          where: { id: row.identity.legacyUserId },
+          select: {
+            teamSwitchRevision: true,
+            teamNumber: true,
+            teamSwitchGrants: { select: { teamNumber: true } },
+          },
+        })
+      : null;
+    const pilotManaged = Boolean(
+      pilot &&
+      (pilot.teamSwitchRevision > 0 || pilot.teamSwitchGrants.length > 0),
+    );
+    if (
+      pilotManaged &&
+      pilot?.teamNumber !== (membership?.workspace.legacyTeamNumber ?? null)
+    )
+      fail(401, "session_revoked");
     const state: Authorization = {
+      ...(pilotManaged ? { pilotManaged: true } : {}),
       sessionId: row.id,
       identityId: row.identityId,
       issuer: row.identity.issuer,
@@ -319,6 +340,18 @@ export class Authorizer {
 
   async assertCurrent(state: Authorization, checkPreferences = true) {
     return this.available(async () => {
+      if (state.pilotManaged) {
+        const current = await this.db.appSession.findUnique({
+          where: { id: state.sessionId },
+          select: { revokedAt: true, activeWorkspaceId: true },
+        });
+        if (
+          !current ||
+          current.revokedAt ||
+          current.activeWorkspaceId !== (state.workspace?.id ?? null)
+        )
+          fail(401, "session_revoked");
+      }
       if (state.leaseUntil <= Date.now()) fail(503, "revision_not_available");
       if (checkPreferences && !(await this.revisionsCurrent(state)))
         fail(503, "revision_not_available");

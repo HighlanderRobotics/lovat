@@ -40,6 +40,16 @@ export function registerManagerPaths(registry: OpenAPIRegistry) {
     username: z.string().nullable(),
     email: z.string().email(),
     role: z.string(),
+    teamContext: z.string().optional(),
+    switchTeams: z
+      .array(
+        z.object({
+          number: z.number().int(),
+          name: z.string(),
+          role: z.enum(["ANALYST", "SCOUTING_LEAD"]),
+        }),
+      )
+      .optional(),
     team: z
       .object({
         team: z.object({
@@ -232,6 +242,43 @@ export function registerManagerPaths(registry: OpenAPIRegistry) {
         content: { "application/json": { schema: ProfileSchema.nullable() } },
       },
       401: { description: "Unauthorized" },
+    },
+    security: [{ bearerAuth: [] }],
+  });
+  registry.registerPath({
+    method: "post",
+    path: "/v1/manager/team-switch",
+    tags: ["Manager - Account"],
+    summary:
+      "Switch the globally active team for an operator-granted pilot account",
+    request: {
+      headers: z.object({ "X-Lovat-Team-Context": z.string() }),
+      body: {
+        content: {
+          "application/json": {
+            schema: z
+              .object({
+                teamNumber: z.union([z.literal(8033), z.literal(8433)]),
+              })
+              .strict(),
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description: "Active team changed",
+        content: {
+          "application/json": {
+            schema: z.object({
+              teamNumber: z.number().int(),
+              revision: z.number().int(),
+            }),
+          },
+        },
+      },
+      403: { description: "Not granted to this team or account" },
+      409: { description: "Stale active team context" },
     },
     security: [{ bearerAuth: [] }],
   });

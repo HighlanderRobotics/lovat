@@ -2,6 +2,7 @@ import { verificationEmail } from "../domain/email.js";
 import { z } from "zod";
 import { ServiceRouter, input, team, user, writable } from "../http/router.js";
 import { HttpError } from "../errors.js";
+import { scopedUserWhere } from "../domain/teamSwitch.js";
 
 const storedRule = <S extends z.ZodType>(schema: S) =>
   z.object({ mode: z.enum(["INCLUDE", "EXCLUDE"]), items: z.array(schema) });
@@ -28,7 +29,7 @@ export function registerSettings(router: ServiceRouter, website: string) {
     data.tournamentSourceRule.items = [
       ...new Set(data.tournamentSourceRule.items),
     ];
-    await ctx.db.user.update({ where: { id: user(ctx).id }, data });
+    await ctx.db.user.update({ where: scopedUserWhere(user(ctx)), data });
     return data;
   });
   router.add("PUT", "/v1/manager/settings", "session", async (ctx) => {
@@ -41,7 +42,7 @@ export function registerSettings(router: ServiceRouter, website: string) {
       ctx.body,
     );
     await ctx.db.user.update({
-      where: { id: user(ctx).id },
+      where: scopedUserWhere(user(ctx)),
       data: {
         teamSourceRule: {
           mode: "INCLUDE",
@@ -105,7 +106,7 @@ export function registerSettings(router: ServiceRouter, website: string) {
                   : [...new Set(data.teams)],
             };
       await ctx.db.user.update({
-        where: { id: user(ctx).id },
+        where: scopedUserWhere(user(ctx)),
         data: { teamSourceRule: rule },
       });
       return "team sources added";
@@ -145,7 +146,7 @@ export function registerSettings(router: ServiceRouter, website: string) {
         ctx.body,
       );
       await ctx.db.user.update({
-        where: { id: user(ctx).id },
+        where: scopedUserWhere(user(ctx)),
         data: {
           tournamentSourceRule: {
             mode: "INCLUDE",

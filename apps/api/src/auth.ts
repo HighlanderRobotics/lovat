@@ -1,6 +1,7 @@
 import { createRemoteJWKSet, jwtVerify, customFetch } from "jose";
 import { z } from "zod";
 import { HttpError } from "./errors.js";
+import type { PilotGrant } from "./domain/teamSwitch.js";
 
 const teamRule = z.object({
   mode: z.enum(["INCLUDE", "EXCLUDE"]),
@@ -17,6 +18,8 @@ export interface StoredIdentity {
   id: string;
   teamNumber: number | null;
   role: string;
+  teamSwitchRevision?: number;
+  teamSwitchGrants?: PilotGrant[];
   teamSourceRule: unknown;
   tournamentSourceRule: unknown;
   team: { emailVerified: boolean } | null;
@@ -35,6 +38,7 @@ export interface AuthRepository {
 }
 export type Authenticate = (
   authorization: string | undefined,
+  context?: string,
 ) => Promise<AccessScope>;
 export function accessScope(user: StoredIdentity): AccessScope {
   if (!user.teamNumber || !user.team?.emailVerified)

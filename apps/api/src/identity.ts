@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { createJwtVerifier } from "./auth.js";
 import type { PrismaClient } from "@lovat/db";
 import { HttpError } from "./errors.js";
+import { keyIdentity } from "./domain/teamSwitch.js";
 import type { Session } from "./http/router.js";
 
 export interface RateLimiter {
@@ -22,6 +23,18 @@ export function createIdentityService(
     id: true,
     teamNumber: true,
     role: true,
+    teamSwitchRevision: true,
+    teamSwitchGrants: {
+      include: {
+        team: {
+          select: {
+            emailVerified: true,
+            teamApproved: true,
+            team: { select: { name: true } },
+          },
+        },
+      },
+    },
     email: true,
     emailVerified: true,
     username: true,
@@ -38,7 +51,7 @@ export function createIdentityService(
       const hash = createHash("sha256").update(token).digest("hex");
       const key = await db.apiKey.findUnique({
         where: { keyHash: hash },
-        select: { user: { select } },
+        select: { sourceTeamNumber: true, user: { select } },
       });
       if (!key) throw new HttpError(401, "UNAUTHORIZED", "Invalid API key");
       if (!(await options.limiter.consume("apikey:" + hash, 1, 3)))
@@ -47,7 +60,10 @@ export function createIdentityService(
           "RATE_LIMITED",
           "Wait three seconds before another API-key request",
         );
-      return { user: key.user, tokenType: "apiKey" };
+      return {
+        user: keyIdentity(key.user, key.sourceTeamNumber ?? null),
+        tokenType: "apiKey",
+      };
     }
     let subject: string | undefined;
     try {

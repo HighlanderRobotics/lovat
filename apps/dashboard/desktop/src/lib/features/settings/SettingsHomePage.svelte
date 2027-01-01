@@ -9,6 +9,7 @@
 	import type { RouteName } from '#lib/app/routing/routes.ts';
 	import type { DataSources } from '#lib/data/model.ts';
 	import { signOut } from '#lib/features/settings/signOut.ts';
+	import { switchTeam } from '#lib/api/endpoints.ts';
 
 	let {
 		session,
@@ -19,6 +20,21 @@
 	const user = $derived(session.user);
 	const admin = $derived(user?.role === 'admin');
 	let confirmingLogout = $state(false);
+	let confirmingSwitch = $state(false);
+	let switchBusy = $state(false);
+	let switchError = $state<string | null>(null);
+	async function switchTo(number: number) {
+		if (switchBusy) return;
+		switchBusy = true;
+		switchError = null;
+		try {
+			await switchTeam(number);
+		} catch (error) {
+			switchError =
+				error instanceof Error ? error.message : 'Could not switch team';
+			switchBusy = false;
+		}
+	}
 	let loggingOut = $state(false);
 	let logoutFailed = $state(false);
 
@@ -91,6 +107,16 @@
 	const open = (route: RouteName) =>
 		onaction({ type: 'navigation.open', route });
 </script>
+
+{#snippet teamSwitcher()}
+	{#if user?.switchTeams && user.switchTeams.length > 1}
+		<button class="row" onclick={() => (confirmingSwitch = true)}>
+			<span class="title">Switch team</span><span class="value"
+				>{user.team ?? ''}</span
+			>
+		</button>
+	{/if}
+{/snippet}
 
 {#snippet row(title: string, value: string, route: RouteName | null)}
 	<button class="row" disabled={!route} onclick={() => route && open(route)}>
@@ -172,6 +198,7 @@
 			<div class="settings-column">
 				<Card title="Account">
 					{@render profile()}
+					{@render teamSwitcher()}
 					{@render row('Contact us', '', 'settings.contact')}
 					{#if route === 'settings.message-sent'}<p role="status">
 							Message sent
@@ -192,6 +219,7 @@
 	{:else}
 		<div class="settings-body" data-layout-role="body">
 			{@render profile()}
+			{@render teamSwitcher()}
 
 			{@render row(
 				'At tournament',
@@ -234,6 +262,31 @@
 		</div>
 	{/if}
 </section>
+
+<Dialog bind:open={confirmingSwitch} title="Switch team">
+	<p class="dialog-copy">
+		Your active team changes on all your signed-in devices.
+	</p>
+	{#each user?.switchTeams ?? [] as team (team.number)}
+		<Button
+			variant="secondary"
+			disabled={switchBusy || team.number === user?.team}
+			onclick={() => switchTo(team.number)}
+		>
+			{team.number} · {team.name}{team.number === user?.team
+				? ' (current)'
+				: ''}
+		</Button>
+	{/each}
+	{#if switchError}<p class="dialog-copy error" role="alert">
+			{switchError}
+		</p>{/if}
+	{#snippet actions()}<Button
+			variant="tertiary"
+			disabled={switchBusy}
+			onclick={() => (confirmingSwitch = false)}>Cancel</Button
+		>{/snippet}
+</Dialog>
 
 <Dialog bind:open={confirmingLogout} title="Log out of Lovat?">
 	<p class="dialog-copy">

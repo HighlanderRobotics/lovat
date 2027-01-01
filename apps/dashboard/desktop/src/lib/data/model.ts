@@ -165,6 +165,7 @@ export type UserRole = 'admin' | 'member';
 
 /** The signed-in person. */
 export interface UserSummary {
+	switchTeams?: import('@lovat/dashboard-core').TeamSwitchOption[];
 	name: string;
 	email: string;
 	team: TeamNumber | null;

@@ -1,7 +1,8 @@
+import type { TeamSwitchOption } from "@lovat/dashboard-core";
 export type Team = { number: number; name: string; avatar?: string | null };
 export type Event = { key: string; name: string; location?: string; date?: string };
 export type Person = { id: string; username: string | null; email: string; role: 'ANALYST' | 'SCOUTING_LEAD' | null };
-export type Profile = Person & { team: { team: Team } | null };
+export type Profile = Person & { team: { team: Team } | null; teamContext?: string; switchTeams?: TeamSwitchOption[] };
 export type Ranking = Team & { rank: number | null; rankingPoints: number | null; matchesPlayed: number | null };
 export type Scout = { uuid: string; name: string };
 export type Slot = { number: number; scouters: { name: string; scouted: boolean }[]; externalReports: number };

@@ -192,6 +192,17 @@ export function memberRoutes(
             const legacyIds = rows.flatMap(({ identity }) =>
               identity.legacyUserId ? [identity.legacyUserId] : [],
             );
+            if (
+              legacyIds.length &&
+              (await tx.teamSwitchGrant.count({
+                where: { userId: { in: legacyIds } },
+              }))
+            )
+              fail(
+                409,
+                "eligibility_changed",
+                "A Lovat operator manages this account's team membership.",
+              );
             await tx.user.updateMany({
               where: {
                 id: { in: legacyIds },
@@ -427,6 +438,17 @@ export function memberRoutes(
               };
             }
             if (row.state !== "active") fail(404, "resource_not_found");
+            if (
+              row.identity.legacyUserId &&
+              (await tx.teamSwitchGrant.count({
+                where: { userId: row.identity.legacyUserId },
+              }))
+            )
+              fail(
+                409,
+                "eligibility_changed",
+                "A Lovat operator manages this account’s team membership.",
+              );
             const dto = project(row, state);
             if (etag(representation(dto, dto.updatedAt)) !== expected)
               fail(412, "revision_conflict");

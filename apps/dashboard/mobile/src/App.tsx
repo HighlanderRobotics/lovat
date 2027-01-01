@@ -150,13 +150,15 @@ function Session({ reveal }: { reveal: () => void }) {
       setAuthenticated(true);
       const user = await accounts.getProfile();
       if (!user) throw new Error('Could not load your Dashboard profile.');
+      accounts.setTeamContext(user.teamContext);
       setProfile(user);
     } catch (cause) {
-      if (cause instanceof ApiError && cause.status === 401) { setProfile(undefined); setAuthenticated(false); }
+      if (cause instanceof ApiError && cause.status === 401) { accounts.setTeamContext(undefined); setProfile(undefined); setAuthenticated(false); }
       else { setError((cause as Error).message); }
     } finally { setBusy(false); }
   }, []);
   useEffect(() => { void verify(); }, [verify]);
+  useEffect(() => accounts.observeTeamContext(() => { setProfile(undefined); void verify(); }), [verify]);
   useEffect(() => {
     if (authenticated === false) void reconcileMatchTracker(null, 'stop').catch(() => {});
   }, [authenticated]);
@@ -180,6 +182,7 @@ function Session({ reveal }: { reveal: () => void }) {
   }
   const ready = useCallback((user: Profile) => { setProfile(user); setOnboarded(true); }, []);
   function signOut() {
+    accounts.setTeamContext(undefined);
     setOnboarded(false);
     setProfile(undefined);
     setAuthenticated(false);
@@ -187,7 +190,7 @@ function Session({ reveal }: { reveal: () => void }) {
     void clearAuth().catch(() => setError('Could not clear the saved sign-in.')).finally(() => setBusy(false));
   }
   if (profile && authenticated) {
-    return onboarded ? <Dashboard key={profile.id} profile={profile} updateProfile={setProfile} signOut={signOut} reveal={reveal} />
+    return onboarded ? <Dashboard key={profile.id + ":" + (profile.teamContext ?? "")} profile={profile} updateProfile={setProfile} signOut={signOut} reveal={reveal} />
       : <Onboarding key={profile.id} profile={profile} ready={ready} signOut={signOut} loadingView={<Gate />} reveal={reveal} />;
   }
   if (error && authenticated !== false) return <Gate ready={reveal}>
@@ -201,7 +204,7 @@ function Session({ reveal }: { reveal: () => void }) {
 function Dashboard({ profile, signOut, updateProfile, previewEvent, reveal = noop }: {
   profile: Profile; signOut: () => void; updateProfile: (profile: Profile) => void; previewEvent?: Event; reveal?: () => void;
 }) {
-  const storage = 'lovat.dashboard.preferences:' + (profile.id ?? profile.email);
+  const storage = 'lovat.dashboard.preferences:' + (profile.id ?? profile.email) + (profile.teamContext ? ':' + (profile.team?.team.number ?? 'none') : '');
   const preferences = useLoad(storage, async () => {
     if (previewEvent) return { ...defaults, event: previewEvent };
     return readDashboardPreferences(await AsyncStorage.getItem(storage));

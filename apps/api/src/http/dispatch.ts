@@ -3,6 +3,7 @@ import type { RateLimiter } from "../identity.js";
 import type { PrismaClient } from "@lovat/db";
 import type { IncomingHttpHeaders } from "node:http";
 import { HttpError } from "../errors.js";
+import { assertTeamContext } from "../domain/teamSwitch.js";
 import {
   type ServiceRouter,
   type Context,
@@ -64,6 +65,8 @@ export async function dispatch(
     );
   if (["session", "jwt", "verified", "lead"].includes(endpoint.policy)) {
     session = await deps.authenticate(request.headers.authorization);
+    if (!(endpoint.method === "GET" && endpoint.path === "/v1/manager/profile"))
+      assertTeamContext(session, request.headers["x-lovat-team-context"]);
     if (endpoint.policy === "jwt" && session.tokenType !== "jwt")
       throw new HttpError(
         403,

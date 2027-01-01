@@ -71,6 +71,8 @@ export class LovatAPI {
 	private lastToken: string | null = null;
 	private hasCacheIdentity = false;
 	private cacheGeneration = 0;
+	private teamContext?: string;
+	private switchingTeam = false;
 	private fetchImpl: Promise<Fetch> | null = null;
 	private activeReads = 0;
 	private readWaiters: (() => void)[] = [];
@@ -114,6 +116,30 @@ export class LovatAPI {
 		this.cache.flush();
 	}
 
+	setTeamContext(next: string | undefined) {
+		if (this.teamContext === next) return;
+		const previous = this.teamContext;
+		this.teamContext = next;
+		this.invalidateCache();
+		this.cache.flush();
+		if (previous !== undefined && this === lovatAPI) this.reloadTeam();
+	}
+
+	reloadTeam() {
+		this.switchingTeam = true;
+		this.invalidateCache();
+		this.cache.flush();
+		if (this === lovatAPI) {
+			for (const key of ['tournament', 'tournament_localized', 'tournament_week']) prefs.remove(key);
+			if (typeof location !== 'undefined') location.replace('/dashboard/home');
+		}
+	}
+
+	private checkTeamResponse(response: ApiResponse, context: string | undefined) {
+		if (response.status === 409 && apiErrorFromBody(response.body).code === 'TEAM_CONTEXT_CHANGED' && context !== undefined) this.reloadTeam();
+		return response;
+	}
+
 	private invalidateCache() {
 		this.cacheGeneration++;
 		this.cache.clear();
@@ -138,7 +164,7 @@ export class LovatAPI {
 		return url.toString();
 	}
 
-	private async headers(jsonBody = false): Promise<Record<string, string>> {
+	private async headers(jsonBody = false, context = this.teamContext): Promise<Record<string, string>> {
 		const token = await this.tokenProvider().catch((error) => {
 			if (error instanceof SignInRequiredError && this === lovatAPI) returnToSignIn();
 			throw error;
@@ -153,6 +179,7 @@ export class LovatAPI {
 		}
 		return {
 			...(token ? { Authorization: `Bearer ${token}` } : {}),
+			...(context ? { 'X-Lovat-Team-Context': context } : {}),
 			// The rewrite browser preflight permits Authorization and Content-Type.
 			// Native requests retain legacy client metadata without a browser preflight.
 			...(isTauri
@@ -169,7 +196,10 @@ export class LovatAPI {
 
 	async get(path: string, query?: Query): Promise<ApiResponse> {
 		const key = this.url(path, query);
-		const headers = await this.headers();
+		const context = this.teamContext;
+		if (this.switchingTeam && path !== '/v1/manager/profile') throw new LovatAPIException('Reloading the active team.');
+		const headers = await this.headers(false, context);
+		if (context !== this.teamContext && context !== undefined) throw new LovatAPIException('Your active team changed.');
 		const generation = this.cacheGeneration;
 		const cached = this.cache.get(key);
 		if (cached?.etag) headers['If-None-Match'] = cached.etag;
@@ -178,6 +208,18 @@ export class LovatAPI {
 		const response = await this.limitedRead(fetch, key, { headers });
 		if (response.status === 401 && this === lovatAPI) returnToSignIn();
 		const body = response.status === 304 ? '' : await response.text();
+		if (context !== undefined && (context !== this.teamContext || this.switchingTeam) && path !== '/v1/manager/profile')
+			throw new LovatAPIException('Your active team changed.');
+		// Initial parallel reads can race the profile bootstrap. Only retry reads;
+		// a mutation from an old screen must never be replayed under another team.
+		if (response.status === 409 && context === undefined && path !== '/v1/manager/profile' && apiErrorFromBody(body).code === 'TEAM_CONTEXT_CHANGED') {
+			const profile = await this.get('/v1/manager/profile');
+			const next = profile.ok ? profile.json<{ teamContext?: string }>().teamContext : undefined;
+			if (typeof next === 'string' && /^\d+:\d+$/.test(next) && !this.switchingTeam) {
+				this.setTeamContext(next);
+				return this.get(path, query);
+			}
+		}
 
 		if (response.status === 304 && cached && generation === this.cacheGeneration) {
 			return toResponse(200, cached.body, new Headers({ 'content-type': 'application/json' }));
@@ -185,7 +227,7 @@ export class LovatAPI {
 		if (response.status === 200 && generation === this.cacheGeneration) {
 			this.cache.put(key, body, response.headers.get('etag'));
 		}
-		return toResponse(response.status, body, response.headers);
+		return this.checkTeamResponse(toResponse(response.status, body, response.headers), context);
 	}
 
 	private async send(
@@ -195,11 +237,13 @@ export class LovatAPI {
 		query?: Query,
 		preconditions: Record<string, string> = {}
 	) {
+		const context = this.teamContext;
+		if (this.switchingTeam) throw new LovatAPIException('Reloading the active team.');
 		const fetch = await this.fetcher();
 		const requestInit: RequestInit = {
 			method,
 			headers: {
-				...(await this.headers(body !== undefined)),
+				...(await this.headers(body !== undefined, context)),
 				...preconditions,
 			},
 			body: body === undefined ? undefined : JSON.stringify(body),
@@ -209,7 +253,7 @@ export class LovatAPI {
 				? await this.limitedRead(fetch, this.url(path, query), requestInit)
 				: await fetch(this.url(path, query), requestInit);
 		if (response.status === 401 && this === lovatAPI) returnToSignIn();
-		return toResponse(response.status, await response.text(), response.headers);
+		return this.checkTeamResponse(toResponse(response.status, await response.text(), response.headers), context);
 	}
 
 	/** Uncached workspace requests with authenticated conditional writes. */

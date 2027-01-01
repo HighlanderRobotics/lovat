@@ -572,6 +572,7 @@ model MutablePicklist {
   uuid          String      @id @default(uuid())
   teams         Int[]
   authorId      String
+  sourceTeamNumber Int?
   name          String
   tournamentKey String?
   author        User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
@@ -792,6 +793,7 @@ model SharedPicklist {
   autoPoints                  Float
   teleopPoints                Float
   authorId                    String
+  sourceTeamNumber            Int?
   autoClimb                   Float
   campingDefenseTime          Float
   climbResult                 Float
@@ -824,6 +826,7 @@ model RegisteredTeam {
   scouterScheduleShifts ScouterScheduleShift[]
   slackChannels         SlackWorkspace[]
   users                 User[]
+  teamSwitchGrants      TeamSwitchGrant[]
   allianceMemberships ScoutingAllianceMember[]
   allianceAvailability ScoutingAllianceAvailability[]
   allianceInbox ScoutingAlliancePending[]
@@ -873,6 +876,8 @@ model User {
   emailVerified        Boolean           @default(false)
   username             String?
   role                 UserRole          @default(ANALYST)
+  teamSwitchRevision   Int               @default(0)
+  teamSwitchGrants     TeamSwitchGrant[]
   teamSourceRule       Json              @default("{\"mode\": \"EXCLUDE\", \"items\": []}")
   tournamentSourceRule Json              @default("{\"mode\": \"EXCLUDE\", \"items\": []}")
   ApiKeys              ApiKey[]
@@ -882,11 +887,26 @@ model User {
   flaggedReports       ScoutReport[]     @relation("ReportFlags")
 }
 
+// Explicit, operator-managed pilot grants. No public enrollment path.
+model TeamSwitchGrant {
+  userId               String
+  teamNumber           Int
+  role                 UserRole
+  teamSourceRule       Json @default("{\"mode\":\"EXCLUDE\",\"items\":[]}")
+  tournamentSourceRule Json @default("{\"mode\":\"EXCLUDE\",\"items\":[]}")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  team RegisteredTeam @relation(fields: [teamNumber], references: [number], onDelete: Cascade)
+
+  @@id([userId, teamNumber])
+  @@index([teamNumber])
+}
+
 model ApiKey {
   uuid      String    @id @unique @default(uuid())
   keyHash   String    @unique
   name      String
   userId    String
+  sourceTeamNumber Int?
   createdAt DateTime  @default(now())
   lastUsed  DateTime?
   requests  Int       @default(0)

@@ -6,7 +6,7 @@ test("legacy definitions build without database, server imports or environment c
     version: "test",
     baseUrl: "https://api.example",
   });
-  assert.equal(Object.keys(document.paths).length, 77);
+  assert.equal(Object.keys(document.paths).length, 78);
   assert.equal(document.info.version, "test");
   assert(document.paths["/v1/manager/scoutreports/{uuid}"].get);
   assert(document.paths["/v1/analysis/matchprediction"].get);

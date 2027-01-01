@@ -11,6 +11,13 @@ import {
   notFound,
 } from "../http/router.js";
 import { HttpError } from "../errors.js";
+import {
+  canSwitch,
+  changeActiveTeam,
+  pilotGrant,
+  teamContext,
+  protectPilotAccount,
+} from "../domain/teamSwitch.js";
 
 export function registerAccounts(router: ServiceRouter) {
   router.add("PUT", "/v1/manager/users/:id", "lead", async (ctx) => {
@@ -31,8 +38,10 @@ export function registerAccounts(router: ServiceRouter) {
       await tx.$queryRaw`SELECT "number" FROM "RegisteredTeam" WHERE "number" = ${number} FOR UPDATE`;
       const member = await tx.user.findFirst({
         where: { id: ctx.params.id, teamNumber: number },
+        include: { teamSwitchGrants: true },
       });
       if (!member) notFound("Member not found");
+      protectPilotAccount(member);
       if (
         member.role === "SCOUTING_LEAD" &&
         (await tx.user.count({
@@ -47,24 +56,86 @@ export function registerAccounts(router: ServiceRouter) {
       // Revoke keys before detaching the membership; the Auth0 account remains intact.
       await tx.apiKey.deleteMany({ where: { userId: member.id } });
       await tx.user.update({
-        where: { id: member.id },
+        where: { id: member.id, teamSwitchGrants: { none: {} } },
         data: { teamNumber: null, role: "ANALYST" },
       });
     });
     return { message: "Membership removed" };
   });
-  router.add("GET", "/v1/manager/profile", "session", async (ctx) =>
-    ctx.db.user.findUnique({
+  router.add("GET", "/v1/manager/profile", "session", async (ctx) => {
+    const row = await ctx.db.user.findUnique({
       where: { id: user(ctx).id },
       select: {
         id: true,
         username: true,
         email: true,
         role: true,
+        teamNumber: true,
+        teamSwitchRevision: true,
         team: { select: { team: { select: { number: true, name: true } } } },
+        teamSwitchGrants: {
+          include: {
+            team: {
+              select: {
+                emailVerified: true,
+                teamApproved: true,
+                team: { select: { name: true } },
+              },
+            },
+          },
+        },
       },
-    }),
-  );
+    });
+    if (!row) return null;
+    const { id, username, email, role, team: registered } = row;
+    if (ctx.session?.tokenType === "apiKey") {
+      const number = user(ctx).teamNumber;
+      const bound =
+        number === row.teamNumber
+          ? registered
+          : number
+            ? await ctx.db.registeredTeam.findUnique({
+                where: { number },
+                select: { team: { select: { number: true, name: true } } },
+              })
+            : null;
+      return { id, username, email, role: user(ctx).role, team: bound };
+    }
+    const context = teamContext(row);
+    return {
+      id,
+      username,
+      email,
+      role,
+      team: registered,
+      ...(context !== undefined ? { teamContext: context } : {}),
+      ...(canSwitch(row)
+        ? {
+            switchTeams: row.teamSwitchGrants
+              .filter((grant) =>
+                pilotGrant(row.teamSwitchGrants, grant.teamNumber),
+              )
+              .map((grant) => ({
+                number: grant.teamNumber,
+                name: grant.team.team.name,
+                role: grant.role,
+              })),
+          }
+        : {}),
+    };
+  });
+  router.add("POST", "/v1/manager/team-switch", "jwt", async (ctx) => {
+    const { teamNumber } = input(
+      z.object({ teamNumber: z.number().int() }).strict(),
+      ctx.body,
+    );
+    return changeActiveTeam(
+      ctx.db,
+      ctx.session!,
+      teamNumber,
+      ctx.headers["x-lovat-team-context"],
+    );
+  });
   router.add("GET", "/v1/manager/users", "verified", async (ctx) =>
     ctx.db.user.findMany({
       where: { teamNumber: team(ctx) },
@@ -87,8 +158,18 @@ export function registerAccounts(router: ServiceRouter) {
   );
   router.add("POST", "/v1/manager/upgradeuser", "lead", async (ctx) => {
     const data = input(z.object({ user: z.string().min(1) }), ctx.body);
-    await ctx.db.user.update({
+    const member = await ctx.db.user.findFirst({
       where: { id: data.user, teamNumber: team(ctx) },
+      include: { teamSwitchGrants: true },
+    });
+    if (!member) notFound("Member not found");
+    protectPilotAccount(member);
+    await ctx.db.user.update({
+      where: {
+        id: data.user,
+        teamNumber: team(ctx),
+        teamSwitchGrants: { none: {} },
+      },
       data: { role: "SCOUTING_LEAD" },
     });
     return "user role updated to scouting lead";
@@ -96,6 +177,7 @@ export function registerAccounts(router: ServiceRouter) {
   router.add("POST", "/v1/manager/noteam", "jwt", async (ctx) => {
     return ctx.db.$transaction(async (tx) => {
       const actor = user(ctx);
+      protectPilotAccount(actor);
       if (actor.teamNumber) {
         await tx.$queryRawUnsafe(
           'SELECT number FROM "RegisteredTeam" WHERE number = $1 FOR UPDATE',
@@ -114,7 +196,7 @@ export function registerAccounts(router: ServiceRouter) {
           );
       }
       return tx.user.update({
-        where: { id: actor.id },
+        where: { id: actor.id, teamSwitchGrants: { none: {} } },
         data: { teamNumber: null, role: "ANALYST" },
       });
     });
@@ -122,6 +204,7 @@ export function registerAccounts(router: ServiceRouter) {
   router.add("DELETE", "/v1/manager/user", "verified", async (ctx) => {
     writable(ctx);
     const actor = user(ctx);
+    protectPilotAccount(actor);
     await ctx.db.$transaction(async (tx) => {
       // Serialize membership changes for this team so two leads cannot both delete the last lead.
       await tx.$queryRaw`SELECT "number" FROM "RegisteredTeam" WHERE "number" = ${team(ctx)} FOR UPDATE`;
@@ -137,7 +220,13 @@ export function registerAccounts(router: ServiceRouter) {
           "Assign another scouting lead before deleting your account",
         );
       }
-      await tx.user.delete({ where: { id: actor.id, teamNumber: team(ctx) } });
+      await tx.user.delete({
+        where: {
+          id: actor.id,
+          teamNumber: team(ctx),
+          teamSwitchGrants: { none: {} },
+        },
+      });
     });
     return "User deleted";
   });
@@ -192,6 +281,7 @@ export function registerAccounts(router: ServiceRouter) {
     },
   );
   router.add("POST", "/v1/manager/onboarding/teamcode", "jwt", async (ctx) => {
+    protectPilotAccount(user(ctx));
     const data = input(
       z.object({
         code: z.string().min(1).max(256),

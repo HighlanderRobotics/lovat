@@ -120,7 +120,7 @@ export function createApi(deps: Dependencies) {
         );
         headers.set(
           "Access-Control-Allow-Headers",
-          "Authorization, Content-Type, If-Match, Idempotency-Key, X-Team-Code, X-Scouter-Uuid, X-Device-Id, X-Timestamp, X-Signature",
+          "Authorization, Content-Type, If-Match, Idempotency-Key, X-Team-Code, X-Scouter-Uuid, X-Device-Id, X-Timestamp, X-Signature, X-Lovat-Team-Context",
         );
         response = new Response(null, { status: 204 });
       } else if (
@@ -258,7 +258,10 @@ export function createApi(deps: Dependencies) {
   });
   app.get(routes.metrics.path, async ({ request }) => {
     routeNames.set(request, routes.metrics.path);
-    await deps.authenticate(request.headers.get("authorization") ?? undefined);
+    await deps.authenticate(
+      request.headers.get("authorization") ?? undefined,
+      request.headers.get("x-lovat-team-context") ?? undefined,
+    );
     const query = new URL(request.url).searchParams;
     const selection = routes.metrics.input.safeParse(
       Object.fromEntries(
@@ -282,6 +285,7 @@ export function createApi(deps: Dependencies) {
       routeNames.set(request, routes.analyze.path);
       const scope = await deps.authenticate(
         request.headers.get("authorization") ?? undefined,
+        request.headers.get("x-lovat-team-context") ?? undefined,
       );
       const { body } = await readServicePayload(request, 64 * 1024, true);
       const parsed = routes.analyze.input.safeParse(body);

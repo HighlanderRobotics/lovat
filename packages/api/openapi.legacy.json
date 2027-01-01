@@ -4324,6 +4324,35 @@
                     "role": {
                       "type": "string"
                     },
+                    "teamContext": {
+                      "type": "string"
+                    },
+                    "switchTeams": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "number": {
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "ANALYST",
+                              "SCOUTING_LEAD"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "number",
+                          "name",
+                          "role"
+                        ]
+                      }
+                    },
                     "team": {
                       "type": [
                         "object",
@@ -4367,6 +4396,107 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiErrorResponse"
+          }
+        }
+      }
+    },
+    "/v1/manager/team-switch": {
+      "post": {
+        "tags": [
+          "Manager - Account"
+        ],
+        "summary": "Switch the globally active team for an operator-granted pilot account",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "X-Lovat-Team-Context",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "teamNumber": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "enum": [
+                          8033
+                        ]
+                      },
+                      {
+                        "type": "number",
+                        "enum": [
+                          8433
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "teamNumber"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Active team changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "teamNumber": {
+                      "type": "integer"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "teamNumber",
+                    "revision"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not granted to this team or account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale active team context",
             "content": {
               "application/json": {
                 "schema": {

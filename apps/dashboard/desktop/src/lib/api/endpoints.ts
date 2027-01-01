@@ -65,7 +65,15 @@ export function getCachedUserProfile(): LovatUserProfile | null {
 export async function getUserProfile(): Promise<LovatUserProfile> {
 	const response = await api.get(profilePath);
 	if (response.status !== 200) raise(response, 'Could not load your account. Please retry.');
-	return userProfileFromJson(response.json());
+	const profile = userProfileFromJson(response.json());
+	api.setTeamContext(profile.teamContext);
+	return profile;
+}
+
+export async function switchTeam(teamNumber: number) {
+	const response = await api.post('/v1/manager/team-switch', { teamNumber });
+	if (!response.ok) raise(response, 'Could not switch team');
+	api.reloadTeam();
 }
 
 export async function setUsername(username: string) {

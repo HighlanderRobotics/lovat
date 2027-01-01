@@ -45,7 +45,12 @@ export function registerPicklists(router: ServiceRouter) {
       ? "/v1/manager/mutablepicklists"
       : "/v1/manager/picklists";
     const label = mutable ? "mutable picklist" : "picklist";
-    const scope = (ctx: Context) => ({ author: { teamNumber: team(ctx) } });
+    const scope = (ctx: Context) => ({
+      OR: [
+        { sourceTeamNumber: team(ctx) },
+        { sourceTeamNumber: null, author: { teamNumber: team(ctx) } },
+      ],
+    });
     router.add("GET", path, "verified", async (ctx) =>
       mutable
         ? ctx.db.mutablePicklist.findMany({
@@ -80,13 +85,21 @@ export function registerPicklists(router: ServiceRouter) {
       team(ctx);
       if (mutable)
         await ctx.db.mutablePicklist.create({
-          data: { ...input(mutableSchema, ctx.body), authorId: user(ctx).id },
+          data: {
+            ...input(mutableSchema, ctx.body),
+            authorId: user(ctx).id,
+            sourceTeamNumber: team(ctx),
+          },
         });
       else {
         const data = input(sharedSchema, ctx.body);
 
         await ctx.db.sharedPicklist.create({
-          data: { ...data, authorId: user(ctx).id },
+          data: {
+            ...data,
+            authorId: user(ctx).id,
+            sourceTeamNumber: team(ctx),
+          },
         });
       }
       return label + " added";
@@ -101,13 +114,21 @@ export function registerPicklists(router: ServiceRouter) {
         );
         await ctx.db.mutablePicklist.update({
           where,
-          data: { ...data, authorId: user(ctx).id },
+          data: {
+            ...data,
+            authorId: user(ctx).id,
+            sourceTeamNumber: team(ctx),
+          },
         });
       } else {
         const data = input(sharedSchema, ctx.body);
         await ctx.db.sharedPicklist.update({
           where,
-          data: { ...data, authorId: user(ctx).id },
+          data: {
+            ...data,
+            authorId: user(ctx).id,
+            sourceTeamNumber: team(ctx),
+          },
         });
       }
       return label + " updated";

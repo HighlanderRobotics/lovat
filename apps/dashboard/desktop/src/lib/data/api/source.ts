@@ -99,6 +99,7 @@ export function userFromApi(profile: LovatUserProfile): UserSummary {
 		team: profile.team?.number ?? null,
 		teamName: profile.team?.name ?? null,
 		role: role === 'admin' || role === 'member' ? role : null,
+		...(profile.switchTeams ? { switchTeams: profile.switchTeams } : {}),
 	};
 }
 

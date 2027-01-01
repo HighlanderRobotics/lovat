@@ -1,3 +1,7 @@
+import {
+	readTeamSwitchOptions,
+	type TeamSwitchOption,
+} from '@lovat/dashboard-core';
 export interface Team {
 	name: string;
 	number: number;
@@ -22,6 +26,8 @@ export const userRoleNames: Record<UserRole, string> = {
 };
 
 export interface LovatUserProfile {
+	teamContext?: string;
+	switchTeams?: TeamSwitchOption[];
 	email: string;
 	username?: string | null;
 	team?: Team | null;
@@ -37,6 +43,12 @@ export function userProfileFromJson(json: any): LovatUserProfile {
 			? { name: json.team.team.name, number: json.team.team.number }
 			: null,
 		role: json.role ?? null,
+		...(typeof json.teamContext === 'string'
+			? { teamContext: json.teamContext }
+			: {}),
+		...(readTeamSwitchOptions(json.switchTeams)
+			? { switchTeams: readTeamSwitchOptions(json.switchTeams) }
+			: {}),
 	};
 }
 

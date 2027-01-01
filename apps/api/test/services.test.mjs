@@ -50,7 +50,7 @@ test("every inventoried legacy HTTP route has exactly one replacement", () => {
       1,
       route.method + " " + route.path,
     );
-  assert.equal(endpoints.length, routes.length + 28);
+  assert.equal(endpoints.length, routes.length + 29);
   for (const [method, path] of [
     ["GET", "/collection/forms"],
     ["POST", "/collection/forms/:id/photos"],

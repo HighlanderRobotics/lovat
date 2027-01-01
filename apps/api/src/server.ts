@@ -4,6 +4,7 @@ import { createOfficialReader } from "./official.js";
 import { createAnalysisService } from "./analysis.js";
 import { createApi } from "./app.js";
 import { accessScope } from "./auth.js";
+import { assertTeamContext } from "./domain/teamSwitch.js";
 import { createIdentityService } from "./identity.js";
 import { createState } from "./state.js";
 import { createSignatureVerifier } from "./signatures.js";
@@ -101,8 +102,11 @@ const services = createServices({
 const api = createApi({
   analyze,
   repository,
-  authenticate: async (authorization) =>
-    accessScope((await identity(authorization)).user),
+  authenticate: async (authorization, context) => {
+    const session = await identity(authorization);
+    assertTeamContext(session, context);
+    return accessScope(session.user);
+  },
   services: {
     limiter: state.limiter,
     router: services,
