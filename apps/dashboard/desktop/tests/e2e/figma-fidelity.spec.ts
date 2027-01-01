@@ -65,10 +65,30 @@ test('main libraries and strategy use Figma typography and spacing', async ({
 		await page.goto('/dashboard/' + screen);
 		const input = page.getByRole('searchbox');
 		await expect(input).toBeVisible();
+		let controlHeight = 0;
+		if (screen === 'forms') {
+			const postMatch = page.getByRole('button', {
+				name: 'Post-match questions',
+			});
+			await expect(postMatch).toBeVisible();
+			const control = await postMatch.boundingBox();
+			expect(control).toMatchObject({ y: 92, height: 44 });
+			controlHeight = 44;
+		}
 		const search = await page.locator('.mg2-search').boundingBox();
-		expect(search).toMatchObject({ x: 16, y: 92, width: 358, height: 44 });
+		expect(search).toMatchObject({
+			x: 16,
+			y: 92 + controlHeight,
+			width: 358,
+			height: 44,
+		});
 		const row = await page.locator('.list-row').first().boundingBox();
-		expect(row).toMatchObject({ x: 4, y: 148, width: 382, height: 56 });
+		expect(row).toMatchObject({
+			x: 4,
+			y: 148 + controlHeight,
+			width: 382,
+			height: 56,
+		});
 		await page.screenshot({ path: `/tmp/lovat-figma-${screen}.png` });
 	}
 	await page.goto('/dashboard/strategy');

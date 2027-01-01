@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('desktop Home uses a left rail and separates matches from teams', async ({
+test('desktop Home uses a left rail and full-width matches above the team columns', async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 1280, height: 820 });
@@ -14,18 +14,29 @@ test('desktop Home uses a left rail and separates matches from teams', async ({
 	await expect(
 		page.getByRole('navigation', { name: 'Dashboard navigation', exact: true }),
 	).toHaveCount(0);
-	const [nav, matches, teams] = await Promise.all([
+	const [nav, matches, teams, hero] = await Promise.all([
 		page
 			.getByRole('complementary', { name: 'Dashboard sidebar' })
 			.boundingBox(),
-		page.getByRole('heading', { name: 'Matches', exact: true }).boundingBox(),
-		page.getByRole('heading', { name: 'Teams', exact: true }).boundingBox(),
+		page.getByRole('region', { name: 'Matches', exact: true }).boundingBox(),
+		page.getByRole('region', { name: 'Teams', exact: true }).boundingBox(),
+		page.locator('.event-hero').boundingBox(),
 	]);
-	expect(nav && matches && teams).toBeTruthy();
+	expect(nav && matches && teams && hero).toBeTruthy();
 	expect(nav!.x).toBeLessThan(3);
 	expect(matches!.x).toBeGreaterThan(nav!.x + nav!.width);
 	expect(teams!.x - matches!.x).toBeGreaterThan(300);
-	expect(Math.abs(matches!.y - teams!.y)).toBeLessThan(4);
+	// Match rows now span the content canvas so all six teams stay readable.
+	expect(Math.abs(matches!.x - hero!.x)).toBeLessThan(2);
+	expect(Math.abs(matches!.width - hero!.width)).toBeLessThan(2);
+	expect(teams!.y).toBeGreaterThanOrEqual(matches!.y + matches!.height);
+	const upcoming = await page
+		.getByRole('region', { name: 'Upcoming matches' })
+		.boundingBox();
+	expect(upcoming).toBeTruthy();
+	expect(Math.abs(upcoming!.x - matches!.x)).toBeLessThan(2);
+	expect(upcoming!.x + upcoming!.width).toBeLessThan(teams!.x);
+	expect(Math.abs(upcoming!.y - teams!.y)).toBeLessThan(20);
 	await rail.getByRole('button', { name: 'Match schedule' }).click();
 	await expect(page).toHaveURL(/matches/);
 	await expect(page.locator('.design-viewport.wide-frame')).toBeVisible();

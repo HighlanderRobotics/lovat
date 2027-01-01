@@ -53,6 +53,16 @@ test('desktop Team Lookup keeps team sections and reuses the schedule row; narro
 		page.locator('[data-desktop-match-row]:visible').first(),
 	).toContainText('8033');
 	await page.setViewportSize({ width: 393, height: 852 });
+	await expect(
+		page.getByRole('button', { name: 'Matches', exact: true }),
+	).toHaveCount(1);
+	await expect(
+		page.getByRole('button', { name: 'Overview', exact: true }),
+	).toHaveCount(1);
+	await expect(page.locator('.desktop-sections')).toBeHidden();
+	await expect(
+		page.getByRole('img', { name: 'Team 8033 robot' }),
+	).toBeVisible();
 	await expect(page.locator('[data-desktop-match-row]:visible')).toHaveCount(0);
 	await expect(
 		page.locator('.team-lookup-match .match-heading').first(),

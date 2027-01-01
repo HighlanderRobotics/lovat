@@ -168,14 +168,16 @@ test('Team Lookup sections animate and Matches embeds complete designed cards', 
 	const schedule = page.locator('.team-match-schedule');
 	await expect(schedule).toBeVisible();
 	await expect(schedule.locator('.team-lookup-match').first()).toBeVisible();
-	await expect(
-		schedule.locator('.team-lookup-match').first().locator('.teams button'),
-	).toHaveCount(6);
+	const card = schedule.locator('.team-lookup-match').first();
+	await expect(card.locator('.desktop-row')).toBeHidden();
+	await expect(card.locator(':scope > .alliance')).toHaveCount(2);
+	await expect(card.locator(':scope > .alliance').first()).toBeVisible();
+	await expect(card.locator(':scope > .alliance .teams button')).toHaveCount(6);
 	await expect(schedule.locator('.match-heading img').first()).toHaveAttribute(
 		'src',
 		'/design-assets/6a8ca.svg',
 	);
-	await expect(schedule.locator('.alliance').first()).toHaveCSS(
+	await expect(card.locator(':scope > .alliance').first()).toHaveCSS(
 		'min-height',
 		'42px',
 	);

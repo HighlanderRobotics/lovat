@@ -1096,7 +1096,7 @@
 
 <style>
 	.desktop-hero-details,
-	.desktop-sections,
+	.lookup-tabs.desktop-sections,
 	.desktop-overview {
 		display: none;
 	}
@@ -1156,7 +1156,7 @@
 	:global(.desktop-layout) .desktop-metrics .metric-tile {
 		min-width: 145px;
 	}
-	:global(.desktop-layout) .desktop-sections {
+	:global(.desktop-layout) .lookup-tabs.desktop-sections {
 		display: flex;
 		flex-wrap: wrap;
 	}
@@ -1268,6 +1268,8 @@
 		flex-shrink: 0;
 	}
 	.robot-photo {
+		/* The compact hero uses display:contents, so its photo is a flex item. */
+		flex-shrink: 0;
 		height: 212px;
 		border-radius: 10px;
 		overflow: hidden;
@@ -1305,6 +1307,7 @@
 		border-radius: 8px;
 	}
 	.team-header {
+		flex-shrink: 0;
 		position: sticky;
 		top: 0;
 		z-index: 3;
