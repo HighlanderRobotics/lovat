@@ -3,18 +3,22 @@
 		RankSimulationMatch,
 		RankSimulationOutcome,
 	} from '@lovat/contracts';
-	import { resolveOutcome } from './model.ts';
+	import { resolveOutcome, type MatchRankImpact } from './model.ts';
 	let {
 		match,
 		override,
 		ownTeam,
 		names,
+		impact,
+		impactTeam,
 		onchange,
 	}: {
 		match: RankSimulationMatch;
 		override?: RankSimulationOutcome;
 		ownTeam?: number;
 		names: ReadonlyMap<number, string>;
+		impact?: MatchRankImpact;
+		impactTeam?: number;
 		onchange: (outcome?: RankSimulationOutcome) => void;
 	} = $props();
 	const sides = ['blue', 'red'] as const;
@@ -70,6 +74,16 @@
 			</div>
 		{/each}
 	</div>
+	{#if impact && impactTeam != null}
+		<div class="rank-impact" aria-label={'Rank impact for team ' + impactTeam}>
+			<strong
+				>#{impact.best}{impact.best === impact.worst
+					? ''
+					: '–' + impact.worst}</strong
+			>
+			<span>Blue #{impact.blue} · Tie #{impact.tie} · Red #{impact.red}</span>
+		</div>
+	{/if}
 	{#if !match.completed}
 		<div
 			class="outcomes"
@@ -195,6 +209,20 @@
 	.score small {
 		font-size: 9px;
 		color: #e5e5e5;
+	}
+	.rank-impact {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 6px;
+		margin-top: 8px;
+		font-size: 11px;
+		color: var(--mg-fg-secondary, #aaa);
+		font-variant-numeric: tabular-nums;
+	}
+	.rank-impact strong {
+		color: var(--mg-fg-primary, #eee);
+		font-size: 13px;
 	}
 	.outcomes {
 		display: grid;

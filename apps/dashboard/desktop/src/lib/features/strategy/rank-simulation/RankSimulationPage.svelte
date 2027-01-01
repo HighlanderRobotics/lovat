@@ -11,8 +11,10 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import {
 		demoRankSimulation,
+		matchRankImpacts,
 		simulateRanks,
 		type Overrides,
+		type MatchRankImpact,
 	} from './model.ts';
 	import MatchOutcomeRow from './MatchOutcomeRow.svelte';
 	import RankingsTable from './RankingsTable.svelte';
@@ -31,6 +33,8 @@
 	let loadedEvent: string | undefined;
 	const filters = ['Upcoming', 'My team', 'Changed', 'Played'] as const;
 	let filter = $state<(typeof filters)[number]>('Upcoming');
+	let showImpact = $state(false);
+	let focusTeam = $state<number | undefined>();
 	let matchSearch = $state(''),
 		teamSearch = $state('');
 
@@ -45,6 +49,8 @@
 				data = null;
 				overrides = {};
 				filter = 'Upcoming';
+				showImpact = false;
+				focusTeam = undefined;
 				matchSearch = teamSearch = '';
 				loadedEvent = id;
 			}
@@ -99,8 +105,16 @@
 	const changedCount = $derived(Object.keys(overrides).length);
 	const own = $derived(result.rows.find((r) => r.teamNumber === ownTeam));
 	const ownBaseline = $derived(ownTeam ? original.get(ownTeam) : undefined);
-	const visibleMatches = $derived(
-		matches.filter((match) => {
+	const impactTeam = $derived(
+		focusTeam ?? ownTeam ?? result.rows[0]?.teamNumber,
+	);
+	const impacts = $derived(
+		showImpact && impactTeam != null && filter !== 'Played'
+			? matchRankImpacts(matches, overrides, impactTeam)
+			: new Map<string, MatchRankImpact>(),
+	);
+	const visibleMatches = $derived.by(() => {
+		const filtered = matches.filter((match) => {
 			if (filter === 'Played' ? !match.completed : match.completed)
 				return false;
 			if (
@@ -117,8 +131,15 @@
 					.toLowerCase()
 					.includes(query)
 			);
-		}),
-	);
+		});
+		return showImpact && filter !== 'Played'
+			? filtered.sort(
+					(a, b) =>
+						(impacts.get(b.key)?.spread ?? -1) -
+							(impacts.get(a.key)?.spread ?? -1) || a.number - b.number,
+				)
+			: filtered;
+	});
 	const visibleRankings = $derived(
 		result.rows.filter(
 			(row) =>
@@ -225,6 +246,25 @@
 						>
 					{/each}
 				</div>
+				{#if desktop}
+					<div class="impact-controls">
+						<Button
+							variant="secondary"
+							disabled={filter === 'Played' || impactTeam == null}
+							onclick={() => (showImpact = !showImpact)}
+							>{showImpact ? 'Schedule order' : 'Rank impact'}</Button
+						>
+						{#if showImpact && impactTeam != null && filter !== 'Played'}
+							<span role="status">Sorted by rank swing for #{impactTeam}</span>
+						{/if}
+					</div>
+					{#if showImpact && filter !== 'Played'}
+						<p class="impact-help">
+							Estimated ranks if only this match changes. Use Focus in the
+							rankings to select another team. Scores and bonus RP stay fixed.
+						</p>
+					{/if}
+				{/if}
 				<div class="matches-list">
 					{#each visibleMatches as match (match.key)}
 						<MatchOutcomeRow
@@ -232,6 +272,8 @@
 							override={overrides[match.key]}
 							{ownTeam}
 							{names}
+							impact={showImpact ? impacts.get(match.key) : undefined}
+							{impactTeam}
 							onchange={(next) => change(match.key, next)}
 						/>
 					{:else}<EmptyState
@@ -258,6 +300,10 @@
 					{original}
 					{ownTeam}
 					{names}
+					onfocus={desktop && showImpact && filter !== 'Played'
+						? (team) => (focusTeam = team)
+						: undefined}
+					{impactTeam}
 					onlookup={(team) => onaction({ type: 'lookup.team', team })}
 				/>
 				<div class="footnote">
@@ -383,6 +429,21 @@
 		flex: 1;
 		min-height: 0;
 		scrollbar-gutter: stable;
+	}
+	.impact-controls {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		flex-wrap: wrap;
+	}
+	.impact-controls span,
+	.impact-help {
+		font-size: 12px;
+		color: var(--mg-fg-secondary, #aaa);
+	}
+	.impact-help {
+		margin: 0;
+		line-height: 1.4;
 	}
 	.positive {
 		color: #8ddca0;

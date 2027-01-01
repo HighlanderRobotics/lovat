@@ -8,12 +8,16 @@
 		ownTeam,
 		names,
 		onlookup,
+		onfocus,
+		impactTeam,
 	}: {
 		visibleRankings: SimulatedTeam[];
 		original: ReadonlyMap<number, number | null>;
 		ownTeam?: number;
 		names: ReadonlyMap<number, string>;
 		onlookup: (team: number) => void;
+		onfocus?: (team: number) => void;
+		impactTeam?: number;
 	} = $props();
 	function movement(rank: number | null, team: number) {
 		const initial = original.get(team);
@@ -27,9 +31,9 @@
 		<thead
 			><tr
 				><th scope="col">Rank</th><th scope="col">Team</th><th scope="col">Δ</th
-				><th scope="col">RP</th><th scope="col">RP/match</th><th scope="col"
-					>W–L–T</th
-				></tr
+				>{#if onfocus}<th scope="col">Focus</th>{/if}<th scope="col">RP</th><th
+					scope="col">RP/match</th
+				><th scope="col">W–L–T</th></tr
 			></thead
 		>
 		<tbody>
@@ -59,6 +63,19 @@
 									: 'Unchanged'}
 						>{delta == null || delta === 0 ? '—' : signed(delta)}</td
 					>
+					{#if onfocus}
+						<td>
+							<button
+								class="focus-team"
+								type="button"
+								aria-pressed={row.teamNumber === impactTeam}
+								aria-label={'Focus team ' + row.teamNumber}
+								onclick={() => onfocus?.(row.teamNumber)}
+							>
+								{row.teamNumber === impactTeam ? '✓' : '○'}
+							</button>
+						</td>
+					{/if}
 					<td
 						title={row.missing
 							? 'Partial RP estimate'
@@ -147,6 +164,22 @@
 	.team-link:focus-visible {
 		outline: 2px solid var(--mg-fg-primary, #eee);
 		outline-offset: 2px;
+	}
+	.focus-team {
+		background: transparent;
+		color: var(--mg-fg-secondary, #bbb);
+		border: 1px solid var(--mg-line-subtle, #424242);
+		border-radius: 5px;
+		width: 26px;
+		height: 26px;
+		cursor: pointer;
+	}
+	.focus-team[aria-pressed='true'] {
+		color: var(--mg-fg-primary, #eee);
+		background: var(--mg-control-selected, #424242);
+	}
+	.focus-team:focus-visible {
+		outline: 2px solid var(--mg-fg-primary, #eee);
 	}
 	tr.own {
 		background: color-mix(in srgb, #a18ad2 14%, transparent);

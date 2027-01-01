@@ -76,3 +76,48 @@ test('RankSim edits several matches and immediately updates the right-hand ranki
 		matches.first().getByRole('button', { name: / wins$/ }),
 	).toHaveCount(0);
 });
+
+test('RankSim surfaces the most consequential upcoming matches for any focused team', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto('/dashboard/strategy/rank-sim');
+	const outcomes = page.getByRole('region', { name: 'Match outcomes' });
+	const rankings = page.getByRole('region', { name: 'Simulated rankings' });
+	const ranks = rankings.locator('tbody tr');
+	await expect(ranks.first()).toBeVisible();
+	await outcomes
+		.getByRole('button', { name: 'Rank impact', exact: true })
+		.click();
+	await expect(
+		outcomes.getByText('Sorted by rank swing for #8033'),
+	).toBeVisible();
+	const focus = rankings
+		.getByRole('button', { name: /Focus team / })
+		.filter({ hasNotText: '✓' })
+		.first();
+	const label = (await focus.getAttribute('aria-label'))!;
+	const team = label.split(' ').at(-1)!;
+	await focus.click();
+	await expect(
+		outcomes.getByText('Sorted by rank swing for #' + team),
+	).toBeVisible();
+	await expect(
+		rankings.getByRole('button', { name: label, exact: true }),
+	).toHaveAttribute('aria-pressed', 'true');
+	const rows = outcomes.locator('.rank-impact');
+	await expect(rows.first()).toBeVisible();
+	const spreads = await rows.locator('strong').allTextContents();
+	const widths = spreads.map((range) => {
+		const values = range.replace('#', '').split('–').map(Number);
+		return (values[1] ?? values[0]) - values[0];
+	});
+	expect(widths).toEqual([...widths].sort((a, b) => b - a));
+	await outcomes.getByRole('button', { name: 'Played', exact: true }).click();
+	await expect(rows).toHaveCount(0);
+	await outcomes.getByRole('button', { name: 'Upcoming', exact: true }).click();
+	await outcomes
+		.getByRole('button', { name: 'Schedule order', exact: true })
+		.click();
+	await expect(rows).toHaveCount(0);
+});

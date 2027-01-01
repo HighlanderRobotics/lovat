@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RankSimulationMatch } from '@lovat/contracts';
-import { simulateRanks } from './model.ts';
+import { matchRankImpacts, simulateRanks } from './model.ts';
 
 const fixture = (
 	key: string,
@@ -113,4 +113,47 @@ it('ranks by average RP instead of total RP when eligible match counts differ', 
 	expect(one.rankingPoints).toBe(3);
 	expect(four.rankingPoints).toBe(2);
 	expect(four.rank).toBeLessThan(one.rank!);
+});
+
+describe('RankSim match sensitivity', () => {
+	it('compares all outcomes while retaining other overrides and excluding completed matches', () => {
+		const matches = [
+			fixture('m1'),
+			fixture('m2'),
+			fixture('m3', { completed: true }),
+		];
+		const overrides = Object.freeze({ m2: 'blue' as const });
+		const impacts = matchRankImpacts(matches, overrides, 1);
+		expect([...impacts.keys()]).toEqual(['m1', 'm2']);
+		const sensitivity = impacts.get('m1')!;
+		for (const outcome of ['red', 'tie', 'blue'] as const) {
+			const expected = simulateRanks(matches, {
+				...overrides,
+				m1: outcome,
+			}).rows.find((row) => row.teamNumber === 1)?.rank;
+			expect(sensitivity[outcome]).toEqual(expected);
+		}
+		expect(sensitivity.spread).toBeGreaterThan(0);
+		expect(sensitivity.best).toBe(
+			Math.min(sensitivity.red, sensitivity.tie, sensitivity.blue),
+		);
+		expect(sensitivity.worst).toBe(
+			Math.max(sensitivity.red, sensitivity.tie, sensitivity.blue),
+		);
+		expect(overrides).toEqual({ m2: 'blue' });
+	});
+
+	it('includes other teams’ matches and does not invent a rank for an absent or surrogate-only team', () => {
+		const matches = [
+			fixture('m1'),
+			fixture('m2', {
+				red: { teams: [7, 8, 9], score: 120, rankingPoints: 0 },
+			}),
+		];
+		expect(matchRankImpacts(matches, {}, 1).has('m2')).toBe(true);
+		expect(matchRankImpacts(matches, {}, 999).size).toBe(0);
+		expect(
+			matchRankImpacts([fixture('m1', { surrogateTeams: [1] })], {}, 1).size,
+		).toBe(0);
+	});
 });

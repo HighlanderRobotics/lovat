@@ -129,6 +129,51 @@ export function simulateRanks(
 	return { rows: ordered, incompleteMatches };
 }
 
+export type MatchRankImpact = {
+	red: number;
+	tie: number;
+	blue: number;
+	best: number;
+	worst: number;
+	spread: number;
+};
+
+/**
+ * Change one remaining match at a time while retaining every other scenario
+ * override. This is sensitivity analysis, not a probability or rank interval:
+ * projected scores and bonus RP stay fixed.
+ */
+export function matchRankImpacts(
+	matches: readonly RankSimulationMatch[],
+	overrides: Overrides,
+	teamNumber: number,
+): ReadonlyMap<string, MatchRankImpact> {
+	const impacts = new Map<string, MatchRankImpact>();
+	if (!Number.isInteger(teamNumber) || teamNumber <= 0) return impacts;
+	for (const match of matches) {
+		if (match.completed) continue;
+		const rank = (outcome: RankSimulationOutcome) =>
+			simulateRanks(matches, { ...overrides, [match.key]: outcome }).rows.find(
+				(row) => row.teamNumber === teamNumber,
+			)?.rank;
+		const red = rank('red'),
+			tie = rank('tie'),
+			blue = rank('blue');
+		if (red == null || tie == null || blue == null) continue;
+		const best = Math.min(red, tie, blue);
+		const worst = Math.max(red, tie, blue);
+		impacts.set(match.key, {
+			red,
+			tie,
+			blue,
+			best,
+			worst,
+			spread: worst - best,
+		});
+	}
+	return impacts;
+}
+
 /** The established explicit mock adapter uses sample standings, never live data. */
 export function demoRankSimulation(
 	schedule: EventSchedule,
