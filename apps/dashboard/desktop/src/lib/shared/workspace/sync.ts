@@ -221,15 +221,39 @@ export class WorkspaceSync<T extends { id: string }> {
 				command.value ? 'PUT' : 'DELETE',
 				this.path(command.id),
 				command.value && this.kind === 'forms'
-                ? { ...command.value, responses: [], voidedResponseIds: ((command.value as T & {responses?: {id:string;voided?:boolean}[]}).responses ?? []).filter(r => r.voided).map(r => r.id) }
-                : command.value ?? undefined,
+					? {
+							...command.value,
+							responses: [],
+							voidedResponseIds: (
+								(
+									command.value as T & {
+										responses?: { id: string; voided?: boolean }[];
+									}
+								).responses ?? []
+							)
+								.filter((r) => r.voided)
+								.map((r) => r.id),
+						}
+					: (command.value ?? undefined),
 				{ 'If-Match': `"${command.expected}"`, 'Idempotency-Key': command.key },
 			);
 			// Replay a pre-upgrade command with its original payload if it already committed.
-			if (this.kind === 'forms' && command.value && response.status === 409 &&
-				apiErrorFromBody(response.body).message === 'This save key was already used for another change') {
-				response = await lovatAPI.resource('PUT', this.path(command.id), command.value,
-					{ 'If-Match': `"${command.expected}"`, 'Idempotency-Key': command.key });
+			if (
+				this.kind === 'forms' &&
+				command.value &&
+				response.status === 409 &&
+				apiErrorFromBody(response.body).message ===
+					'This save key was already used for another change'
+			) {
+				response = await lovatAPI.resource(
+					'PUT',
+					this.path(command.id),
+					command.value,
+					{
+						'If-Match': `"${command.expected}"`,
+						'Idempotency-Key': command.key,
+					},
+				);
 			}
 			if (!response.ok) raise(response, 'Could not save this shared item.');
 			const saved = response.json<Resource<T>>();

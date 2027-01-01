@@ -200,7 +200,8 @@
 				bind:value={contact}
 			/>
 			<p class="scout-meta">
-				remember to follow ypp when contacting others. We recommend you use a team managed account or email.
+				remember to follow ypp when contacting others. We recommend you use a
+				team managed account or email.
 			</p>
 			<div class="buttons">
 				<Button

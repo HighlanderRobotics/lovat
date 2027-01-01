@@ -35,7 +35,11 @@ it('serializes rapid saves with the revision acknowledged by the previous comman
 			});
 		});
 	const notices: string[] = [];
-	const sync = new WorkspaceSync<{ id: string; name: string }>(
+	const sync = new WorkspaceSync<{
+		id: string;
+		name: string;
+		responses?: { id: string; voided?: boolean }[];
+	}>(
 		'admin',
 		'forms',
 		(m) => notices.push(m),
@@ -43,7 +47,13 @@ it('serializes rapid saves with the revision acknowledged by the previous comman
 	);
 	await sync.load([]);
 	sync.save([{ id: 'one', name: 'First' }]);
-	sync.save([{ id: 'one', name: 'Latest' }]);
+	sync.save([
+		{
+			id: 'one',
+			name: 'Latest',
+			responses: [{ id: 'keep' }, { id: 'void', voided: true }],
+		},
+	]);
 	await vi.waitFor(() => expect(calls).toHaveLength(2));
 	expect(calls[0]['If-Match']).toBe('"new"');
 	expect(calls[1]['If-Match']).toBe('"revision1"');
@@ -51,6 +61,8 @@ it('serializes rapid saves with the revision acknowledged by the previous comman
 	expect(resource.mock.calls.at(-1)?.[2]).toEqual({
 		id: 'one',
 		name: 'Latest',
+		responses: [],
+		voidedResponseIds: ['void'],
 	});
 });
 it('retains the original command and base revision after a conflict and blocks further writes', async () => {

@@ -1,7 +1,7 @@
 <script lang="ts">
- import FormAttachment from "#lib/features/team-lookup/FormAttachment.svelte";
- import { answerPhotos } from "#lib/features/team-lookup/answerPhotos.ts";
-	import PostMatchQuestions from "./PostMatchQuestions.svelte";
+	import FormAttachment from '#lib/features/team-lookup/FormAttachment.svelte';
+	import { answerPhotos } from '#lib/features/team-lookup/answerPhotos.ts';
+	import PostMatchQuestions from './PostMatchQuestions.svelte';
 	import FormDesktopFrame from './desktop/FormDesktopFrame.svelte';
 	import FormDesktopSplit from './desktop/FormDesktopSplit.svelte';
 	import FormDesktopFacts from './desktop/FormDesktopFacts.svelte';
@@ -607,7 +607,11 @@
 							>{question.options.find((option) => option.id === item)?.label ??
 								item}</span
 						>{/each}
-				</div>{:else if question.kind === 'Photo'}{#each answerPhotos(answer ?? null) as url}<FormAttachment src={url} alt="Response attachment" onopen={(data) => (photo = data)} />{/each}{/if}
+				</div>{:else if question.kind === 'Photo'}{#each answerPhotos(answer ?? null) as url}<FormAttachment
+						src={url}
+						alt="Response attachment"
+						onopen={(data) => (photo = data)}
+					/>{/each}{/if}
 		</div>{/each}
 {/snippet}
 

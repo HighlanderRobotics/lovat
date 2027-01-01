@@ -61,18 +61,16 @@ export function registerDashboard(router: ServiceRouter) {
     });
     return {
       items: await Promise.all(
-        rows
-          .slice(0, 20)
-          .map(async (row) =>
-            record(
-              ctx.params.kind === "forms"
-                ? {
-                    ...row,
-                    payload: await fullForm(ctx.db, team(ctx), row.payload),
-                  }
-                : row,
-            ),
+        rows.slice(0, 20).map(async (row) =>
+          record(
+            ctx.params.kind === "forms"
+              ? {
+                  ...row,
+                  payload: await fullForm(ctx.db, team(ctx), row.payload),
+                }
+              : row,
           ),
+        ),
       ),
       nextSkip: rows.length > 20 ? skip + 20 : null,
     };

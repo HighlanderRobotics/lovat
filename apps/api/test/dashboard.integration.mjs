@@ -387,7 +387,9 @@ test("Dashboard resources enforce roles, tenants, CAS and concurrent retry recei
     const saved = await a.json();
     assert.deepEqual(await b.json(), saved);
     assert.equal(
-      await db.dashboardResourceRevision.count({ where: { teamNumber: own } }),
+      await db.dashboardResourceRevision.count({
+        where: { teamNumber: own, kind: "forms", resourceId: form.id },
+      }),
       1,
     );
     assert.equal(

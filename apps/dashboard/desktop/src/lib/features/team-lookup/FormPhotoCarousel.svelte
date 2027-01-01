@@ -1,5 +1,5 @@
 <script lang="ts">
- import FormAttachment from './FormAttachment.svelte';
+	import FormAttachment from './FormAttachment.svelte';
 	import { IconButton } from '@highlanderrobotics/magnolia-svelte/v2';
 
 	let { photos, label }: { photos: readonly string[]; label: string } =

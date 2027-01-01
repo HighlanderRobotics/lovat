@@ -73,7 +73,7 @@
 
 {#snippet typePicker()}
 	<div class="question-type-list" role="radiogroup" aria-label="Question type">
-		{#each questionTypes.filter(kind => allowPhotos || kind !== "Photo") as kind}<button
+		{#each questionTypes.filter((kind) => allowPhotos || kind !== 'Photo') as kind}<button
 				class="question-type-card"
 				role="radio"
 				aria-checked={draft.kind === kind}

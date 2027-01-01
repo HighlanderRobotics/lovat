@@ -14,7 +14,7 @@
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import LookupSourceSelect from './LookupSourceSelect.svelte';
 	import FormPhotoCarousel from './FormPhotoCarousel.svelte';
- import FormAttachment from './FormAttachment.svelte';
+	import FormAttachment from './FormAttachment.svelte';
 	import MetricDetail from './MetricDetail.svelte';
 	import BreakdownDetail from './BreakdownDetail.svelte';
 	import { formMetricDetail, formBreakdownDetail } from './formDetails.ts';

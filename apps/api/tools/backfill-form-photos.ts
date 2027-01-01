@@ -48,7 +48,11 @@ try {
         },
       });
       // Never replace a newer response or undo a void while migration is running.
-      if (!current || current.updatedAt.getTime() !== row.updatedAt.getTime() || JSON.stringify(current.payload) !== JSON.stringify(row.payload))
+      if (
+        !current ||
+        current.updatedAt.getTime() !== row.updatedAt.getTime() ||
+        JSON.stringify(current.payload) !== JSON.stringify(row.payload)
+      )
         throw new Error("Response changed; retry migration");
       await writeResponse(tx, team, next);
     });
