@@ -52,6 +52,7 @@ function appFor(teamNumber: number | null = 8033) {
         username: "Viewer",
         email: "viewer@example.invalid",
         emailVerified: true,
+        teamSwitchRevision: 0,
         teamNumber,
         teamSourceRule: { mode: "INCLUDE", items: [9143] },
         tournamentSourceRule: { mode: "INCLUDE", items: [tournament] },

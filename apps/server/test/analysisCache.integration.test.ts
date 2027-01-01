@@ -47,6 +47,7 @@ const users = [
     email: "first@example.invalid",
     teamNumber: null,
     emailVerified: false,
+    teamSwitchRevision: 0,
     ...sourceRules,
   },
   {
@@ -56,6 +57,7 @@ const users = [
     email: "second@example.invalid",
     teamNumber: null,
     emailVerified: false,
+    teamSwitchRevision: 0,
     ...sourceRules,
   },
 ] satisfies User[];

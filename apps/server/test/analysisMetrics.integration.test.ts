@@ -46,6 +46,7 @@ const user: User = {
   id: `metrics-${fixtureId}`,
   email: `${fixtureId}@example.invalid`,
   emailVerified: true,
+  teamSwitchRevision: 0,
   username: null,
   teamNumber: sourceTeam,
   role: "ANALYST",

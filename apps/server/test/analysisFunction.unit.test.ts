@@ -23,6 +23,7 @@ const user: User = {
   username: null,
   email: "test@example.invalid",
   emailVerified: true,
+  teamSwitchRevision: 0,
   teamNumber: 8033,
   role: "ANALYST",
   teamSourceRule: { mode: "INCLUDE", items: [8033] },

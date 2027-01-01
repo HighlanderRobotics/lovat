@@ -8,6 +8,7 @@ export const testUser: User = {
   username: "Test analyst",
   email: "test@example.invalid",
   emailVerified: true,
+  teamSwitchRevision: 0,
   teamNumber: 8033,
   role: "SCOUTING_LEAD",
   teamSourceRule: { mode: "INCLUDE", items: [8033] },
