@@ -351,11 +351,10 @@
 		padding: 8px;
 	}
 	.simulation .alliance.winning {
-		background: color-mix(in srgb, var(--alliance) 80%, white);
-		box-shadow: inset 0 0 0 2px #ffffffa0;
+		background: var(--alliance);
 	}
 	.simulation .alliance.losing {
-		background: color-mix(in srgb, var(--alliance) 46%, #171717);
+		background: color-mix(in srgb, var(--alliance) 55%, #171717);
 	}
 	.simulation .score-block {
 		flex-direction: column;
@@ -375,7 +374,7 @@
 		cursor: pointer;
 	}
 	.select-alliance:hover {
-		box-shadow: inset 0 0 0 1px #ffffff90;
+		box-shadow: inset 0 0 0 1px #ffffff55;
 	}
 	.select-alliance:focus-visible {
 		outline: 2px solid white;

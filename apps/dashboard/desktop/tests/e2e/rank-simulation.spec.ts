@@ -60,6 +60,11 @@ test('RankSim edits several matches and immediately updates the right-hand ranki
 	).toHaveAttribute('aria-pressed', 'true');
 	await expect(modeled.locator('.alliance.' + outcome)).toHaveClass(/winning/);
 	await expect(modeled.locator('.alliance.' + opponent)).toHaveClass(/losing/);
+	// The selected side uses the unchanged desktop alliance palette.
+	await expect(modeled.locator('.alliance.' + outcome)).toHaveCSS(
+		'background-color',
+		outcome === 'blue' ? 'rgb(54, 64, 119)' : 'rgb(121, 63, 62)',
+	);
 	await expect
 		.poll(async () => Number.parseInt(await rp.innerText()))
 		.toBe(initialRp - loss);
