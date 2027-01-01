@@ -141,7 +141,10 @@ export function ManualTargetSelection({
             <LabelSmall>Team number</LabelSmall>
             <Picker
               options={scheduledAllianceTeams.map((number) => ({
-                label: number,
+                label:
+                  scheduledMatch?.teams.find(
+                    (team) => String(team.number) === number,
+                  )?.displayNumber ?? number,
                 value: number,
               }))}
               selected={validTeamNumber}

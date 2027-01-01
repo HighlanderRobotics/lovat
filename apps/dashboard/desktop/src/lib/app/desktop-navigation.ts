@@ -23,6 +23,7 @@ export const dashboardTabs: readonly Tab[] = [
 			{ label: 'Coverage', route: 'scouting.home' },
 			{ label: 'Scouters', route: 'scouting.scouters' },
 			{ label: 'Responses', route: 'scouting.responses' },
+			{ label: 'Validation', route: 'scouting.validation', admin: true },
 			{ label: 'Shifts', route: 'scouting.shifts', admin: true },
 		],
 	},
@@ -49,6 +50,9 @@ export const dashboardTabs: readonly Tab[] = [
 			{ label: 'Alliance viewer', route: 'strategy.alliance' },
 			{ label: 'Predicted rankings', route: 'strategy.rankings' },
 			{ label: 'RankSim', route: 'strategy.ranksim' },
+			{ label: 'Team comparison', route: 'strategy.comparison' },
+			{ label: 'Strategy sandbox', route: 'strategy.sandbox' },
+			{ label: 'Event history', route: 'strategy.history' },
 		],
 	},
 ];

@@ -174,6 +174,57 @@ export function matchRankImpacts(
 	return impacts;
 }
 
+export type FocusedScenario = {
+	label: 'Win all' | 'Tie all' | 'Lose all';
+	overrides: Overrides;
+	rank: number | null;
+	rankingPoints: number | null;
+	changedMatches: number;
+};
+
+/**
+ * Deterministic all-wins/ties/losses stress cases, not probabilities and not
+ * guaranteed global rank extrema. Other matches and all score/bonus assumptions
+ * stay fixed. Only counted remaining matches for the focus team are eligible.
+ */
+export function focusedTeamScenarios(
+	matches: readonly RankSimulationMatch[],
+	overrides: Overrides,
+	team: number,
+): FocusedScenario[] {
+	const remaining = matches.filter(
+		(match) =>
+			!match.completed &&
+			!match.surrogateTeams?.includes(team) &&
+			(match.red.teams.includes(team) || match.blue.teams.includes(team)),
+	);
+	if (!remaining.length) return [];
+	return (['Win all', 'Tie all', 'Lose all'] as const).map((label) => {
+		const next = { ...overrides };
+		for (const match of remaining) {
+			const own = match.red.teams.includes(team) ? 'red' : 'blue';
+			next[match.key] =
+				label === 'Tie all'
+					? 'tie'
+					: label === 'Win all'
+						? own
+						: own === 'red'
+							? 'blue'
+							: 'red';
+		}
+		const result = simulateRanks(matches, next).rows.find(
+			(row) => row.teamNumber === team,
+		);
+		return {
+			label,
+			overrides: next,
+			rank: result?.rank ?? null,
+			rankingPoints: result?.played ? result.rankingPoints : null,
+			changedMatches: remaining.length,
+		};
+	});
+}
+
 /** The established explicit mock adapter uses sample standings, never live data. */
 export function demoRankSimulation(
 	schedule: EventSchedule,

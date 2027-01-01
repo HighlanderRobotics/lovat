@@ -7,6 +7,7 @@
 	import type { MetricDetails, MetricRanking } from '#lib/api/endpoints.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import type { FormMetricDetail } from './formDetails.ts';
+	import AutoPathWorkspace from './auto-paths/AutoPathWorkspace.svelte';
 	let {
 		metric,
 		choices = [],
@@ -160,6 +161,9 @@
 		</figure>{:else}<EmptyState
 			title={form ? 'No recorded ratings' : 'No match data'}
 		/>{/if}
+	{#if !form && metric.path === 'autoPoints' && details}
+		<AutoPathWorkspace paths={details.paths} {onmatch} />
+	{/if}
 </div>
 <Dialog bind:open={showRanks} title="Tournament rankings"
 	>{#each rankings as row}<button

@@ -364,6 +364,7 @@ model Tournament {
   teams         TeamTournament[]
   matches       Match[]
   teamMatchData TeamMatchData[]
+  robotBuilds   EventRobotBuild[]
   gaps          TournamentGap[]
 
   mutablePicklists      MutablePicklist[]
@@ -518,6 +519,25 @@ enum TournamentGapTimingSource {
   PREDICTED
 }
 
+// Event-scoped provider remaps must not become global robot identities.
+model EventRobotBuild {
+  id                     String @id @default(uuid())
+  tournamentKey          String
+  teamNumber             Int
+  providerParticipantKey String
+  parentTeamNumber       Int
+  variant                String
+  displayName            String
+
+  tournament Tournament      @relation(fields: [tournamentKey], references: [key], onDelete: Cascade)
+  slots      TeamMatchData[]
+
+  @@unique([tournamentKey, teamNumber])
+  @@unique([tournamentKey, providerParticipantKey])
+  @@unique([id, tournamentKey, teamNumber])
+  @@index([parentTeamNumber, tournamentKey])
+}
+
 model TeamMatchData {
   gameReports       GameReport[]
   key               String       @id
@@ -533,6 +553,7 @@ model TeamMatchData {
   station  Int? // SQL CHECK constraint permits null or stations 1–3.
 
   externalParticipantKey String?
+  robotBuildId           String?
 
   disqualified Boolean?
   surrogate    Boolean?
@@ -541,11 +562,14 @@ model TeamMatchData {
   team       Team       @relation(fields: [teamNumber], references: [number])
   match      Match?     @relation(fields: [matchKey], references: [key], onDelete: SetNull)
 
+  robotBuild EventRobotBuild? @relation(fields: [robotBuildId, tournamentKey, teamNumber], references: [id, tournamentKey, teamNumber], onDelete: NoAction)
+
   scoutReports ScoutReport[] // Existing model stays unchanged.
 
   @@unique([matchKey, alliance, station])
   @@index([tournamentKey, teamNumber])
   @@index([matchKey, teamNumber])
+  @@index([robotBuildId])
 }
 
 enum AllianceColor {

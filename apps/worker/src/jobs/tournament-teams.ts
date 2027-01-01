@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@lovat/db";
+import { participantResolver, ensureEventRobot, type PrismaClient } from "@lovat/db";
 import type { createTbaClient } from "../providers/tba";
 import {
   saveHeaders,
@@ -52,32 +52,30 @@ export async function importTournamentTeams(
 
   if (!fetched.modified) return;
 
-  const aliases = new Map<string, string>();
-
-  for (const [numeric, alias] of Object.entries(event.data.remap_teams ?? {})) {
-    if (aliases.has(alias))
-      throw new Error(`Ambiguous participant mapping: ${alias}`);
-
-    aliases.set(alias, numeric);
-  }
+  const resolveParticipant = participantResolver(event.data.remap_teams ?? {});
 
   await db.$transaction(
     async (tx) => {
       const numbers: number[] = [];
 
       for (const team of fetched.data) {
-        const key = aliases.get(team.key) ?? team.key;
-
-        if (!/^frc\d+$/.test(key))
-          throw new Error(`Missing numeric mapping for ${team.key}`);
-
-        const teamNumber = Number(key.slice(3));
-
-        await saveSeasonTeam(
-          tx,
-          { ...team, key, team_number: teamNumber },
-          tournament.seasonYear!,
-        );
+        const { teamNumber, alias } = resolveParticipant(team.key);
+        const key = "frc" + teamNumber;
+        if (alias) {
+          // Temporary numeric identifiers must not overwrite global identities.
+          await tx.team.upsert({
+            where: { number: teamNumber },
+            update: {},
+            create: { number: teamNumber, name: "Team " + teamNumber },
+          });
+        } else {
+          await saveSeasonTeam(
+            tx,
+            { ...team, key, team_number: teamNumber },
+            tournament.seasonYear!,
+          );
+        }
+        await ensureEventRobot(tx, eventKey, teamNumber, alias);
 
         await tx.teamTournament.upsert({
           where: {

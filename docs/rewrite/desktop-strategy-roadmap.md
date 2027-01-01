@@ -89,3 +89,27 @@ public leaderboard or analytics chart.
 - [Purple Alliance](https://www.thepurplealliance.com/scout/): watchlists, schedule strength, readiness and seed probabilities.
 - [ScoutingPASS](https://github.com/PWNAGERobotics/ScoutingPASS): QR, exports and location-based observations.
 - [449 Prior Ridge](https://www.chiefdelphi.com/t/introducing-prior-ridge-regularization-for-frc-rating/519531): prior-regularized ratings and author-reported validation, not independently reproduced here.
+
+## Implementation status (alpha workstation rollout)
+
+The first implementation uses only verified existing API paths. It intentionally
+does not turn missing values into plausible-looking analytics or treat local draft
+controls as synchronized production state.
+
+| Feature | Current implementation / remaining work |
+| --- | --- |
+| Comparison & event metrics | Team comparison with configurable columns, pin/sort/CSV, last-four vs overall qualification alliance scores, chart and scatterplot; authorized individual scouting aggregates. The qualification history is alliance score, not individual robot attribution. Individual scouting time series and per-column counts need a richer batched endpoint. |
+| Watch groups & match planning | Event/account-scoped watch groups, schedule highlights/filter, printable local briefs, RP objectives, roles, contingencies and checklist, authorized prior-match notes and partner readiness. Synchronized group/brief editing and event-specific pit completion are not implied. |
+| Validation | Lead-only coverage/discrepancy workspace; missing, multiple/repeated and flagged reports; scoped official score reconciliation for a selected 2026 match, plus searchable source evidence. Audited correction and independent validation/reliability models remain separate backend work. |
+| Picklists | Tri-sort, local tiers/DNP reasons, role criteria presets, local live draft including current pick, undo, cross-off, baseline rank change and authorized picklist comparisons. Match-form ratings are event-verified, version/scale-specific read-only analysis; shared weights and partner sharing require additional server contracts. |
+| Simulation | RankSim match sensitivity and focus-team win/tie/loss stress cases; schedule strength, roster sandbox and hypothetical alliance comparisons. Device-only, public-score OPR forecasts can be saved before confirmed future matches and evaluated against later official results; private Lovat model snapshots and calibrated probabilities remain separate. |
+| Path analysis | Recorded autonomous route groups, reported frequency, discrete observation playback and mapped-zone heatmap; unknown locations remain unknown, no inferred video synchronization. |
+| Event history | Existing stored official event rankings, awards, alliance selections and playoff results; TBA/Match13 links. District-point/cutoff predictions require an official points dataset and season-specific allocation rules. |
+| Alternative robots | Event-scoped B/C build IDs, explicit provider remaps, isolated numeric report and analysis scope; see [offseason identities](offseason-robot-identities.md). |
+
+Additional dependencies: calibrated joint win/bonus-RP distributions and official
+tiebreaker definitions for probabilistic seed ranges; immutable source-authorized
+scouting forecast snapshots for model accuracy; verified field/video alignment
+for synchronized replay; explicit robot-build continuity for prior-based
+ratings; event attribution for historical pit form responses; cross-workspace
+permissions and durable audited changes for coordinated picklists/validation.

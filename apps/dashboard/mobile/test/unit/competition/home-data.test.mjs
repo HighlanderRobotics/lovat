@@ -45,3 +45,9 @@ test('malformed official alliances become a load error before rendering', () => 
   assert.throws(() => readMatchSchedule([{ ...match(4), team3: undefined }], '2026casnf'), /Could not load the match schedule/);
   assert.throws(() => readMatchSchedule('not a schedule', '2026casnf'), /Could not load the match schedule/);
 });
+
+test('event alias roster identity retains numeric report routing and displayed robot label', () => {
+  const row = { number: 9971, name: '8033B', displayNumber: '8033B', robotBuildId: 'event-b', parentTeamNumber: 8033 };
+  assert.deepEqual(readTournamentTeams([row]), [{ ...row, avatar: undefined }]);
+  assert.deepEqual(readTournamentTeams([{ number: 9971, name: 'Actual 9971' }]), [{ number: 9971, name: 'Actual 9971', avatar: undefined }]);
+});

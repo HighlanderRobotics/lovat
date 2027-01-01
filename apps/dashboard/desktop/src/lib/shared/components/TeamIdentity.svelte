@@ -12,10 +12,16 @@
 />
 {#if stacked}
 	<span class="stacked"
-		><strong>{team.number}</strong><small>{team.name}</small></span
+		><strong>{team.displayNumber ?? team.number}</strong><small
+			>{team.displayNumber ? 'Event alias · ' + team.number : team.name}</small
+		></span
 	>
 {:else}
-	<span class="name">{team.number} - {team.name}</span>
+	<span class="name"
+		>{team.displayNumber ?? team.number} - {team.displayNumber
+			? 'Event alias · ' + team.number
+			: team.name}</span
+	>
 {/if}
 
 <style>

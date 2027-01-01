@@ -7,6 +7,8 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { formatAnalysisValue } from './analysis.ts';
 	import MatchStrip from './DesktopMatchStrip.svelte';
+	import PartnerReadiness from './briefing/PartnerReadiness.svelte';
+	import AllianceComparison from './sandbox/AllianceComparison.svelte';
 
 	type Forecast = {
 		rank: number;
@@ -48,6 +50,7 @@
 			route:
 				| 'strategy.plans'
 				| 'strategy.rankings'
+				| 'strategy.sandbox'
 				| 'strategy.ranksim'
 				| 'strategy.predictor'
 				| 'strategy.alliance',
@@ -145,6 +148,14 @@
 				<small>{nextTime}</small>
 			</div>
 			<MatchStrip match={next} {names} onopen={() => onopenmatch(next!)} />
+			{#if session.event?.id === session.matchStatus?.eventId}
+				<section class="surface">
+					<PartnerReadiness {session} match={next} {onlookup} />
+					<Button variant="secondary" onclick={() => onopenmatch(next!)}
+						>Open match plan</Button
+					>
+				</section>
+			{/if}
 		{/if}
 		<div class="split">
 			<section class="surface">
@@ -159,7 +170,7 @@
 			</section>
 			<section class="surface">
 				<h2>Tools</h2>
-				{#each [{ route: 'strategy.predictor', label: 'Match predictor' }, { route: 'strategy.alliance', label: 'Alliance viewer' }, { route: 'strategy.rankings', label: 'Predicted qualification rankings' }, { route: 'strategy.ranksim', label: 'RankSim' }] as entry (entry.route)}
+				{#each [{ route: 'strategy.predictor', label: 'Match predictor' }, { route: 'strategy.alliance', label: 'Alliance viewer' }, { route: 'strategy.rankings', label: 'Predicted qualification rankings' }, { route: 'strategy.ranksim', label: 'RankSim' }, { route: 'strategy.sandbox', label: 'Strategy sandbox' }] as entry (entry.route)}
 					<button
 						class="menu-entry"
 						onclick={() =>
@@ -168,6 +179,7 @@
 									| 'strategy.predictor'
 									| 'strategy.alliance'
 									| 'strategy.rankings'
+									| 'strategy.sandbox'
 									| 'strategy.ranksim',
 							)}
 						><span>{entry.label}</span><span aria-hidden="true">›</span></button
@@ -362,7 +374,7 @@
 							</dd>
 						</div>
 						<div>
-							<dt>Red win chance</dt>
+							<dt>Red win estimate (uncalibrated)</dt>
 							<dd>
 								{prediction.redWinning == null
 									? '—'
@@ -387,6 +399,12 @@
 				>
 			</aside>
 		</div>
+		{#if prediction}<AllianceComparison
+				{prediction}
+				{names}
+				mock={session.data.kind === 'mock'}
+				{onlookup}
+			/>{/if}
 	{:else}
 		<div class="alliance-heading">
 			<h2>Lineup</h2>

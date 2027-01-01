@@ -22,6 +22,7 @@ export const picklistTeams = [114, 5940, 8033, 7426] as const;
 
 export interface Picklist {
 	source?: 'shared' | 'mutable' | 'local';
+	eventId?: string | null;
 	contributions?: PicklistAnalysisTeam[];
 	id: string;
 	name: string;
@@ -40,16 +41,18 @@ type WeightedRankings = Pick<Picklist, 'teams' | 'contributions'> & {
 export class PicklistsStore {
 	loaded = $state(false);
 	error = $state('');
-	partition = '';
+	partition = $state('');
 	context = '';
+	activeEventId = '';
 	async load(
 		data: DashboardDataSource,
 		user: UserSummary | undefined,
 		eventId: string,
 	) {
-		const context = `${data.kind}:${user?.email ?? 'anonymous'}:${eventId}`;
+		const context = `${data.kind}:${user?.team ?? 'none'}:${user?.email ?? 'anonymous'}:${eventId}`;
 		if (this.loaded && context === this.context) return;
 		this.context = context;
+		this.activeEventId = eventId;
 		this.partition =
 			data.kind === 'mock'
 				? 'demo'
@@ -81,6 +84,7 @@ export class PicklistsStore {
 				})),
 				...mutable.map((item) => ({
 					id: item.uuid,
+					eventId: item.tournamentKey,
 					name: item.name,
 					byline: item.author ?? 'Shared with team',
 					teams: [],
@@ -121,6 +125,47 @@ export class PicklistsStore {
 		} else if (!current.unlocked && current.scores) {
 			current.teams = rankedPicklistTeams(current.teams, current.scores);
 		}
+	}
+	canCompare(item: Picklist, eventId: string | undefined) {
+		if (!eventId || !this.partition) return false;
+		return item.source !== 'mutable'
+			? !item.eventId || item.eventId === eventId
+			: item.eventId === eventId;
+	}
+	async comparisonOrder(
+		data: DashboardDataSource,
+		id: string,
+		eventId: string | undefined,
+	): Promise<number[]> {
+		const item = this.picklists.find((candidate) => candidate.id === id);
+		if (!item || !this.canCompare(item, eventId))
+			throw new Error(
+				'Picklist is not available for comparison at this event.',
+			);
+		const context = this.context;
+		const partition = this.partition;
+		let teams: number[];
+		if (data.kind === 'api' && item.source === 'mutable') {
+			const record = await getMutablePicklist(id);
+			if (record.tournamentKey !== eventId)
+				throw new Error('Picklist is not from this event.');
+			teams = record.teams;
+		} else if (data.kind === 'api' && item.source === 'shared') {
+			const record = await getSharedPicklist(id, picklistWeightNames);
+			const weights = Object.fromEntries(
+				record.weights.map((weight) => [weight.localizedName, weight.value]),
+			);
+			if (context !== this.context || partition !== this.partition)
+				throw new Error('Workspace changed.');
+			teams = (await this.getWeightedRankings(data, weights)).teams;
+		} else if (!item.unlocked && data.kind === 'mock') {
+			teams = (await this.getWeightedRankings(data, item.weights)).teams;
+		} else {
+			teams = item.teams;
+		}
+		if (context !== this.context || partition !== this.partition)
+			throw new Error('Workspace changed.');
+		return [...teams];
 	}
 	async getWeightedRankings(
 		data: DashboardDataSource,
@@ -224,6 +269,7 @@ export class PicklistsStore {
 		].map(([id, name, byline]) => ({
 			id,
 			name,
+			eventId: this.activeEventId || undefined,
 			source: 'local',
 			byline,
 			teams: [...picklistTeams],
@@ -245,6 +291,7 @@ export class PicklistsStore {
 		this.picklists.push({
 			id,
 			name,
+			eventId: this.activeEventId || undefined,
 			source: 'local',
 			byline: 'Created just now',
 			teams:

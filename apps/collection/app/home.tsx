@@ -469,7 +469,9 @@ const AutomaticMatchSelection = ({
       )}
       {selectedScouterMatch && (
         <TitleMedium style={{ textAlign: "center" }}>
-          Scouting {selectedScouterMatch.teamNumber}
+          Scouting{" "}
+          {selectedScouterMatch.displayNumber ??
+            selectedScouterMatch.teamNumber}
         </TitleMedium>
       )}
       <SchedulePicker
@@ -480,7 +482,10 @@ const AutomaticMatchSelection = ({
             match.matchIdentity,
             MatchIdentityLocalizationFormat.Long,
           ),
-          description: "Team " + match.scouters[scouter.uuid].teamNumber,
+          description:
+            "Team " +
+            (match.scouters[scouter.uuid].displayNumber ??
+              match.scouters[scouter.uuid].teamNumber),
         }))}
         selected={selectedMatch ? matchKeyOf(selectedMatch.matchIdentity) : ""}
         onChange={(key) =>

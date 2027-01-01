@@ -143,10 +143,10 @@ async function coverageOf(tx: Transaction, plan: ShiftState) {
             team: {
               teamId: teams.get(n)!,
               teamNumber: slot.teamNumber,
-              name: slot.team.name,
+              name: slot.robotBuild?.displayName ?? slot.team.name,
               mediaId: null,
             },
-            robotBuildId: null,
+            robotBuildId: slot.robotBuild?.id ?? null,
             surrogate: slot.surrogate === true,
             disqualified: slot.disqualified === true,
           }

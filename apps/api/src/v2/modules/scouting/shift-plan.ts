@@ -44,6 +44,7 @@ export async function loadShiftPlan(
             station: true,
             teamNumber: true,
             team: { select: { name: true } },
+            robotBuild: { select: { id: true, displayName: true } },
             surrogate: true,
             disqualified: true,
             matchType: true,

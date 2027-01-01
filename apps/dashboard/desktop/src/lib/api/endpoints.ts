@@ -274,7 +274,9 @@ export async function getTeams(opts: { take?: number; skip?: number; filter?: st
 export async function getTeamsAtTournament(key: string): Promise<Team[]> {
 	const r = await api.get(`/v1/manager/tournament/${key}/teams`);
 	if (r.status !== 200) throw new Error('Failed to get teams at tournament');
-	return r.json<any[]>().map((t) => ({ name: t.name, number: t.number }));
+	return r.json<any[]>().map((t) => ({ name: t.name, number: t.number,
+		...(typeof t.robotBuildId === 'string' && typeof t.displayNumber === 'string'
+			? { displayNumber: t.displayNumber, robotBuildId: t.robotBuildId, parentTeamNumber: t.parentTeamNumber } : {}) }));
 }
 
 export interface UpcomingTeamTournament {
@@ -745,10 +747,10 @@ function categoryMetricsFromJson(value: unknown): CategoryMetrics {
 	return value as CategoryMetrics;
 }
 
-export function categoryMetricsQuery(team: number): CachedQuery<CategoryMetrics> {
+export function categoryMetricsQuery(team: number, event?: string): CachedQuery<CategoryMetrics> {
 	const path = `/v1/analysis/category/team/${team}`;
-	return cachedQuery(['categoryMetrics', team], 'category metrics', path, undefined, categoryMetricsFromJson, async () => {
-		const r = await api.get(path);
+	return cachedQuery(['categoryMetrics', team, event], 'category metrics', path, event ? { tournamentKey: event } : undefined, categoryMetricsFromJson, async () => {
+		const r = await api.get(path, event ? { tournamentKey: event } : undefined);
 		if (r.status !== 200) raise(r, 'Failed to get category metrics');
 		return categoryMetricsFromJson(analysisBody(r));
 	});
@@ -756,7 +758,7 @@ export function categoryMetricsQuery(team: number): CachedQuery<CategoryMetrics>
 
 export type BreakdownMetrics = Record<string, Record<string, number>>;
 
-export function breakdownMetricsQuery(team: number): CachedQuery<BreakdownMetrics> {
+export function breakdownMetricsQuery(team: number, event?: string): CachedQuery<BreakdownMetrics> {
 	const path = `/v1/analysis/breakdown/team/${team}`;
 	const parse = (json: unknown): BreakdownMetrics => {
 		if (json === 'NO_DATA_FOR_TEAM') return {};
@@ -767,8 +769,8 @@ export function breakdownMetricsQuery(team: number): CachedQuery<BreakdownMetric
 		}
 		return out;
 	};
-	return cachedQuery(['breakdownMetrics', team], 'breakdown metrics', path, undefined, parse, async () => {
-		const response = await api.get(path);
+	return cachedQuery(['breakdownMetrics', team, event], 'breakdown metrics', path, event ? { tournamentKey: event } : undefined, parse, async () => {
+		const response = await api.get(path, event ? { tournamentKey: event } : undefined);
 		if (response.status !== 200) raise(response, 'Failed to get breakdown metrics');
 		return parse(analysisBody(response));
 	});
@@ -782,9 +784,9 @@ export interface BreakdownDetailsReport {
 	scouterName: string | null;
 }
 
-export function breakdownDetailsQuery(team: number, breakdownPath: string): CachedQuery<BreakdownDetailsReport[]> {
+export function breakdownDetailsQuery(team: number, breakdownPath: string, event?: string): CachedQuery<BreakdownDetailsReport[]> {
 	const path = `/v1/analysis/breakdown/team/${team}/${breakdownPath}`;
-	return cachedQuery(['breakdownDetails', team, breakdownPath], 'breakdown details', path, undefined, (json) =>
+	return cachedQuery(['breakdownDetails', team, breakdownPath, event], 'breakdown details', path, event ? { tournamentKey: event } : undefined, (json) =>
 		(json as any[]).map((r) => ({
 			segmentPath: r.breakdown,
 				report: r.uuid,
@@ -812,9 +814,9 @@ export interface MetricDetails {
 	paths: AutoPath[];
 }
 
-export function metricDetailsQuery(team: number, metricPath: string): CachedQuery<MetricDetails> {
+export function metricDetailsQuery(team: number, metricPath: string, event?: string): CachedQuery<MetricDetails> {
 	const path = `/v1/analysis/metric/${metricPath}/team/${team}`;
-	return cachedQuery(['metricDetails', team, metricPath], 'metric details', path, undefined, (json: any) => ({
+	return cachedQuery(['metricDetails', team, metricPath, event], 'metric details', path, event ? { tournamentKey: event } : undefined, (json: any) => ({
 		result: json.result,
 		all: json.all,
 		difference: json.difference ?? null,
@@ -854,9 +856,9 @@ function notesFromJoined(json: any): Note[] {
 	return notes;
 }
 
-export function notesQuery(team: number): CachedQuery<Note[]> {
+export function notesQuery(team: number, event?: string): CachedQuery<Note[]> {
 	const path = `/v1/analysis/notes/team/${team}`;
-	return cachedQuery(['notes', team], 'notes', path, undefined, (json) => (json as any[]).flatMap(notesFromJoined));
+	return cachedQuery(['notes', team, event], 'notes', path, event ? { tournamentKey: event } : undefined, (json) => (json as any[]).flatMap(notesFromJoined));
 }
 
 function flagQuery(paths: string[]) {

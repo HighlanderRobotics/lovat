@@ -41,6 +41,7 @@ test("metric ranks use scoped eligible samples and competition ties within the s
         findMany: async () =>
           [1, 2, 3, 4].map((number) => ({ number, name: "Team " + number })),
       },
+      eventRobotBuild: { findMany: async () => [] },
       teamTournament: {
         findMany: async () =>
           [1, 2, 3, 4].map((teamNumber) => ({

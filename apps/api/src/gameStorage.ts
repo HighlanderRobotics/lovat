@@ -1,6 +1,10 @@
 import { compareReportGroups } from "@lovat/analysis";
 import { boundedBatches } from "./batches.js";
-import type { PrismaClient, Prisma } from "@lovat/db";
+import {
+  offseasonAnalysisFilter,
+  type PrismaClient,
+  type Prisma,
+} from "@lovat/db";
 import type { GamePack, StoredGameReport } from "@lovat/analysis";
 import type { AnalysisRequest } from "@lovat/api";
 import type { AccessScope } from "./auth.js";
@@ -28,6 +32,10 @@ export async function* streamGameReports(
       matchType: { not: "PRACTICE" },
       tournamentKey: sourceRule(scope.sources.tournaments),
       tournament: { seasonYear: request.season },
+      ...offseasonAnalysisFilter(
+        scope.sources.tournaments.mode === "INCLUDE" &&
+          scope.sources.tournaments.items.length === 1,
+      ),
     },
   };
   const rows = await db.gameReport.findMany({

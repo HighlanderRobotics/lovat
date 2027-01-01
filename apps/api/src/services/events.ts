@@ -1,3 +1,4 @@
+import { eventRobotName } from "@lovat/db";
 import { selectionSchema } from "../domain/allianceSelections.js";
 import { loadDetailedReports } from "../repository.js";
 import { analysisBudget } from "../budget.js";
@@ -141,6 +142,11 @@ export function registerEvents(
       const rows = await ctx.db.team.findMany({
         where: { matchData: { some: { tournamentKey: event } } },
         include: {
+          matchData: {
+            where: { tournamentKey: event, robotBuildId: { not: null } },
+            select: { robotBuild: true },
+            take: 1,
+          },
           seasons: {
             where: { seasonYear: Number(event.slice(0, 4)) },
             select: { avatar: true },
@@ -151,11 +157,24 @@ export function registerEvents(
       });
       if (!rows.length) notFound("Tournament or teams not found");
       const statuses = await readTeamStatuses(ctx, event, official);
-      return rows.map(({ seasons, ...row }) => {
-        const rank = statuses["frc" + row.number]?.qual?.ranking;
+      return rows.map(({ seasons, matchData, ...row }) => {
+        const build = matchData?.[0]?.robotBuild;
+        const rank = (
+          statuses["frc" + row.number] ??
+          (build ? statuses[build.providerParticipantKey] : undefined)
+        )?.qual?.ranking;
         return {
           ...row,
-          avatar: seasons[0]?.avatar ?? null,
+          ...(build
+            ? {
+                name: eventRobotName(row.name, build),
+                displayNumber: build.displayName,
+                parentTeamNumber: build.parentTeamNumber,
+                robotBuildId: build.id,
+                providerParticipantKey: build.providerParticipantKey,
+              }
+            : {}),
+          avatar: build ? null : (seasons[0]?.avatar ?? null),
           rank: rank?.rank ?? null,
           rankingPoints:
             rank?.ranking_points ??
@@ -216,6 +235,13 @@ export function registerEvents(
         filter = parseJson(z.array(positive).max(6), ctx.query.teams, []);
       const own = team(ctx),
         sources = sourceFilter(ctx);
+      // Forecast-history clients need a server read timestamp, not a device
+      // timestamp or the legacy heuristic for the first unfinished match.
+      // Keep the timestamp out of ordinary responses to preserve their ETags.
+      const includeForecastTiming = ctx.query.includeForecastTiming === "true";
+      const observedAt = includeForecastTiming
+        ? new Date().toISOString()
+        : undefined;
       const [slots, shifts] = await Promise.all([
         ctx.db.teamMatchData.findMany({
           where: {
@@ -228,6 +254,12 @@ export function registerEvents(
             match: {
               select: {
                 status: true,
+                key: true,
+                competitionLevel: true,
+                scheduledTime: true,
+                predictedTime: true,
+                actualTime: true,
+                postResultTime: true,
                 alliances: {
                   select: { color: true, score: true, scoreBreakdown: true },
                 },
@@ -332,6 +364,21 @@ export function registerEvents(
             matchType: matchTypes[first.matchType],
             scouted: rows.some((s) => s.scoutReports.length > 0),
             finished: first.match?.status === "COMPLETED",
+            ...(includeForecastTiming &&
+              first.match && {
+                official: {
+                  key: first.match.key,
+                  level: first.match.competitionLevel,
+                  status: first.match.status,
+                  observedAt,
+                  scheduledAt: first.match.scheduledTime?.toISOString() ?? null,
+                  predictedStartAt:
+                    first.match.predictedTime?.toISOString() ?? null,
+                  actualStartAt: first.match.actualTime?.toISOString() ?? null,
+                  postResultAt:
+                    first.match.postResultTime?.toISOString() ?? null,
+                },
+              }),
             scores: Object.fromEntries(
               ["RED", "BLUE"].map((color) => {
                 const alliance = first.match?.alliances.find(

@@ -1,5 +1,5 @@
 import type { TeamSwitchOption } from "@lovat/dashboard-core";
-export type Team = { number: number; name: string; avatar?: string | null };
+export type Team = { number: number; name: string; avatar?: string | null; displayNumber?: string; robotBuildId?: string; parentTeamNumber?: number };
 export type Event = { key: string; name: string; location?: string; date?: string };
 export type Person = { id: string; username: string | null; email: string; role: 'ANALYST' | 'SCOUTING_LEAD' | null };
 export type Profile = Person & { team: { team: Team } | null; teamContext?: string; canLinkGoogle?: boolean; switchTeams?: TeamSwitchOption[] };

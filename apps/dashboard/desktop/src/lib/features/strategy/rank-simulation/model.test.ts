@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { RankSimulationMatch } from '@lovat/contracts';
-import { matchRankImpacts, simulateRanks } from './model.ts';
+import {
+	focusedTeamScenarios,
+	matchRankImpacts,
+	simulateRanks,
+} from './model.ts';
 
 const fixture = (
 	key: string,
@@ -155,5 +159,35 @@ describe('RankSim match sensitivity', () => {
 		expect(
 			matchRankImpacts([fixture('m1', { surrogateTeams: [1] })], {}, 1).size,
 		).toBe(0);
+	});
+});
+
+describe('Focused team stress tests', () => {
+	it('preserves unrelated overrides and skips completed and surrogate matches', () => {
+		const matches = [
+			fixture('red'),
+			fixture('blue', {
+				red: { teams: [4, 5, 6], score: 200, rankingPoints: 1 },
+				blue: { teams: [1, 2, 3], score: 190, rankingPoints: 0 },
+			}),
+			fixture('other', {
+				red: { teams: [7, 8, 9], score: 120, rankingPoints: 0 },
+			}),
+			fixture('completed', { completed: true }),
+			fixture('surrogate', { surrogateTeams: [1] }),
+		];
+		const overrides = { other: 'tie' } as const;
+		const [wins, ties, losses] = focusedTeamScenarios(matches, overrides, 1);
+		expect(wins.overrides).toEqual({ other: 'tie', red: 'red', blue: 'blue' });
+		expect(ties.overrides).toEqual({ other: 'tie', red: 'tie', blue: 'tie' });
+		expect(losses.overrides).toEqual({
+			other: 'tie',
+			red: 'blue',
+			blue: 'red',
+		});
+		expect(wins.changedMatches).toBe(2);
+		expect(wins.rankingPoints).toBeGreaterThan(losses.rankingPoints!);
+		expect(focusedTeamScenarios(matches, overrides, 100)).toEqual([]);
+		expect(overrides).toEqual({ other: 'tie' });
 	});
 });

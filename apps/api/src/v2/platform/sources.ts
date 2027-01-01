@@ -72,7 +72,7 @@ export async function resolveAnalysisSources(
       },
       orderBy: [{ startDate: "asc" }, { key: "asc" }],
       take: 2001,
-      select: { key: true, name: true, startDate: true },
+      select: { key: true, name: true, startDate: true, eventType: true },
     }),
     tx.$queryRaw<{ id: string; team: number; name: string }[]>`
       SELECT w.id, w."legacyTeamNumber" AS team, w.name

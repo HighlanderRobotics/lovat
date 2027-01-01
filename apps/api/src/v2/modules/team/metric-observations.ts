@@ -50,6 +50,7 @@ export async function metricObservations(
     select: {
       key: true,
       tournamentKey: true,
+      robotBuildId: true,
       matchKey: true,
       matchType: true,
       matchNumber: true,
@@ -208,7 +209,7 @@ export async function metricObservations(
         matchId: matches.get(matchKey)!,
         matchLabel,
         participantId: participants.get(participantKey)!,
-        robotBuildId: null,
+        robotBuildId: slot.robotBuildId,
         value,
         availability: value === null ? "missing" : "available",
         reportCount,

@@ -23,10 +23,20 @@ export function createTournaments(
         );
       }
 
-      const names = await teams.names(rows.map(({ teamNumber }) => teamNumber));
+      const [names, builds] = await Promise.all([
+        teams.names(rows.map(({ teamNumber }) => teamNumber)),
+        db.eventRobotBuild.findMany({
+          where: { tournamentKey: event },
+          select: { teamNumber: true, displayName: true },
+        }),
+      ]);
+      const labels = new Map(
+        builds.map((row) => [row.teamNumber, row.displayName]),
+      );
       return rows.map(({ teamNumber }) => ({
         teamNumber,
-        name: names.get(teamNumber) ?? String(teamNumber),
+        name:
+          labels.get(teamNumber) ?? names.get(teamNumber) ?? String(teamNumber),
       }));
     },
   };

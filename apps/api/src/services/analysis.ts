@@ -1,3 +1,4 @@
+import { offseasonAnalysisFilter } from "@lovat/db";
 import { analysisBudget } from "../budget.js";
 import { loadDetailedReports } from "../repository.js";
 import { rankingSchema, type OfficialReader } from "../official.js";
@@ -122,6 +123,9 @@ function competitionMatches(scope: AccessScope) {
   return {
     matchType: { not: "PRACTICE" as const },
     tournament: { seasonYear: 2026 },
+    ...offseasonAnalysisFilter(
+      rule.mode === "INCLUDE" && rule.items.length === 1,
+    ),
     tournamentKey:
       rule.mode === "INCLUDE" ? { in: rule.items } : { notIn: rule.items },
   };

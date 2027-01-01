@@ -32,6 +32,9 @@ export function eventAlliances(
           officialDataUpdatedAt: true,
           allianceSelections: true,
           playoffType: true,
+          robotBuilds: {
+            select: { id: true, teamNumber: true, displayName: true },
+          },
           teams: {
             select: { teamNumber: true, team: { select: { name: true } } },
             take: 1001,
@@ -67,6 +70,9 @@ export function eventAlliances(
       const teamsByNumber = new Map(
         event.teams.map((entry) => [entry.teamNumber, entry.team]),
       );
+      const builds = new Map(
+        event.robotBuilds.map((row) => [row.teamNumber, row]),
+      );
       const selected = new Set(
         selections
           .flatMap((alliance) => [
@@ -99,10 +105,10 @@ export function eventAlliances(
           team: {
             teamId: teams.get(String(team)),
             teamNumber: team,
-            name: info.name,
+            name: builds.get(team)?.displayName ?? info.name,
             mediaId: null,
           },
-          robotBuildId: null,
+          robotBuildId: builds.get(team)?.id ?? null,
           surrogate: false,
           disqualified: false,
         };

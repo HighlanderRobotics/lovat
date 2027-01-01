@@ -36,7 +36,7 @@ export function Rankings() {
         style={[styles.card, { flexDirection: 'row', alignItems: 'center', gap: 7, padding: 6, minHeight: 52 }]}>
         <TeamLogo team={team} />
         <View style={styles.flexText}>
-          <Text style={styles.text} numberOfLines={1}>{team.number}{team.name ? ' - ' + team.name : ''} ›</Text>
+          <Text style={styles.text} numberOfLines={1}>{team.displayNumber ?? team.number}{team.displayNumber ? ' · ' + team.number : team.name ? ' - ' + team.name : ''} ›</Text>
           {!!row.detail && <Text style={styles.caption}>{row.detail}</Text>}
         </View>
         <Text style={[styles.section, { width: 39, textAlign: 'center', fontSize: 23 }]}>{row.rank ?? '—'}</Text>

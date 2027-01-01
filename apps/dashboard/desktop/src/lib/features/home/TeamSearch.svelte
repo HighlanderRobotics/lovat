@@ -37,14 +37,20 @@
 	const teamMatches = $derived(
 		query.trim()
 			? searchTeams(teams ?? [], query)
-			: favoriteTeams(account).map(
-					(number) =>
-						(teams ?? []).find((team) => team.number === number) ?? {
-							number,
-							name: `Team ${number}`,
-							branding: {},
-						},
-				),
+			: favoriteTeams(account)
+					.filter(
+						(number) =>
+							!(teams ?? []).find((team) => team.number === number)
+								?.robotBuildId,
+					)
+					.map(
+						(number) =>
+							(teams ?? []).find((team) => team.number === number) ?? {
+								number,
+								name: `Team ${number}`,
+								branding: {},
+							},
+					),
 	);
 	const matchName = (match: ScheduledMatch) =>
 		match.level === 'qualification'

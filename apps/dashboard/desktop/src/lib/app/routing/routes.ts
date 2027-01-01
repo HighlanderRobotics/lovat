@@ -38,6 +38,13 @@ const definitions = {
 		title: 'Responses',
 		tab: 'Scouting',
 	},
+	'scouting.validation': {
+		path: '/dashboard/scouting/validation',
+		feature: 'scouting',
+		parent: 'scouting.home',
+		title: 'Validation',
+		tab: 'Scouting',
+	},
 	'scouting.archived': {
 		path: '/dashboard/scouting/scouters/archived',
 		feature: 'scouting',
@@ -88,6 +95,27 @@ const definitions = {
 		feature: 'strategy',
 		parent: 'strategy.home',
 		title: 'Predicted Qual Rankings',
+		tab: 'Strategy',
+	},
+	'strategy.comparison': {
+		path: '/dashboard/strategy/comparison',
+		feature: 'strategy',
+		parent: 'strategy.home',
+		title: 'Team comparison',
+		tab: 'Strategy',
+	},
+	'strategy.sandbox': {
+		path: '/dashboard/strategy/sandbox',
+		feature: 'strategy',
+		parent: 'strategy.home',
+		title: 'Strategy sandbox',
+		tab: 'Strategy',
+	},
+	'strategy.history': {
+		path: '/dashboard/strategy/history',
+		feature: 'strategy',
+		parent: 'strategy.home',
+		title: 'Event history',
 		tab: 'Strategy',
 	},
 	'strategy.ranksim': {

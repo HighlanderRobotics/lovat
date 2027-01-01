@@ -20,7 +20,7 @@ import {
 	type Tournament,
 } from '#lib/tournament.svelte.ts';
 import { roleFromLegacy } from '#lib/contracts/roles.ts';
-import type { LovatUserProfile } from '#lib/models/types.ts';
+import type { LovatUserProfile, Team } from '#lib/models/types.ts';
 import { teamSummary } from '#lib/data/mock/fixtures.ts';
 import { createMockDataSource } from '#lib/data/mock/source.ts';
 import { DataSourceError, type DashboardDataSource } from '#lib/data/source.ts';
@@ -51,7 +51,7 @@ export interface LovatReads {
 	apiKeys(): Promise<ApiKeyRecord[]>;
 	rankings(eventId: string): Promise<TeamRanking[]>;
 	qualificationRankings: typeof getQualificationRankings;
-	teams(eventId: string): Promise<{ number: number; name: string }[]>;
+	teams(eventId: string): Promise<Team[]>;
 	matches(eventId: string): Promise<MatchScheduleMatch[]>;
 }
 
@@ -82,7 +82,8 @@ export const lovatReads: LovatReads = {
 };
 
 /** Bundled logos and photos first, then the team's FRC avatar. */
-function realTeam(number: number, name: string): TeamSummary {
+function realTeam(number: number, name: string, alias?: Team): TeamSummary {
+	if (alias?.robotBuildId && alias.displayNumber) return { number, name, branding: {}, displayNumber: alias.displayNumber, robotBuildId: alias.robotBuildId, parentTeamNumber: alias.parentTeamNumber };
 	const team = teamSummary(number, name);
 	team.branding.logo ??= `https://avatars.frc.sh/teams/${number}.png`;
 	return team;
@@ -144,12 +145,12 @@ export function apiKeyFromApi(key: ApiKeyRecord): ApiKeySummary {
 export function standingsFromApi(
 	eventId: string,
 	rankings: readonly TeamRanking[],
-	teams: readonly { number: number; name: string }[],
+	teams: readonly { number: number; name: string; displayNumber?: string; robotBuildId?: string; parentTeamNumber?: number }[],
 ): TeamStanding[] {
-	const names = new Map(teams.map((team) => [team.number, team.name]));
+	const names = new Map(teams.map((team) => [team.number, team]));
 	return rankings
 		.map((ranking) => ({
-			team: realTeam(ranking.number, names.get(ranking.number) ?? ''),
+			team: realTeam(ranking.number, names.get(ranking.number)?.name ?? '', names.get(ranking.number)),
 			eventId,
 			rank: ranking.rank,
 			record: null,
@@ -278,7 +279,7 @@ export function createApiDataSource(
 	// but do not retain successful responses as an unbounded/stale event cache.
 	const pendingTeams = new Map<
 		string,
-		Promise<{ number: number; name: string }[]>
+		Promise<Team[]>
 	>();
 	function teams(eventId: string) {
 		let pending = pendingTeams.get(eventId);
@@ -339,7 +340,7 @@ export function createApiDataSource(
 					'The event directory may be incomplete.',
 					'unavailable',
 				);
-			return roster.map((team) => realTeam(team.number, team.name));
+			return roster.map((team) => realTeam(team.number, team.name, team));
 		},
 		listStandings: async (eventId) => {
 			const [rankings, roster] = await Promise.all([

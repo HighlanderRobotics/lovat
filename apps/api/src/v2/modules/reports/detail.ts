@@ -47,6 +47,7 @@ export async function projectReport(
         alliance: true,
         disqualified: true,
         surrogate: true,
+        robotBuild: { select: { id: true, displayName: true } },
         team: { select: { name: true } },
         tournament: {
           select: {
@@ -129,11 +130,11 @@ export async function projectReport(
     participantId: participants.get(participantKey)!,
     team: {
       teamId: teamIds.get(teamKey)!,
-      name: target.team.name,
+      name: target.robotBuild?.displayName ?? target.team.name,
       teamNumber: target.teamNumber,
       mediaId: null,
     },
-    robotBuildId: null,
+    robotBuildId: target.robotBuild?.id ?? null,
     surrogate: target.surrogate === true,
     disqualified: target.disqualified === true,
   };

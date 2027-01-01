@@ -1,3 +1,4 @@
+import { isOffseasonEvent } from "@lovat/db";
 import { games, GameError } from "@lovat/analysis";
 import type { OperationOutput } from "@lovat/contracts";
 import type { Transaction } from "../../platform/database.js";
@@ -26,8 +27,13 @@ export async function teamScope(
 ) {
   const saved = preferences.get(state);
   const resolved = await resolveAnalysisSources(tx, state, saved, selection);
-  const { season, events, sources, sourceWorkspaceIds, visibilityRevision } =
-    resolved;
+  const {
+    season,
+    events: allowedEvents,
+    sources,
+    sourceWorkspaceIds,
+    visibilityRevision,
+  } = resolved;
   const teamMapping = await tx.appResourceMapping.findUnique({
     where: { id: selection.teamId },
   });
@@ -41,8 +47,29 @@ export async function teamScope(
     },
   });
   if (!record) fail(404, "resource_not_found");
-  // The current schema has no durable team-to-build association.
-  if (selection.robotBuildId !== undefined) fail(422, "incompatible_scope");
+  const builds = await tx.eventRobotBuild.findMany({
+    where: {
+      teamNumber: number,
+      tournamentKey: { in: allowedEvents.map((event) => event.key) },
+    },
+  });
+  const selectedBuild = selection.robotBuildId
+    ? builds.find((build) => build.id === selection.robotBuildId)
+    : allowedEvents.length === 1
+      ? builds.find((build) => build.tournamentKey === allowedEvents[0]?.key)
+      : undefined;
+  if (selection.robotBuildId !== undefined && !selectedBuild)
+    fail(422, "incompatible_scope");
+  // Numeric aliases are valid only in a selected event/build. The same numeric
+  // slot in other events can mean a different robot or a regular FRC team.
+  const remappedEvents = new Set(builds.map((build) => build.tournamentKey));
+  const events = selectedBuild
+    ? allowedEvents.filter((event) => event.key === selectedBuild.tournamentKey)
+    : allowedEvents.filter(
+        (event) =>
+          !remappedEvents.has(event.key) &&
+          (allowedEvents.length === 1 || !isOffseasonEvent(event.eventType)),
+      );
 
   let definitionRevision = `unsupported:${season}`;
   try {
@@ -55,7 +82,7 @@ export async function teamScope(
     season,
     eventIds: events.map((event) => event.id),
     sourceWorkspaceIds,
-    robotBuildId: null,
+    robotBuildId: selectedBuild?.id ?? null,
     visibilityRevision,
     aggregationPolicyId: "robot-match:v1",
     definitionRevision,
@@ -64,7 +91,8 @@ export async function teamScope(
     team: {
       teamId: teamMapping.id,
       teamNumber: number,
-      name: record.seasons[0]?.name ?? record.name,
+      name:
+        selectedBuild?.displayName ?? record.seasons[0]?.name ?? record.name,
       mediaId: null,
     },
     scope,

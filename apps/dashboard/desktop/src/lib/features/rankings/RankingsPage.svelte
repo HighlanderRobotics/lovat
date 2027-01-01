@@ -387,7 +387,12 @@
 												</span>
 												<span class="identity">
 													<span class="name">
-														<span>{row.team.number} - {row.team.name}</span>
+														<span
+															>{row.team.displayNumber ?? row.team.number} - {row
+																.team.displayNumber
+																? 'Event alias · ' + row.team.number
+																: row.team.name}</span
+														>
 														<img
 															src={desktop
 																? '/design-assets/desktop-event/row-arrow.svg'

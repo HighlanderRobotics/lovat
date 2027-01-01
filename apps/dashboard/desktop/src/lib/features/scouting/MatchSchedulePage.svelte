@@ -1,5 +1,14 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import WatchGroupsEditor from './watch-groups/WatchGroupsEditor.svelte';
+	import {
+		localEventPartition,
+		matchingWatchGroups,
+		normalizeWatchGroups,
+		watchColors,
+		type WatchGroup,
+	} from './watch-groups/model.ts';
+	import { loadDraft, saveDraft } from '#lib/shared/workspace/storage.ts';
 	import SkeletonRows from '#lib/shared/loading/SkeletonRows.svelte';
 	import RefreshButton from '#lib/shared/loading/RefreshButton.svelte';
 	import DesktopMatchRow from './desktop/MatchRow.svelte';
@@ -45,12 +54,47 @@
 			? session.schedule
 			: undefined,
 	);
+	const watchScope = $derived(
+		wide
+			? localEventPartition(session.data.kind, session.user, session.event?.id)
+			: null,
+	);
+	let loadedWatchScope = $state<string | null>(null);
+	let watchGroups = $state<WatchGroup[]>([]);
+	let selectedGroup = $state('');
+	let watchNotice = $state('');
+	const activeGroups = $derived(
+		watchScope && watchScope === loadedWatchScope ? watchGroups : [],
+	);
+	$effect(() => {
+		const scope = watchScope;
+		untrack(() => {
+			loadedWatchScope = scope;
+			watchGroups = scope
+				? normalizeWatchGroups(loadDraft(scope, 'watch-groups', []))
+				: [];
+			selectedGroup = '';
+			watchNotice = '';
+		});
+	});
+	function updateWatchGroups(groups: WatchGroup[]) {
+		if (!watchScope || loadedWatchScope !== watchScope) return;
+		watchGroups = normalizeWatchGroups(groups);
+		if (!watchGroups.some((group) => group.id === selectedGroup))
+			selectedGroup = '';
+		watchNotice = saveDraft(watchScope, 'watch-groups', watchGroups) ?? '';
+	}
+	const watchFilter = $derived(
+		activeGroups.find((group) => group.id === selectedGroup),
+	);
 	const rows = $derived(
 		schedule
 			? scheduleRows(schedule, {
 					team,
 					levels: session.scouting.matchLevels,
 					names,
+					watchedTeams:
+						wide && watchFilter ? new Set(watchFilter.teams) : undefined,
 				})
 			: [],
 	);
@@ -126,7 +170,7 @@
 	// A changed filter shows its results from the top.
 	let filterKey: string | undefined;
 	$effect(() => {
-		const key = `${team}|${session.scouting.matchLevels.join(',')}`;
+		const key = `${team}|${session.scouting.matchLevels.join(',')}|${selectedGroup}`;
 		untrack(() => {
 			if (filterKey !== undefined && key !== filterKey && body)
 				body.scrollTop = 0;
@@ -202,7 +246,17 @@
 			<small>Event &amp; matches</small>
 			<h1>Match schedule</h1>
 		</div>
-		<Button disabled={refreshing} onclick={refresh}>Refresh</Button>
+		<div class="header-buttons">
+			{#if wide}
+				{#key watchScope}<WatchGroupsEditor
+						groups={activeGroups}
+						{roster}
+						onchange={updateWatchGroups}
+						disabled={!watchScope}
+					/>{/key}
+			{/if}
+			<Button disabled={refreshing} onclick={refresh}>Refresh</Button>
+		</div>
 	</div>
 	<header>
 		<IconButton
@@ -259,6 +313,24 @@
 		</div>
 	</div>
 
+	{#if wide && activeGroups.length}
+		<div class="watch-filters" role="group" aria-label="Filter watch groups">
+			<button aria-pressed={!selectedGroup} onclick={() => (selectedGroup = '')}
+				>All groups</button
+			>
+			{#each activeGroups as group (group.id)}
+				<button
+					aria-pressed={selectedGroup === group.id}
+					onclick={() =>
+						(selectedGroup = selectedGroup === group.id ? '' : group.id)}
+				>
+					<span class="watch-dot" style:background={watchColors[group.color]}
+					></span>{group.name}
+				</button>
+			{/each}
+		</div>
+	{/if}
+	{#if watchNotice}<p class="notice" role="alert">{watchNotice}</p>{/if}
 	<div
 		class="schedule-body"
 		data-layout-role="body"
@@ -294,6 +366,7 @@
 					onclick={() => {
 						session.values[searchKey] = '';
 						session.scouting.matchLevels = [];
+						selectedGroup = '';
 					}}>Clear filters</Button
 				>
 			</div>
@@ -319,6 +392,19 @@
 								onteam={(number) =>
 									onaction({ type: 'lookup.team', team: number })}
 							/>
+							{#if wide}
+								{@const matching = matchingWatchGroups(match, activeGroups)}
+								{#if matching.length}<div
+										class="match-watch-groups"
+										aria-label="Watched teams in match"
+									>
+										{#each matching as group (group.id)}
+											<span style:--watch-color={watchColors[group.color]}
+												><b>{group.name}</b> · {group.teams.join(', ')}</span
+											>
+										{/each}
+									</div>{/if}
+							{/if}
 						</div>
 						<button
 							class="match-header"
@@ -374,6 +460,51 @@
 </section>
 
 <style>
+	.header-buttons {
+		display: flex;
+		gap: 8px;
+		align-items: center;
+	}
+	.watch-filters {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		padding: 0 6px 10px;
+	}
+	.watch-filters button {
+		display: flex;
+		gap: 6px;
+		align-items: center;
+		color: inherit;
+		border: 1px solid var(--mg-line-subtle, #424242);
+		border-radius: 6px;
+		background: transparent;
+		padding: 6px 9px;
+	}
+	.watch-filters button[aria-pressed='true'] {
+		border-color: var(--mg-primary, #b59aff);
+		background: var(--mg-control-selected, #373737);
+	}
+	.watch-dot {
+		width: 10px;
+		height: 10px;
+		border-radius: 50%;
+	}
+	.match-watch-groups {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		padding: 5px 10px;
+	}
+	.match-watch-groups span {
+		border-inline-start: 3px solid var(--watch-color);
+		color: var(--watch-color);
+		background: var(--mg-surface, #292929);
+		padding: 3px 7px;
+		border-radius: 4px;
+		font-size: 11px;
+	}
+
 	.desktop-header,
 	.desktop-filter,
 	.desktop-row {

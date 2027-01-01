@@ -15,6 +15,8 @@ const scouterScheduleResponseSchema = z.object({
         z.string(),
         z.object({
           team: z.number(),
+          displayNumber: z.string().optional(),
+          robotBuildId: z.string().optional(),
           alliance: z.union([z.literal("red"), z.literal("blue")]),
         }),
       ),
@@ -37,6 +39,8 @@ export type ScouterScheduleMatch = {
 
 type ScouterScheduleScouterEntry = {
   teamNumber: number;
+  displayNumber?: string;
+  robotBuildId?: string;
   allianceColor: AllianceColor;
 };
 

@@ -44,19 +44,20 @@ export function TeamPage({ number }: { number: number }) {
     const frame = requestAnimationFrame(() => scroll.current?.scrollTo({ y: position.current[tab] ?? 0, animated: false }));
     return () => cancelAnimationFrame(frame);
   }, [tab]);
-  const forms = useLoad(tab === 'Data' ? 'teamForms' : null, signal => workspace<Form>('forms', signal));
+  const team = roster.get(number) ?? { number, name: '' };
+  const forms = useLoad(tab === 'Data' && !team.robotBuildId ? 'teamForms' : null, signal => workspace<Form>('forms', signal));
   const supported = !event || event.key.startsWith('2026');
   const analysisEvent = supported ? event?.key : undefined;
   const scope = competition.tournamentQuery(analysisEvent);
   const teamMatches = useMemo(() => matches.filter(match => matchHasTeam(match, number)), [matches, number]);
   const chartScores = useMemo(() => qualificationScores(teamMatches, number), [teamMatches, number]);
   const eventKey = event?.key;
-  const visibleForms = useMemo(() => (forms.data ?? []).map(({ value }) => ({ id: value.id, name: value.name, responses: value.responses.filter(response => {
+  const visibleForms = useMemo(() => (team.robotBuildId ? [] : (forms.data ?? [])).map(({ value }) => ({ id: value.id, name: value.name, responses: value.responses.filter(response => {
     if (response.voided) return false;
     if (response.match && eventKey && !response.match.startsWith(eventKey + '_')) return false;
     if (response.team === number) return true;
     return response.alliance && teamMatches.some(match => match.key === response.match && match[response.alliance!].some(slot => slot.number === number));
-  }) })), [forms.data, eventKey, number, teamMatches]);
+  }) })), [forms.data, eventKey, number, teamMatches, team.robotBuildId]);
   const selectedForm = visibleForms.find(form => form.id === formId);
   const waitingForForm = !!formId && forms.loading;
   const readData = supported && tab === 'Data' && !selectedForm && !waitingForForm;
@@ -72,8 +73,7 @@ export function TeamPage({ number }: { number: number }) {
     return qualificationRecord(rows.find(row => row.teamNumber === number));
   });
   const photoKey = event?.key + ':' + number;
-  const photo = brokenPhoto !== photoKey ? robotPhoto(event?.key, number) : undefined;
-  const team = roster.get(number) ?? { number, name: '' };
+  const photo = !team.robotBuildId && brokenPhoto !== photoKey ? robotPhoto(event?.key, number) : undefined;
   const rank = standings.find(row => row.number === number)?.rank;
   const noteGroups = useMemo(() => {
     const groups = new Map<string, { label: string; rows: Note[] }>();
@@ -104,14 +104,14 @@ export function TeamPage({ number }: { number: number }) {
       <TeamLogo team={team} />
       <View style={styles.flexText}>
         <View style={{ flexDirection: 'row', gap: 5, alignItems: 'center' }}>
-          <Text style={[styles.section, { fontSize: 27, lineHeight: 34 }]}>{number}</Text>
-          <Pressable hitSlop={{ top: 9, bottom: 4, left: 3, right: 12 }} accessibilityRole="button"
+          <Text style={[styles.section, { fontSize: 27, lineHeight: 34 }]}>{team.displayNumber ?? number}</Text>
+          {!team.robotBuildId && <Pressable hitSlop={{ top: 9, bottom: 4, left: 3, right: 12 }} accessibilityRole="button"
             accessibilityLabel={favorite ? 'Remove favorite' : 'Favorite team'} accessibilityState={{ selected: favorite }}
             onPress={() => toggleFavorite(number)} style={{ height: 34, width: 28, justifyContent: 'center', alignItems: 'flex-start' }}>
             <Icon name={favorite ? 'FavoriteFilled' : 'Favorite'} size={20} color={favorite ? colors.accent : colors.text} />
-          </Pressable>
+          </Pressable>}
         </View>
-        <Text style={styles.caption} numberOfLines={1}>{team.name}</Text>
+        <Text style={styles.caption} numberOfLines={1}>{team.displayNumber ? 'Event alias · ' + number : team.name}</Text>
       </View>
       {(rank != null || record.data) && <View>
         {rank != null && <Text style={styles.section}>#{rank}</Text>}

@@ -1,44 +1,97 @@
-// Figma’s static example only. This module has no reference to the API or saved workspace state.
-const rows = [
-	[114, 'Eaglestrike', 98, 32, 61, 86, 18, 'Captain · A1'],
-	[5940, 'BREAD', 94, 29, 57, 81, 20, 'Captain · A3'],
-	[8033, 'Highlander Robotics', 89, 24, 54, 93, 21, 'Picked · A1'],
-	[7426, 'Pair of Dice Robotics', 86, 25, 50, 79, 16, 'Available'],
-	[254, 'The Cheesy Poofs', 84, 31, 59, 70, 19, 'Captain · A4'],
-	[1678, 'Citrus Circuits', 82, 30, 48, 91, 17, 'Available'],
-	[973, 'Greypods', 81, 26, 51, 83, 16, 'Picked · A2'],
-	[1323, 'MadTown Robotics', 79, 23, 50, 78, 15, 'Captain · A6'],
-	[971, 'Spartan Robotics', 78, 21, 43, 88, 14, 'Available'],
-	[4904, 'Bot-Provoking', 76, 24, 40, 72, 13, 'Available'],
-	[604, 'Quixilver', 73, 22, 42, 68, 13, 'Available'],
-	[6822, 'The Shishkabots', 70, 18, 39, 75, 12, 'Captain · A8'],
-	[5104, 'BreakerBots', 69, 15, 37, 70, 12, 'Crossed off'],
-	[1690, 'Orbit', 68, 24, 51, 72, 15, 'Captain · A2'],
-] as const;
-export const demoRankings = rows.map(
-	([team, name, score, auto, teleop, climb, reports, status], index) => ({
-		rank: index + 1,
-		team,
-		name,
-		score,
-		auto,
-		teleop,
-		climb,
-		reports,
-		status,
-	}),
-);
-export const demoAlliancePicks: readonly {
+export type DraftAction =
+	| { team: number; slot: 'captain' | 'first' | 'second'; alliance: number }
+	| { team: number; slot: 'crossed' };
+export type DraftPlan = { baseline: number[]; actions: DraftAction[] };
+export type DraftAlliance = {
 	alliance: number;
-	captain: number;
-	pick?: number;
-}[] = [
-	{ alliance: 1, captain: 114, pick: 8033 },
-	{ alliance: 2, captain: 1690, pick: 973 },
-	{ alliance: 3, captain: 5940 },
-	{ alliance: 4, captain: 254 },
-	{ alliance: 5, captain: 4414 },
-	{ alliance: 6, captain: 1323 },
-	{ alliance: 7, captain: 846 },
-	{ alliance: 8, captain: 6822 },
-];
+	captain?: number;
+	first?: number;
+	second?: number;
+};
+
+export function newDraft(teams: readonly number[]): DraftPlan {
+	return { baseline: [...new Set(teams)], actions: [] };
+}
+
+export function draftAlliances(plan: DraftPlan): DraftAlliance[] {
+	const alliances: DraftAlliance[] = Array.from({ length: 8 }, (_, i) => ({
+		alliance: i + 1,
+	}));
+	for (const action of plan.actions) {
+		if (action.slot !== 'crossed')
+			alliances[action.alliance - 1][action.slot] = action.team;
+	}
+	return alliances;
+}
+export function draftStatus(plan: DraftPlan, team: number) {
+	const action = plan.actions.find((item) => item.team === team);
+	return !action
+		? 'Available'
+		: action.slot === 'crossed'
+			? 'Crossed off'
+			: `${action.slot === 'captain' ? 'Captain' : 'Picked'} · A${action.alliance}`;
+}
+export function canRecord(plan: DraftPlan, action: DraftAction) {
+	if (
+		!Number.isSafeInteger(action.team) ||
+		action.team <= 0 ||
+		plan.actions.some((item) => item.team === action.team)
+	)
+		return false;
+	if (action.slot === 'crossed') return true;
+	if (
+		!Number.isInteger(action.alliance) ||
+		action.alliance < 1 ||
+		action.alliance > 8
+	)
+		return false;
+	const alliance = draftAlliances(plan)[action.alliance - 1];
+	return (
+		!alliance[action.slot] &&
+		(action.slot === 'captain' || !!alliance.captain) &&
+		(action.slot !== 'second' || !!alliance.first)
+	);
+}
+export function recordDraft(plan: DraftPlan, action: DraftAction): DraftPlan {
+	return canRecord(plan, action)
+		? { ...plan, actions: [...plan.actions, action] }
+		: plan;
+}
+export function undoDraft(plan: DraftPlan): DraftPlan {
+	return { ...plan, actions: plan.actions.slice(0, -1) };
+}
+export function availableRanks(plan: DraftPlan, ranked: readonly number[]) {
+	const unavailable = new Set(plan.actions.map(({ team }) => team));
+	return new Map(
+		ranked
+			.filter((team) => !unavailable.has(team))
+			.map((team, i) => [team, i + 1]),
+	);
+}
+export function parseDraft(
+	value: unknown,
+	teams: readonly number[],
+	roster: readonly number[] | undefined,
+): DraftPlan {
+	if (!value || typeof value !== 'object') return newDraft(teams);
+	const { baseline, actions } = value as Partial<DraftPlan>;
+	const allowed = roster ? new Set(roster) : null;
+	if (
+		!Array.isArray(baseline) ||
+		!Array.isArray(actions) ||
+		baseline.some((team) => !Number.isSafeInteger(team) || team <= 0)
+	)
+		return newDraft(teams);
+	let plan = newDraft(baseline);
+	for (const action of actions) {
+		if (
+			!action ||
+			(allowed && !allowed.has(action.team)) ||
+			!['captain', 'first', 'second', 'crossed'].includes(action.slot) ||
+			!canRecord(plan, action)
+		)
+			continue;
+		plan = recordDraft(plan, action);
+	}
+	return plan;
+}

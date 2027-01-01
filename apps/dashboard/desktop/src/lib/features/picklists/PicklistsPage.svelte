@@ -8,6 +8,7 @@
 		Dialog,
 		TextField,
 		SearchField,
+		Select,
 		IconButton,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
@@ -15,8 +16,29 @@
 	import { picklistWeights } from '#lib/metrics.ts';
 	import { isTauri, operatingSystem } from '#lib/config.ts';
 	import { tickSelection } from './selectionHaptics.ts';
-	import { downloadText, csvCell } from '#lib/shared/workspace/storage.ts';
+	import {
+		downloadText,
+		csvCell,
+		loadDraft,
+		saveDraft,
+	} from '#lib/shared/workspace/storage.ts';
 	import { copy } from '#lib/features/forms/domain.ts';
+	import {
+		loadCustomRatings,
+		type CustomRatingMetric,
+	} from './custom-form-metrics.ts';
+	import {
+		criteriaWeights,
+		roundCriteria,
+		nextSort,
+		sortPicklistRows,
+		tiers,
+		partnerRanks,
+		rankDelta,
+		type Tier,
+		type Sort,
+		type Assessments,
+	} from './planning.ts';
 	let {
 		session,
 		route,
@@ -135,6 +157,7 @@
 			!admin ||
 			!current?.unlocked ||
 			busy ||
+			(desktop && !canReorder) ||
 			e.button !== 0 ||
 			pointerId !== null
 		)
@@ -222,9 +245,203 @@
 	);
 	let teamQuery = $state('');
 	let liveDraft = $state(false);
+	let sort = $state<Sort>(null);
+	let assessments = $state<Assessments>({});
+	let assessmentTeam = $state<number | null>(null);
+	let draftTier = $state<Tier>('');
+	let draftReason = $state('');
+	let compareId = $state('');
+	let comparison = $state<number[]>([]);
+	let comparing = $state(false);
+	let compareError = $state('');
+	let compareRequest = 0;
+	let ratings = $state.raw<CustomRatingMetric[]>([]);
+	let ratingId = $state('');
+	let ratingsLoading = $state(false);
+	let ratingsLoaded = $state(false);
+	let ratingsError = $state('');
+	let ratingsRequest = 0;
+	let ratingsScope = $state('');
+	const activeRatingsScope = $derived(
+		JSON.stringify([
+			session.user?.email,
+			session.user?.team,
+			session.event?.id,
+			current?.id,
+		]),
+	);
+	const canLoadRatings = $derived(
+		desktop &&
+			session.data.kind === 'api' &&
+			!!session.event &&
+			!!session.user?.team,
+	);
+	const rating = $derived(
+		ratingsScope === activeRatingsScope
+			? ratings.find((item) => item.id === ratingId)
+			: undefined,
+	);
+	const availableRatings = $derived(
+		(ratingsScope === activeRatingsScope ? ratings : []).filter((item) =>
+			current?.teams.some((number) => item.teams.has(number)),
+		),
+	);
+	function selectRating(id: string) {
+		ratingId = id;
+		if (
+			!id &&
+			(sort?.key === 'custom-rating' || sort?.key === 'rating-samples')
+		)
+			sort = null;
+	}
+	async function refreshRatings() {
+		if (!canLoadRatings || !session.event) return;
+		const token = ++ratingsRequest,
+			partition = localPartition,
+			eventId = session.event.id;
+		const userTeam = session.user?.team,
+			email = session.user?.email;
+		const active = () =>
+			ratingsRequest === token &&
+			localPartition === partition &&
+			session.event?.id === eventId &&
+			session.user?.team === userTeam &&
+			session.user?.email === email;
+		ratingsLoading = true;
+		ratingsScope = activeRatingsScope;
+		ratingsLoaded = false;
+		ratingsError = '';
+		ratings = [];
+		selectRating('');
+		try {
+			const results = await loadCustomRatings(session.data, eventId, active);
+			if (active()) {
+				ratings = results;
+				ratingsLoaded = true;
+			}
+		} catch (failure) {
+			if (active())
+				ratingsError =
+					failure instanceof Error
+						? failure.message
+						: 'Could not load form ratings.';
+		} finally {
+			if (active()) ratingsLoading = false;
+		}
+	}
+	onDestroy(() => {
+		ratingsRequest++;
+	});
+	const localPartition = $derived(
+		store.partition +
+			':' +
+			(session.event?.id ?? 'no-event') +
+			':' +
+			(current?.id ?? 'none'),
+	);
+	const canPlan = $derived(
+		desktop && admin && !!current && !!session.event && !!store.partition,
+	);
+	const comparisonOptions = $derived(
+		store.picklists.filter(
+			(item) =>
+				item.id !== current?.id && store.canCompare(item, session.event?.id),
+		),
+	);
+	const compareRanks = $derived(partnerRanks(comparison));
+	const ownRanks = $derived(partnerRanks(current?.teams ?? []));
+	const canReorder = $derived(
+		!!current?.unlocked && admin && !sort && !teamQuery.trim(),
+	);
+	function editAssessment(number: number) {
+		if (!canPlan) return;
+		assessmentTeam = number;
+		draftTier = assessments[number]?.tier ?? '';
+		draftReason = assessments[number]?.dnpReason ?? '';
+	}
+	function saveAssessment() {
+		if (!canPlan || assessmentTeam === null) return;
+		const next = { ...assessments };
+		const reason = draftReason.trim().slice(0, 500);
+		if (draftTier || reason)
+			next[assessmentTeam] = { tier: draftTier, dnpReason: reason };
+		else delete next[assessmentTeam];
+		assessments = next;
+		const failure = saveDraft(localPartition, 'picklist-assessments', next);
+		if (failure) error = failure;
+		assessmentTeam = null;
+	}
+	async function compareWith(id: string) {
+		const request = ++compareRequest;
+		compareId = id;
+		comparison = [];
+		compareError = '';
+		comparing = !!id;
+		if (!id) {
+			if (sort?.key === 'partner' || sort?.key === 'delta') sort = null;
+			return;
+		}
+		try {
+			const teams = await store.comparisonOrder(
+				session.data,
+				id,
+				session.event?.id,
+			);
+			if (request === compareRequest) comparison = teams;
+		} catch (e) {
+			if (request === compareRequest)
+				compareError =
+					e instanceof Error ? e.message : 'Comparison unavailable.';
+		} finally {
+			if (request === compareRequest) comparing = false;
+		}
+	}
+	function sortColumn(key: string) {
+		sort = nextSort(sort, key);
+	}
+	function direction(key: string) {
+		return sort?.key === key ? sort.direction : 'none';
+	}
+	function sortValue(row: { number: number; index: number }, key: string) {
+		const { number, index } = row;
+		const standing = standingByTeam.get(number);
+		switch (key) {
+			case 'rank':
+				return index + 1;
+			case 'team':
+				return number;
+			case 'score':
+				return current?.scores?.[number];
+			case 'event-rank':
+				return standing?.rank;
+			case 'record':
+				return standing?.record;
+			case 'rp':
+				return standing?.rankingPoints;
+			case 'avg':
+				return standing?.averageScore;
+			case 'played':
+				return standing?.played;
+			case 'tier':
+				return assessments[number]?.tier || undefined;
+			case 'dnp':
+				return assessments[number]?.dnpReason || undefined;
+			case 'custom-rating':
+				return rating?.teams.get(number)?.mean;
+			case 'rating-samples':
+				return rating?.teams.get(number)?.matches;
+			case 'partner':
+				return compareRanks.get(number);
+			case 'delta':
+				return rankDelta(ownRanks.get(number), compareRanks.get(number));
+			default:
+				return contributionsByTeam.get(number)?.get(key);
+		}
+	}
 	const showLiveDraft = $derived(
 		desktop &&
-			session.data.kind === 'mock' &&
+			!!session.event &&
+			!!store.partition &&
 			!library &&
 			!editing &&
 			!teamPage &&
@@ -232,23 +449,49 @@
 			liveDraft,
 	);
 	$effect(() => {
-		current?.id;
+		const partition = localPartition;
+		activeRatingsScope;
 		untrack(() => {
 			teamQuery = '';
 			liveDraft = false;
+			sort = null;
+			assessments = loadDraft<Assessments>(
+				partition,
+				'picklist-assessments',
+				{},
+			);
+			assessmentTeam = null;
+			compareId = '';
+			comparison = [];
+			compareError = '';
+			comparing = false;
+			compareRequest++;
+			ratingsRequest++;
+			ratingsScope = '';
+			ratings = [];
+			ratingId = '';
+			ratingsLoading = false;
+			ratingsLoaded = false;
+			ratingsError = '';
 		});
 	});
 	const rankedRows = $derived(
-		(current?.teams ?? [])
-			.map((number, index) => ({ number, index }))
-			.filter(
-				({ number }) =>
-					!desktop ||
-					!teamQuery.trim() ||
-					[number, teamName(number)].some((part) =>
-						String(part).toLowerCase().includes(teamQuery.trim().toLowerCase()),
-					),
-			),
+		sortPicklistRows(
+			(current?.teams ?? [])
+				.map((number, index) => ({ number, index }))
+				.filter(
+					({ number }) =>
+						!desktop ||
+						!teamQuery.trim() ||
+						[number, teamName(number)].some((part) =>
+							String(part)
+								.toLowerCase()
+								.includes(teamQuery.trim().toLowerCase()),
+						),
+				),
+			desktop ? sort : null,
+			sortValue,
+		),
 	);
 	const availableMetrics = $derived(
 		desktop
@@ -334,7 +577,7 @@
 						disabled={busy}
 						onclick={saveOrder}>Save order</Button
 					>{/if}
-				{#if session.data.kind === 'mock'}<Button
+				{#if session.event && store.partition}<Button
 						onclick={() => (liveDraft = true)}>Live draft</Button
 					>{/if}
 				<Button variant="secondary" onclick={() => (settings = true)}
@@ -426,6 +669,21 @@
 						<TextField label="Name" bind:value={name} />
 					</div>
 					<h2>Metric weights</h2>
+					{#if desktop}<div
+							class="criteria-buttons"
+							aria-label="Round criteria presets"
+						>
+							{#each Object.entries(roundCriteria) as [round, criteria]}
+								<Button
+									variant="secondary"
+									onclick={() => {
+										weights = criteriaWeights(
+											round as keyof typeof roundCriteria,
+										);
+									}}>{criteria.label}</Button
+								>
+							{/each}
+						</div>{/if}
 					{#each picklistWeights as metric (metric.path)}
 						{@const weight = weights[metric.localizedName] ?? 3}
 						<label class="weight">
@@ -556,7 +814,14 @@
 				</section>
 			</div>
 		{:else if showLiveDraft}
-			<DesktopLiveDraft />
+			{#key localPartition}<DesktopLiveDraft
+					partition={localPartition}
+					teams={current?.teams ?? []}
+					roster={session.roster}
+					scores={current?.scores}
+					{assessments}
+					editable={canPlan}
+				/>{/key}
 		{:else if current}
 			{#if desktop}<div class="picklist-results-toolbar">
 					<div class="picklist-search">
@@ -566,12 +831,75 @@
 							bind:value={teamQuery}
 						/>
 					</div>
+					<div class="compare-selector">
+						<Select
+							label="Compare permitted picklist"
+							items={[
+								{ value: '', label: 'No comparison' },
+								...comparisonOptions.map((item) => ({
+									value: item.id,
+									label: item.name,
+								})),
+							]}
+							bind:value={
+								() => compareId, (value) => void compareWith(value ?? '')
+							}
+						/>
+					</div>
 					<small
-						>{current.unlocked ? 'Editing order' : 'Locked order'} · {current
-							.teams.length}
+						>{current.unlocked
+							? canReorder
+								? 'Editing order'
+								: 'Clear search and sort to reorder'
+							: 'Locked order'} · {current.teams.length}
 						{current.teams.length === 1 ? 'team' : 'teams'}</small
 					>
 				</div>{/if}
+			{#if desktop && comparing}<p role="status" class="notice">
+					Loading comparison…
+				</p>{/if}
+			{#if desktop && compareError}<p role="alert" class="notice danger">
+					{compareError}
+				</p>{/if}
+			{#if desktop}<p class="local-label">
+					Tiers and DNP reasons are local to this device. Comparisons use only
+					picklists available to your account.
+				</p>{/if}
+			{#if canLoadRatings}
+				<section class="rating-toolbar" aria-label="Custom form analysis">
+					<Button
+						variant="secondary"
+						disabled={ratingsLoading}
+						onclick={refreshRatings}
+						>{ratingsLoaded
+							? 'Reload form ratings'
+							: 'Load form ratings'}</Button
+					>
+					{#if ratingsLoading}<small role="status"
+							>Loading authorized form ratings…</small
+						>
+					{:else if ratingsError}<small role="alert">{ratingsError}</small>
+					{:else if ratingsLoaded && availableRatings.length}
+						<Select
+							label="Match form rating"
+							items={[
+								{ value: '', label: 'No form rating' },
+								...availableRatings.map((item) => ({
+									value: item.id,
+									label: item.label,
+								})),
+							]}
+							bind:value={() => ratingId, (value) => selectRating(value ?? '')}
+						/>
+					{:else if ratingsLoaded}<small role="status"
+							>No event-scoped numeric match form ratings for these teams.</small
+						>{/if}
+					{#if rating}<small
+							>Mean of match averages · Sample counts shown · Reference only,
+							does not change pick score</small
+						>{/if}
+				</section>
+			{/if}
 			<div class="picklist-table-region">
 				<table
 					class:unlocked={current?.unlocked}
@@ -582,30 +910,88 @@
 				>
 					<thead
 						><tr
-							><th scope="col">Rank</th><th scope="col">Team</th><th scope="col"
-								>{desktop ? 'Pick score' : 'Score'}</th
+							><th
+								scope="col"
+								aria-sort={desktop ? direction('rank') : undefined}
+								>{#if desktop}{@render sortHeader(
+										'rank',
+										'Rank',
+									)}{:else}Rank{/if}</th
+							><th
+								scope="col"
+								aria-sort={desktop ? direction('team') : undefined}
+								>{#if desktop}{@render sortHeader(
+										'team',
+										'Team',
+									)}{:else}Team{/if}</th
+							><th
+								scope="col"
+								aria-sort={desktop ? direction('score') : undefined}
+								>{#if desktop}{@render sortHeader(
+										'score',
+										'Pick score',
+									)}{:else}Score{/if}</th
 							>{#if desktop}
-								<th scope="col">Event rank</th><th scope="col">Record</th><th
-									scope="col">RP</th
-								><th scope="col">Avg. score</th><th scope="col">Played</th>
+								<th scope="col" aria-sort={direction('event-rank')}
+									>{@render sortHeader('event-rank', 'Event rank')}</th
+								><th scope="col" aria-sort={direction('record')}
+									>{@render sortHeader('record', 'Record')}</th
+								><th scope="col" aria-sort={direction('rp')}
+									>{@render sortHeader('rp', 'RP')}</th
+								><th scope="col" aria-sort={direction('avg')}
+									>{@render sortHeader('avg', 'Avg. score')}</th
+								><th scope="col" aria-sort={direction('played')}
+									>{@render sortHeader('played', 'Played')}</th
+								>
 								{#each availableMetrics as metric (metric.path)}
 									<th
 										scope="col"
 										title={metric.localizedName + ' (standardized)'}
-										>{metric.localizedName} (z)</th
+										aria-sort={direction(metric.path)}
+										>{@render sortHeader(
+											metric.path,
+											metric.localizedName + ' (z)',
+										)}</th
 									>
 								{/each}
+								<th scope="col" aria-sort={direction('tier')}
+									>{@render sortHeader('tier', 'Tier')}</th
+								><th scope="col" aria-sort={direction('dnp')}
+									>{@render sortHeader('dnp', 'DNP reason')}</th
+								>
+								{#if rating}
+									<th
+										scope="col"
+										aria-sort={direction('custom-rating')}
+										title={rating.label}
+										>{@render sortHeader('custom-rating', 'Form rating')}</th
+									>
+									<th scope="col" aria-sort={direction('rating-samples')}
+										>{@render sortHeader(
+											'rating-samples',
+											'Rating samples',
+										)}</th
+									>
+								{/if}
+								{#if compareId && !comparing && !compareError}<th
+										scope="col"
+										aria-sort={direction('partner')}
+										>{@render sortHeader('partner', 'Partner rank')}</th
+									><th scope="col" aria-sort={direction('delta')}
+										>{@render sortHeader('delta', 'Δ rank')}</th
+									>{/if}
 							{/if}{#if current.unlocked && admin}<th scope="col">Move</th
 								>{/if}</tr
 						></thead
 					><tbody
 						>{#each rankedRows as { number, index } (number)}<tr
 								class:own-team={desktop && number === session.user?.team}
+								class:dnp={desktop && !!assessments[number]?.dnpReason}
 								data-team={number}
 								class:dragging={dragged === number}
-								draggable={!!current.unlocked && admin}
+								draggable={desktop ? canReorder : !!current.unlocked && admin}
 								ondragstart={(e) => {
-									if (!admin || !current.unlocked) {
+									if (!admin || !current.unlocked || (desktop && !canReorder)) {
 										e.preventDefault();
 										return;
 									}
@@ -617,10 +1003,11 @@
 									if (pointerId === null) dragged = undefined;
 								}}
 								ondragover={(e) => {
-									if (admin && current.unlocked) e.preventDefault();
+									if (admin && current.unlocked && (!desktop || canReorder))
+										e.preventDefault();
 								}}
 								ondrop={() => {
-									if (admin && dragged) {
+									if (admin && dragged && (!desktop || canReorder)) {
 										store.moveTeam(dragged, number);
 										store.persist();
 									}
@@ -630,6 +1017,7 @@
 									if (
 										admin &&
 										current.unlocked &&
+										(!desktop || canReorder) &&
 										e.altKey &&
 										['ArrowUp', 'ArrowDown'].includes(e.key)
 									) {
@@ -683,12 +1071,46 @@
 											)}</td
 										>
 									{/each}
+									<td
+										>{#if canPlan}<button
+												class="assessment"
+												aria-label={'Edit tier and DNP reason for ' + number}
+												onclick={() => editAssessment(number)}
+												>{assessments[number]?.tier || '—'}</button
+											>{:else}{assessments[number]?.tier || '—'}{/if}</td
+									>
+									<td class="dnp-reason"
+										>{assessments[number]?.dnpReason || '—'}</td
+									>
+									{#if rating}
+										{@const sample = rating.teams.get(number)}
+										<td>{sample ? shown(sample.mean) : '—'}</td>
+										<td
+											>{sample
+												? `${sample.matches} matches · ${sample.observations} ratings`
+												: '—'}</td
+										>
+									{/if}
+									{#if compareId && !comparing && !compareError}
+										{@const delta = rankDelta(
+											ownRanks.get(number),
+											compareRanks.get(number),
+										)}
+										<td>{compareRanks.get(number) ?? '—'}</td><td
+											>{delta === null
+												? '—'
+												: delta > 0
+													? '+' + delta
+													: delta}</td
+										>
+									{/if}
 								{/if}{#if current.unlocked && admin}<td
 										><div class="move-controls">
 											<button
 												class="drag-handle"
 												aria-label={`Drag team ${number} to reorder`}
 												aria-pressed={dragged === number}
+												disabled={desktop && !canReorder}
 												onpointerdown={(e) => startDrag(number, e)}
 												ondragstart={(e) => {
 													e.preventDefault();
@@ -696,13 +1118,14 @@
 												}}><span aria-hidden="true">⠿</span></button
 											><button
 												aria-label={`Move ${number} up`}
-												disabled={index === 0}
+												disabled={index === 0 || (desktop && !canReorder)}
 												onclick={() =>
 													store.moveTeam(number, current.teams[index - 1])}
 												>↑</button
 											><button
 												aria-label={`Move ${number} down`}
-												disabled={index === current.teams.length - 1}
+												disabled={index === current.teams.length - 1 ||
+													(desktop && !canReorder)}
 												onclick={() =>
 													store.moveTeam(number, current.teams[index + 1])}
 												>↓</button
@@ -887,7 +1310,91 @@
 		>{/snippet}</Dialog
 >
 
+{#snippet sortHeader(key: string, label: string)}
+	<button class="sort-header" onclick={() => sortColumn(key)}
+		>{label}<span aria-hidden="true"
+			>{direction(key) === 'ascending'
+				? ' ↑'
+				: direction(key) === 'descending'
+					? ' ↓'
+					: ' ↕'}</span
+		></button
+	>
+{/snippet}
+<Dialog
+	open={assessmentTeam !== null}
+	onclose={() => (assessmentTeam = null)}
+	title={'Team ' + (assessmentTeam ?? '') + ' — assessment'}
+>
+	<Select
+		label="Tier"
+		items={tiers.map((tier) => ({ value: tier, label: tier || 'No tier' }))}
+		bind:value={() => draftTier, (value) => (draftTier = (value ?? '') as Tier)}
+	/>
+	<TextField label="Do not pick reason" bind:value={draftReason} />
+	{#snippet actions()}<Button
+			variant="secondary"
+			onclick={() => (assessmentTeam = null)}>Cancel</Button
+		><Button disabled={!canPlan} onclick={saveAssessment}
+			>Save assessment</Button
+		>{/snippet}
+</Dialog>
+
 <style>
+	.rating-toolbar {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 12px;
+		margin-bottom: 12px;
+	}
+	.rating-toolbar small {
+		font-size: 12px;
+		color: var(--mg-fg-secondary, #b7b7b7);
+	}
+
+	.criteria-buttons {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin-bottom: 12px;
+	}
+	.compare-selector {
+		min-width: 200px;
+	}
+	.local-label {
+		font-size: 12px;
+		color: var(--mg-fg-secondary, #b7b7b7);
+		margin: 0 0 8px;
+	}
+	.sort-header,
+	.assessment {
+		font: inherit;
+		color: inherit;
+		border: 0;
+		background: none;
+		cursor: pointer;
+		white-space: nowrap;
+		padding: 0;
+	}
+	.sort-header span {
+		opacity: 0.65;
+	}
+	.assessment {
+		min-width: 32px;
+		text-align: left;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+	.dnp .team-button {
+		text-decoration: line-through;
+	}
+	.dnp-reason {
+		max-width: 220px;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+
 	.move-controls {
 		display: grid;
 		grid-template-columns: 28px 24px;

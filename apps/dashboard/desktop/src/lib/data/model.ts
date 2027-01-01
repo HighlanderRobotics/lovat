@@ -26,6 +26,9 @@ export interface TeamBranding {
 }
 
 export interface TeamSummary {
+	displayNumber?: string;
+	robotBuildId?: string;
+	parentTeamNumber?: number;
 	number: TeamNumber;
 	name: string;
 	branding: TeamBranding;

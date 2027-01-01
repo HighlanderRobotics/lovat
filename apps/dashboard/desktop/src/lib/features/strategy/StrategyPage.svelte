@@ -1,4 +1,5 @@
 <script lang="ts">
+	import MatchBrief from './briefing/MatchBrief.svelte';
 	import TeamLogo from '#lib/shared/components/TeamLogo.svelte';
 	import AllianceNotes from './AllianceNotes.svelte';
 	import DesktopStrategy from './DesktopStrategy.svelte';
@@ -885,13 +886,25 @@
 						class="tabs"
 						use:tabFocus={{ key: 'strategy', active: tab, variant: 'tabs' }}
 					>
-						{#each ['Overview', 'Whiteboards', 'Notes'] as value}<button
+						{#each desktop && plannedMatch ? ['Overview', 'Whiteboards', 'Notes', 'Briefing'] : ['Overview', 'Whiteboards', 'Notes'] as value}<button
 								data-motion-tab={value}
 								aria-pressed={tab === value}
 								onclick={() => (store.tab = value)}>{value}</button
 							>{/each}
 					</div>
-					{#if tab === 'Whiteboards'}<div class="board-grid">
+					{#if desktop && tab === 'Briefing' && plannedMatch && plan.eventId === event?.id}
+						<MatchBrief
+							{session}
+							match={plannedMatch}
+							onlookup={(team) => onaction({ type: 'lookup.team', team })}
+							onreport={(report, team) =>
+								onaction({
+									type: 'navigation.open',
+									route: 'raw.overview',
+									params: { report, team: String(team) },
+								})}
+						/>
+					{:else if tab === 'Whiteboards'}<div class="board-grid">
 							{#each phases as phase}<button
 									class="phase-board"
 									aria-label={phase.accessible}
@@ -1154,6 +1167,7 @@
 						? 'Alliance notes summary'
 						: 'Alliance notes'}
 					hidden={tab === 'Whiteboards' ||
+						tab === 'Briefing' ||
 						(strategyOverview && !ownAlliance.length)}
 				>
 					{#if strategyOverview}

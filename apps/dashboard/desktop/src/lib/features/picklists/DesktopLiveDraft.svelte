@@ -1,61 +1,176 @@
 <script lang="ts">
-	import { SearchField } from '@highlanderrobotics/magnolia-svelte/v2';
+	import { untrack, onMount } from 'svelte';
+	import {
+		Button,
+		Dialog,
+		SearchField,
+		Select,
+	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import EmptyState from '#lib/components/EmptyState.svelte';
-	import { demoAlliancePicks, demoRankings } from './live-draft.ts';
+	import { loadDraft, saveDraft } from '#lib/shared/workspace/storage.ts';
+	import {
+		availableRanks,
+		canRecord,
+		draftAlliances,
+		draftStatus,
+		newDraft,
+		parseDraft,
+		recordDraft,
+		undoDraft,
+	} from './live-draft.ts';
+	import { rankDelta, partnerRanks, type Assessments } from './planning.ts';
 
-	let query = $state('');
-	const shown = $derived(
-		demoRankings.filter((row) =>
-			[row.team, row.name].some((field) =>
-				String(field).toLowerCase().includes(query.trim().toLowerCase()),
+	interface Props {
+		partition: string;
+		teams: number[];
+		roster?: { number: number; name: string }[];
+		scores?: Record<number, number | undefined>;
+		assessments: Assessments;
+		editable: boolean;
+	}
+	let { partition, teams, roster, scores, assessments, editable }: Props =
+		$props();
+	// The caller keys this component by account, event and picklist.
+	let plan = $state(
+		untrack(() =>
+			parseDraft(
+				loadDraft(partition, 'live-draft', null),
+				teams,
+				roster ? [...teams, ...roster.map((row) => row.number)] : undefined,
 			),
 		),
 	);
+	onMount(() => {
+		if (editable && !loadDraft(partition, 'live-draft', null))
+			error = saveDraft(partition, 'live-draft', plan) ?? '';
+	});
+	let query = $state('');
+	let team = $state<number | null>(null);
+	let alliance = $state('1');
+	let slot = $state('captain');
+	let error = $state('');
+	let confirmReset = $state(false);
+	const alliances = $derived(draftAlliances(plan));
+	const ranks = $derived(availableRanks(plan, teams));
+	const baseline = $derived(partnerRanks(plan.baseline));
+	const names = $derived(
+		new Map((roster ?? []).map((row) => [row.number, row.name])),
+	);
+	const allTeams = $derived([
+		...new Set([
+			...teams,
+			...(roster ?? []).map((row) => row.number),
+			...plan.actions.map((action) => action.team),
+		]),
+	]);
+	const visible = $derived(
+		allTeams.filter((number) =>
+			[number, names.get(number)].some((value) =>
+				String(value ?? '')
+					.toLowerCase()
+					.includes(query.trim().toLowerCase()),
+			),
+		),
+	);
+	const target = $derived(
+		team === null
+			? null
+			: slot === 'crossed'
+				? ({ team, slot: 'crossed' } as const)
+				: {
+						team,
+						slot: slot as 'captain' | 'first' | 'second',
+						alliance: Number(alliance),
+					},
+	);
+	const clock = $derived(
+		alliances.find((row) => row.captain && row.first === undefined) ??
+			[...alliances]
+				.reverse()
+				.find((row) => row.captain && row.second === undefined),
+	);
+	function persist(next: typeof plan) {
+		if (!editable) return;
+		plan = next;
+		error = saveDraft(partition, 'live-draft', plan) ?? '';
+	}
+	function open(number: number) {
+		team = number;
+		slot = 'crossed';
+	}
+	function record() {
+		if (!target || !allTeams.includes(target.team) || !canRecord(plan, target))
+			return;
+		persist(recordDraft(plan, target));
+		team = null;
+	}
 </script>
 
-<section class="draft" aria-label="Sample live draft">
+<section class="draft" aria-label="Live draft">
 	<div class="toolbar">
-		<p><span class="badge">SAMPLE</span> Round 1 · Pick 3 of 8</p>
-		<div class="search">
-			<SearchField
-				label="Search draft teams"
-				placeholder="Search teams"
-				bind:value={query}
-			/>
+		<div>
+			<strong>Alliance selection</strong><small
+				>Local to this device · Not synced with your team</small
+			>
 		</div>
+		<SearchField
+			label="Search draft teams"
+			placeholder="Search teams"
+			bind:value={query}
+		/>
+		<Button
+			variant="secondary"
+			disabled={!editable || !plan.actions.length}
+			onclick={() => persist(undoDraft(plan))}>Undo last action</Button
+		>
+		<Button
+			variant="secondary"
+			disabled={!editable}
+			onclick={() => (confirmReset = true)}>Reset draft</Button
+		>
 	</div>
+	{#if error}<p role="alert">{error}</p>{/if}
 	<div class="split">
-		<section class="surface ranking" aria-label="Sample draft rankings">
-			{#if shown.length}
+		<section class="surface ranking" aria-label="Draft rankings">
+			{#if visible.length}
 				<table>
 					<thead
 						><tr
-							><th scope="col">Rank</th><th scope="col">Team</th><th scope="col"
-								>Score</th
-							><th scope="col">Auto</th><th scope="col">Teleop</th><th
-								scope="col">Climb</th
-							><th scope="col">Reports</th><th scope="col">Draft status</th></tr
+							><th scope="col">Pre-draft rank</th><th scope="col"
+								>Available rank</th
+							><th scope="col">Δ rank</th><th scope="col">Team</th><th
+								scope="col">Score</th
+							><th scope="col">Tier</th><th scope="col">DNP reason</th><th
+								scope="col">Draft status</th
+							>{#if editable}<th scope="col">Action</th>{/if}</tr
 						></thead
 					>
 					<tbody
-						>{#each shown as row (row.team)}
-							<tr>
-								<td>{row.rank}</td>
-								<td
-									class:unavailable={row.status.startsWith('Picked') ||
-										row.status === 'Crossed off'}
-									><strong>{row.team}</strong> {row.name}</td
+						>{#each visible as number (number)}
+							{@const status = draftStatus(plan, number)}
+							{@const delta = rankDelta(
+								baseline.get(number),
+								ranks.get(number),
+							)}
+							<tr class:unavailable={status !== 'Available'}>
+								<td>{baseline.get(number) ?? '—'}</td>
+								<td>{ranks.get(number) ?? '—'}</td>
+								<td>{delta === null ? '—' : delta > 0 ? `+${delta}` : delta}</td
 								>
-								<td class="score">{row.score}</td><td>{row.auto}</td><td
-									>{row.teleop}</td
-								><td>{row.climb}%</td><td>{row.reports}</td>
-								<td
-									><span
-										class:picked={row.status.startsWith('Picked')}
-										class:crossed={row.status === 'Crossed off'}
-										>{row.status}</span
-									></td
-								>
+								<td><strong>{number}</strong> {names.get(number) ?? ''}</td>
+								<td>{scores?.[number]?.toFixed(1) ?? '—'}</td>
+								<td>{assessments[number]?.tier || '—'}</td>
+								<td class="reason">{assessments[number]?.dnpReason || '—'}</td>
+								<td>{status}</td>
+								{#if editable}<td
+										><button
+											class="draft-action"
+											disabled={status !== 'Available'}
+											onclick={() => open(number)}
+											aria-label={'Record draft action for ' + number}
+											>Record</button
+										></td
+									>{/if}
 							</tr>
 						{/each}</tbody
 					>
@@ -64,8 +179,16 @@
 		</section>
 		<aside>
 			<section class="surface status" aria-label="On the clock">
-				<h2><span class="badge">ON THE CLOCK</span> Alliance 3</h2>
-				<p>Captain · 5940 BREAD</p>
+				<h2>
+					{clock
+						? `Next open pick · Alliance ${clock.alliance}`
+						: 'Alliance captains'}
+				</h2>
+				<p>
+					{clock
+						? `Captain · ${clock.captain} ${names.get(clock.captain!) ?? ''}`
+						: 'Record captains to begin.'}
+				</p>
 			</section>
 			<section class="surface alliance-picks" aria-label="Alliance picks">
 				<h2>Alliance picks</h2>
@@ -78,11 +201,11 @@
 						></thead
 					>
 					<tbody
-						>{#each demoAlliancePicks as row (row.alliance)}
-							<tr class:active={row.alliance === 3}
-								><td>A{row.alliance}</td><td>{row.captain}</td><td
-									>{row.pick ?? (row.alliance === 3 ? 'On clock' : '—')}</td
-								><td>—</td></tr
+						>{#each alliances as row (row.alliance)}
+							<tr class:active={row.alliance === clock?.alliance}
+								><td>A{row.alliance}</td><td>{row.captain ?? '—'}</td><td
+									>{row.first ?? '—'}</td
+								><td>{row.second ?? '—'}</td></tr
 							>
 						{/each}</tbody
 					>
@@ -92,47 +215,89 @@
 	</div>
 </section>
 
+<Dialog
+	open={team !== null}
+	onclose={() => {
+		team = null;
+	}}
+	title={'Draft action · ' + (team ?? '')}
+>
+	<Select
+		label="Action"
+		items={[
+			{ value: 'captain', label: 'Alliance captain' },
+			{ value: 'first', label: 'First pick' },
+			{ value: 'second', label: 'Second pick' },
+			{ value: 'crossed', label: 'Cross off team' },
+		]}
+		bind:value={() => slot, (value) => (slot = value ?? 'crossed')}
+	/>
+	{#if slot !== 'crossed'}<Select
+			label="Alliance"
+			items={alliances.map((row) => ({
+				value: String(row.alliance),
+				label: 'Alliance ' + row.alliance,
+			}))}
+			bind:value={() => alliance, (value) => (alliance = value ?? '1')}
+		/>{/if}
+	{#if target && !canRecord(plan, target)}<small
+			>Choose an open slot. Captains and earlier picks must be recorded first.</small
+		>{/if}
+	{#snippet actions()}<Button variant="secondary" onclick={() => (team = null)}
+			>Cancel</Button
+		><Button
+			disabled={!editable || !target || !canRecord(plan, target)}
+			onclick={record}>Record action</Button
+		>{/snippet}
+</Dialog>
+<Dialog bind:open={confirmReset} title="Reset local draft?">
+	<p>
+		This clears the recorded picks and replaces the pre-draft snapshot with the
+		current picklist.
+	</p>
+	{#snippet actions()}<Button
+			variant="secondary"
+			onclick={() => (confirmReset = false)}>Cancel</Button
+		><Button
+			variant="danger"
+			onclick={() => {
+				persist(newDraft(teams));
+				confirmReset = false;
+			}}>Reset</Button
+		>{/snippet}
+</Dialog>
+
 <style>
 	.toolbar {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		gap: 16px;
-		margin: 0 0 18px;
+		flex-wrap: wrap;
+		gap: 12px;
+		margin-bottom: 18px;
 	}
-	.toolbar p,
-	.status p {
-		margin: 0;
+	.toolbar > div:first-child {
+		flex: 1;
+		min-width: 180px;
 	}
-	.search {
-		width: min(300px, 50%);
-	}
-	.badge {
-		padding: 3px 6px;
-		border-radius: 4px;
-		background: #453250;
-		color: #e7d9ef;
-		font-size: 11px;
-		letter-spacing: 0.025em;
-		white-space: nowrap;
+	.toolbar small {
+		display: block;
+		color: var(--mg-fg-secondary, #b7b7b7);
+		font-size: 12px;
 	}
 	.split {
 		display: grid;
-		grid-template-columns: minmax(0, 2fr) minmax(195px, 1fr);
-		align-items: start;
+		grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr);
 		gap: 20px;
+		align-items: start;
 	}
 	.surface {
 		overflow: auto;
-		border-radius: 11px;
 		border: 1px solid var(--mg-line-subtle, #424242);
 		background: var(--mg-surface, #252525);
+		border-radius: 10px;
 	}
 	.ranking {
-		max-height: calc(100dvh - 215px);
-	}
-	.ranking table {
-		min-width: 580px;
+		max-height: calc(100dvh - 235px);
 	}
 	aside {
 		min-width: 0;
@@ -144,67 +309,65 @@
 	}
 	.status h2,
 	.alliance-picks h2 {
+		font-size: 16px;
 		margin: 0 0 8px;
-		font:
-			500 16px/24px Roboto,
-			sans-serif;
+	}
+	.status p {
+		margin: 0;
 	}
 	.alliance-picks h2 {
-		margin: 0;
 		padding: 8px 14px;
+		margin: 0;
 	}
 	table {
 		width: 100%;
 		border-collapse: collapse;
 		text-align: start;
-		font:
-			400 12px/18px Roboto,
-			sans-serif;
+		font-size: 12px;
+		line-height: 18px;
 		font-variant-numeric: tabular-nums;
 	}
 	th {
 		position: sticky;
 		top: 0;
-		z-index: 1;
-		text-align: start;
-		background: #2d2b33;
+		background: var(--mg-surface, #2d2b33);
+		font-weight: 500;
 		color: var(--mg-fg-secondary, #b7b7b7);
-		font-weight: 400;
 	}
 	th,
 	td {
 		padding: 8px;
-		border-bottom: 1px solid var(--mg-line-subtle, #373737);
 		white-space: nowrap;
+		border-bottom: 1px solid var(--mg-line-subtle, #373737);
 	}
-	tbody tr:nth-child(even) {
-		background: #27262b;
+	.reason {
+		max-width: 180px;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
-	tbody tr:last-child td {
-		border: 0;
-	}
-	tbody tr.active {
-		background: #382c46;
-	}
-	.score {
-		font-weight: 600;
-		color: #ded4ee;
-	}
-	.unavailable {
+	tr.unavailable td:nth-child(4) {
 		text-decoration: line-through;
 		color: var(--mg-fg-secondary, #b7b7b7);
 	}
-	.picked,
-	.crossed {
-		padding: 3px 6px;
+	tr.active {
+		background: var(--mg-line-subtle, #373737);
+	}
+	.draft-action {
+		border: 1px solid var(--mg-line-subtle, #424242);
+		background: transparent;
+		color: inherit;
 		border-radius: 4px;
+		font: inherit;
+		padding: 4px 8px;
+		cursor: pointer;
 	}
-	.picked {
-		background: #33453d;
-		color: #d1eee0;
+	.draft-action:disabled {
+		opacity: 0.4;
+		cursor: default;
 	}
-	.crossed {
-		background: #493541;
-		color: #f0c7d8;
+	@media (max-width: 1000px) {
+		.split {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 </style>

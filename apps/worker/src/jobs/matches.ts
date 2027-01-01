@@ -1,3 +1,4 @@
+import { participantResolver, ensureEventRobot } from "@lovat/db";
 import type { PrismaClient } from "@lovat/db";
 import type { createTbaClient, TbaMatch } from "../providers/tba";
 import { lockTournament, saveTournamentGaps } from "./gaps";
@@ -121,16 +122,7 @@ export const importMatches = async (
     event.data.playoff_type === 10 || event.data.playoff_type === 11,
   );
 
-  const aliases = new Map<string, string>();
-
-  for (const [numericKey, participantKey] of Object.entries(
-    event.data.remap_teams ?? {},
-  )) {
-    if (aliases.has(participantKey))
-      throw new Error(`Ambiguous participant mapping: ${participantKey}`);
-
-    aliases.set(participantKey, numericKey);
-  }
+  const resolveParticipant = participantResolver(event.data.remap_teams ?? {});
 
   await db.$transaction(
     async (tx) => {
@@ -138,6 +130,7 @@ export const importMatches = async (
 
       let eliminationOrder = 0;
       const changedObservationTeams = new Set<number>();
+      const builds = new Map<number, Awaited<ReturnType<typeof ensureEventRobot>>>();
 
       for (const [index, match] of matches.entries()) {
         if (
@@ -238,20 +231,13 @@ export const importMatches = async (
           }
 
           for (const [slot, participantKey] of alliance.team_keys.entries()) {
-            const numericKey = aliases.get(participantKey) ?? participantKey;
-
-            if (!/^frc\d+$/.test(numericKey)) {
-              throw new Error(`Missing numeric mapping for ${participantKey}`);
+            const { teamNumber, alias } = resolveParticipant(participantKey);
+            if (!builds.has(teamNumber)) {
+              builds.set(teamNumber, await ensureEventRobot(tx, eventKey, teamNumber, alias));
             }
-
-            const teamNumber = Number(numericKey.slice(3));
-
-            if (
-              !Number.isSafeInteger(teamNumber) ||
-              teamNumber <= 0 ||
-              teamNumber > 2_147_483_647
-            ) {
-              throw new Error(`Invalid team number: ${numericKey}`);
+            const build = builds.get(teamNumber) ?? null;
+            if (alias?.providerParticipantKey !== build?.providerParticipantKey) {
+              throw new Error("Conflicting robot aliases for participant " + teamNumber);
             }
 
             const station = slot + 1;
@@ -290,7 +276,9 @@ export const importMatches = async (
             if (
               existing &&
               ((existing.matchKey && existing.matchKey !== match.key) ||
-                (existing.teamNumber !== teamNumber && reportCount > 0))
+                ((existing.teamNumber !== teamNumber ||
+                  (existing.robotBuildId !== null && existing.robotBuildId !== build?.id)) &&
+                  reportCount > 0))
             ) {
               throw new Error(
                 `Participant change requires scouting reconciliation: ${existing.key}`,
@@ -313,7 +301,8 @@ export const importMatches = async (
               matchKey: match.key,
               alliance: allianceColor,
               station,
-              externalParticipantKey: participantKey,
+              externalParticipantKey: alias?.providerParticipantKey ?? participantKey,
+              robotBuildId: build?.id ?? null,
               disqualified: alliance.dq_team_keys.includes(participantKey),
               surrogate: alliance.surrogate_team_keys.includes(participantKey),
             };
@@ -321,7 +310,8 @@ export const importMatches = async (
             if (
               existing &&
               reportCount &&
-              existing.matchType !== slotData.matchType
+              (existing.matchType !== slotData.matchType ||
+                existing.robotBuildId !== slotData.robotBuildId)
             ) {
               changedObservationTeams.add(teamNumber);
             }

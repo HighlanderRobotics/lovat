@@ -10,6 +10,8 @@ export const matchScheduleSchema = z.object({
       teams: z.array(
         z.object({
           number: z.number().int(),
+          displayNumber: z.string().optional(),
+          robotBuildId: z.string().optional(),
           alliance: z.enum(["red", "blue"]).nullable(),
         }),
       ),

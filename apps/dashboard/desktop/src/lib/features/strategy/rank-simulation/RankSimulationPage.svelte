@@ -11,6 +11,7 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import {
 		demoRankSimulation,
+		focusedTeamScenarios,
 		matchRankImpacts,
 		simulateRanks,
 		type Overrides,
@@ -34,6 +35,7 @@
 	const filters = ['Upcoming', 'My team', 'Changed', 'Played'] as const;
 	let filter = $state<(typeof filters)[number]>('Upcoming');
 	let showImpact = $state(false);
+	let showStress = $state(false);
 	let focusTeam = $state<number | undefined>();
 	let matchSearch = $state(''),
 		teamSearch = $state('');
@@ -50,6 +52,7 @@
 				overrides = {};
 				filter = 'Upcoming';
 				showImpact = false;
+				showStress = false;
 				focusTeam = undefined;
 				matchSearch = teamSearch = '';
 				loadedEvent = id;
@@ -107,6 +110,11 @@
 	const ownBaseline = $derived(ownTeam ? original.get(ownTeam) : undefined);
 	const impactTeam = $derived(
 		focusTeam ?? ownTeam ?? result.rows[0]?.teamNumber,
+	);
+	const stress = $derived(
+		showStress && impactTeam != null
+			? focusedTeamScenarios(matches, overrides, impactTeam)
+			: [],
 	);
 	const impacts = $derived(
 		showImpact && impactTeam != null && filter !== 'Played'
@@ -217,6 +225,48 @@
 				onclick={() => (overrides = {})}>Reset scenario</Button
 			>
 		</div>
+		{#if desktop}
+			<div class="stress-controls">
+				<Button
+					variant="secondary"
+					disabled={impactTeam == null || !upcoming}
+					onclick={() => (showStress = !showStress)}
+					>{showStress ? 'Hide stress tests' : 'Stress test'}</Button
+				>
+				{#if showStress}<span
+						>#{impactTeam} · select a focus team in the standings</span
+					>{/if}
+			</div>
+			{#if showStress}
+				<section class="stress-panel" aria-label="Focused team stress tests">
+					<p>
+						Only this team's remaining counted matches change. All other
+						results, scores and bonus RPs remain fixed. These are conditional
+						scenarios, not likelihoods or guaranteed rank bounds.
+					</p>
+					<div class="stress-grid">
+						{#each stress as scenario (scenario.label)}
+							<div class="stress-case">
+								<small
+									>{scenario.label} · {scenario.changedMatches} matches</small
+								>
+								<strong
+									>{scenario.rank == null ? '—' : '#' + scenario.rank}</strong
+								>
+								<span>{scenario.rankingPoints ?? '—'} projected RP</span>
+								<Button
+									variant="secondary"
+									onclick={() => (overrides = { ...scenario.overrides })}
+									>Apply {scenario.label.toLowerCase()}</Button
+								>
+							</div>
+						{:else}<p>
+								No remaining counted matches for the selected team.
+							</p>{/each}
+					</div>
+				</section>
+			{/if}
+		{/if}
 		{#if error}<p role="alert" class="message">
 				Could not refresh: {error}
 			</p>{/if}
@@ -300,7 +350,8 @@
 					{original}
 					{ownTeam}
 					{names}
-					onfocus={desktop && showImpact && filter !== 'Played'
+					onfocus={desktop &&
+					(showStress || (showImpact && filter !== 'Played'))
 						? (team) => (focusTeam = team)
 						: undefined}
 					{impactTeam}
@@ -484,6 +535,52 @@
 		}
 		.panel {
 			padding: 9px;
+		}
+	}
+
+	.stress-controls {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 12px;
+		margin-bottom: 12px;
+	}
+	.stress-controls span,
+	.stress-panel p,
+	.stress-case small,
+	.stress-case span {
+		font-size: 12px;
+		color: var(--mg-fg-secondary, #aaa);
+	}
+	.stress-panel {
+		border: 1px solid var(--mg-line-subtle, #424242);
+		background: var(--mg-surface, #252525);
+		border-radius: 12px;
+		padding: 12px;
+		margin-bottom: 12px;
+	}
+	.stress-panel p {
+		margin: 0 0 12px;
+		line-height: 1.5;
+	}
+	.stress-grid {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 8px;
+	}
+	.stress-case {
+		display: grid;
+		gap: 5px;
+		border: 1px solid var(--mg-line-subtle, #424242);
+		border-radius: 8px;
+		padding: 10px;
+	}
+	.stress-case strong {
+		font-size: 24px;
+	}
+	@media (max-width: 760px) {
+		.stress-grid {
+			grid-template-columns: 1fr;
 		}
 	}
 </style>

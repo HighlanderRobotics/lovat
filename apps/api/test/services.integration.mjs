@@ -752,6 +752,21 @@ test("rewritten services preserve atomic report lifecycle, idempotency and tenan
     red: { score: 100, auto: 35 },
     blue: { score: 90, auto: 25 },
   });
+  // Legacy schedule's default response remains cache-compatible. Timing is
+  // opt-in, and comes from the official match row and server read clock.
+  assert.equal(stored[0].official, undefined);
+  const timed = await (
+    await call(
+      "GET",
+      "/v1/manager/matches/" + eventKey + "?includeForecastTiming=true",
+    )
+  ).json();
+  assert.equal(timed[0].official.key, matchKey);
+  assert.equal(timed[0].official.level, "QUALIFICATION");
+  assert.equal(timed[0].official.status, "SCHEDULED");
+  assert.equal(timed[0].official.actualStartAt, null);
+  assert.ok(Number.isFinite(Date.parse(timed[0].official.observedAt)));
+
   const overview = await call(
     "GET",
     "/v1/analysis/overview/team/" + robot + "?tournamentKey=" + eventKey,

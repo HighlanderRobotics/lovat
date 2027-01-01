@@ -17,6 +17,27 @@ export function registerManagerPaths(registry: OpenAPIRegistry) {
     matchType: z.number().int(),
     scouted: z.boolean(),
     finished: z.boolean(),
+    official: z
+      .object({
+        key: z.string(),
+        level: z.enum([
+          "QUALIFICATION",
+          "EIGHTHFINAL",
+          "QUARTERFINAL",
+          "SEMIFINAL",
+          "FINAL",
+        ]),
+        status: z.enum(["SCHEDULED", "IN_PROGRESS", "COMPLETED", "CANCELED"]),
+        observedAt: z.iso.datetime(),
+        scheduledAt: z.iso.datetime().nullable(),
+        predictedStartAt: z.iso.datetime().nullable(),
+        actualStartAt: z.iso.datetime().nullable(),
+        postResultAt: z.iso.datetime().nullable(),
+      })
+      .optional()
+      .describe(
+        "Official match timing, included only for includeForecastTiming=true when a provider match exists.",
+      ),
     team1: MatchTeamSchema,
     team2: MatchTeamSchema,
     team3: MatchTeamSchema,
@@ -129,6 +150,12 @@ export function registerManagerPaths(registry: OpenAPIRegistry) {
       params: z.object({ tournament: z.string() }),
       query: z.object({
         teams: z.string().optional(),
+        includeForecastTiming: z
+          .enum(["true", "false"])
+          .optional()
+          .describe(
+            "Include the official match key, status and times plus server read timestamp for pre-match forecast capture.",
+          ),
         includePractice: z
           .enum(["true", "false"])
           .optional()

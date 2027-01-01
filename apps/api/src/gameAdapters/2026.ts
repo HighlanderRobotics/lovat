@@ -1,6 +1,10 @@
 import { compareReportGroups } from "@lovat/analysis";
 import { boundedBatches } from "../batches.js";
-import type { PrismaClient, Prisma } from "@lovat/db";
+import {
+  offseasonAnalysisFilter,
+  type PrismaClient,
+  type Prisma,
+} from "@lovat/db";
 import type { AnalysisRequest } from "@lovat/api";
 import type { AccessScope, AuthRepository } from "../auth.js";
 import type { ReportInput } from "../metrics/facts.js";
@@ -61,6 +65,10 @@ export function createLegacy2026Repository(
           matchType: { not: "PRACTICE" },
           tournamentKey: filter(scope.sources.tournaments),
           tournament: { seasonYear: request.season },
+          ...offseasonAnalysisFilter(
+            scope.sources.tournaments.mode === "INCLUDE" &&
+              scope.sources.tournaments.items.length === 1,
+          ),
         },
       };
       const rows = await db.scoutReport.findMany({
@@ -227,6 +235,15 @@ export async function loadDetailedReports(
             matchType: { not: "PRACTICE" },
             tournamentKey: filter(scope.sources.tournaments),
             tournament: { seasonYear: 2026 },
+            ...(typeof where.teamMatchData === "object" &&
+            where.teamMatchData !== null &&
+            "teamNumber" in where.teamMatchData &&
+            !("tournamentKey" in where.teamMatchData)
+              ? offseasonAnalysisFilter(
+                  scope.sources.tournaments.mode === "INCLUDE" &&
+                    scope.sources.tournaments.items.length === 1,
+                )
+              : {}),
           },
         },
       ],

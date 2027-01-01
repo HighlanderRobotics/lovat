@@ -88,7 +88,9 @@
 	const section = $derived(session.teamLookup.connectedSection);
 	const tab = $derived(session.teamLookup.tab);
 	const requestedForm = $derived(params.get('workspaceForm'));
-	const needsForms = $derived(section === 'Data' || !!requestedForm);
+	const needsForms = $derived(
+		!team.robotBuildId && (section === 'Data' || !!requestedForm),
+	);
 	let workspaceForms = $state<{ workspace: number; forms: FormDefinition[] }>();
 	let formsLoading = $state(false);
 	let formsError = $state(false);
@@ -100,9 +102,13 @@
 	);
 	const formsData = $derived(
 		workspaceLookup(
-			demo && !activeWorkspaceForms.some((f) => f.id === demoPitFormId)
+			!team.robotBuildId &&
+				demo &&
+				!activeWorkspaceForms.some((f) => f.id === demoPitFormId)
 				? [...activeWorkspaceForms, samplePitForm()]
-				: activeWorkspaceForms,
+				: team.robotBuildId
+					? []
+					: activeWorkspaceForms,
 			team,
 			standing,
 			record,
@@ -183,6 +189,9 @@
 	);
 	async function load() {
 		const id = ++generation;
+		const aliasEvent = session.event?.id?.startsWith('2026')
+			? session.event.id
+			: undefined;
 		if (requestedForm && params.has('item')) return;
 		record = null;
 		tournamentRanks = {};
@@ -219,7 +228,7 @@
 				throw new Error('Choose a valid team.');
 			if (route === 'lookup.metric') {
 				const [result, ranks] = await Promise.all([
-					metricDetailsQuery(number, item).fn(),
+					metricDetailsQuery(number, item, aliasEvent).fn(),
 					session.event
 						? getTournamentMetricRanks(session.event.id, [item]).catch(
 								() => ({}),
@@ -229,7 +238,11 @@
 				if (id === generation) tournamentRanks = ranks;
 				if (id === generation) details = result;
 			} else if (route === 'lookup.breakdown') {
-				const result = await breakdownDetailsQuery(number, item).fn();
+				const result = await breakdownDetailsQuery(
+					number,
+					item,
+					aliasEvent,
+				).fn();
 				if (id === generation) segments = result;
 			} else {
 				async function panel<T>(
@@ -270,20 +283,24 @@
 				await Promise.all([
 					panel(
 						'Metrics',
-						categoryMetricsQuery(number).fn(),
+						categoryMetricsQuery(number, aliasEvent).fn(),
 						(value) => (metrics = value),
 					),
 					panel(
 						'Breakdowns',
-						breakdownMetricsQuery(number).fn(),
+						breakdownMetricsQuery(number, aliasEvent).fn(),
 						(value) => (breakdown = value),
 					),
-					panel('Notes', notesQuery(number).fn(), (value) => (notes = value)),
+					panel(
+						'Notes',
+						notesQuery(number, aliasEvent).fn(),
+						(value) => (notes = value),
+					),
 					panel(
 						'Overview',
 						Promise.allSettled(
 							tracks.map(({ metric }) =>
-								metricDetailsQuery(number, metric).fn(),
+								metricDetailsQuery(number, metric, aliasEvent).fn(),
 							),
 						),
 						(values) => {
@@ -324,7 +341,9 @@
 			':' +
 			session.dataRevision +
 			':' +
-			session.event?.id;
+			session.event?.id +
+			':' +
+			team.robotBuildId;
 		untrack(() => void load());
 		return () => {
 			generation++;
@@ -421,7 +440,11 @@
 							<TeamLogo {number} src={team.branding.logo} imageSize={38} />
 							<h2>
 								<strong
-									>{number}<FavoriteTeamButton {account} {number} /></strong
+									>{team.displayNumber ??
+										number}{#if !team.robotBuildId}<FavoriteTeamButton
+											{account}
+											{number}
+										/>{/if}</strong
 								>
 								<span>{team.name}</span>
 							</h2>

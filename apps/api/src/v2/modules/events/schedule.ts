@@ -31,6 +31,7 @@ const fields = {
   surrogate: true,
   disqualified: true,
   team: { select: { name: true } },
+  robotBuild: { select: { id: true, displayName: true } },
 } satisfies Prisma.TeamMatchDataSelect;
 const teamSelection = {
   select: { sourceTeamNumber: true, name: true },
@@ -431,10 +432,10 @@ export function createEventScheduleService(
                     team: {
                       teamId: teams.get(n)!,
                       teamNumber: slot.teamNumber,
-                      name: slot.team.name,
+                      name: slot.robotBuild?.displayName ?? slot.team.name,
                       mediaId: null,
                     },
-                    robotBuildId: null,
+                    robotBuildId: slot.robotBuild?.id ?? null,
                     surrogate: slot.surrogate === true,
                     disqualified: slot.disqualified === true,
                   }

@@ -23,7 +23,8 @@ export function readDashboardPreferences(raw: string | null): DashboardPreferenc
 
 const readTeam = (row: unknown): Team | undefined => isRecord(row) && teamNumber(row.number)
   ? { number: row.number, name: typeof row.name === 'string' ? row.name : '',
-    avatar: typeof row.avatar === 'string' ? row.avatar : undefined } : undefined;
+    avatar: typeof row.avatar === 'string' ? row.avatar : undefined,
+    ...(typeof row.robotBuildId === 'string' && typeof row.displayNumber === 'string' ? { robotBuildId: row.robotBuildId, displayNumber: row.displayNumber, parentTeamNumber: teamNumber(row.parentTeamNumber) ? row.parentTeamNumber : undefined } : {}) } : undefined;
 
 export function readTournamentTeams(data: unknown): Team[] {
   if (!Array.isArray(data)) throw new Error('Could not load teams. Try again.');

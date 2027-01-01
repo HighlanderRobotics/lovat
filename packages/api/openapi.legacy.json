@@ -3625,6 +3625,20 @@
                 "true",
                 "false"
               ],
+              "description": "Include the official match key, status and times plus server read timestamp for pre-match forecast capture."
+            },
+            "required": false,
+            "description": "Include the official match key, status and times plus server read timestamp for pre-match forecast capture.",
+            "name": "includeForecastTiming",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
               "description": "Defaults to false. When true, append practice matches (matchType 2) with a teams array instead of team1–team6. Official scouting-shift numbering is unchanged."
             },
             "required": false,
@@ -3656,6 +3670,76 @@
                           },
                           "finished": {
                             "type": "boolean"
+                          },
+                          "official": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "level": {
+                                "type": "string",
+                                "enum": [
+                                  "QUALIFICATION",
+                                  "EIGHTHFINAL",
+                                  "QUARTERFINAL",
+                                  "SEMIFINAL",
+                                  "FINAL"
+                                ]
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "SCHEDULED",
+                                  "IN_PROGRESS",
+                                  "COMPLETED",
+                                  "CANCELED"
+                                ]
+                              },
+                              "observedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "scheduledAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "predictedStartAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "actualStartAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "postResultAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "level",
+                              "status",
+                              "observedAt",
+                              "scheduledAt",
+                              "predictedStartAt",
+                              "actualStartAt",
+                              "postResultAt"
+                            ],
+                            "description": "Official match timing, included only for includeForecastTiming=true when a provider match exists."
                           },
                           "team1": {
                             "type": "object",
@@ -4996,6 +5080,76 @@
                           },
                           "finished": {
                             "type": "boolean"
+                          },
+                          "official": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "level": {
+                                "type": "string",
+                                "enum": [
+                                  "QUALIFICATION",
+                                  "EIGHTHFINAL",
+                                  "QUARTERFINAL",
+                                  "SEMIFINAL",
+                                  "FINAL"
+                                ]
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "SCHEDULED",
+                                  "IN_PROGRESS",
+                                  "COMPLETED",
+                                  "CANCELED"
+                                ]
+                              },
+                              "observedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "scheduledAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "predictedStartAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "actualStartAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "postResultAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "level",
+                              "status",
+                              "observedAt",
+                              "scheduledAt",
+                              "predictedStartAt",
+                              "actualStartAt",
+                              "postResultAt"
+                            ],
+                            "description": "Official match timing, included only for includeForecastTiming=true when a provider match exists."
                           },
                           "team1": {
                             "type": "object",

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { eventRobotName } from "@lovat/db";
 import {
   ServiceRouter,
   input,
@@ -63,19 +64,43 @@ export function registerCatalog(router: ServiceRouter) {
     "GET",
     "/v1/manager/tournament/:tournament/teams",
     "session",
-    async (ctx) =>
-      ctx.db.team.findMany({
+    async (ctx) => {
+      const event = ctx.params.tournament;
+      const rows = await ctx.db.team.findMany({
         where: {
           matchData: {
             some: {
-              tournamentKey: ctx.params.tournament,
+              tournamentKey: event,
               matchType: { not: "PRACTICE" },
             },
           },
         },
+        include: {
+          matchData: {
+            where: { tournamentKey: event, robotBuildId: { not: null } },
+            select: { robotBuild: true },
+            take: 1,
+          },
+        },
         orderBy: { number: "asc" },
         take: 1000,
-      }),
+      });
+      return rows.map(({ matchData, ...row }) => {
+        const build = matchData?.[0]?.robotBuild;
+        return {
+          ...row,
+          name: eventRobotName(row.name, build),
+          ...(build
+            ? {
+                displayNumber: build.displayName,
+                parentTeamNumber: build.parentTeamNumber,
+                robotBuildId: build.id,
+                providerParticipantKey: build.providerParticipantKey,
+              }
+            : {}),
+        };
+      });
+    },
   );
   router.add("GET", "/v1/manager/checkmatch", "public", async (ctx) => {
     const data = input(

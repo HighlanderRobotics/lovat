@@ -37,6 +37,9 @@ export function eventRoster(
           startDate: true,
           endDate: true,
           officialDataUpdatedAt: true,
+          robotBuilds: {
+            select: { id: true, teamNumber: true, displayName: true },
+          },
           teams: {
             orderBy: { teamNumber: "asc" },
             select: { teamNumber: true, team: { select: { name: true } } },
@@ -63,7 +66,11 @@ export function eventRoster(
         endsOn: event.endDate.toISOString().slice(0, 10),
       };
       const rosterRevision = digest(
-        canonical({ event: ref, roster: event.teams }),
+        canonical({
+          event: ref,
+          roster: event.teams,
+          robotBuilds: event.robotBuilds,
+        }),
       );
       let start = 0;
       if (context.query.cursor) {
@@ -98,6 +105,9 @@ export function eventRoster(
         resourceIds(db, "participant", participantKeys),
       ]);
       const last = page.at(-1);
+      const builds = new Map(
+        event.robotBuilds.map((row) => [row.teamNumber, row]),
+      );
       return {
         generatedAt: event.officialDataUpdatedAt.toISOString(),
         dataRevision: rosterRevision,
@@ -109,10 +119,10 @@ export function eventRoster(
             team: {
               teamId: teams.get(numberKeys[index]),
               teamNumber: row.teamNumber,
-              name: row.team.name,
+              name: builds.get(row.teamNumber)?.displayName ?? row.team.name,
               mediaId: null,
             },
-            robotBuildId: null,
+            robotBuildId: builds.get(row.teamNumber)?.id ?? null,
           })),
           nextCursor:
             last && start + page.length < event.teams.length

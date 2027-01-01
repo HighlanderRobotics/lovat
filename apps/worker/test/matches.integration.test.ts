@@ -181,6 +181,10 @@ test.skipIf(!enabled)(
     expect(slot.matchKey).toBe(qualification.key);
     expect(slot.externalParticipantKey).toBe(`frc${teamNumber}B`);
     expect(slot.surrogate).toBe(true);
+    expect(slot.robotBuildId).not.toBeNull();
+    const build = await db.eventRobotBuild.findUniqueOrThrow({ where: { id: slot.robotBuildId! } });
+    expect(build).toMatchObject({ tournamentKey: eventKey, teamNumber, parentTeamNumber: teamNumber, variant: "B", displayName: teamNumber + "B" });
+    expect(await db.eventRobotBuild.count({ where: { tournamentKey: eventKey } })).toBe(1);
     expect(slot.scoutReports[0]?.uuid).toBe(reportId);
     expect(
       (await db.team.findUniqueOrThrow({ where: { number: teamNumber } })).name,

@@ -57,6 +57,7 @@ export async function collectionSchedule(ctx: Context) {
       where: { tournamentKey, matchType: { not: "PRACTICE" } },
       orderBy: [{ matchNumber: "asc" }, { key: "asc" }],
       take: 10000,
+      include: { robotBuild: { select: { displayName: true, id: true } } },
     }),
   ]);
   const lastQual = Math.max(
@@ -96,12 +97,25 @@ export async function collectionSchedule(ctx: Context) {
           "INCOMPLETE_MATCH",
           "Match assignments are incomplete",
         );
-      const scouters: Record<string, { team: number; alliance: string }> = {};
+      const scouters: Record<
+        string,
+        {
+          team: number;
+          alliance: string;
+          displayNumber?: string;
+          robotBuildId?: string;
+        }
+      > = {};
       rows.sort((a, b) => Number(a.key.at(-1)) - Number(b.key.at(-1)));
       for (let station = 0; station < 6; station++) {
+        const slot = rows[station];
+        const build = slot.robotBuild;
         for (const scouter of shift[stationFields[station]])
           scouters[scouter.uuid] = {
-            team: rows[station].teamNumber,
+            team: slot.teamNumber,
+            ...(build
+              ? { displayNumber: build.displayName, robotBuildId: build.id }
+              : {}),
             alliance: station < 3 ? "red" : "blue",
           };
       }
@@ -262,6 +276,7 @@ export function registerCollection(router: ServiceRouter) {
           matchType: true,
           key: true,
           alliance: true,
+          robotBuild: { select: { displayName: true, id: true } },
         },
         orderBy: [{ matchType: "asc" }, { matchNumber: "asc" }, { key: "asc" }],
         take: 10000,
@@ -271,7 +286,12 @@ export function registerCollection(router: ServiceRouter) {
         {
           matchNumber: number;
           matchType: number;
-          teams: { number: number; alliance: string | null }[];
+          teams: {
+            number: number;
+            alliance: string | null;
+            displayNumber?: string;
+            robotBuildId?: string;
+          }[];
         }
       >();
       for (const row of slots) {
@@ -284,6 +304,12 @@ export function registerCollection(router: ServiceRouter) {
           });
         matches.get(key)!.teams.push({
           number: row.teamNumber,
+          ...(row.robotBuild
+            ? {
+                displayNumber: row.robotBuild.displayName,
+                robotBuildId: row.robotBuild.id,
+              }
+            : {}),
           alliance:
             row.matchType === "PRACTICE"
               ? null

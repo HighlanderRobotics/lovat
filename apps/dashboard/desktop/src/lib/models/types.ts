@@ -3,6 +3,9 @@ import {
 	type TeamSwitchOption,
 } from '@lovat/dashboard-core';
 export interface Team {
+	displayNumber?: string;
+	robotBuildId?: string;
+	parentTeamNumber?: number;
 	name: string;
 	number: number;
 }

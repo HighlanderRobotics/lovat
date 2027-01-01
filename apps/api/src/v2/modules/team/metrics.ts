@@ -1,3 +1,4 @@
+import { offseasonAnalysisFilter } from "@lovat/db";
 import type { Analyze } from "../../../services/analysis.js";
 import { rankTeams } from "../../../services/analysis/ranking.js";
 import type { AccessScope } from "../../../auth.js";
@@ -122,6 +123,7 @@ export function createTeamMetricsService(
       const competition = {
         tournamentKey: { in: events.map((event) => event.key) },
         matchType: { not: "PRACTICE" as const },
+        ...offseasonAnalysisFilter(events.length === 1),
       };
       // Match the storage provider selected by the shared game analysis service.
       const legacy =

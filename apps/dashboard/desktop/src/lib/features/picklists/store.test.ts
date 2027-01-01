@@ -49,3 +49,51 @@ test('the analysis ranking reflects new weights without overwriting a manual lis
 	store.resetOrder();
 	expect(target.teams).toEqual([1678, 8033]);
 });
+
+test('comparison only uses authorized lists at the active event and preserves selected picklist', async () => {
+	const store = new PicklistsStore();
+	store.partition = '8033:user';
+	store.context = 'api:8033:user:2026demo';
+	store.picklists = [
+		{
+			id: 'own',
+			name: 'Own',
+			byline: '',
+			teams: [114, 8033],
+			weights: {},
+			source: 'local',
+		},
+		{
+			id: 'partner',
+			name: 'Partner',
+			byline: '',
+			teams: [8033, 114],
+			weights: {},
+			source: 'local',
+			eventId: '2026demo',
+			unlocked: true,
+		},
+		{
+			id: 'other-event',
+			name: 'Other event',
+			byline: '',
+			teams: [254],
+			weights: {},
+			source: 'mutable',
+			eventId: '2026other',
+		},
+	];
+	store.picklistId = 'own';
+	const api = { kind: 'api' } as DashboardDataSource;
+	await expect(
+		store.comparisonOrder(api, 'missing', '2026demo'),
+	).rejects.toThrow('not available');
+	await expect(
+		store.comparisonOrder(api, 'other-event', '2026demo'),
+	).rejects.toThrow('not available');
+	await expect(
+		store.comparisonOrder(api, 'partner', '2026demo'),
+	).resolves.toEqual([8033, 114]);
+	expect(store.picklistId).toBe('own');
+	expect(store.picklist?.teams).toEqual([114, 8033]);
+});

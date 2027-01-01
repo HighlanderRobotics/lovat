@@ -340,3 +340,27 @@ it('keeps the first unfinished match eligible as next when live play is unconfir
 	expect(status.nowConfirmed).toBe(false);
 	expect(status.next?.key).toBe(status.now?.key);
 });
+
+it('preserves event-local robot display identities without using the temporary number avatar', () => {
+	const [standing] = standingsFromApi(
+		'e',
+		[{ number: 9971, rank: 2, rankingPoints: 12, matchesPlayed: 5 }],
+		[
+			{
+				number: 9971,
+				name: '8033B',
+				robotBuildId: 'build-b',
+				displayNumber: '8033B',
+				parentTeamNumber: 8033,
+			},
+		],
+	);
+	expect(standing.team).toEqual({
+		number: 9971,
+		name: '8033B',
+		branding: {},
+		robotBuildId: 'build-b',
+		displayNumber: '8033B',
+		parentTeamNumber: 8033,
+	});
+});

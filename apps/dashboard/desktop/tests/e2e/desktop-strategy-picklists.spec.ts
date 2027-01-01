@@ -2,37 +2,109 @@ import { expect, test } from '@playwright/test';
 
 test.use({ viewport: { width: 1280, height: 820 } });
 
-test('desktop picklists have a searchable ranked table and read-only sample draft', async ({
+test('desktop picklists sort, compare and keep local assessments and draft actions', async ({
 	page,
 }) => {
 	await page.goto('/dashboard/picklists');
-	await page.getByRole('button', { name: /DCMP 1st Pick/ }).click();
-	const table = page.getByRole('table');
+	const live = page.locator('.design-frame > .design-page');
+	await live.getByRole('button', { name: /DCMP 1st Pick/ }).click();
+	const table = live.getByRole('table');
 	await expect(
 		table.getByRole('columnheader', { name: 'Pick score', exact: true }),
 	).toBeVisible();
 	await expect(
 		table.getByRole('columnheader', { name: 'Record', exact: true }),
 	).toBeVisible();
-	await page.getByRole('searchbox', { name: 'Search teams' }).fill('8033');
-	await expect(table.locator('tbody tr')).toHaveCount(1);
-	await expect(table.locator('tbody')).toContainText('8033');
-	await page.getByRole('button', { name: 'Live draft', exact: true }).click();
-	const draft = page.getByRole('region', {
-		name: 'Sample live draft',
+	const rows = table.locator('tbody tr[data-team]');
+	const order = () =>
+		rows.evaluateAll((elements) =>
+			elements.map((element) => Number((element as HTMLElement).dataset.team)),
+		);
+	await expect(rows).toHaveCount(4);
+	const original = await order();
+	const teamHeader = table.getByRole('columnheader', {
+		name: 'Team',
 		exact: true,
 	});
-	await expect(draft).toContainText('SAMPLE');
+	await teamHeader.getByRole('button').click();
+	await expect(teamHeader).toHaveAttribute('aria-sort', 'ascending');
+	await expect.poll(order).toEqual([...original].sort((a, b) => a - b));
+	await teamHeader.getByRole('button').click();
+	await expect(teamHeader).toHaveAttribute('aria-sort', 'descending');
+	await expect.poll(order).toEqual([...original].sort((a, b) => b - a));
+	await teamHeader.getByRole('button').click();
+	await expect(teamHeader).toHaveAttribute('aria-sort', 'none');
+	await expect.poll(order).toEqual(original);
+	await live
+		.getByRole('combobox', { name: /Compare permitted picklist/ })
+		.click();
+	await live
+		.getByRole('option', { name: 'DCMP 2nd Pick', exact: true })
+		.click();
 	await expect(
-		draft.getByRole('region', { name: 'Alliance picks' }),
-	).toContainText('On clock');
+		table.getByRole('columnheader', { name: 'Partner rank', exact: true }),
+	).toBeVisible();
+	await live.getByRole('searchbox', { name: 'Search teams' }).fill('8033');
+	await expect(rows).toHaveCount(1);
+	await expect(rows).toContainText('8033');
+	await rows
+		.getByRole('button', { name: 'Edit tier and DNP reason for 8033' })
+		.click();
+	const assessment = page.getByRole('dialog', { name: /Team 8033/ });
+	await assessment.getByRole('combobox', { name: /Tier/ }).click();
+	await assessment.getByRole('option', { name: 'A', exact: true }).click();
+	await assessment
+		.getByRole('textbox', { name: 'Do not pick reason' })
+		.fill('Practice observation');
+	await assessment.getByRole('button', { name: 'Save assessment' }).click();
+	await expect(rows).toContainText('Practice observation');
+	await live.getByRole('button', { name: 'Live draft', exact: true }).click();
+	const draft = live.getByRole('region', { name: 'Live draft', exact: true });
+	await expect(draft).toContainText('Local to this device');
+	const draftRows = draft
+		.getByRole('region', { name: 'Draft rankings' })
+		.locator('tbody tr');
+	await draft
+		.getByRole('button', { name: 'Record draft action for 114', exact: true })
+		.click();
+	const action = page.getByRole('dialog', { name: /Draft action/ });
+	await action.getByRole('combobox', { name: /Action/ }).click();
+	await action.getByRole('option', { name: 'Alliance captain' }).click();
+	await action.getByRole('button', { name: 'Record action' }).click();
 	await expect(
-		draft.getByRole('button', { name: /save|pick team|cross off/i }),
-	).toHaveCount(0);
-	await page.getByRole('button', { name: 'Back to picklist' }).click();
+		draft
+			.getByRole('region', { name: 'Alliance picks' })
+			.locator('tbody tr')
+			.first(),
+	).toContainText('114');
+	await draft
+		.getByRole('button', { name: 'Record draft action for 8033', exact: true })
+		.click();
+	await action.getByRole('button', { name: 'Record action' }).click();
+	await expect(draftRows.filter({ hasText: '8033' })).toContainText(
+		'Crossed off',
+	);
+	await draft.getByRole('button', { name: 'Undo last action' }).click();
+	await expect(draftRows.filter({ hasText: '8033' })).toContainText(
+		'Available',
+	);
+	await live.getByRole('button', { name: 'Back to picklist' }).click();
+	await page.reload();
+	await live.getByRole('button', { name: 'Live draft', exact: true }).click();
+	await expect(
+		draft
+			.getByRole('region', { name: 'Alliance picks' })
+			.locator('tbody tr')
+			.first(),
+	).toContainText('114');
+	await expect(draftRows.filter({ hasText: '8033' })).toContainText(
+		'Practice observation',
+	);
+	await live.getByRole('button', { name: 'Back to picklist' }).click();
 	await expect(
 		table.getByRole('columnheader', { name: 'Pick score', exact: true }),
 	).toBeVisible();
+	await expect.poll(order).toEqual(original);
 });
 
 test('desktop strategy rankings and whiteboard use dedicated layouts', async ({

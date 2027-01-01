@@ -122,10 +122,17 @@ export interface ScheduleFilter {
 	/** Selected match levels; none selected shows every level. */
 	levels: readonly string[];
 	names?: ReadonlyMap<number, string>;
+	/** When present, only matches involving a watched team are shown. */
+	watchedTeams?: ReadonlySet<number>;
 }
 
 function matchesFilter(match: ScheduledMatch, filter: ScheduleFilter) {
 	const level = match.level === 'qualification' ? 'Quals' : 'Elims';
+	if (
+		filter.watchedTeams &&
+		![...match.red, ...match.blue].some((n) => filter.watchedTeams!.has(n))
+	)
+		return false;
 	if (filter.levels.length && !filter.levels.includes(level)) return false;
 	const term = filter.team.trim().toLowerCase();
 	if (!term) return true;
@@ -153,7 +160,8 @@ export function scheduleRows(
 	const narrowedLevels =
 		filter.levels.length > 0 &&
 		!matchLevelFilters.every((level) => filter.levels.includes(level));
-	const filtered = !!filter.team.trim() || narrowedLevels;
+	const filtered =
+		!!filter.team.trim() || narrowedLevels || filter.watchedTeams !== undefined;
 	const rows: ScheduleRow[] = [];
 	for (const match of schedule.matches) {
 		if (matchesFilter(match, filter)) rows.push({ kind: 'match', match });

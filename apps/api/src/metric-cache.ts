@@ -134,6 +134,7 @@ export function createMetricCache(
     if (teams.length * metrics.length > maxEntries) return compute(request);
     const dependencies = [0, ...teams];
     const context = hash([
+      "event-robot-identity:v2",
       game.descriptor.id,
       game.descriptor.version,
       request.season,

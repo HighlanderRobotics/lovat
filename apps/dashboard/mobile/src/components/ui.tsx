@@ -250,6 +250,7 @@ export function Dialog({ open, title, close, children, cardOnly = false, dismiss
 }
 
 export function TeamLogo({ team, size = 38 }: { team: Team; size?: number }) {
+  if (team.robotBuildId) return <View testID={'team-logo-' + team.number} style={[styles.logo, { width: size, height: size, backgroundColor: '#505050' }]}><Text numberOfLines={1} style={styles.logoText}>{team.displayNumber ?? team.number}</Text></View>;
   const url = team.avatar
     ? /^(https?:|data:)/.test(team.avatar) ? team.avatar : 'data:image/png;base64,' + team.avatar
     : 'https://avatars.frc.sh/teams/' + team.number + '.png';

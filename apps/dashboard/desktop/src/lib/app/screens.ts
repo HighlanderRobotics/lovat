@@ -1,3 +1,5 @@
+import ValidationPage from '#lib/features/scouting/validation/ValidationPage.svelte';
+import EventHistoryPage from '#lib/features/event-history/EventHistoryPage.svelte';
 import AlliancesPage from '#lib/features/alliances/AlliancesPage.svelte';
 import ScoutingAlliancePage from '#lib/features/scouting/alliance/ScoutingAlliancePage.svelte';
 import ShiftPage from '#lib/features/scouting/ShiftPage.svelte';
@@ -6,6 +8,8 @@ import ReportPage from '#lib/features/reports/ReportPage.svelte';
 import MatchPage from '#lib/features/reports/MatchPage.svelte';
 import AdministrationPage from '#lib/features/administration/AdministrationPage.svelte';
 import PicklistsPage from '#lib/features/picklists/PicklistsPage.svelte';
+import ComparisonPage from '#lib/features/strategy/comparison/ComparisonPage.svelte';
+import StrategySandboxPage from '#lib/features/strategy/sandbox/StrategySandboxPage.svelte';
 import RankSimulationPage from '#lib/features/strategy/rank-simulation/RankSimulationPage.svelte';
 import StrategyPage from '#lib/features/strategy/StrategyPage.svelte';
 import FormsPage from '#lib/features/forms/FormsPage.svelte';
@@ -53,6 +57,18 @@ export const featureScreens: Partial<Record<RouteName, FeatureScreen>> = {
 	'match.pre.blue': { component: MatchPage },
 	'match.pre.red': { component: MatchPage },
 	'scouting.alliance': { component: ScoutingAlliancePage },
+	'strategy.comparison': {
+		component: ComparisonPage,
+		preload: (session) => session.ensureLoaded(),
+	},
+	'strategy.sandbox': {
+		component: StrategySandboxPage,
+		preload: (session) => session.ensureLoaded(),
+	},
+	'strategy.history': {
+		component: EventHistoryPage,
+		preload: (session) => session.ensureLoaded(),
+	},
 	'strategy.ranksim': {
 		component: RankSimulationPage,
 		preload: (session) => session.ensureLoaded(),
@@ -68,6 +84,7 @@ export const featureScreens: Partial<Record<RouteName, FeatureScreen>> = {
 	'scouting.scouter': { component: ScouterProfile },
 	'scouting.archived': { component: ScoutingPage },
 	'scouting.responses': { component: ScoutingPage },
+	'scouting.validation': { component: ValidationPage },
 	home: { component: HomePage },
 	'home.search': { component: HomePage },
 	'scouting.rankings': { component: RankingsPage },
