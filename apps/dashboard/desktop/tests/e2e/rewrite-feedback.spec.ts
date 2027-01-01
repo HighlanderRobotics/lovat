@@ -1,8 +1,31 @@
 import { expect, test } from '@playwright/test';
 
+type MatchRenderState = { loading: boolean; score: boolean };
+type MatchRenderWindow = Window & { matchRenderStates: MatchRenderState[] };
+
 test('8033-002: post-match loading and the score are mutually exclusive, then show each official bonus', async ({
 	page,
 }) => {
+	// Observe complete render states in the browser, where the loading and
+	// score selectors are sampled together. Separate Playwright assertions
+	// could straddle the end of the simulated request on a busy runner.
+	await page.addInitScript(() => {
+		const states = ((window as MatchRenderWindow).matchRenderStates = []);
+		new MutationObserver(() => {
+			const state = {
+				loading: !!document.querySelector(
+					'[role="status"][aria-label="Loading match"]',
+				),
+				score: !!document.querySelector('.official-score'),
+			};
+			const previous = states.at(-1);
+			if (
+				previous?.loading !== state.loading ||
+				previous?.score !== state.score
+			)
+				states.push(state);
+		}).observe(document, { childList: true, subtree: true, attributes: true });
+	});
 	await page.goto(
 		'/dashboard/matches/post/blue?match=2026casnf_qm15&latency=650',
 	);
@@ -11,10 +34,14 @@ test('8033-002: post-match loading and the score are mutually exclusive, then sh
 		exact: true,
 	});
 	const score = page.locator('.official-score');
-	await expect(loading).toBeVisible();
-	await expect(score).toHaveCount(0);
 	await expect(score).toBeVisible();
 	await expect(loading).toHaveCount(0);
+	const states = await page.evaluate(
+		() => (window as MatchRenderWindow).matchRenderStates,
+	);
+	expect(states).toContainEqual({ loading: true, score: false });
+	expect(states).toContainEqual({ loading: false, score: true });
+	expect(states).not.toContainEqual({ loading: true, score: true });
 
 	const red = score.getByRole('group', { name: 'Red bonus ranking points' });
 	const blue = score.getByRole('group', { name: 'Blue bonus ranking points' });

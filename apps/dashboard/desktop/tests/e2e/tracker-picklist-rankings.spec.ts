@@ -22,7 +22,21 @@ test('edit weights to update the weighted preview, save the ranking, and keep ma
 		name: 'Weighted ranking preview',
 	});
 	const previews = preview.locator('li[data-team]');
-	const rankings = page.locator('tbody tr[data-team]');
+	// Navigation animates an inert clone of the outgoing page. Read the actual
+	// page, never rows from that snapshot, and wait until the destination is
+	// visible before reloading it.
+	const live = page.locator('.design-frame > .design-page');
+	const rankings = live.locator('tbody tr[data-team]');
+	const settings = live.getByRole('button', { name: 'Picklist settings' });
+	const heading = live.getByRole('heading', { name: 'Weighted partners' });
+	const loaded = async (route: 'view' | 'manual', expected: number[]) => {
+		await expect(page).toHaveURL(
+			new RegExp(`/dashboard/picklists/${route}\\?list=[^&]+$`),
+		);
+		await expect(heading).toBeVisible();
+		await expect(settings).toBeVisible();
+		await expect.poll(() => order(rankings)).toEqual(expected);
+	};
 	await expect(previews).toHaveCount(4);
 	const before = await previewScores(previews);
 	await page.getByRole('slider', { name: /Camping Defense Time/ }).press('End');
@@ -31,11 +45,13 @@ test('edit weights to update the weighted preview, save the ranking, and keep ma
 	await page
 		.getByRole('button', { name: 'Create Picklist', exact: true })
 		.click();
-	await expect.poll(() => order(rankings)).toEqual(weightedOrder);
+	await loaded('view', weightedOrder);
+	const savedUrl = page.url();
 	await page.reload();
-	await expect.poll(() => order(rankings)).toEqual(weightedOrder);
+	await expect(page).toHaveURL(savedUrl);
+	await loaded('view', weightedOrder);
 
-	await page.getByRole('button', { name: 'Picklist settings' }).click();
+	await settings.click();
 	await page.getByRole('button', { name: 'Unlock Picklist' }).click();
 	await page
 		.getByRole('dialog')
@@ -48,8 +64,9 @@ test('edit weights to update the weighted preview, save the ranking, and keep ma
 	const manualOrder = await order(rankings);
 	expect(manualOrder).not.toEqual(weightedOrder);
 	await page.getByRole('button', { name: 'Save order', exact: true }).click();
+	await expect(live.getByRole('status')).toContainText('Order saved');
 
-	await page.getByRole('button', { name: 'Picklist settings' }).click();
+	await settings.click();
 	await page.getByRole('button', { name: 'Edit weights and name' }).click();
 	await expect(preview).toContainText(
 		'Saving weights won’t change your manual order.',
@@ -58,8 +75,10 @@ test('edit weights to update the weighted preview, save the ranking, and keep ma
 		.getByRole('slider', { name: /Camping Defense Time/ })
 		.press('Home');
 	await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-	await expect.poll(() => order(rankings)).toEqual(manualOrder);
+	await loaded('manual', manualOrder);
+	const manualUrl = page.url();
 	await page.reload();
-	await expect.poll(() => order(rankings)).toEqual(manualOrder);
-	await expect(page.locator('table.unlocked')).toBeVisible();
+	await expect(page).toHaveURL(manualUrl);
+	await loaded('manual', manualOrder);
+	await expect(live.locator('table.unlocked')).toBeVisible();
 });
