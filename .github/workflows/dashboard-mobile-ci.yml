@@ -61,11 +61,11 @@ jobs:
         run: npx --no-install playwright install --with-deps chromium --only-shell
       - name: Check phone and desktop fixture journeys
         run: npm run test:browser-preview
+      - name: Check Magnolia login with intercepted services
+        run: node test/browser-login-pilot.mjs
       - name: Check browser sign-in with intercepted services
         run: |
           npm run test:browser-auth
           npm run test:browser-auth -- --verified
-      - name: Check Magnolia login with intercepted services
-        run: node test/browser-login-pilot.mjs
       - name: Export iOS and Android JavaScript bundles
         run: npm run export -- --max-workers 2

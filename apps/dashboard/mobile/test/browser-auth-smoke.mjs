@@ -418,6 +418,11 @@ try {
     await title.getByRole('img', { name: 'Flagged for team analysis' }).waitFor();
     const searchY = (await search.boundingBox()).y;
     const list = page.getByTestId('scouting-responses-list');
+    // The virtualized list may still be measuring its first batch of rows.
+    await page.waitForFunction(() => {
+      const el = document.querySelector('[data-testid="scouting-responses-list"]');
+      return el && el.scrollHeight - el.clientHeight >= 300;
+    });
     const scrollBounds = await list.evaluate(el => [el.clientHeight, el.scrollHeight]);
     assert.ok(scrollBounds[1] > scrollBounds[0], 'Responses must overflow inside its own list: ' + scrollBounds);
     await list.hover();
