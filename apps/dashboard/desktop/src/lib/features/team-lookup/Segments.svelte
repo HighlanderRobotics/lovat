@@ -2,8 +2,10 @@
 	let {
 		segments,
 		form = false,
+		large = false,
 	}: {
-		segments: { id: string; label: string; percent: number }[];
+		segments: readonly { id: string; label: string; percent: number }[];
+		large?: boolean;
 		form?: boolean;
 	} = $props();
 	const shown = $derived(segments.filter((segment) => segment.percent > 0));
@@ -17,11 +19,14 @@
 </script>
 
 {#if shown.length}
-	<ul class:form>
+	<ul class:form class:large>
 		{#each shown as segment (segment.id)}
 			<li
 				class:accent={segment.id === (form ? segments[0]?.id : largest?.id)}
 				style:flex-grow={segment.percent}
+				title={large
+					? segment.label + ': ' + Math.round(segment.percent) + '%'
+					: undefined}
 			>
 				<strong>{Math.round(segment.percent)}%</strong><span
 					>{segment.label}</span
@@ -32,6 +37,32 @@
 {/if}
 
 <style>
+	ul.large {
+		width: 100%;
+		margin-top: 12px;
+		border-radius: 6px;
+		overflow: auto;
+		background: #292929;
+	}
+	ul.large li {
+		min-height: 72px;
+		min-width: 70px;
+		box-sizing: border-box;
+		padding: 10px 8px;
+		align-content: center;
+		gap: 5px;
+	}
+	ul.large strong {
+		font-size: 19px;
+		line-height: 24px;
+		font-variant-numeric: tabular-nums;
+	}
+	ul.large span {
+		font-size: 13px;
+		line-height: 17px;
+		overflow-wrap: anywhere;
+	}
+
 	ul {
 		list-style: none;
 		display: flex;

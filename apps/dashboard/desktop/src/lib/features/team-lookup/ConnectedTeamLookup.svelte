@@ -104,7 +104,7 @@
 	const tab = $derived(session.teamLookup.tab);
 	const requestedForm = $derived(params.get('workspaceForm'));
 	const needsForms = $derived(
-		!team.robotBuildId && (section === 'Data' || !!requestedForm),
+		!team.robotBuildId && (desktop || section === 'Data' || !!requestedForm),
 	);
 	let workspaceForms = $state<{ workspace: number; forms: FormDefinition[] }>();
 	let formsLoading = $state(false);
@@ -128,6 +128,7 @@
 			standing,
 			record,
 			session.event?.id ?? '',
+			desktop,
 		),
 	);
 	const formOptions = $derived(formsData.seasons[0]?.forms ?? []);
@@ -185,6 +186,11 @@
 		session.teamLookup.connectedSection = next;
 	}
 	function selectDesktopSection(name: string) {
+		if (name.startsWith('form:')) {
+			const id = name.slice(5);
+			if (formOptions.some((form) => form.id === id)) openForm(id);
+			return;
+		}
 		if (name === 'Overview' || name === 'Matches') selectSection(name);
 		else {
 			session.teamLookup.tab = name;
@@ -417,41 +423,55 @@
 			: notes,
 	);
 	const desktopMetrics: MetricGroup[] = $derived([
-		...(typeof metrics.noShows === 'number'
-			? [
-					{
-						label: 'Attendance',
-						rows: [
-							{
-								id: 'noShows',
-								label: 'No shows',
-								value: String(metrics.noShows),
-								detail: false,
-							},
-						],
-					},
-				]
-			: []),
+		{
+			label: 'Overview',
+			rows: [
+				{
+					id: 'rawLovatScore',
+					label: 'Lovat Score',
+					value:
+						statistics?.rawLovatScore == null
+							? '—'
+							: statistics.rawLovatScore.toFixed(1),
+					detail: false,
+				},
+				{
+					id: 'opr',
+					label: 'OPR',
+					value: statistics?.opr == null ? '—' : statistics.opr.toFixed(1),
+					detail: false,
+				},
+				{
+					id: 'noShows',
+					label: 'No shows',
+					value:
+						typeof metrics.noShows === 'number' ? String(metrics.noShows) : '—',
+					detail: false,
+				},
+			],
+		},
 		...metricCategories.map((category) => ({
 			label: category.localizedName,
-			rows: category.metrics
-				.filter((m) => !m.hideOverview)
-				.map((metric) => {
-					const rank = tournamentRanks[metric.path]?.find(
-						(row) => row.team === number,
-					)?.rank;
-					return {
-						id: metric.path,
-						label: metric.localizedName,
-						value: formatMetric(metric, value(metric.path)),
-						rank: rank ? '#' + rank : undefined,
-						observations: history
-							.find((track) => track.metric === metric.path)
-							?.data.array.map((point) =>
-								typeof point.dataPoint === 'number' ? point.dataPoint : null,
-							),
-					};
-				}),
+			rows: category.metrics.map((metric) => {
+				const rank = tournamentRanks[metric.path]?.find(
+					(row) => row.team === number,
+				)?.rank;
+				return {
+					id: metric.path,
+					label: metric.abbreviatedLocalizedName,
+					accessibleLabel:
+						metric.localizedName +
+						', ' +
+						formatMetric(metric, value(metric.path)),
+					value: formatMetric(metric, value(metric.path)),
+					rank: rank ? '#' + rank : undefined,
+					observations: history
+						.find((track) => track.metric === metric.path)
+						?.data.array.map((point) =>
+							typeof point.dataPoint === 'number' ? point.dataPoint : null,
+						),
+				};
+			}),
 		})),
 	]);
 	const desktopBreakdowns = $derived(
@@ -467,17 +487,6 @@
 				: [],
 		})),
 	);
-	const connectedSourceItems = $derived([
-		{ value: 'lovat', label: 'Lovat Match Scouting' },
-		...formOptions.map((form) => ({
-			value: form.id,
-			label:
-				form.label +
-				' (' +
-				formsData.reports.filter((row) => row.forms?.[form.id]).length +
-				' reports)',
-		})),
-	]);
 </script>
 
 {#if requestedForm && availableForm}
@@ -555,17 +564,10 @@
 						rank={standing?.rank}
 						record={standing?.record ?? record}
 						event={session.event?.name}
+						forms={formOptions}
 						active={section === 'Data' ? tab : section}
 						onsection={selectDesktopSection}
-					>
-						{#snippet filters()}{#if section === 'Data'}<LookupSourceSelect
-									value="lovat"
-									items={connectedSourceItems}
-									onchange={(id) => {
-										if (id && id !== 'lovat') openForm(id);
-									}}
-								/>{/if}{/snippet}
-					</WorkspaceHeader>
+					/>
 				{:else if overview}<div class="lookup-sticky">
 						<div class="team-header">
 							<TeamLogo {number} src={team.branding.logo} imageSize={38} />

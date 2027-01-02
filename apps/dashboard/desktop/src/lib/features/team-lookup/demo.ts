@@ -55,6 +55,11 @@ const sampleMetrics: Record<string, number> = {
 	timeFeeding: 11,
 	feedingRate: 8,
 	feedsPerMatch: 4.9,
+	totalBallsFed: 88,
+	l1StartTime: 14,
+	l2StartTime: 9,
+	l3StartTime: 7,
+	autoClimbStartTime: 5,
 	contactDefenseTime: 9.7,
 	driverAbility: 4.2,
 	defenseEffectiveness: 2.4,
@@ -65,18 +70,54 @@ const sampleMetrics: Record<string, number> = {
 };
 function sampleMetric(id: string, teamIndex: number, matchIndex: number) {
 	const baseline = sampleMetrics[id];
+	const climbLevel = {
+		l1StartTime: 'L1',
+		l2StartTime: 'L2',
+		l3StartTime: 'L3',
+	}[id as 'l1StartTime' | 'l2StartTime' | 'l3StartTime'];
+	function observedBreakdown(path: string) {
+		const i = configuredBreakdowns.findIndex((item) => item.id === path);
+		const options = configuredBreakdowns[i]?.options ?? [];
+		return options[(i + teamIndex + matchIndex) % options.length]?.id;
+	}
+	if (climbLevel && observedBreakdown('climbResult') !== climbLevel)
+		return null;
+	if (
+		id === 'autoClimbStartTime' &&
+		observedBreakdown('autoClimb') === 'NOT_ATTEMPTED'
+	)
+		return null;
+	const offsets = [0.04, -0.08, 0.03, 0.07, -0.06];
+	const phase =
+		[...id].reduce((sum, char) => sum + char.charCodeAt(0), teamIndex) %
+		offsets.length;
 	return baseline === undefined
 		? null
 		: Math.round(
-				baseline * (1 - teamIndex * 0.085) * (0.83 + matchIndex * 0.085) * 100,
+				baseline *
+					(1 - teamIndex * 0.085) *
+					(1 + offsets[(phase + matchIndex) % offsets.length]) *
+					100,
 			) / 100;
 }
+
+const demoOverview = Object.fromEntries(
+	teams.map((team, index) => [
+		team.number,
+		{
+			rawLovatScore: Math.round(310.4 * (1 - index * 0.085) * 10) / 10,
+			opr: Math.round(132.7 * (1 - index * 0.085) * 10) / 10,
+			noShows: 0,
+		},
+	]),
+);
 
 const sources = [
 	{
 		id: 'regional',
 		label: 'San Francisco Regional',
 		displayName: 'Lovat Match Scouting',
+		demoOverview,
 		teamStandings: { 8033: { rank: 5, record: '5-2-0' } },
 		season: '2026',
 		reportSources: ['regional'],
@@ -85,6 +126,7 @@ const sources = [
 	{
 		id: 'practice',
 		label: 'Practice event',
+		demoOverview,
 		season: '2026',
 		reportSources: ['practice'],
 		build: 'practice',

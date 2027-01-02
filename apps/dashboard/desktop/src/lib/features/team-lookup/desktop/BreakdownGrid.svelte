@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Glyph from '#lib/components/Icon.svelte';
+	import Segments from '../Segments.svelte';
 	import { SearchField } from '@highlanderrobotics/magnolia-svelte/v2';
 	let {
 		rows,
@@ -8,8 +9,13 @@
 		rows: readonly {
 			id: string;
 			label: string;
-			segments: readonly { id: string; label: string; percent: number }[];
+			segments: readonly {
+				id: string;
+				label: string;
+				percent: number;
+			}[];
 			href?: string;
+			detail?: boolean;
 		}[];
 		onopen: (id: string) => void;
 	} = $props();
@@ -50,30 +56,28 @@
 			<article>
 				{#if row.href}<a href={row.href} onclick={(e) => navigate(e, row.id)}
 						>{row.label}<Glyph name="chevron_right" size={18} /></a
-					>{:else}<button class="open" onclick={() => onopen(row.id)}
+					>{:else if row.detail !== false}<button
+						class="open"
+						onclick={() => onopen(row.id)}
 						>{row.label}<Glyph name="chevron_right" size={18} /></button
-					>{/if}
-				{#if total > 0}
-					<div class="bar" aria-hidden="true">
-						{#each valid as segment, index (segment.id)}<div
-								style:flex-grow={segment.percent}
-								style:--tone={String(index % 6)}
-							></div>{/each}
-					</div>
-					<ul>
-						{#each valid as segment, index (segment.id)}<li>
-								<i style:--tone={String(index % 6)}></i><span
-									>{segment.label}</span
-								><strong>{Math.round(segment.percent)}%</strong>
-							</li>{/each}
-					</ul>
-				{:else}<p class="empty">No observations</p>{/if}
+					>{:else}<h4>{row.label}</h4>{/if}
+				{#if total > 0}<Segments segments={valid} large />{:else}<p
+						class="empty"
+					>
+						No observations
+					</p>{/if}
 			</article>
 		{:else}<p class="empty">No breakdowns available.</p>{/each}
 	</div>
 </section>
 
 <style>
+	h4 {
+		font:
+			500 16px/22px Roboto,
+			sans-serif;
+		margin: 0;
+	}
 	.title {
 		display: flex;
 		justify-content: space-between;
@@ -99,7 +103,7 @@
 	}
 	.grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(430px, 100%), 1fr));
 		gap: 12px;
 		align-items: start;
 	}
@@ -127,46 +131,6 @@
 		width: 100%;
 		cursor: pointer;
 		text-align: left;
-	}
-	.bar {
-		display: flex;
-		height: 12px;
-		gap: 2px;
-		border-radius: 4px;
-		overflow: hidden;
-		margin: 14px 0;
-	}
-	.bar div,
-	i {
-		background: color-mix(
-			in srgb,
-			var(--mg-primary, #b59aff) calc(100% - var(--tone) * 15%),
-			#4b4b4b
-		);
-		flex-basis: 0;
-	}
-	ul {
-		list-style: none;
-		padding: 0;
-		margin: 0;
-		display: grid;
-		gap: 8px;
-	}
-	li {
-		display: grid;
-		grid-template-columns: 9px minmax(0, 1fr) auto;
-		align-items: center;
-		gap: 8px;
-		font-size: 13px;
-	}
-	i {
-		width: 9px;
-		height: 9px;
-		border-radius: 2px;
-	}
-	strong {
-		font-variant-numeric: tabular-nums;
-		font-weight: 500;
 	}
 	.empty {
 		padding: 10px 0;

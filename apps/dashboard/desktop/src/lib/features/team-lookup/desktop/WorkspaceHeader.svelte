@@ -1,5 +1,4 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
 	import TeamLogo from '#lib/shared/components/TeamLogo.svelte';
 	import FavoriteTeamButton from '../FavoriteTeamButton.svelte';
 	import SegmentedChoice from '#lib/shared/components/SegmentedChoice.svelte';
@@ -13,10 +12,9 @@
 		rank,
 		record,
 		event,
-		eventUrl,
 		active,
 		onsection,
-		filters,
+		forms = [],
 	}: {
 		number: number;
 		displayNumber?: string | number;
@@ -27,18 +25,16 @@
 		rank?: number | null;
 		record?: string | null;
 		event?: string;
-		eventUrl?: string;
 		active: string;
 		onsection: (section: string) => void;
-		filters?: Snippet;
+		forms?: readonly { id: string; label: string }[];
 	} = $props();
-	const sections = [
-		'Overview',
-		'Metrics',
-		'Breakdowns',
-		'Notes',
-		'Matches',
-	].map((value) => ({ value, label: value }));
+	const sections = $derived([
+		...['Overview', 'Metrics', 'Breakdowns', 'Notes', 'Matches'].map(
+			(value) => ({ value, label: value }),
+		),
+		...forms.map((form) => ({ value: 'form:' + form.id, label: form.label })),
+	]);
 </script>
 
 <div class="workspace-header">
@@ -56,14 +52,7 @@
 			</div>
 		</div>
 		<div class="context">
-			{#if event}
-				<div class="event">
-					<span>Selected tournament</span>
-					{#if eventUrl}<a href={eventUrl} target="_blank" rel="noreferrer"
-							>{event}</a
-						>{:else}<strong>{event}</strong>{/if}
-				</div>
-			{/if}
+			{#if event}<div class="event"><strong>{event}</strong></div>{/if}
 			{#if rank != null || record}
 				<div class="standing">
 					<span>Rank</span><strong>{rank == null ? '—' : '#' + rank}</strong>
@@ -80,7 +69,6 @@
 			items={sections}
 			bind:value={() => active, onsection}
 		/>
-		{#if filters}<div class="filters">{@render filters()}</div>{/if}
 	</div>
 </div>
 
@@ -142,15 +130,11 @@
 		font-size: 12px;
 		color: var(--mg-v2-color-fg-secondary, #b7b7b7);
 	}
-	.context strong,
-	.context a {
+	.context strong {
 		font-size: 15px;
 		font-weight: 500;
 		color: inherit;
 		text-decoration: none;
-	}
-	.context a:hover {
-		text-decoration: underline;
 	}
 	.standing {
 		padding-left: 20px;
@@ -168,30 +152,8 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 12px;
-		flex-wrap: wrap;
-	}
-	.filters {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		flex-wrap: wrap;
-		min-width: 0;
-	}
-	.filters :global(.mg2-select) {
-		min-width: 0;
-		max-width: 300px;
-		gap: 0;
-	}
-	.filters :global(.mg2-select > label) {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		clip-path: inset(50%);
-		overflow: hidden;
-		white-space: nowrap;
-	}
-	.filters :global(.mg2-select-button) {
-		min-height: 36px;
+		overflow-x: auto;
+		flex-wrap: nowrap;
 	}
 	@media (max-width: 1100px) {
 		.context {

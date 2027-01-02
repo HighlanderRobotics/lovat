@@ -8,6 +8,8 @@ import {
 } from './workspaceForms.ts';
 import { validateDefinition } from '#lib/features/forms/domain.ts';
 import { distribution } from './model.ts';
+import { metricCategories, breakdowns } from '#lib/metrics.ts';
+import { demoLookup } from './demo';
 
 const team = { number: 8033, name: 'Example', branding: {} };
 describe('workspace form responses in Team Lookup', () => {
@@ -96,5 +98,88 @@ describe('workspace form responses in Team Lookup', () => {
 		expect(
 			workspaceLookup([{ ...demo, committed: false }], team).reports,
 		).toEqual([]);
+	});
+	it('keeps desktop tabs for committed forms with no scoped team responses', () => {
+		const demo = samplePitForm();
+		const empty = {
+			...demo,
+			id: 'empty-form',
+			name: 'Empty form',
+			responses: [],
+		};
+		const draft = { ...empty, id: 'draft', committed: false };
+		const alliance = { ...empty, id: 'alliance', target: 'alliance' as const };
+		const desktop = workspaceLookup(
+			[demo, empty, draft, alliance],
+			team,
+			undefined,
+			undefined,
+			undefined,
+			true,
+		);
+		expect(desktop.seasons[0]?.forms.map((form) => form.id)).toEqual([
+			demo.id,
+			empty.id,
+		]);
+		expect(
+			desktop.reports.every((report) => report.forms?.[empty.id] === undefined),
+		).toBe(true);
+		expect(
+			workspaceLookup([demo, empty], team).seasons[0]?.forms.map(
+				(form) => form.id,
+			),
+		).toEqual([demo.id]);
+	});
+});
+
+describe('legacy lookup catalog', () => {
+	it('includes all nine original discrete breakdown metrics and total balls fed', () => {
+		expect(breakdowns.map((row) => row.path)).toEqual([
+			'robotRole',
+			'fieldTraversal',
+			'climbResult',
+			'beached',
+			'scoresWhileMoving',
+			'intakeType',
+			'disrupts',
+			'feederType',
+			'autoClimb',
+		]);
+		expect(
+			metricCategories.flatMap((group) =>
+				group.metrics.map((metric) => metric.path),
+			),
+		).toContain('totalBallsFed');
+		expect(
+			breakdowns
+				.find((row) => row.path === 'autoClimb')
+				?.segments.map((segment) => segment.path),
+		).toEqual(['NOT_ATTEMPTED', 'FAILED', 'SUCCEEDED']);
+	});
+});
+
+describe('labelled desktop demo seed', () => {
+	it('contains a real simulated observation for every legacy metric for each demo roster team', () => {
+		const source = demoLookup.sources.find(
+			(source) => source.id === 'regional',
+		)!;
+		for (const team of demoLookup.teams) {
+			const reports = demoLookup.reports.filter(
+				(report) => report.team === team.number && report.source === source.id,
+			);
+			for (const metric of metricCategories.flatMap((group) => group.metrics)) {
+				expect(
+					reports.some(
+						(report) => typeof report.metrics?.[metric.path] === 'number',
+					),
+					metric.path + ' team ' + team.number,
+				).toBe(true);
+			}
+			expect(source.demoOverview?.[team.number]?.rawLovatScore).toBeGreaterThan(
+				0,
+			);
+			expect(source.demoOverview?.[team.number]?.opr).toBeGreaterThan(0);
+			expect(source.demoOverview?.[team.number]?.noShows).toBe(0);
+		}
 	});
 });

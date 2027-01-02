@@ -75,6 +75,10 @@ export interface Source {
 	eventUrl?: string;
 	build: string;
 	teamStandings?: Readonly<Record<number, { rank: number; record: string }>>;
+	/** Only present in the labelled demo fixtures; not an official match statistic. */
+	demoOverview?: Readonly<
+		Record<number, { rawLovatScore: number; opr: number; noShows: number }>
+	>;
 }
 export interface RobotPhoto {
 	team: number;

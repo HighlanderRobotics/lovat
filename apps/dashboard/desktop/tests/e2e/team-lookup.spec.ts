@@ -409,9 +409,20 @@ test('desktop lookup defaults to compact overview with accessible score history 
 	await expect(
 		page.getByRole('img', { name: 'Team 8033 robot' }),
 	).toBeVisible();
+	await expect(page.getByRole('combobox', { name: 'Data source' })).toHaveCount(
+		0,
+	);
+	await expect(page.getByRole('combobox', { name: 'Tournament' })).toHaveCount(
+		0,
+	);
 	await expect(
-		page.getByRole('combobox', { name: 'Data source' }),
-	).toContainText('Official match results');
+		page.getByRole('button', { name: /Change tournament/ }),
+	).toHaveCount(0);
+	await expect(
+		page
+			.locator('.workspace-header .event')
+			.getByText('CA District San Francisco Event', { exact: true }),
+	).toBeVisible();
 	await tabs.getByRole('button', { name: 'Metrics', exact: true }).click();
 	const table = page.getByRole('region', { name: 'Team metrics', exact: true });
 	await expect(table).toBeVisible();
@@ -440,6 +451,13 @@ test('desktop lookup defaults to compact overview with accessible score history 
 	await tabs.getByRole('button', { name: 'Breakdowns', exact: true }).click();
 	const breakdowns = page.getByRole('region', { name: 'Team breakdowns' });
 	await expect(breakdowns.getByText('Win', { exact: true })).toBeVisible();
+	await expect(breakdowns.getByText('Roles', { exact: true })).toBeVisible();
+	await expect(
+		breakdowns.getByText('Auto Climb', { exact: true }),
+	).toBeVisible();
+	await expect(
+		breakdowns.getByText('Match margin', { exact: true }),
+	).toHaveCount(0);
 	await breakdowns
 		.getByRole('searchbox', { name: 'Search breakdowns' })
 		.fill('nonexistent');
@@ -487,4 +505,59 @@ test('desktop lookup defaults to compact overview with accessible score history 
 		'href',
 		/2026nvlv_qm/,
 	);
+});
+
+test('desktop form tabs keep one scoped view for each form without dropdowns', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.goto('/dashboard/team-lookup?team=8033&source=regional');
+	const tabs = page.getByRole('group', { name: 'Team Lookup sections' });
+	const form = tabs.getByRole('button', {
+		name: 'DCMP Pit Scouting',
+		exact: true,
+	});
+	await expect(form).toBeVisible();
+	await form.click();
+	await expect(form).toHaveAttribute('aria-pressed', 'true');
+	await expect(
+		page.getByRole('region', { name: 'DCMP Pit Scouting', exact: true }),
+	).toBeVisible();
+	await expect(
+		page.getByText('Rate their electrical reliability', { exact: true }),
+	).toBeVisible();
+	await expect(page.getByRole('combobox', { name: 'Data source' })).toHaveCount(
+		0,
+	);
+	await expect(
+		page.getByRole('button', { name: /Change tournament/ }),
+	).toHaveCount(0);
+	await tabs.getByRole('button', { name: 'Metrics', exact: true }).click();
+	const metrics = page.getByRole('region', {
+		name: 'Team metrics',
+		exact: true,
+	});
+	await expect(metrics).toBeVisible();
+	await expect(form).toHaveAttribute('aria-pressed', 'false');
+	await expect(metrics.locator('.cards > .metric').first()).toBeVisible();
+	await expect(metrics.getByText('L1 Time', { exact: true })).toBeVisible();
+	await expect(
+		metrics.getByText('Total Fuel Fed', { exact: true }),
+	).toBeVisible();
+	await tabs.getByRole('button', { name: 'Breakdowns', exact: true }).click();
+	await expect(
+		page
+			.getByRole('region', { name: 'Team breakdowns' })
+			.getByText('Auto Climb', { exact: true }),
+	).toBeVisible();
+	await expect(
+		page.getByRole('region', { name: 'Team breakdowns' }).locator('ul.large'),
+	).toHaveCount(9);
+	await expect(
+		page
+			.getByRole('region', { name: 'Team breakdowns' })
+			.locator('ul.large li')
+			.first(),
+	).toHaveCSS('min-height', '72px');
 });

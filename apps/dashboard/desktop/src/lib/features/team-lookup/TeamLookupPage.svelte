@@ -12,7 +12,6 @@
 	import {
 		IconButton,
 		ProgressBar,
-		Select,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import LookupSourceSelect from './LookupSourceSelect.svelte';
 	import FormPhotoCarousel from './FormPhotoCarousel.svelte';
@@ -49,6 +48,10 @@
 	import HistoricalMatches from './desktop/HistoricalMatches.svelte';
 	import { scoreDistribution } from './desktop/score-distribution';
 	import type { MetricGroup } from './desktop/metric-cards';
+	import {
+		metricCategories as legacyMetricCategories,
+		breakdowns as legacyBreakdowns,
+	} from '#lib/metrics.ts';
 
 	let {
 		session,
@@ -68,6 +71,17 @@
 	const data = $derived(workspace?.data ?? lookup.data);
 	const tabs = ['Metrics', 'Breakdowns', 'Notes'];
 	function selectDesktopSection(name: string) {
+		if (name.startsWith('form:')) {
+			const id = name.slice(5);
+			if (!season?.forms.some((form) => form.id === id)) return;
+			if (workspace) {
+				if (id !== workspace.form) workspace.onSource(id);
+			} else {
+				lookup.form = id;
+				lookup.section = 'Data';
+			}
+			return;
+		}
 		if (workspace) {
 			if (name === 'Overview' || name === 'Matches') workspace.onSection(name);
 			else {
@@ -76,8 +90,10 @@
 			}
 			return;
 		}
-		if (name === 'Overview' || name === 'Matches') lookup.section = name;
-		else {
+		if (name === 'Overview' || name === 'Matches') {
+			lookup.form = undefined;
+			lookup.section = name;
+		} else {
 			lookup.section = 'Data';
 			lookup.form = undefined;
 			selectTab(name);
@@ -352,25 +368,6 @@
 		else if (value === 'custom' && scopedForm) lookup.form = scopedForm.id;
 	}
 
-	function selectTournament(id: string | null) {
-		if (!id || !data.sources.some((option) => option.id === id)) return;
-		lookup.source = id;
-		lookup.form = undefined;
-		const url = new URL(currentUrl.href);
-		url.searchParams.set('source', id);
-		replaceState(url, page.state);
-	}
-	const tournamentItems = $derived(
-		data.sources
-			.filter(
-				(option) =>
-					option.id === source.id || !!option.teamStandings?.[teamNumber],
-			)
-			.map((option) => ({
-				value: option.id,
-				label: option.eventUrl ? option.label : option.label + ' · Demo',
-			})),
-	);
 	const officialMatches = $derived(
 		reports.filter((report) => report.officialMatch),
 	);
@@ -433,8 +430,8 @@
 			return isAnswered(answer) ? [{ report, answer }] : [];
 		});
 	}
-	const desktopMetricGroups: MetricGroup[] = $derived(
-		(season?.categories ?? []).map((category) => ({
+	const desktopMetricGroups: MetricGroup[] = $derived([
+		...(season?.categories ?? []).map((category) => ({
 			label: category.label,
 			rows: category.metrics.map((item) => {
 				const standing = metricStanding(item, scoped, teamNumber);
@@ -465,9 +462,59 @@
 				};
 			}),
 		})),
-	);
-	const desktopBreakdowns = $derived(
-		(season?.breakdowns ?? []).map((item) => ({
+		...(source.eventUrl && season?.label === '2026'
+			? legacyMetricCategories.map((category) => ({
+					label: category.localizedName,
+					rows: category.metrics.map((metric) => ({
+						id: metric.path,
+						label: metric.abbreviatedLocalizedName,
+						value: '—',
+						detail: false,
+					})),
+				}))
+			: []),
+		...(season?.label === '2026'
+			? [
+					{
+						label: 'Overview',
+						rows: [
+							{
+								id: 'rawLovatScore',
+								label: 'Lovat Score',
+								value:
+									source.demoOverview?.[teamNumber]?.rawLovatScore.toFixed(1) ??
+									'—',
+								detail: false,
+							},
+							{
+								id: 'opr',
+								label: 'OPR',
+								value: source.demoOverview?.[teamNumber]?.opr.toFixed(1) ?? '—',
+								detail: false,
+							},
+							{
+								id: 'noShows',
+								label: 'No shows',
+								value:
+									source.demoOverview?.[teamNumber]?.noShows.toString() ?? '—',
+								detail: false,
+							},
+						],
+					},
+				]
+			: []),
+	]);
+
+	const desktopBreakdowns = $derived([
+		...(source.eventUrl && season?.label === '2026'
+			? legacyBreakdowns.map((definition) => ({
+					id: definition.path,
+					label: definition.localizedName,
+					segments: [],
+					detail: false,
+				}))
+			: []),
+		...(season?.breakdowns ?? []).map((item) => ({
 			id: item.id,
 			label: item.label,
 			href:
@@ -481,7 +528,7 @@
 					.filter(isAnswered),
 			),
 		})),
-	);
+	]);
 	function openDesktopDetail(id: string, target: RouteName) {
 		onaction({
 			type: 'navigation.open',
@@ -617,33 +664,19 @@
 					{account}
 					rank={source.teamStandings?.[teamNumber]?.rank}
 					record={source.teamStandings?.[teamNumber]?.record}
-					event={!workspace && tournamentItems.length > 1
-						? undefined
-						: source.label}
-					eventUrl={source.eventUrl}
+					event={workspace
+						? (session.event?.name ?? source.label)
+						: source.eventUrl
+							? source.label
+							: source.label + ' · Demo'}
+					forms={season?.forms ?? []}
 					active={section === 'Data'
 						? selectedForm
-							? ''
+							? 'form:' + selectedForm.id
 							: lookup.tab
 						: section}
 					onsection={selectDesktopSection}
-				>
-					{#snippet filters()}
-						{#if !workspace && tournamentItems.length > 1}<Select
-								label="Tournament"
-								items={tournamentItems}
-								bind:value={() => source.id, selectTournament}
-							/>{/if}
-						{#if section !== 'Matches'}<LookupSourceSelect
-								items={sourceItems}
-								value={workspace?.form ?? (selectedForm ? 'custom' : 'lovat')}
-								onchange={(value) => {
-									setSource(value);
-									if (value === 'custom') lookup.section = 'Data';
-								}}
-							/>{/if}
-					{/snippet}
-				</WorkspaceHeader>
+				/>
 			{:else}
 				<div class="lookup-hero">
 					<div class="lookup-identity">
@@ -843,13 +876,6 @@
 					{:else}
 						{#if !desktop}
 							<div class="source-field" bind:this={sourceField}>
-								{#if desktop && !workspace && tournamentItems.length > 1}
-									<Select
-										label="Tournament"
-										items={tournamentItems}
-										bind:value={() => source.id, selectTournament}
-									/>
-								{/if}
 								<LookupSourceSelect
 									items={sourceItems}
 									value={workspace?.form ?? (selectedForm ? 'custom' : 'lovat')}
@@ -870,7 +896,12 @@
 									>{/each}
 							</div>
 						{/if}
-						{#if !reports.length}<p>
+						{#if desktop && selectedForm && !reports.some((report) => report.forms?.[selectedForm.id])}
+							<section class="desktop-blank" aria-label={selectedForm.label}>
+								<h3>{selectedForm.label}</h3>
+								<p>No responses for this team and tournament.</p>
+							</section>
+						{:else if !reports.length && !desktop}<p>
 								No {source.eventUrl ? 'published matches' : 'scouting reports'} for
 								this team in {source.label}.
 							</p>
@@ -983,8 +1014,18 @@
 								{@const responses = reports.filter(
 									(report) => report.forms?.[form.id] != null,
 								)}
-								<section class="form-answers">
-									{#each form.questions as question (question.id)}
+								{#if desktop}<div class="form-title">
+										<h3>{form.label}</h3>
+										<small
+											>{responses.length}
+											{responses.length === 1 ? 'response' : 'responses'}</small
+										>
+									</div>{/if}
+								<section
+									class="form-answers"
+									aria-label={desktop ? form.label : undefined}
+								>
+									{#each form.questions as question (form.id + ':' + question.id)}
 										{@const rows = answers(form, question)}
 										{@const aggregate = responses.length > 1}
 										{@const chart =
@@ -1006,7 +1047,7 @@
 													/>
 													<strong>{question.label}</strong>
 												</div>
-												{#key `${source.id}:${teamNumber}:${question.id}`}
+												{#key `${source.id}:${teamNumber}:${form.id}:${question.id}`}
 													{#if question.kind === 'photo'}
 														<FormPhotoCarousel
 															label={question.label}
@@ -1783,6 +1824,37 @@
 	}
 	.form-answers {
 		margin-block-start: 15px;
+	}
+	:global(.desktop-layout) .form-answers {
+		display: block;
+		columns: 340px 3;
+		column-gap: 12px;
+		margin-top: 10px;
+	}
+	:global(.desktop-layout) .form-answers .answer-summary {
+		border-radius: 8px;
+		break-inside: avoid;
+		margin-bottom: 12px;
+		width: 100%;
+		box-sizing: border-box;
+	}
+	:global(.desktop-layout) .form-answers .answer-summary.spacious {
+		grid-column: span 1;
+		min-width: 0;
+	}
+	.form-title {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 12px;
+	}
+	.form-title h3 {
+		font:
+			500 20px/26px Roboto,
+			sans-serif;
+	}
+	.form-title small {
+		color: var(--mg-v2-color-fg-secondary, #b7b7b7);
 	}
 	.answer-summary {
 		border-radius: 12px;

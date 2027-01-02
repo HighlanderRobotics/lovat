@@ -66,7 +66,8 @@ export const metricCategories: MetricCategoryData[] = [
 		metrics: [
 			{ localizedName: 'Time spent feeding in a match', abbreviatedLocalizedName: 'Time Feeding', units: 's', path: 'timeFeeding' },
 			{ localizedName: 'Fuel fed per second', abbreviatedLocalizedName: 'Feeding Rate', units: ' bps', path: 'feedingRate' },
-			{ localizedName: 'Feeing volleys/dumps per match', abbreviatedLocalizedName: 'Feeds/Match', path: 'feedsPerMatch' }
+			{ localizedName: 'Feeing volleys/dumps per match', abbreviatedLocalizedName: 'Feeds/Match', path: 'feedsPerMatch' },
+			{ localizedName: 'Total fuel fed per match', abbreviatedLocalizedName: 'Total Fuel Fed', path: 'totalBallsFed' }
 		]
 	},
 	{
@@ -185,6 +186,11 @@ export const breakdowns: BreakdownData[] = [
 		localizedName: 'Feeder Type',
 		path: 'feederType',
 		segments: [seg('Continuous', 'CONTINUOUS'), seg('Stop to Shoot', 'STOP_TO_SHOOT'), seg('Dump', 'DUMP')]
+	},
+	{
+		localizedName: 'Auto Climb',
+		path: 'autoClimb',
+		segments: [seg('Not Attempted', 'NOT_ATTEMPTED'), seg('Failed', 'FAILED'), seg('Succeeded', 'SUCCEEDED')]
 	}
 ];
 
