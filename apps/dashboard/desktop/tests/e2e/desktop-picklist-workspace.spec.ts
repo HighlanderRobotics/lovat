@@ -6,7 +6,7 @@ test('collaborative workspace provides editable notes, layouts, selected teams, 
 }) => {
 	await page.goto('/dashboard/picklists');
 	const live = page.locator('.design-frame > .design-page');
-	await live.getByRole('button', { name: /DCMP 1st Pick/ }).click();
+	await live.getByRole('button', { name: /^DCMP 1st Pick/ }).click();
 	const workspace = live.getByRole('region', {
 		name: 'Desktop picklist workspace',
 	});
@@ -246,12 +246,10 @@ test('collaborative workspace provides editable notes, layouts, selected teams, 
 	const csv = await readFile((await download.path())!, 'utf8');
 	expect(csv).toContain('Drive team');
 	expect(csv).toContain('Strong auto, investigate climb');
-	await page.getByRole('button', { name: 'Picklist settings' }).click();
-	const settings = page.getByRole('dialog', { name: 'Picklist settings' });
 	await expect(
-		settings.getByRole('button', { name: 'Export CSV', exact: true }),
+		page.getByRole('button', { name: 'Picklist settings' }),
 	).toHaveCount(0);
-	await settings.getByRole('button', { name: 'Done', exact: true }).click();
+
 	await row.locator('.team').click();
 	await expect(
 		workspace.getByRole('button', { name: 'Pin 8033' }),
@@ -694,7 +692,7 @@ test('new metric follows cursor and can be inserted before another column or can
 	await expect(ghost).toHaveCount(0);
 });
 
-test('settings palette dropdown supports all palettes and persists across reload', async ({
+test('user settings palette dropdown supports all palettes and persists across reload', async ({
 	page,
 }) => {
 	await page.goto('/dashboard/picklists/view?list=dcmp-first&workspace=1');
@@ -705,14 +703,25 @@ test('settings palette dropdown supports all palettes and persists across reload
 	const scoreCells = table.locator('td.score');
 	await expect(scoreCells.first()).not.toHaveText('—');
 	const style = (el: HTMLElement) => el.style.backgroundColor;
+	const returnToPicklist = async () => {
+		await page
+			.getByRole('complementary', { name: 'Dashboard sidebar' })
+			.getByRole('button', { name: 'Picklists', exact: true })
+			.click();
+		await page
+			.getByRole('region', { name: 'Workspace picklists' })
+			.locator('.list-row')
+			.filter({ hasText: 'DCMP 1st Pick' })
+			.click();
+	};
 	expect(await scoreCells.first().evaluate(style)).toBe('');
 	await expect(scoreCells.first()).not.toHaveCSS(
 		'border-bottom-color',
 		'rgba(0, 0, 0, 0)',
 	);
-	await page.getByRole('button', { name: 'Picklist settings' }).click();
-	const settings = page.getByRole('dialog', { name: 'Picklist settings' });
-	const palette = settings.getByRole('combobox', { name: /Column colors/ });
+	await page.getByRole('button', { name: 'Account settings' }).click();
+	const settings = page.locator('.settings-page');
+	const palette = settings.getByRole('combobox', { name: /column colors/i });
 	await expect(palette).toContainText('None');
 	await palette.click();
 	for (const name of [
@@ -735,7 +744,7 @@ test('settings palette dropdown supports all palettes and persists across reload
 		).toHaveCount(1);
 	}
 	await settings.getByRole('option', { name: 'Purple', exact: true }).click();
-	await settings.getByRole('button', { name: 'Done', exact: true }).click();
+	await returnToPicklist();
 	await expect
 		.poll(() => scoreCells.first().evaluate(style))
 		.toBe('rgba(147, 96, 224, 0.64)');
@@ -754,22 +763,22 @@ test('settings palette dropdown supports all palettes and persists across reload
 	await expect
 		.poll(() => scoreCells.first().evaluate(style))
 		.toBe('rgba(147, 96, 224, 0.64)');
-	await page.getByRole('button', { name: 'Picklist settings' }).click();
+	await page.getByRole('button', { name: 'Account settings' }).click();
 	await palette.click();
 	await settings
 		.getByRole('option', { name: 'Reverse rainbow', exact: true })
 		.click();
-	await settings.getByRole('button', { name: 'Done', exact: true }).click();
+	await returnToPicklist();
 	await expect
 		.poll(() => scoreCells.first().evaluate(style))
 		.toBe('rgba(184, 68, 82, 0.48)');
 	await expect
 		.poll(() => scoreCells.last().evaluate(style))
 		.toBe('rgba(147, 96, 224, 0.48)');
-	await page.getByRole('button', { name: 'Picklist settings' }).click();
+	await page.getByRole('button', { name: 'Account settings' }).click();
 	await palette.click();
 	await settings.getByRole('option', { name: 'None', exact: true }).click();
-	await settings.getByRole('button', { name: 'Done', exact: true }).click();
+	await returnToPicklist();
 	await expect.poll(() => scoreCells.first().evaluate(style)).toBe('');
 	await expect(scoreCells.first()).not.toHaveCSS(
 		'border-bottom-color',
@@ -914,10 +923,10 @@ test('picklist title has an inline back action and per-list icon; columns minimi
 	await page.goto('/dashboard/picklists');
 	const first = page
 		.getByRole('region', { name: 'Workspace picklists' })
-		.getByRole('button', { name: /DCMP custom pick/ });
+		.getByRole('button', { name: /^DCMP custom pick/ });
 	const second = page
 		.getByRole('region', { name: 'Workspace picklists' })
-		.getByRole('button', { name: /DCMP 2nd Pick/ });
+		.getByRole('button', { name: /^DCMP 2nd Pick/ });
 	await expect(first.locator('[data-app-glyph="shield"]')).toHaveCount(1);
 	await expect(
 		second.locator('[data-app-glyph="format_list_numbered"]'),
@@ -937,7 +946,7 @@ test('recent picklists show the last three in the sidebar, remember icons and op
 		'Pre-DCMP Practice',
 		'SF 1st Pick',
 	]) {
-		await list.getByRole('button', { name: new RegExp(name) }).click();
+		await list.getByRole('button', { name: new RegExp('^' + name) }).click();
 		await expect(
 			page.getByRole('heading', { name, exact: true }),
 		).toBeVisible();
@@ -973,4 +982,70 @@ test('recent picklists show the last three in the sidebar, remember icons and op
 	await expect(
 		page.getByText('Sample preview · simulated scouting metrics and notes'),
 	).toHaveCount(0);
+});
+
+test('share, duplicate from library, and corner deletion replace picklist settings', async ({
+	page,
+}) => {
+	await page.goto('/dashboard/picklists/view?list=dcmp-first');
+	const workspace = page.getByRole('region', {
+		name: 'Desktop picklist workspace',
+	});
+	await expect(workspace).toBeVisible();
+	await expect(
+		page.getByRole('button', { name: 'Picklist settings' }),
+	).toHaveCount(0);
+	await page.getByRole('button', { name: 'Share', exact: true }).click();
+	const share = page.getByRole('dialog', { name: 'Share picklist' });
+	await expect(share).toContainText('Team 8033');
+	await expect(
+		share.getByRole('button', { name: 'Share with team' }),
+	).toBeDisabled();
+	await share.getByRole('button', { name: 'Cancel' }).click();
+	const row = workspace.locator('tr[data-team="8033"]');
+	await row.getByRole('button', { name: /^(Add note|Edit note:)/ }).click();
+	const note = row.getByRole('textbox', { name: 'Note for 8033 · Notes' });
+	await note.fill('Duplicate me');
+	await note.press('Enter');
+	await expect(row).toContainText('Duplicate me');
+	await page
+		.getByRole('complementary', { name: 'Dashboard sidebar' })
+		.getByRole('button', { name: 'All picklists' })
+		.click();
+	const library = page.getByRole('region', { name: 'Workspace picklists' });
+	await library
+		.getByRole('button', {
+			name: 'Picklist menu for DCMP 1st Pick',
+			exact: true,
+		})
+		.click();
+	await page
+		.getByRole('menu', { name: 'Picklist menu for DCMP 1st Pick' })
+		.getByRole('menuitem', { name: 'Duplicate', exact: true })
+		.click();
+	await expect(
+		page.getByRole('heading', { name: 'DCMP 1st Pick copy', exact: true }),
+	).toBeVisible();
+	await expect(workspace.locator('tr[data-team="8033"]')).toContainText(
+		'Duplicate me',
+	);
+	const deleteButton = page.getByRole('button', {
+		name: 'Delete picklist',
+		exact: true,
+	});
+	await deleteButton.click();
+	const confirm = page.getByRole('dialog', { name: 'Delete picklist?' });
+	await confirm.getByRole('button', { name: 'Cancel' }).click();
+	await expect(
+		page.getByRole('heading', { name: 'DCMP 1st Pick copy', exact: true }),
+	).toBeVisible();
+	await deleteButton.click();
+	await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
+	await expect(library).toBeVisible();
+	await expect(
+		library.getByRole('button', { name: /DCMP 1st Pick copy/ }),
+	).toHaveCount(0);
+	await expect(
+		library.getByRole('button', { name: /^DCMP 1st Pick Created/ }),
+	).toBeVisible();
 });

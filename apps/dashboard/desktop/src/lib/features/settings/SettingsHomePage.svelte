@@ -4,6 +4,7 @@
 		Card,
 		Dialog,
 		IconButton,
+		Select,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import type { RouteName } from '#lib/app/routing/routes.ts';
@@ -11,6 +12,16 @@
 	import { signOut } from '#lib/features/settings/signOut.ts';
 	import { googleLinkUrl, switchTeam } from '#lib/api/endpoints.ts';
 	import { isTauri } from '#lib/config.ts';
+	import { untrack } from 'svelte';
+	import {
+		performanceLegend,
+		performancePaletteOptions,
+		normalizePerformancePalette,
+		palettePartition,
+		readPerformancePalette,
+		writePerformancePalette,
+		type PerformancePalette,
+	} from '#lib/features/picklists/workspace/performance-colors.ts';
 	let linkError = $state(false);
 	async function linkGoogle() {
 		linkError = false;
@@ -33,6 +44,20 @@
 	}: FeaturePageProps = $props();
 	const user = $derived(session.user);
 	const admin = $derived(user?.role === 'admin');
+	const colorPartition = $derived(palettePartition(session.data.kind, user));
+	let palette = $state<PerformancePalette>('off');
+	let paletteError = $state<string | null>(null);
+	$effect(() => {
+		const partition = colorPartition;
+		untrack(() => {
+			palette = readPerformancePalette(partition);
+			paletteError = null;
+		});
+	});
+	function setPalette(value: string | null) {
+		palette = normalizePerformancePalette(value);
+		paletteError = writePerformancePalette(colorPartition, palette);
+	}
 	let confirmingLogout = $state(false);
 	let confirmingSwitch = $state(false);
 	let switchBusy = $state(false);
@@ -235,6 +260,22 @@
 						>
 					</div>
 				</Card>
+				<Card title="Preferences">
+					<div class="palette-settings">
+						<Select
+							label="Picklist column colors"
+							items={performancePaletteOptions}
+							bind:value={() => palette, setPalette}
+							disabled={!colorPartition}
+						/>
+						{#if palette !== 'off'}<div class="palette-legend">
+								<span>Worst</span><i
+									style:background={performanceLegend(palette)}
+								></i><span>Best</span>
+							</div>{/if}
+						{#if paletteError}<p role="alert">{paletteError}</p>{/if}
+					</div>
+				</Card>
 				{#if admin}<Card title="Integrations">
 						{@render row('Lovat API', keys, 'apiKeys.list')}
 						{@render row('Export data', '', 'settings.export')}
@@ -333,6 +374,24 @@
 </Dialog>
 
 <style>
+	.palette-settings {
+		display: grid;
+		gap: 8px;
+		padding: 8px 0;
+	}
+	.palette-legend {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		font-size: 12px;
+		color: var(--mg-fg-secondary, #b7b7b7);
+	}
+	.palette-legend i {
+		height: 8px;
+		flex: 1;
+		border-radius: 4px;
+	}
+
 	.settings-page {
 		position: absolute;
 		inset: 0 0 var(--keyboard-inset, 0px);

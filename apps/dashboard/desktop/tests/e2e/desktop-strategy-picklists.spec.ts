@@ -7,7 +7,7 @@ test('desktop picklists sort, compare and keep local assessments and draft actio
 }) => {
 	await page.goto('/dashboard/picklists');
 	const live = page.locator('.design-frame > .design-page');
-	await live.getByRole('button', { name: /DCMP 1st Pick/ }).click();
+	await live.getByRole('button', { name: /^DCMP 1st Pick/ }).click();
 	const table = live.getByRole('table', { name: 'Tournament picklist' });
 	await expect(
 		table.getByRole('columnheader', { name: 'Pick score', exact: true }),

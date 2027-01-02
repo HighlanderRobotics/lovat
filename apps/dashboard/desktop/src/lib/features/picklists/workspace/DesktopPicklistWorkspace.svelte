@@ -1956,6 +1956,12 @@
 		saveDraft(partition, 'workspace-table', doc);
 		saveDraft(partition, 'workspace-history', localHistory);
 	}
+	export async function sharePicklist() {
+		if (shared) return true;
+		if (session.data.kind !== 'api' || !mayEdit) return false;
+		if (noteOpen && !(await closeNote(true))) return false;
+		return commit(doc, 'edit', true);
+	}
 	export async function renamePicklist(name: string) {
 		const next = name.trim();
 		if (!mayEdit || !next || next.length > 100) return false;
@@ -2171,10 +2177,6 @@
 				? 'Manual'
 				: 'Weighted'}</span
 		>
-		{#if admin && !shared && session.data.kind === 'api'}<Button
-				disabled={!mayEdit || !roster.length}
-				onclick={() => commit(doc, 'edit', true)}>Share</Button
-			>{/if}
 		<Menu label="Picklist actions" bind:open={menuOpen}>
 			{#snippet trigger(attrs)}<button
 					{...attrs}

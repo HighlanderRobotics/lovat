@@ -432,6 +432,26 @@ export class PicklistsStore {
 		return this.picklists.find((item) => item.id === this.picklistId);
 	}
 
+	canDeleteLocal(id: string) {
+		const item = this.picklists.find((p) => p.id === id);
+		return !!item && (!item.source || item.source === 'local');
+	}
+	deleteLocal(id: string) {
+		if (!this.canDeleteLocal(id)) return false;
+		this.picklists = this.picklists.filter((p) => p.id !== id);
+		this.recentPicklistIds = this.recentPicklistIds.filter((p) => p !== id);
+		const icons = { ...this.icons };
+		delete icons[id];
+		this.icons = icons;
+		saveDraft(this.partition, 'recent-picklists', this.recentPicklistIds);
+		saveDraft(this.partition, 'picklist-icons', this.icons);
+		if (this.picklistId === id)
+			this.picklistId =
+				this.picklists.find((p) => this.availableAtEvent(p, this.activeEventId))
+					?.id ?? '';
+		this.persist();
+		return true;
+	}
 	addPicklist(name: string, duplicate = false, rankings?: WeightedRankings) {
 		const id = crypto.randomUUID();
 		const current = this.picklist;

@@ -1,3 +1,5 @@
+import { loadDraft, saveDraft } from '#lib/shared/workspace/storage.ts';
+import type { UserSummary } from '#lib/data/model.ts';
 /** Colors represent relative performance within the unfiltered picklist cohort. */
 type RGB = readonly [number, number, number];
 type RGBA = readonly [number, number, number, number];
@@ -144,4 +146,33 @@ export function recordScore(record: string | null | undefined): number | null {
 	const [wins, losses, ties] = match.slice(1).map(Number),
 		total = wins + losses + ties;
 	return total > 0 ? (wins + 0.5 * ties) / total : null;
+}
+
+/** Same personal, account/team-scoped preference for Settings and every picklist. */
+export function palettePartition(
+	kind: 'api' | 'mock',
+	user: UserSummary | undefined,
+) {
+	return !user
+		? undefined
+		: kind === 'mock'
+			? 'demo'
+			: `${user.team ?? 'none'}:${user.email}`;
+}
+export function readPerformancePalette(
+	partition: string | undefined,
+): PerformancePalette {
+	return partition
+		? normalizePerformancePalette(
+				loadDraft(partition, 'picklist-performance-colors', 'off'),
+			)
+		: 'off';
+}
+export function writePerformancePalette(
+	partition: string | undefined,
+	palette: PerformancePalette,
+) {
+	return partition
+		? saveDraft(partition, 'picklist-performance-colors', palette)
+		: null;
 }

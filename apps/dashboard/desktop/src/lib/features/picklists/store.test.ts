@@ -181,3 +181,17 @@ test('recent titles and icons never render under a different account, team or ev
 		'shield',
 	);
 });
+
+test('local deletion removes its recent entry and icon without touching shared work', () => {
+	const store = new PicklistsStore();
+	store.partition = 'demo';
+	store.picklists[0].source = 'workspace';
+	store.recentPicklistIds = ['dcmp-first', 'dcmp-second'];
+	store.icons = { 'dcmp-first': 'star', 'dcmp-second': 'shield' };
+	expect(store.deleteLocal('dcmp-first')).toBe(false);
+	expect(store.deleteLocal('dcmp-second')).toBe(true);
+	expect(store.recentPicklistIds).toEqual(['dcmp-first']);
+	expect(store.icons).toEqual({ 'dcmp-first': 'star' });
+	expect(store.picklists.some((p) => p.id === 'dcmp-first')).toBe(true);
+	expect(store.picklists.some((p) => p.id === 'dcmp-second')).toBe(false);
+});
