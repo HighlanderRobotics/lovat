@@ -15,9 +15,11 @@ npm run preview
 Development runs at `http://localhost:4321`. Production output is `dist/`.
 Guides live in `src/content/docs/guides`, images in `src/assets`, and sidebar configuration in `astro.config.mjs`.
 
-For static hosting, set the base directory to `apps/learn`, build command to `npm run build`, and publish directory to `dist`. The app-local Dockerfile and repository `.railway/railway.ts` configure Railway hosting; see below.
+For static hosting, set the base directory to `apps/learn`, build command to `npm run build`, and publish directory to `dist`. The Dockerfile publishes the same static files at `/dist` in its final image, so Railway can export them without starting Caddy; the container remains a fallback for other environments and local image tests.
 
 ## Railway hosting
+
+In the existing Learn service, set **Website type: Static site**, **Output directory: dist**, and **Fallback file: none**. Keep the app root at `/apps/learn` and set `PUBLIC_WEBSITE_URL` for the target environment. Railway serves the final image's `/dist` files at its edge without a running container. The `public/_redirects` rule preserves the HTTP 302 at `/`; `public/healthz` preserves the existing health probe. The generated `404.html` supplies real 404 responses. Do not configure an SPA fallback.
 
 See [Railway web hosting](../../docs/railway-web-hosting.md) for app-local Docker builds, PR environment variables, validation, and cutover.
 
