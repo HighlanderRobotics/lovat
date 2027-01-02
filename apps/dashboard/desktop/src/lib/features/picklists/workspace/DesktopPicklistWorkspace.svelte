@@ -18,6 +18,7 @@
 		performanceBackground,
 		lowerIsBetter,
 		recordScore,
+		type PerformancePalette,
 	} from './performance-colors.ts';
 	import {
 		deriveCustomRatings,
@@ -92,7 +93,7 @@
 		current,
 		partition,
 		preferencesPartition,
-		performanceColors = false,
+		performancePalette = 'off',
 		onaction,
 		onupdated,
 		onduplicate,
@@ -101,7 +102,7 @@
 		current: Picklist;
 		partition: string;
 		preferencesPartition: string;
-		performanceColors?: boolean;
+		performancePalette?: PerformancePalette;
 		onaction: (a: AppAction) => void;
 		onupdated: (
 			doc: Workspace,
@@ -1166,11 +1167,12 @@
 		),
 	);
 	function color(id: string, value: number | null | undefined) {
-		if (!performanceColors) return undefined;
+		if (performancePalette === 'off') return undefined;
 		return performanceBackground(
 			value,
 			ranges[id],
 			lowerIsBetter(id, doc.criteria.find((c) => c.metric === id)?.weight),
+			performancePalette,
 		);
 	}
 

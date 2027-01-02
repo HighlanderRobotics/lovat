@@ -9,7 +9,12 @@
 		mergeDraftOrder,
 		type Workspace,
 	} from './workspace/collaboration.ts';
-	import { performanceLegend } from './workspace/performance-colors.ts';
+	import {
+		performanceLegend,
+		normalizePerformancePalette,
+		performancePaletteOptions,
+		type PerformancePalette,
+	} from './workspace/performance-colors.ts';
 	import PartnerMerge from './PartnerMerge.svelte';
 	import {
 		Button,
@@ -18,7 +23,6 @@
 		SearchField,
 		Select,
 		IconButton,
-		Radio,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import Page from '#lib/shared/workspace/Page.svelte';
@@ -62,22 +66,21 @@
 		library = $derived(['picklists.list', 'picklists.empty'].includes(route)),
 		editing = $derived(route === 'picklists.create'),
 		teamPage = $derived(route === 'picklists.team');
-	let colorMode = $state<string | null>('off');
+	let colorMode = $state<PerformancePalette>('off');
 	$effect(() => {
 		const partition = store.partition;
 		untrack(() => {
 			colorMode = partition
-				? loadDraft(partition, 'picklist-performance-colors', 'off')
+				? normalizePerformancePalette(
+						loadDraft(partition, 'picklist-performance-colors', 'off'),
+					)
 				: 'off';
 		});
 	});
-	function persistColorMode() {
+	function persistColorMode(value: string | null) {
+		colorMode = normalizePerformancePalette(value);
 		if (store.partition)
-			saveDraft(
-				store.partition,
-				'picklist-performance-colors',
-				colorMode === 'performance' ? 'performance' : 'off',
-			);
+			saveDraft(store.partition, 'picklist-performance-colors', colorMode);
 	}
 	const appleNativeAppearance =
 		isTauri && ['ios', 'macos'].includes(operatingSystem());
@@ -1084,7 +1087,7 @@
 					{current}
 					partition={localPartition}
 					preferencesPartition={store.partition}
-					performanceColors={colorMode === 'performance'}
+					performancePalette={colorMode}
 					{onaction}
 					onupdated={updateWorkspace}
 					onduplicate={duplicateWorkspace}
@@ -1471,30 +1474,19 @@
 <Dialog bind:open={settings} title="Picklist settings"
 	>{#if current}<div class="fields">
 			{#if desktop}
-				<div
-					class="picklist-color-options"
-					role="radiogroup"
-					aria-label="Column colors"
-				>
-					<strong>Column colors</strong>
-					<Radio
-						name="picklist-column-colors"
-						bind:group={colorMode}
-						value="off"
-						label="No colors"
-						onchange={persistColorMode}
+				<div class="picklist-color-options">
+					<Select
+						label="Column colors"
+						items={performancePaletteOptions}
+						bind:value={() => colorMode, persistColorMode}
 					/>
-					<Radio
-						name="picklist-column-colors"
-						bind:group={colorMode}
-						value="performance"
-						label="Performance colors"
-						onchange={persistColorMode}
-					/>
-					{#if colorMode === 'performance'}<div class="performance-legend">
-							<span>Worst</span><i style:background={performanceLegend}
+					{#if colorMode !== 'off'}
+						<div class="performance-legend">
+							<span>Worst</span><i
+								style:background={performanceLegend(colorMode)}
 							></i><span>Best</span>
-						</div>{/if}
+						</div>
+					{/if}
 				</div>
 			{/if}
 			{#if admin && current.source !== 'workspace'}<Button
@@ -1646,10 +1638,6 @@
 		gap: 6px;
 		padding: 4px 0 12px;
 		border-bottom: 1px solid var(--mg-line-subtle, #333);
-	}
-	.picklist-color-options strong {
-		font-size: 13px;
-		font-weight: 500;
 	}
 	.performance-legend {
 		display: flex;

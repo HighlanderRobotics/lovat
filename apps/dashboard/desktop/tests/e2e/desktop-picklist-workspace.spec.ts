@@ -649,7 +649,7 @@ test('new metric follows cursor and can be inserted before another column or can
 	await expect(ghost).toHaveCount(0);
 });
 
-test('settings performance colors use strong purple best, faint purple worst and persist across reload', async ({
+test('settings palette dropdown supports all palettes and persists across reload', async ({
 	page,
 }) => {
 	await page.goto('/dashboard/picklists/view?list=dcmp-first&workspace=1');
@@ -663,7 +663,29 @@ test('settings performance colors use strong purple best, faint purple worst and
 	expect(await scoreCells.first().evaluate(style)).toBe('');
 	await page.getByRole('button', { name: 'Picklist settings' }).click();
 	const settings = page.getByRole('dialog', { name: 'Picklist settings' });
-	await settings.getByRole('radio', { name: 'Performance colors' }).check();
+	const palette = settings.getByRole('combobox', { name: /Column colors/ });
+	await expect(palette).toContainText('None');
+	await palette.click();
+	for (const name of [
+		'None',
+		'Rainbow',
+		'Reverse rainbow',
+		'Gray',
+		'Red',
+		'Orange',
+		'Yellow',
+		'Green',
+		'Blue',
+		'Purple',
+		'Pink',
+		'Warm',
+		'Cool',
+	]) {
+		await expect(
+			settings.getByRole('option', { name, exact: true }),
+		).toHaveCount(1);
+	}
+	await settings.getByRole('option', { name: 'Purple', exact: true }).click();
 	await settings.getByRole('button', { name: 'Done', exact: true }).click();
 	await expect
 		.poll(() => scoreCells.first().evaluate(style))
@@ -676,7 +698,20 @@ test('settings performance colors use strong purple best, faint purple worst and
 		.poll(() => scoreCells.first().evaluate(style))
 		.toBe('rgba(147, 96, 224, 0.64)');
 	await page.getByRole('button', { name: 'Picklist settings' }).click();
-	await settings.getByRole('radio', { name: 'No colors' }).check();
+	await palette.click();
+	await settings
+		.getByRole('option', { name: 'Reverse rainbow', exact: true })
+		.click();
+	await settings.getByRole('button', { name: 'Done', exact: true }).click();
+	await expect
+		.poll(() => scoreCells.first().evaluate(style))
+		.toBe('rgba(184, 68, 82, 0.48)');
+	await expect
+		.poll(() => scoreCells.last().evaluate(style))
+		.toBe('rgba(147, 96, 224, 0.48)');
+	await page.getByRole('button', { name: 'Picklist settings' }).click();
+	await palette.click();
+	await settings.getByRole('option', { name: 'None', exact: true }).click();
 	await settings.getByRole('button', { name: 'Done', exact: true }).click();
 	await expect.poll(() => scoreCells.first().evaluate(style)).toBe('');
 });
