@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Glyph from '#lib/components/Glyph.svelte';
 	import { Button } from '@highlanderrobotics/magnolia-svelte/v2';
 	import { untrack } from 'svelte';
 	import type { DashboardSession } from '#lib/app/session.svelte.ts';
@@ -127,7 +128,9 @@
 					<button class="partner-link" onclick={() => onlookup(team)}
 						><b>{team}</b>
 						{names.get(team) ?? 'Team'}
-						<span aria-hidden="true">›</span></button
+						<span aria-hidden="true"
+							><Glyph name="chevron_right" size={18} /></span
+						></button
 					>
 					<dl>
 						<div>

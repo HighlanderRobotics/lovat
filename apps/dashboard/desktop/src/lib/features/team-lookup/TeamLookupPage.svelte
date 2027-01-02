@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Glyph from '#lib/components/Glyph.svelte';
 	import FavoriteTeamButton from './FavoriteTeamButton.svelte';
 	import { answerPhotos } from './answerPhotos.ts';
 	import TeamLogo from '#lib/shared/components/TeamLogo.svelte';
@@ -491,14 +492,15 @@
 										onclick={() =>
 											(photoIndex =
 												(photoIndex + photos.length - 1) % photos.length)}
-										>‹</button
+										><Glyph name="chevron_left" size={24} /></button
 									>
 									<span>{photoIndex + 1} / {photos.length}</span>
 									<button
 										type="button"
 										aria-label="Next robot photo"
 										onclick={() =>
-											(photoIndex = (photoIndex + 1) % photos.length)}>›</button
+											(photoIndex = (photoIndex + 1) % photos.length)}
+										><Glyph name="chevron_right" size={24} /></button
 									>
 								</div>
 							{/if}

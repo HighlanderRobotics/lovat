@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Glyph from '#lib/components/Glyph.svelte';
 	import {
 		columns,
 		formatCell,
@@ -50,7 +51,11 @@
 						: 'none'}
 				>
 					<button onclick={() => onsort('team')}
-						>Team{sort === 'team' ? (ascending ? ' ↑' : ' ↓') : ''}</button
+						>Team{#if sort === 'team'}
+							<Glyph
+								name={ascending ? 'arrow_up' : 'arrow_down'}
+								size={14}
+							/>{/if}</button
 					>
 				</th>
 				{#each shown as column (column.id)}
@@ -66,11 +71,11 @@
 							: 'none'}
 					>
 						<button onclick={() => onsort(column.id)}
-							>{column.label}{sort === column.id
-								? ascending
-									? ' ↑'
-									: ' ↓'
-								: ''}</button
+							>{column.label}{#if sort === column.id}
+								<Glyph
+									name={ascending ? 'arrow_up' : 'arrow_down'}
+									size={14}
+								/>{/if}</button
 						>
 					</th>
 				{/each}

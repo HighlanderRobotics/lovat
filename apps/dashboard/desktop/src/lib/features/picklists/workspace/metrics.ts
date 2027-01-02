@@ -62,8 +62,6 @@ export const defaultPicklistColumns = [
 	'played',
 	'rp',
 	'scout:totalPoints',
-	'recent:totalPoints',
-	'consistency:totalPoints',
 	'scout:' + ROBOT_COVERAGE,
 ];
 export const MAX_PICKLIST_COLUMNS = 14;

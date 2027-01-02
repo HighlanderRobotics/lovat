@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Glyph from '#lib/components/Glyph.svelte';
 	import {
 		Button,
 		SearchField,
@@ -343,8 +344,9 @@
 							{:else}{#each alliances as alliance (alliance.index)}
 									<div class="award">
 										<b>Alliance {alliance.index}</b><span
-											>{alliance.teams.join(' → ') ||
-												'Teams unavailable'}{alliance.backup
+											>{#each alliance.teams as number, i}{#if i > 0}
+													<Glyph name="arrow_right" size={14} />
+												{/if}{number}{:else}Teams unavailable{/each}{alliance.backup
 												? ' · Backup ' +
 													alliance.backup.in +
 													' replaced ' +

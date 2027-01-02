@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Glyph from '#lib/components/Glyph.svelte';
 	import {
 		Button,
 		Dialog,
@@ -184,7 +185,9 @@
 		<div class="proposal">
 			<div>
 				<strong>{proposal.name}</strong><small
-					>Team {proposal.senderTeam} → {proposal.recipientTeam} · {proposal.teamCount}
+					>Team {proposal.senderTeam}
+					<Glyph name="arrow_right" size={14} />
+					{proposal.recipientTeam} · {proposal.teamCount}
 					ranked teams · {proposal.accepted
 						? 'Accepted'
 						: 'Awaiting recipient approval'}</small

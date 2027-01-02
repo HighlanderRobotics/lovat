@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Glyph from '#lib/components/Glyph.svelte';
 	import { Button, SearchField } from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { DashboardSession } from '#lib/app/session.svelte.ts';
 	import type { MatchSummary, TeamSummary } from '#lib/data/model.ts';
@@ -161,11 +162,15 @@
 			<section class="surface">
 				<h2>Match strategy</h2>
 				{#if next}<button class="menu-entry" onclick={() => onopenmatch(next!)}
-						><span>{next.label}</span><span aria-hidden="true">›</span></button
+						><span>{next.label}</span><span aria-hidden="true"
+							><Glyph name="chevron_right" size={18} /></span
+						></button
 					>
 				{:else}<EmptyState title="No upcoming match" />{/if}
 				<button class="menu-entry" onclick={() => ontool('strategy.plans')}
-					><span>Match plans</span><span aria-hidden="true">›</span></button
+					><span>Match plans</span><span aria-hidden="true"
+						><Glyph name="chevron_right" size={18} /></span
+					></button
 				>
 			</section>
 			<section class="surface">
@@ -182,11 +187,14 @@
 									| 'strategy.sandbox'
 									| 'strategy.ranksim',
 							)}
-						><span>{entry.label}</span><span aria-hidden="true">›</span></button
+						><span>{entry.label}</span><span aria-hidden="true"
+							><Glyph name="chevron_right" size={18} /></span
+						></button
 					>
 				{/each}
 				{#if onquick}<button class="menu-entry" onclick={onquick}
-						><span>Quick whiteboard</span><span aria-hidden="true">›</span
+						><span>Quick whiteboard</span><span aria-hidden="true"
+							><Glyph name="chevron_right" size={18} /></span
 						></button
 					>{/if}
 			</section>
@@ -506,7 +514,7 @@
 						onclick={() => onpick(station)}
 					>
 						<span>{slots[station] ?? 'Choose team'}</span><span
-							aria-hidden="true">›</span
+							aria-hidden="true"><Glyph name="chevron_right" size={18} /></span
 						>
 					</button>
 				{/each}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Glyph from '#lib/components/Glyph.svelte';
 	import { Checkbox } from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { ApiKeyRecord } from '#lib/features/api-keys/model.ts';
 	import '#lib/features/api-keys/styles.css';
@@ -42,7 +43,9 @@
 			</div>
 		</div>
 		<div class="api-name" role="columnheader">Name</div>
-		<div class="api-last" role="columnheader">Last used ↓</div>
+		<div class="api-last" role="columnheader">
+			Last used <Glyph name="arrow_down" size={14} />
+		</div>
 		<div class="api-requests" role="columnheader">Requests</div>
 	</div>
 	{#each filtered as record (record.id)}

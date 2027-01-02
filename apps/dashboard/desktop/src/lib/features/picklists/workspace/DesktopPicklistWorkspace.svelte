@@ -6,8 +6,12 @@
 		TextField,
 		SearchField,
 		Select,
-		Checkbox,
+		IconButton,
+		Menu,
+		MenuItem,
+		MenuSeparator,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
+	import Icon from '#lib/components/Glyph.svelte';
 	import type { DashboardSession } from '#lib/app/session.svelte.ts';
 	import type { AppAction } from '#lib/app/actions.ts';
 	import type { Picklist } from '../store.svelte.ts';
@@ -136,7 +140,12 @@
 	let sort = $state(''),
 		ascending = $state(true),
 		recent = $state('4'),
-		heatmap = $state(true);
+		heatmap = $state(false);
+	let filtersOpen = $state(false),
+		menuOpen = $state(false);
+	const activeFilters = $derived(
+		Number(!!filterTier) + Number(dnpMode !== 'all'),
+	);
 	let selected = $state<number | null>(null),
 		compare = $state<number[]>([]);
 	let dragging = $state<number | null>(null);
@@ -717,102 +726,142 @@
 
 <section class="workspace" aria-label="Desktop picklist workspace">
 	<div class="toolbar">
-		<SearchField
-			label="Search teams"
-			placeholder="Search teams"
-			bind:value={query}
-		/>
-		<Select
-			label="Tier"
-			items={[
-				{ value: '', label: 'All tiers' },
-				...tiers.filter(Boolean).map((t) => ({ value: t, label: t })),
-			]}
-			bind:value={() => filterTier, (v) => (filterTier = v ?? '')}
-		/>
-		<Select
-			label="DNP"
-			items={[
-				{ value: 'all', label: 'All teams' },
-				{ value: 'exclude', label: 'Hide DNP' },
-				{ value: 'only', label: 'DNP only' },
-			]}
-			bind:value={
-				() => dnpMode, (v) => (dnpMode = (v ?? 'all') as typeof dnpMode)
-			}
-		/>
-		<Select
-			label="Recent matches"
-			items={['3', '4', '5'].map((n) => ({ value: n, label: 'Last ' + n }))}
-			bind:value={recent}
-		/>
-		<Button variant="secondary" onclick={() => (columnsOpen = true)}
-			>Columns &amp; weights</Button
-		>
-		<Button variant="secondary" onclick={() => reload++}>Refresh metrics</Button
-		>
-	</div>
-	<div class="toolbar secondary">
+		<div class="search">
+			<SearchField
+				label="Search teams"
+				placeholder="Search teams"
+				bind:value={query}
+			/>
+		</div>
+		<div class="tools">
+			<button
+				class="tool"
+				aria-label="Filters"
+				title="Filters"
+				class:active={activeFilters > 0}
+				onclick={() => (filtersOpen = true)}
+				><Icon name="filter_list" size={24} />{#if activeFilters}<span
+						class="badge">{activeFilters}</span
+					>{/if}</button
+			>
+			<button
+				class="tool"
+				aria-label="Columns & weights"
+				title="Columns & weights"
+				onclick={() => (columnsOpen = true)}
+				><Icon name="view_column" size={24} /></button
+			>
+			<button
+				class="tool"
+				aria-label="Refresh metrics"
+				title="Refresh metrics"
+				onclick={() => reload++}><Icon name="refresh" size={24} /></button
+			>
+		</div>
+		<span class="grow"></span>
+		{#if personal}<span class="mode">Personal draft</span><Button
+				variant="secondary"
+				disabled={!mayEdit}
+				onclick={async () => {
+					if (
+						await commit({ ...clone(doc), teams: [...order], mode: 'manual' })
+					)
+						personal = false;
+				}}>Merge draft</Button
+			>{/if}
 		<span class="status" role="status"
-			>{shared
+			><span class:online={shared && ready} class="dot"></span>{shared
 				? pending
-					? 'Saving…'
+					? 'Saving'
 					: ready
-						? 'Shared · live updates'
-						: 'Offline / reconnecting'
-				: 'Personal workspace'}</span
+						? 'Synced'
+						: 'Reconnecting'
+				: 'Local'}<span class="sep">·</span>{doc.mode === 'manual'
+				? 'Manual'
+				: 'Weighted'}</span
 		>
 		{#if admin && !shared && session.data.kind === 'api'}<Button
 				disabled={!mayEdit || !roster.length}
-				onclick={() => commit(doc, 'edit', true)}>Share workspace</Button
+				onclick={() => commit(doc, 'edit', true)}>Share</Button
 			>{/if}
-		{#if admin}<Button
-				variant="secondary"
-				disabled={!mayEdit}
-				onclick={() =>
-					changeMode(doc.mode === 'manual' ? 'weighted' : 'manual')}
-				>{doc.mode === 'manual' ? 'Manual order' : 'Weighted order'}</Button
-			>
-			<Button
-				variant="secondary"
-				disabled={!mayEdit}
-				onclick={() => {
-					personal = !personal;
-					if (personal && !personalOrder.length) {
-						personalOrder = [...ranked];
-						saveDraft(partition, 'workspace-personal-order', personalOrder);
-					}
-				}}>{personal ? 'Return to master' : 'Personal draft'}</Button
-			>
-			{#if personal}<Button
+		<Menu label="Picklist actions" bind:open={menuOpen}>
+			{#snippet trigger(attrs)}<button
+					{...attrs}
+					class="tool"
+					aria-label="More actions"
+					title="More actions"><Icon name="more_horiz" size={24} /></button
+				>{/snippet}
+			{#if admin}
+				<MenuItem
+					label={doc.mode === 'manual'
+						? 'Switch to weighted order'
+						: 'Switch to manual order'}
 					disabled={!mayEdit}
-					onclick={async () => {
-						if (
-							await commit({ ...clone(doc), teams: [...order], mode: 'manual' })
-						)
-							personal = false;
-					}}>Merge draft into master</Button
-				>{/if}
-			<Button
-				variant="secondary"
-				disabled={!mayEdit}
-				onclick={() => (importOpen = true)}>Import CSV</Button
-			>
-		{/if}
-		{#if admin}<Button
-				variant="secondary"
-				disabled={!mayEdit}
-				onclick={() => onduplicate(clone(doc), ranked)}
-				>Duplicate workspace</Button
-			>{/if}
-		<Button variant="secondary" onclick={showHistory}>History</Button>
-		<Button variant="secondary" onclick={exportCsv}>Export CSV</Button>
-		<Button variant="secondary" onclick={() => window.print()}>Print</Button>
-		<Checkbox
-			label="Color scales"
-			checked={heatmap}
-			onchange={() => (heatmap = !heatmap)}
-		/>
+					onclick={() => {
+						menuOpen = false;
+						changeMode(doc.mode === 'manual' ? 'weighted' : 'manual');
+					}}
+				/>
+				<MenuItem
+					label={personal ? 'Return to master' : 'Personal draft'}
+					disabled={!mayEdit}
+					onclick={() => {
+						menuOpen = false;
+						personal = !personal;
+						if (personal && !personalOrder.length) {
+							personalOrder = [...ranked];
+							saveDraft(partition, 'workspace-personal-order', personalOrder);
+						}
+					}}
+				/>
+				<MenuItem
+					label="Duplicate workspace"
+					disabled={!mayEdit}
+					onclick={() => {
+						menuOpen = false;
+						onduplicate(clone(doc), ranked);
+					}}
+				/>
+				<MenuItem
+					label="Import CSV"
+					disabled={!mayEdit}
+					onclick={() => {
+						menuOpen = false;
+						importOpen = true;
+					}}
+				/>
+				<MenuSeparator />
+			{/if}
+			<MenuItem
+				label="History"
+				onclick={() => {
+					menuOpen = false;
+					void showHistory();
+				}}
+			/>
+			<MenuItem
+				label="Export CSV"
+				onclick={() => {
+					menuOpen = false;
+					exportCsv();
+				}}
+			/>
+			<MenuItem
+				label="Print"
+				onclick={() => {
+					menuOpen = false;
+					window.print();
+				}}
+			/>
+			<MenuSeparator />
+			<MenuItem
+				label={heatmap ? 'Hide color scales' : 'Show color scales'}
+				onclick={() => {
+					menuOpen = false;
+					heatmap = !heatmap;
+				}}
+			/>
+		</Menu>
 	</div>
 	{#if activeNotes.length}<small class="presence"
 			>{activeNotes
@@ -826,38 +875,58 @@
 	{#if statsError}<p class="error">{statsError}</p>{/if}
 	{#if statsLoading}<small role="status">Loading authorized metrics…</small
 		>{/if}
-	<div class="split">
+	<div
+		class="split"
+		class:inspecting={selected !== null || compared.length > 1}
+	>
 		<div class="table-wrap">
 			<table aria-label="Tournament picklist">
 				<thead
-					><tr
-						><th scope="col">#</th><th
+					><tr>
+						<th scope="col" class="rank-col">#</th>
+						<th
+							scope="col"
+							class="team-col"
 							aria-sort={sort === 'team'
 								? ascending
 									? 'ascending'
 									: 'descending'
 								: 'none'}
-							><button onclick={() => changeSort('team')}>Team</button></th
-						><th scope="col">Pick score</th><th scope="col">Record</th><th
-							scope="col">Tier</th
-						><th scope="col">DNP</th><th scope="col">Pin</th><th>Compare</th
-						>{#each columns as c (c.id)}<th
+							><button onclick={() => changeSort('team')}
+								>Team {#if sort === 'team'}<Icon
+										name={ascending ? 'arrow_up' : 'arrow_down'}
+										size={14}
+									/>{/if}</button
+							></th
+						>
+						<th scope="col" class="numeric">Pick score</th>
+						<th scope="col" class="numeric">Record</th>
+						{#each columns as c (c.id)}
+							<th
+								scope="col"
+								class="numeric"
 								aria-sort={sort === c.id
 									? ascending
 										? 'ascending'
 										: 'descending'
 									: 'none'}
-								><button onclick={() => changeSort(c.id)}
-									>{c.label}{sort === c.id
-										? ascending
-											? ' ↑'
-											: ' ↓'
-										: ' ↕'}</button
+								><button title={c.label} onclick={() => changeSort(c.id)}
+									>{c.id === 'rank'
+										? 'Event rank'
+										: c.id === 'scout:reportCoverage'
+											? 'Coverage'
+											: c.label}{#if sort === c.id}
+										<Icon
+											name={ascending ? 'arrow_up' : 'arrow_down'}
+											size={14}
+										/>{/if}</button
 								></th
-							>{/each}{#each doc.noteColumns as c (c.id)}<th scope="col"
+							>
+						{/each}
+						{#each doc.noteColumns as c (c.id)}<th scope="col" class="note-col"
 								>{c.name}</th
-							>{/each}{#if admin}<th scope="col">Move</th>{/if}</tr
-					></thead
+							>{/each}
+					</tr></thead
 				>
 				<tbody
 					>{#each visible as row (row.team.number)}
@@ -882,43 +951,51 @@
 							}}
 							ondragend={() => (dragging = null)}
 						>
-							<td>{rankMap.get(n)}</td><td
-								><button class="team" onclick={() => (selected = n)}
-									>{n}<small>{row.team.name}</small></button
-								></td
-							><td>{scores[n] == null ? '—' : scores[n]!.toFixed(1)}</td><td
+							<td class="rank-col"
+								><span class="rank-number">{rankMap.get(n)}</span
+								>{#if reorderable}<span class="row-grip" title="Drag to reorder"
+										><Icon name="drag_indicator" size={16} /></span
+									>{/if}</td
+							>
+							<td class="team-col"
+								><button
+									class="team"
+									onclick={() => (selected = n)}
+									onkeydown={(e) => {
+										if (e.altKey && ['ArrowUp', 'ArrowDown'].includes(e.key)) {
+											e.preventDefault();
+											const i = order.indexOf(n);
+											const to = order[i + (e.key === 'ArrowUp' ? -1 : 1)];
+											if (to !== undefined) reorder(n, to);
+										}
+									}}
+								>
+									{#if doc.pinned.includes(n)}<Icon
+											name="star"
+											size={16}
+											fill
+										/>{/if}<strong>{n}</strong><small>{row.team.name}</small>
+									{#if doc.assessments[n]?.tier}<span class="tier"
+											>{doc.assessments[n].tier}</span
+										>{/if}{#if doc.assessments[n]?.dnpReason}<span class="dnp"
+											>DNP</span
+										>{/if}{#if compare.includes(n)}<Icon
+											name="check_circle"
+											size={16}
+										/>{/if}
+								</button></td
+							>
+							<td class="numeric score"
+								>{scores[n] == null ? '—' : scores[n]!.toFixed(1)}</td
+							>
+							<td class="numeric"
 								>{session.standings.find(
 									(x) => x.eventId === eventId && x.team.number === n,
 								)?.record ?? '—'}</td
 							>
-							<td
-								><button disabled={!mayEdit} onclick={() => editAssessment(n)}
-									>{doc.assessments[n]?.tier || '—'}</button
-								></td
-							>
-							<td class="note"
-								><button disabled={!mayEdit} onclick={() => editAssessment(n)}
-									>{doc.assessments[n]?.dnpReason || '—'}</button
-								></td
-							>
-							<td
-								><button
-									disabled={!mayEdit}
-									aria-label={'Pin ' + n}
-									aria-pressed={doc.pinned.includes(n)}
-									onclick={() => togglePin(n)}
-									>{doc.pinned.includes(n) ? '★' : '☆'}</button
-								></td
-							>
-							<td
-								><button
-									aria-label={'Compare ' + n}
-									aria-pressed={compare.includes(n)}
-									onclick={() => toggleCompare(n)}
-									>{compare.includes(n) ? '✓' : '+'}</button
-								></td
-							>
 							{#each columns as c (c.id)}{@const v = row.cells[c.id]}<td
+									class="numeric"
+									class:missing={v?.value == null}
 									style={color(c.id, v?.value)}
 									title={v?.samples === undefined
 										? ''
@@ -931,95 +1008,202 @@
 									><button
 										disabled={!mayEdit || !!(l && l.clientId !== clientId)}
 										title={l ? 'Editing: ' + l.editor : (doc.notes[k] ?? '')}
+										aria-label={doc.notes[k]
+											? 'Edit note: ' + doc.notes[k]
+											: 'Add note'}
 										onclick={() => openNote(n, c.id)}
 										>{l && l.clientId !== clientId
 											? 'Editing · ' + l.editor
-											: doc.notes[k] || 'Add note'}</button
+											: doc.notes[k] || ''}{#if !doc.notes[k] && !l}<span
+												class="note-placeholder"
+												><Icon name="edit" size={18} /></span
+											>{/if}</button
 									></td
 								>{/each}
-							{#if admin}<td
-									><button
-										aria-label={'Move ' + n + ' up'}
-										disabled={!reorderable || order.indexOf(n) === 0}
-										onclick={() => reorder(n, order[order.indexOf(n) - 1])}
-										>↑</button
-									><button
-										aria-label={'Move ' + n + ' down'}
-										disabled={!reorderable ||
-											order.indexOf(n) === order.length - 1}
-										onclick={() => reorder(n, order[order.indexOf(n) + 1])}
-										>↓</button
-									></td
-								>{/if}
 						</tr>
 					{:else}<tr
-							><td colspan={8 + columns.length + doc.noteColumns.length}
+							><td colspan={4 + columns.length + doc.noteColumns.length}
 								>No teams match these filters.</td
 							></tr
 						>{/each}</tbody
 				>
 			</table>
 		</div>
-		<div class="details">
-			{#if compared.length > 1}
-				<aside aria-label="Compare selected teams" class="compare">
-					<h3>Comparison</h3>
-					<table>
-						<thead
-							><tr
-								><th scope="col">Metric</th
-								>{#each compared as r (r.team.number)}<th>{r.team.number}</th
-									>{/each}</tr
-							></thead
-						><tbody
-							>{#each columns as c (c.id)}<tr
-									><td>{c.label}</td>{#each compared as r (r.team.number)}<td
-											>{formatCell(c.id, r.cells[c.id]?.value)}</td
+		{#if selected !== null || compared.length > 1}
+			<div class="details">
+				{#if compared.length > 1}
+					<aside class="compare" aria-label="Compare selected teams">
+						<h3>Comparison</h3>
+						<table>
+							<thead
+								><tr
+									><th scope="col">Metric</th
+									>{#each compared as r (r.team.number)}<th scope="col"
+											>{r.team.number}</th
 										>{/each}</tr
-								>{/each}</tbody
+								></thead
+							><tbody
+								>{#each columns as c (c.id)}<tr
+										><td>{c.label}</td>{#each compared as r (r.team.number)}<td
+												>{formatCell(c.id, r.cells[c.id]?.value)}</td
+											>{/each}</tr
+									>{/each}</tbody
+							>
+						</table>
+						<Button variant="secondary" onclick={() => (compare = [])}
+							>Clear comparison</Button
 						>
-					</table>
-					<Button variant="secondary" onclick={() => (compare = [])}
-						>Clear comparison</Button
+					</aside>
+				{:else}
+					<PicklistTeamInspector
+						row={selectedRow}
+						columnIds={doc.columns}
+						onteam={(n) => {
+							session.teamLookup.connectedSection = 'Overview';
+							onaction({ type: 'lookup.team', team: n });
+						}}
+						onpit={(n) => {
+							session.teamLookup.connectedSection = 'Data';
+							onaction({ type: 'lookup.team', team: n });
+						}}
+						onreports={(n) =>
+							onaction({
+								type: 'navigation.open',
+								route: 'scouting.matches.team',
+								params: { team: String(n) },
+							})}
+						onclose={() => (selected = null)}
 					>
-				</aside>
-			{:else}
-				<PicklistTeamInspector
-					row={selectedRow}
-					columnIds={doc.columns}
-					onteam={(n) => {
-						session.teamLookup.connectedSection = 'Overview';
-						onaction({ type: 'lookup.team', team: n });
-					}}
-					onpit={(n) => {
-						session.teamLookup.connectedSection = 'Data';
-						onaction({ type: 'lookup.team', team: n });
-					}}
-					onreports={(n) =>
-						onaction({
-							type: 'navigation.open',
-							route: 'scouting.matches.team',
-							params: { team: String(n) },
-						})}
-					onclose={() => (selected = null)}
-				/>
-				{#if selected !== null}<aside class="compare">
-						<h3>Picklist notes</h3>
-						{#each doc.noteColumns as c (c.id)}<p>
-								<strong>{c.name}</strong><br />{doc.notes[
-									selected + ':' + c.id
-								] || '—'}
-							</p>{/each}
-					</aside>{/if}
-			{/if}
-		</div>
+						{#snippet actions()}{#if selected !== null}
+								<div class="team-tools" aria-label="Selected team actions">
+									<button
+										class="tool"
+										aria-label={'Pin ' + selected}
+										title="Pin team"
+										aria-pressed={doc.pinned.includes(selected)}
+										disabled={!mayEdit}
+										onclick={() => togglePin(selected!)}
+										><Icon
+											name="star"
+											fill={doc.pinned.includes(selected)}
+											size={24}
+										/></button
+									>
+									<button
+										class="tool"
+										aria-label={'Compare ' + selected}
+										title="Compare team"
+										aria-pressed={compare.includes(selected)}
+										onclick={() => toggleCompare(selected!)}
+										><Icon
+											name={compare.includes(selected)
+												? 'check_circle'
+												: 'compare_arrows'}
+											size={24}
+										/></button
+									>
+									<button
+										class="tool"
+										aria-label={'Edit tier and DNP for ' + selected}
+										title="Edit assessment"
+										disabled={!mayEdit}
+										onclick={() => editAssessment(selected!)}
+										><Icon
+											name="flag"
+											fill={!!doc.assessments[selected]?.dnpReason}
+											size={24}
+										/></button
+									>
+									<span class="grow"></span>
+									<IconButton
+										variant="tertiary"
+										label={'Move ' + selected + ' up'}
+										disabled={!reorderable || order.indexOf(selected) === 0}
+										onclick={() =>
+											reorder(selected!, order[order.indexOf(selected!) - 1])}
+										>{#snippet icon()}<Icon
+												name="keyboard_arrow_up"
+												size={24}
+											/>{/snippet}</IconButton
+									>
+									<IconButton
+										variant="tertiary"
+										label={'Move ' + selected + ' down'}
+										disabled={!reorderable ||
+											order.indexOf(selected) === order.length - 1}
+										onclick={() =>
+											reorder(selected!, order[order.indexOf(selected!) + 1])}
+										>{#snippet icon()}<Icon
+												name="keyboard_arrow_down"
+												size={24}
+											/>{/snippet}</IconButton
+									>
+								</div>
+							{/if}{/snippet}
+					</PicklistTeamInspector>
+					{#if selected !== null}
+						{#if doc.assessments[selected]?.dnpReason}<p
+								class="assessment-reason"
+							>
+								{doc.assessments[selected].dnpReason}
+							</p>{/if}
+						<aside class="notes-detail">
+							<h3>Picklist notes</h3>
+							{#each doc.noteColumns as c (c.id)}<p>
+									<strong>{c.name}</strong><br />{doc.notes[
+										selected + ':' + c.id
+									] || '—'}
+								</p>{/each}
+						</aside>
+					{/if}
+				{/if}
+			</div>
+		{/if}
 	</div>
-	<small
-		>TBA official results and authorized Lovat metrics. Unknown values remain
-		blank; weighted criteria use cohort-normalized scores, not a match
-		prediction. Personal drafts stay on this device until explicitly merged.</small
+	<small class="footer-info"
+		>{visible.length} of {rows.length} teams <span>·</span>
+		{session.data.kind === 'mock' ? 'Sample preview' : 'TBA and Lovat data'}
+		{#if compare.length === 1}<button onclick={() => (compare = [])}
+				>1 selected for comparison ×</button
+			>{/if}</small
 	>
 </section>
+<Dialog bind:open={filtersOpen} title="Filters">
+	<div class="config">
+		<Select
+			label="Tier"
+			items={[
+				{ value: '', label: 'All tiers' },
+				...tiers.filter(Boolean).map((t) => ({ value: t, label: t })),
+			]}
+			bind:value={() => filterTier, (v) => (filterTier = v ?? '')}
+		/>
+		<Select
+			label="DNP"
+			items={[
+				{ value: 'all', label: 'All teams' },
+				{ value: 'exclude', label: 'Hide DNP' },
+				{ value: 'only', label: 'DNP only' },
+			]}
+			bind:value={
+				() => dnpMode, (v) => (dnpMode = (v ?? 'all') as typeof dnpMode)
+			}
+		/>
+		<Select
+			label="Recent matches"
+			items={['3', '4', '5'].map((n) => ({ value: n, label: 'Last ' + n }))}
+			bind:value={recent}
+		/>
+	</div>
+	{#snippet actions()}<Button
+			variant="secondary"
+			onclick={() => {
+				filterTier = '';
+				dnpMode = 'all';
+				recent = '4';
+			}}>Reset</Button
+		><Button onclick={() => (filtersOpen = false)}>Done</Button>{/snippet}
+</Dialog>
 
 <Dialog bind:open={columnsOpen} title="Columns, layouts and weighted criteria">
 	<div class="config">
@@ -1042,9 +1226,13 @@
 		{#each columns as c (c.id)}<div class="config-row">
 				<span>{c.label}</span><button
 					disabled={!mayEdit}
-					onclick={() => moveColumn(c.id, -1)}>↑</button
-				><button disabled={!mayEdit} onclick={() => moveColumn(c.id, 1)}
-					>↓</button
+					onclick={() => moveColumn(c.id, -1)}
+					aria-label="Move column up"><Icon name="arrow_up" size={20} /></button
+				><button
+					disabled={!mayEdit}
+					onclick={() => moveColumn(c.id, 1)}
+					aria-label="Move column down"
+					><Icon name="arrow_down" size={20} /></button
 				><button
 					disabled={!mayEdit}
 					onclick={() =>
@@ -1201,97 +1389,265 @@
 <style>
 	.workspace {
 		display: grid;
-		gap: 10px;
+		gap: 8px;
 		min-width: 0;
 	}
 	.toolbar {
 		display: flex;
-		gap: 8px;
-		flex-wrap: wrap;
 		align-items: center;
+		gap: 10px;
+		min-height: 40px;
+		padding: 0 0 8px;
+		border-bottom: 1px solid var(--mg-line-subtle, #373737);
 	}
-	.toolbar > :global(*) {
-		flex-shrink: 0;
+	.search {
+		width: 215px;
+		max-width: 32vw;
+		min-width: 125px;
+	}
+	.tools {
+		display: flex;
+		align-items: center;
+		gap: 2px;
+	}
+	.grow {
+		flex: 1;
+	}
+	.tool {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 40px;
+		height: 40px;
+		border-radius: 6px;
+		color: var(--mg-fg-secondary, #aaa);
+		position: relative;
+		padding: 0 8px;
+	}
+	.tool:hover,
+	.tool.active,
+	.tool[aria-pressed='true'] {
+		background: var(--mg-control-selected, #353535);
+		color: var(--mg-fg-primary, #f2f2f2);
+	}
+	.badge {
+		font-size: 10px;
+		position: absolute;
+		right: 0;
+		top: 0;
+		color: var(--mg-primary, #b59aff);
 	}
 	.status,
 	.presence,
-	.workspace > small {
-		color: var(--mg-fg-secondary, #aaa);
+	.footer-info,
+	.mode {
 		font-size: 12px;
+		color: var(--mg-fg-secondary, #aaa);
 	}
-	.secondary {
-		padding-bottom: 8px;
-		border-bottom: 1px solid var(--mg-line-subtle, #444);
+	.status {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		white-space: nowrap;
+	}
+	.status .dot {
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: #858585;
+	}
+	.status .dot.online {
+		background: #8ab797;
+	}
+	.sep {
+		opacity: 0.6;
+	}
+	.mode {
+		color: var(--mg-primary, #b59aff);
+		white-space: nowrap;
 	}
 	.error {
 		color: var(--mg-fg-danger, #fa9999);
 		margin: 0;
+		font-size: 12px;
 	}
 	.split {
 		display: grid;
-		grid-template-columns: minmax(0, 3fr) minmax(210px, 1fr);
-		gap: 14px;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 12px;
 		align-items: start;
+	}
+	.split.inspecting {
+		grid-template-columns: minmax(0, 1fr) 290px;
 	}
 	.table-wrap {
 		overflow: auto;
-		max-height: calc(100dvh - 220px);
-		border: 1px solid var(--mg-line-subtle, #444);
-		border-radius: 8px;
+		max-height: calc(100dvh - 174px);
 		min-height: 180px;
+		border-radius: 6px;
+		border: 1px solid var(--mg-line-subtle, #3c3c3c);
+		scrollbar-width: thin;
 	}
-	table {
+	.table-wrap table {
+		border-collapse: separate;
 		border-spacing: 0;
 		width: 100%;
 		font-size: 13px;
 		font-variant-numeric: tabular-nums;
 		white-space: nowrap;
 	}
-	th,
-	td {
-		padding: 8px 10px;
-		border-bottom: 1px solid var(--mg-line-subtle, #444);
+	.table-wrap th,
+	.table-wrap td {
+		height: 38px;
+		box-sizing: border-box;
+		padding: 0 12px;
+		border-bottom: 1px solid
+			color-mix(in srgb, var(--mg-line-subtle, #424242) 71%, transparent);
 		text-align: left;
+		background: var(--mg-surface, #252525);
 	}
-	th {
+	.table-wrap th {
+		height: 34px;
 		position: sticky;
 		top: 0;
 		z-index: 2;
-		background: var(--mg-surface, #292929);
+		background: #2c2c2e;
+		color: var(--mg-fg-secondary, #b1b1b1);
+		font-size: 12px;
+		font-weight: 500;
+		line-height: 1;
+		white-space: nowrap;
 	}
-	td,
-	th {
-		background-color: var(--mg-surface, #262626);
+	th button {
+		font-weight: inherit;
+		padding: 0;
+		text-align: inherit;
 	}
-	td:first-child,
-	th:first-child {
+	.table-wrap .rank-col {
 		position: sticky;
 		left: 0;
-		min-width: 42px;
+		width: 48px;
+		min-width: 48px;
+		max-width: 48px;
+		padding: 0 8px;
+		text-align: center;
+		color: var(--mg-fg-secondary, #a4a4a4);
 		z-index: 1;
 	}
-	td:nth-child(2),
-	th:nth-child(2) {
+	.table-wrap .team-col {
 		position: sticky;
-		left: 42px;
+		left: 48px;
+		min-width: 210px;
+		width: 250px;
+		padding: 0 8px;
 		z-index: 1;
-		min-width: 145px;
+		border-right: 1px solid var(--mg-line-subtle, #3c3c3c);
 	}
-	th:first-child,
-	th:nth-child(2) {
+	.table-wrap th.rank-col,
+	.table-wrap th.team-col {
 		z-index: 3;
 	}
-	.team {
-		display: grid;
-		text-align: left;
+	.rank-number {
+		display: block;
+	}
+	.row-grip {
+		display: none;
+		position: absolute;
+		left: 2px;
+		top: 10px;
+		color: var(--mg-fg-secondary, #aaa);
+	}
+	tr:hover .row-grip {
+		display: block;
+	}
+	tr:hover .rank-number {
+		transform: translateX(6px);
+	}
+	.table-wrap td.numeric,
+	.table-wrap th.numeric {
+		text-align: right;
+		min-width: 74px;
+	}
+	.table-wrap td.score {
 		font-weight: 600;
 	}
+	.missing {
+		color: var(--mg-fg-secondary, #777);
+		opacity: 0.8;
+	}
+	.team {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		text-align: left;
+		width: 100%;
+		min-height: 38px;
+		padding: 0 2px;
+		white-space: nowrap;
+	}
+	.team strong {
+		font-weight: 600;
+		min-width: 34px;
+		color: var(--mg-fg-primary, #e7e7e7);
+	}
 	.team small {
-		max-width: 130px;
-		text-overflow: ellipsis;
+		max-width: 135px;
 		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		color: var(--mg-fg-secondary, #a4a4a4);
+		font-size: 12px;
+	}
+	.tier,
+	.dnp {
+		font-size: 10px;
+		padding: 2px 4px;
+		border-radius: 3px;
+		background: #363239;
+		color: var(--mg-primary, #b59aff);
+	}
+	.dnp {
+		color: #dba3a3;
+		background: #483030;
+	}
+	.table-wrap tr:hover td {
+		background-color: #2c2c2f;
+	}
+	.table-wrap tr.chosen td {
+		background-color: #33303b;
+	}
+	.table-wrap tr.chosen td.rank-col {
+		box-shadow: inset 2px 0 var(--mg-primary, #b59aff);
+	}
+	tr.own-team .team strong {
+		color: var(--mg-primary, #b59aff);
+	}
+	tr.excluded .team strong {
+		text-decoration: line-through;
+	}
+	.table-wrap .note-col,
+	.table-wrap .note {
+		min-width: 165px;
+		max-width: 240px;
+	}
+	.note button {
+		display: block;
+		max-width: 210px;
+		min-height: 36px;
+		width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		text-align: left;
+		white-space: nowrap;
+		padding: 0;
+	}
+	.note-placeholder {
+		opacity: 0;
+		color: var(--mg-fg-secondary, #888);
+	}
+	tr:hover .note-placeholder,
+	.note button:focus-visible .note-placeholder {
 		opacity: 0.7;
-		font-weight: 400;
 	}
 	button {
 		font: inherit;
@@ -1301,45 +1657,73 @@
 		cursor: pointer;
 	}
 	button:disabled {
-		opacity: 0.6;
+		opacity: 0.5;
 		cursor: default;
 	}
 	button:focus-visible {
 		outline: 2px solid var(--mg-primary, #b59aff);
-	}
-	tr.chosen td {
-		box-shadow: inset 0 -1px var(--mg-primary, #b59aff);
-	}
-	tr.own-team td:nth-child(2) {
-		color: var(--mg-primary, #b59aff);
-	}
-	tr.excluded td:nth-child(2) {
-		text-decoration: line-through;
-	}
-	.note button {
-		max-width: 180px;
-		text-overflow: ellipsis;
-		overflow: hidden;
-		text-align: left;
+		outline-offset: 1px;
 	}
 	.details {
 		display: grid;
-		gap: 12px;
-		max-height: calc(100dvh - 220px);
+		gap: 8px;
+		max-height: calc(100dvh - 174px);
 		overflow: auto;
+		border: 1px solid var(--mg-line-subtle, #3c3c3c);
+		border-radius: 6px;
+		background: var(--mg-surface, #252525);
+		align-self: start;
+	}
+	.team-tools {
+		display: flex;
+		align-items: center;
+		padding: 0 0 6px;
+		gap: 0;
+	}
+	.assessment-reason {
+		font-size: 12px;
+		margin: 0 12px;
+		color: #dba3a3;
+	}
+	.notes-detail {
+		border-top: 1px solid var(--mg-line-subtle, #3c3c3c);
+		padding: 10px 14px;
+	}
+	.notes-detail h3,
+	.compare h3 {
+		margin: 0 0 8px;
+		font-size: 14px;
+		font-weight: 500;
+	}
+	.notes-detail p {
+		overflow-wrap: anywhere;
+		font-size: 12px;
+		color: var(--mg-fg-secondary, #b1b1b1);
 	}
 	.compare {
-		border: 1px solid var(--mg-line-subtle, #444);
-		border-radius: 8px;
 		padding: 12px;
 		overflow: auto;
 	}
-	.compare h3 {
-		margin: 0 0 8px;
+	.compare table {
+		border-spacing: 0;
+		width: 100%;
+		font-size: 12px;
 	}
-	.compare p {
-		overflow-wrap: anywhere;
-		font-size: 13px;
+	.compare th,
+	.compare td {
+		padding: 6px 4px;
+		text-align: left;
+		border-bottom: 1px solid var(--mg-line-subtle, #3c3c3c);
+	}
+	.footer-info {
+		display: flex;
+		gap: 6px;
+		align-items: center;
+	}
+	.footer-info button {
+		margin-left: auto;
+		font-size: 12px;
+		color: var(--mg-primary, #b59aff);
 	}
 	.config {
 		display: grid;
@@ -1369,18 +1753,30 @@
 		border: 1px solid #666;
 		padding: 8px;
 	}
-	@media (max-width: 850px) {
-		.split {
+	@media (max-width: 1000px) {
+		.split.inspecting {
+			grid-template-columns: minmax(0, 1fr) 240px;
+		}
+		.status {
+			display: none;
+		}
+	}
+	@media (max-width: 760px) {
+		.split.inspecting {
 			grid-template-columns: minmax(0, 1fr);
 		}
 		.details {
 			max-height: none;
 		}
+		.toolbar {
+			flex-wrap: wrap;
+		}
 	}
 	@media print {
 		.toolbar,
 		.details,
-		.presence {
+		.presence,
+		.footer-info {
 			display: none !important;
 		}
 		.split {
@@ -1389,16 +1785,17 @@
 		.table-wrap {
 			max-height: none;
 			overflow: visible;
+			border: none;
 		}
-		th,
-		td {
+		.table-wrap th,
+		.table-wrap td {
 			position: static !important;
 			color: #000 !important;
 			background: #fff !important;
 			padding: 4px;
 			font-size: 9px;
 		}
-		table {
+		.table-wrap table {
 			white-space: normal;
 		}
 	}

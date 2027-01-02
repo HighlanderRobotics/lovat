@@ -3,6 +3,7 @@
 	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import DesktopLiveDraft from './DesktopLiveDraft.svelte';
+	import Icon from '#lib/components/Glyph.svelte';
 	import DesktopPicklistWorkspace from './workspace/DesktopPicklistWorkspace.svelte';
 	import type { Workspace } from './workspace/collaboration.ts';
 	import PartnerMerge from './PartnerMerge.svelte';
@@ -675,16 +676,27 @@
 						disabled={busy}
 						onclick={saveOrder}>Save order</Button
 					>{/if}
-				{#if session.event && current.source !== 'workspace'}<Button
-						variant="secondary"
-						onclick={() => {
-							workspaceOpen = !workspaceOpen;
-							saveDraft(localPartition, 'workspace-open', workspaceOpen);
-						}}
-						>{showWorkspace
-							? 'Weighted breakdown'
-							: 'Collaborative workspace'}</Button
-					>{/if}
+				{#if session.event && current.source !== 'workspace'}
+					{#if showWorkspace}<IconButton
+							label="Weighted breakdown"
+							variant="tertiary"
+							onclick={() => {
+								workspaceOpen = false;
+								saveDraft(localPartition, 'workspace-open', false);
+							}}
+							>{#snippet icon()}<Icon
+									name="bar_chart"
+									size={24}
+								/>{/snippet}</IconButton
+						>
+					{:else}<Button
+							variant="secondary"
+							onclick={() => {
+								workspaceOpen = true;
+								saveDraft(localPartition, 'workspace-open', true);
+							}}>Collaborative workspace</Button
+						>{/if}
+				{/if}
 				{#if session.event && store.partition}<Button
 						onclick={() => (liveDraft = true)}>Live draft</Button
 					>{/if}
@@ -702,9 +714,17 @@
 							}}
 						/>{/key}
 				{/if}
-				<Button variant="secondary" onclick={() => (settings = true)}
-					>Picklist settings</Button
-				>
+				{#if showWorkspace}<IconButton
+						label="Picklist settings"
+						variant="tertiary"
+						onclick={() => (settings = true)}
+						>{#snippet icon()}<Icon
+								name="settings"
+								size={24}
+							/>{/snippet}</IconButton
+					>{:else}<Button variant="secondary" onclick={() => (settings = true)}
+						>Picklist settings</Button
+					>{/if}
 			</div>
 		{:else if library && admin}<IconButton
 				label="Create picklist"
@@ -1344,14 +1364,14 @@
 												disabled={index === 0 || (desktop && !canReorder)}
 												onclick={() =>
 													store.moveTeam(number, current.teams[index - 1])}
-												>↑</button
+												><Icon name="arrow_up" size={18} /></button
 											><button
 												aria-label={`Move ${number} down`}
 												disabled={index === current.teams.length - 1 ||
 													(desktop && !canReorder)}
 												onclick={() =>
 													store.moveTeam(number, current.teams[index + 1])}
-												>↓</button
+												><Icon name="arrow_down" size={18} /></button
 											>
 										</div></td
 									>{/if}</tr
@@ -1535,13 +1555,15 @@
 
 {#snippet sortHeader(key: string, label: string)}
 	<button class="sort-header" onclick={() => sortColumn(key)}
-		>{label}<span aria-hidden="true"
-			>{direction(key) === 'ascending'
-				? ' ↑'
+		>{label}
+		<Icon
+			name={direction(key) === 'ascending'
+				? 'arrow_up'
 				: direction(key) === 'descending'
-					? ' ↓'
-					: ' ↕'}</span
-		></button
+					? 'arrow_down'
+					: 'arrow_up_down'}
+			size={14}
+		/></button
 	>
 {/snippet}
 <Dialog
@@ -1612,7 +1634,7 @@
 		white-space: nowrap;
 		padding: 0;
 	}
-	.sort-header span {
+	.sort-header :global(svg) {
 		opacity: 0.65;
 	}
 	.assessment {

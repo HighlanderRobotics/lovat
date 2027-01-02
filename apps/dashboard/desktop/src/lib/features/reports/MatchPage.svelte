@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Glyph from '#lib/components/Glyph.svelte';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import { fly } from 'svelte/transition';
@@ -501,9 +502,9 @@
 											<div>
 												<dt>Team {slot.team}</dt>
 												<dd>
-													{before ? '#' + before : '—'} → {after >= 0
-														? '#' + (after + 1)
-														: '—'}
+													{before ? '#' + before : '—'}
+													<Glyph name="arrow_right" size={16} />
+													{after >= 0 ? '#' + (after + 1) : '—'}
 												</dd>
 											</div>
 										{/each}
@@ -590,7 +591,10 @@
 										slot.team,
 									)}<MatchTeamCard
 										team={team(slot.team)}
-										value={`${before ? '#' + before : '—'} → ${after >= 0 ? '#' + (after + 1) : '—'}`}
+										rankTransition={{
+											before: before ? '#' + before : '—',
+											after: after >= 0 ? '#' + (after + 1) : '—',
+										}}
 										onclick={() =>
 											onaction({ type: 'lookup.team', team: slot.team })}
 									/>{/each}

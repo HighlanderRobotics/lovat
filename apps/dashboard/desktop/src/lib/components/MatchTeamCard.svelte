@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Glyph from '#lib/components/Glyph.svelte';
 	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import { numToStringRounded as fixed } from '#lib/metrics.ts';
 	import type { TeamSummary } from '#lib/data/model.ts';
@@ -7,6 +8,7 @@
 	let {
 		team,
 		value = null,
+		rankTransition,
 		subtitle,
 		role = null,
 		expanded = false,
@@ -16,6 +18,7 @@
 	}: {
 		team: TeamSummary;
 		value?: number | string | null;
+		rankTransition?: { before: string; after: string };
 		subtitle?: string;
 		role?: number | null;
 		expanded?: boolean;
@@ -59,7 +62,11 @@
 					/>{/if}</strong
 			><small>{subtitle ?? team.name}</small></span
 		>
-		{#if value !== null}<span class="value"
+		{#if rankTransition}<span class="value transition"
+				>{rankTransition.before}
+				<Glyph name="arrow_right" size={18} />
+				{rankTransition.after}</span
+			>{:else if value !== null}<span class="value"
 				>{typeof value === 'number'
 					? wholeNumber
 						? Math.round(value)
@@ -78,6 +85,11 @@
 </article>
 
 <style>
+	.transition {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+	}
 	.match-team-card {
 		width: 100%;
 		overflow: hidden;

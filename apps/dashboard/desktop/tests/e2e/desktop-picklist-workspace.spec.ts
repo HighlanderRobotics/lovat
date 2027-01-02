@@ -41,17 +41,19 @@ test('collaborative workspace provides editable notes, layouts, selected teams, 
 	await expect(
 		table.getByRole('columnheader', { name: 'Drive team' }),
 	).toBeVisible();
-	await row.getByRole('button', { name: 'Pin 8033' }).click();
-	await expect(row.getByRole('button', { name: 'Pin 8033' })).toHaveAttribute(
-		'aria-pressed',
-		'true',
-	);
-	await workspace.getByRole('button', { name: 'Personal draft' }).click();
+	await workspace.getByRole('button', { name: 'Pin 8033' }).click();
 	await expect(
-		workspace.getByRole('button', { name: 'Merge draft into master' }),
+		workspace.getByRole('button', { name: 'Pin 8033' }),
+	).toHaveAttribute('aria-pressed', 'true');
+	await workspace.getByRole('button', { name: 'More actions' }).click();
+	await page.getByRole('menuitem', { name: 'Personal draft' }).click();
+	await expect(
+		workspace.getByRole('button', { name: 'Merge draft' }),
 	).toBeVisible();
-	await workspace.getByRole('button', { name: 'Return to master' }).click();
-	await workspace.getByRole('button', { name: 'History' }).click();
+	await workspace.getByRole('button', { name: 'More actions' }).click();
+	await page.getByRole('menuitem', { name: 'Return to master' }).click();
+	await workspace.getByRole('button', { name: 'More actions' }).click();
+	await page.getByRole('menuitem', { name: 'History' }).click();
 	await expect(
 		page.getByRole('dialog', { name: 'Picklist revision history' }),
 	).toContainText('local edit snapshots');
@@ -61,8 +63,8 @@ test('collaborative workspace provides editable notes, layouts, selected teams, 
 		.click();
 	await page.reload();
 	await expect(row).toContainText('Strong auto, investigate climb');
-	await expect(row.getByRole('button', { name: 'Pin 8033' })).toHaveAttribute(
-		'aria-pressed',
-		'true',
-	);
+	await row.getByRole('button', { name: /8033/ }).first().click();
+	await expect(
+		workspace.getByRole('button', { name: 'Pin 8033' }),
+	).toHaveAttribute('aria-pressed', 'true');
 });
