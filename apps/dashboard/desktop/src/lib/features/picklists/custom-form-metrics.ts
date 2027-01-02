@@ -93,9 +93,10 @@ export async function loadCustomRatings(
 
 export function selectedCustomWeights(
 	weights: Readonly<Record<string, number>>,
+	includeZero = false,
 ) {
 	return Object.entries(weights).flatMap(([key, weight]) =>
-		key.startsWith('custom:') && weight > 0
+		key.startsWith('custom:') && (weight > 0 || (includeZero && weight === 0))
 			? [{ id: key.slice(7), weight }]
 			: [],
 	);

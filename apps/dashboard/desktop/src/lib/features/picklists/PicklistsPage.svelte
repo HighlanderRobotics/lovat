@@ -22,7 +22,6 @@
 		readPerformancePalette,
 		type PerformancePalette,
 	} from './workspace/performance-colors.ts';
-	import PartnerMerge from './PartnerMerge.svelte';
 	import {
 		Button,
 		Dialog,
@@ -36,6 +35,7 @@
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import Page from '#lib/shared/workspace/Page.svelte';
 	import { picklistWeights } from '#lib/metrics.ts';
+	import { emptyPicklistWeights } from '#lib/picklists.ts';
 	import { isTauri, operatingSystem } from '#lib/config.ts';
 	import { tickSelection } from './selectionHaptics.ts';
 	import {
@@ -111,7 +111,7 @@
 		`${((step - minWeight) * 100) / (maxWeight - minWeight)}%`;
 	let query = $state(''),
 		name = $state(''),
-		weights = $state<Record<string, number>>({}),
+		weights = $state<Record<string, number>>(emptyPicklistWeights()),
 		error = $state(''),
 		notice = $state(''),
 		busy = $state(false),
@@ -279,7 +279,7 @@
 	function create() {
 		name = '';
 		draftIcon = defaultPicklistIcon;
-		weights = {};
+		weights = emptyPicklistWeights();
 		store.editingPicklist = false;
 		onaction({ type: 'navigation.open', route: 'picklists.create' });
 	}
@@ -600,7 +600,7 @@
 			? ratings.find((item) => item.id === ratingId)
 			: undefined,
 	);
-	const customWeights = $derived(selectedCustomWeights(weights));
+	const customWeights = $derived(selectedCustomWeights(weights, true));
 	const availableRatings = $derived(
 		(ratingsScope === activeRatingsScope ? ratings : []).filter(
 			(item) =>
@@ -615,7 +615,7 @@
 			!ratings.some((metric) => metric.id === id)
 		)
 			return;
-		weights = { ...weights, ['custom:' + id]: 3 };
+		weights = { ...weights, ['custom:' + id]: 0 };
 	}
 	function removeCustomWeight(id: string) {
 		const next = { ...weights };
@@ -968,20 +968,6 @@
 				{#if session.event && store.partition && admin && current.access !== 'none' && (current.source !== 'workspace' || current.canShare)}<Button
 						onclick={openDraft}>Live draft</Button
 					>{/if}
-				{#if admin && session.data.kind === 'api' && session.event && current.access !== 'none' && current.teams.length && session.user?.team && store.canCompare(current, session.event.id)}
-					{#key localPartition}<PartnerMerge
-							eventId={session.event.id}
-							teams={current.teams}
-							listName={current.name}
-							ownTeam={session.user.team}
-							onmerged={() => {
-								store.loaded = false;
-								void store
-									.load(session.data, session.user, session.event!.id)
-									.catch((e) => (error = String(e)));
-							}}
-						/>{/key}
-				{/if}
 
 				{#if showWorkspace && (admin || current.source === 'workspace') && current.access !== 'none'}
 					<Button
@@ -1235,7 +1221,7 @@
 										>
 											<input
 												type="range"
-												min="1"
+												min="0"
 												max="10"
 												step="1"
 												aria-label={customWeightLabel(weight.id, ratings)}

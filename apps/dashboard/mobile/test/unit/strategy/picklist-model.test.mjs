@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { moveTeam, moveTeamDraft, picklistCsv, rankedTeams, sameTeamOrder, snapshotPicklist, visiblePicklistRows } from '../../../src/features/picklists/picklist-model.ts';
+import { readWeights, hasWeights, moveTeam, moveTeamDraft, picklistCsv, rankedTeams, sameTeamOrder, snapshotPicklist, visiblePicklistRows } from '../../../src/features/picklists/picklist-model.ts';
 
 test('weighted order breaks ties by team and leaves unscored teams last', () => {
   assert.deepEqual(rankedTeams([
@@ -48,4 +48,10 @@ test('filtering a long picklist by name or number preserves original rank', () =
     assert.deepEqual(visiblePicklistRows(teams, filter, teamName), [{ number: 1099, index: 99 }]);
   }
   assert.equal(visiblePicklistRows(teams, ' ', teamName).length, 100);
+});
+
+test("new picklists start at zero and stored weights are preserved", () => {
+  assert.equal(hasWeights(readWeights(undefined)), false);
+  assert.deepEqual(Object.values(readWeights(undefined)), Array(16).fill(0));
+  assert.equal(readWeights({totalPoints: 7}).totalPoints, 7);
 });

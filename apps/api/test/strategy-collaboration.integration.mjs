@@ -15,7 +15,7 @@ if (
 )
   throw Error("Disposable loopback lovat_test required");
 
-test("live draft CAS, partner approval, isolation and revocation", async () => {
+test("live draft CAS, isolation, revocation and retired merge routes", async () => {
   const db = createDb(url.href);
   const suffix = randomUUID();
   const event = "2026draft" + suffix;
@@ -496,70 +496,27 @@ test("live draft CAS, partner approval, isolation and revocation", async () => {
       400,
     );
 
-    const proposal = {
-      id: randomUUID(),
-      eventId: event,
-      recipientTeam: b,
-      name: "Synthetic ranks",
-      teams: [c, a],
-    };
-    const offerPath = "picklist-merges/" + proposal.id;
+    // Retired partner merge cannot discover, publish, or accept proposals.
+    const id = randomUUID();
     assert.equal(
-      (await call(a, "PUT", offerPath, { ...proposal, recipientTeam: d }))
-        .status,
-      403,
+      (await call(a, "GET", "picklist-merges?eventId=" + event)).status,
+      404,
     );
-    const sent = await call(a, "PUT", offerPath, proposal);
-    assert.equal(sent.status, 200, await sent.clone().text());
-    const { revision } = await sent.json();
-    const acceptPath =
-      "picklist-merges/from/" + a + "/" + proposal.id + "/accept";
-    const approval = { revision, teams: [a, c], name: "Merged copy" };
-    const inbox = await (
-      await call(b, "GET", "picklist-merges?eventId=" + event)
-    ).json();
-    assert.equal(inbox.proposals.length, 1);
-    assert.deepEqual(inbox.proposals[0].teams, proposal.teams);
-    assert.equal("recipientTeams" in inbox.proposals[0], false);
     assert.equal(
-      (await (await call(c, "GET", "picklist-merges?eventId=" + event)).json())
-        .proposals.length,
-      0,
+      (await call(a, "PUT", "picklist-merges/" + id, {})).status,
+      404,
     );
-    assert.equal((await call(c, "PUT", acceptPath, approval)).status, 404);
     assert.equal(
-      (await call(b + "-analyst", "PUT", acceptPath, approval)).status,
-      403,
+      (
+        await call(
+          b,
+          "PUT",
+          "picklist-merges/from/" + a + "/" + id + "/accept",
+          {},
+        )
+      ).status,
+      404,
     );
-    await db.scoutingAllianceMember.delete({
-      where: {
-        tournamentKey_teamNumber: { tournamentKey: event, teamNumber: b },
-      },
-    });
-    assert.equal((await call(b, "PUT", acceptPath, approval)).status, 403);
-    await db.scoutingAllianceMember.create({
-      data: { allianceId: alliance.id, tournamentKey: event, teamNumber: b },
-    });
-    const approvals = await Promise.all([
-      call(b, "PUT", acceptPath, approval),
-      call(b, "PUT", acceptPath, approval),
-    ]);
-    assert.deepEqual(
-      approvals.map((response) => response.status).sort(),
-      [200, 409],
-    );
-    const rows = await db.mutablePicklist.findMany({
-      where: { tournamentKey: event },
-    });
-    assert.equal(rows.length, 1);
-    assert.equal(rows[0].sourceTeamNumber, b);
-    assert.deepEqual(rows[0].teams, [a, c]);
-    const senderView = await (
-      await call(a, "GET", "picklist-merges?eventId=" + event)
-    ).json();
-    assert.deepEqual(senderView.proposals[0].teams, proposal.teams);
-    assert.equal("recipientTeams" in senderView.proposals[0], false);
-    assert.equal("acceptedListId" in senderView.proposals[0], false);
   } finally {
     await db.mutablePicklist.deleteMany({ where: { tournamentKey: event } });
     await db.dashboardResourceRevision.deleteMany({

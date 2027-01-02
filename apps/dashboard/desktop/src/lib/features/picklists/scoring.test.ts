@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { picklistScores, rankedPicklistTeams } from './scoring.ts';
+import { emptyPicklistWeights } from '#lib/picklists.ts';
 
 test('changing weights puts the teams with better scores in the favored metric first', () => {
 	const teams = [8033, 1678, 254];
@@ -31,4 +32,13 @@ test('weighted rankings put unscored teams last and break ties by team number', 
 			254: NaN,
 		}),
 	).toEqual([1678, 8033, 5940, 114, 254]);
+});
+
+test('new picklists have no active weights or implicit scores', () => {
+	const weights = emptyPicklistWeights();
+	expect(Object.values(weights)).toEqual(Array(16).fill(0));
+	expect(picklistScores([8033, 1678], weights)).toEqual({
+		8033: undefined,
+		1678: undefined,
+	});
 });

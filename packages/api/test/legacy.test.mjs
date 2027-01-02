@@ -6,12 +6,10 @@ test("legacy definitions build without database, server imports or environment c
     version: "test",
     baseUrl: "https://api.example",
   });
-  assert.equal(Object.keys(document.paths).length, 88);
+  assert.equal(Object.keys(document.paths).length, 85);
+  assert.equal(document.paths["/v1/manager/picklist-merges"], undefined);
   const strategyPaths = {
     "/v1/manager/forecast-history/{event}": ["get", "post"],
-    "/v1/manager/picklist-merges": ["get"],
-    "/v1/manager/picklist-merges/from/{sender}/{id}/accept": ["put"],
-    "/v1/manager/picklist-merges/{id}": ["put"],
     "/v1/manager/scoutreports/{uuid}/review": ["get", "put"],
     "/v1/manager/tournament/{tournament}/districtpoints": ["get"],
     "/v1/manager/workspace/{kind}": ["get"],

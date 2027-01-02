@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  liveDraftSchema,
-  partnerMergeProposalSchema,
-  partnerMergeApprovalSchema,
-} from "../dist/dashboard.js";
+import { liveDraftSchema } from "../dist/dashboard.js";
 
 test("live draft accepts valid chronological captain and pick actions", () => {
   const base = {
@@ -37,44 +33,6 @@ test("live draft accepts valid chronological captain and pick actions", () => {
     false,
   );
 });
-test("merge contracts reject duplicate teams and any strategy data beyond rank order", () => {
-  const proposal = {
-    id: "d5816631-9bd3-4ab0-9be1-db9171a36729",
-    eventId: "2026casnf",
-    recipientTeam: 11,
-    name: "Synthetic",
-    teams: [12, 13],
-  };
-  assert.ok(partnerMergeProposalSchema.safeParse(proposal).success);
-  assert.equal(
-    partnerMergeProposalSchema.safeParse({
-      ...proposal,
-      notes: { 12: "private" },
-    }).success,
-    false,
-  );
-  assert.equal(
-    partnerMergeProposalSchema.safeParse({ ...proposal, teams: [12, 12] })
-      .success,
-    false,
-  );
-  assert.ok(
-    partnerMergeApprovalSchema.safeParse({
-      revision: "rev",
-      teams: [12, 13],
-      name: "Merged",
-    }).success,
-  );
-  assert.equal(
-    partnerMergeApprovalSchema.safeParse({
-      revision: "rev",
-      teams: [],
-      name: "Merged",
-    }).success,
-    false,
-  );
-});
-
 test("serpentine draft validates skips, roster backups, and event-specific captain eligibility", () => {
   const plan = {
     id: "2026casnf",

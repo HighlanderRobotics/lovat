@@ -15,8 +15,14 @@ export function defaultWeights(values: Record<string, number> = {}): PicklistWei
 	return picklistWeights.map((w) => ({ ...w, value: values[w.path] ?? 0 }));
 }
 
+// New weighted lists explicitly store all zeroes. Legacy incomplete maps keep
+// their historical implicit weights when those existing lists are edited.
+export function emptyPicklistWeights(): Record<string, number> {
+	return Object.fromEntries(picklistWeights.map(({ localizedName }) => [localizedName, 0]));
+}
+
 export function defaultPicklists(): ConfiguredPicklist[] {
-	return [{ id: crypto.randomUUID(), title: 'Average total', weights: defaultWeights({ totalPoints: 1 }) }];
+	return [{ id: crypto.randomUUID(), title: 'Average total', weights: defaultWeights() }];
 }
 
 /** Keep stored weights aligned with this season's weight list. */

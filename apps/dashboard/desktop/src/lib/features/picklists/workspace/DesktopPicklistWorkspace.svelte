@@ -1412,7 +1412,12 @@
 					if (!Object.hasOwn(next.notes, key))
 						next.notes[key] = sampleNote(team.number);
 				}
-			if (!next.criteria.length)
+			if (
+				!next.criteria.length &&
+				['dcmp-first', 'dcmp-second', 'practice', 'sf-first'].includes(
+					current.id,
+				)
+			)
 				next.criteria = sampleCriteria.map((criterion) => ({ ...criterion }));
 			doc = next;
 			saveDraft(partition, 'workspace-table', next);
@@ -1922,7 +1927,7 @@
 			doc.criteria.length >= 12
 		)
 			return;
-		update({ criteria: [...doc.criteria, { metric: criterion, weight: 1 }] });
+		update({ criteria: [...doc.criteria, { metric: criterion, weight: 0 }] });
 		criterion = '';
 	}
 	function changeWeight(id: string, raw: string) {

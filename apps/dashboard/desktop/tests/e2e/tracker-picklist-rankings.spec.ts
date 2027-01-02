@@ -45,6 +45,19 @@ test('edit weights to update the weighted preview, save the ranking, and keep ma
 		await expect.poll(() => order(rankings)).toEqual(expected);
 	};
 	await expect
+		.poll(() =>
+			live
+				.getByRole('slider')
+				.evaluateAll((nodes) =>
+					nodes.map((node) => (node as HTMLInputElement).value),
+				),
+		)
+		.toEqual(Array(16).fill('0'));
+	await expect(preview).toContainText('Set at least one weight above zero');
+	await live
+		.getByRole('slider', { name: 'Total Points', exact: true })
+		.press('End');
+	await expect
 		.poll(async () => teamSet(await order(previews)))
 		.toEqual(expectedTeams);
 	const before = await previewEntries(previews);

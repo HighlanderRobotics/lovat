@@ -385,25 +385,7 @@ export const liveDraftSchema = z
       if (key) slots.add(key);
     }
   });
-export const partnerMergeProposalSchema = z
-  .object({
-    id: z.string().uuid(),
-    eventId: id,
-    recipientTeam: rosterNumber,
-    name: z.string().trim().min(1).max(100),
-    teams: rosterOrder.min(1),
-  })
-  .strict();
-export const partnerMergeApprovalSchema = z
-  .object({
-    revision: id,
-    teams: rosterOrder.min(1),
-    name: z.string().trim().min(1).max(100),
-  })
-  .strict();
 export type LiveDraftDocument = z.infer<typeof liveDraftSchema>;
-export type PartnerMergeProposal = z.infer<typeof partnerMergeProposalSchema>;
-export type PartnerMergeApproval = z.infer<typeof partnerMergeApprovalSchema>;
 
 const watchGroupSchema = z
   .object({

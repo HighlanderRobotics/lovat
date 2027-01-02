@@ -4,8 +4,6 @@ import {
   kindSchema,
   resourceSchemas,
   picklistAccessLevel,
-  partnerMergeApprovalSchema,
-  partnerMergeProposalSchema,
 } from "../dashboard.js";
 
 const resourceValue = z.union([
@@ -49,10 +47,6 @@ const conditionalHeaders = z.object({
     .string()
     .uuid()
     .describe("Stable UUID for retries of the identical command"),
-});
-const proposalReceipt = z.object({
-  id: z.string().uuid(),
-  revision: z.string(),
 });
 export function registerStrategyCollaborationPaths(registry: OpenAPIRegistry) {
   const path = "/v1/manager/workspace/{kind}/{id}";
@@ -196,92 +190,5 @@ export function registerStrategyCollaborationPaths(registry: OpenAPIRegistry) {
       },
       ...adminErrors,
     },
-  });
-  const merge = "/v1/manager/picklist-merges";
-  const mergeTags = ["Manager - Picklist merge"];
-  registry.registerPath({
-    method: "get",
-    path: merge,
-    tags: mergeTags,
-    summary: "Discover rank-merge partners and proposals at an event",
-    description:
-      "Requires a verified Dashboard scouting lead and accepted scouting-alliance membership. Returns proposal metadata and the explicitly shared sender rank order only for the sender and intended recipient. No scouting reports, private notes, recipient rankings, or weights are returned.",
-    request: { query: z.object({ eventId: z.string().min(1).max(128) }) },
-    responses: {
-      200: {
-        description: "Permitted partners and proposal metadata",
-        content: {
-          "application/json": {
-            schema: z.object({
-              partners: z.array(z.number().int().positive()),
-              proposals: z.array(
-                z.object({
-                  id: z.string().uuid(),
-                  senderTeam: z.number().int().positive(),
-                  recipientTeam: z.number().int().positive(),
-                  name: z.string(),
-                  revision: z.string(),
-                  teamCount: z.number().int().positive(),
-                  teams: z.array(z.number().int().positive()),
-                  accepted: z.boolean(),
-                }),
-              ),
-            }),
-          },
-        },
-      },
-      ...adminErrors,
-    },
-    security,
-  });
-  registry.registerPath({
-    method: "put",
-    path: merge + "/{id}",
-    tags: mergeTags,
-    summary: "Authorize a partner rank-order merge proposal",
-    description:
-      "Sends one immutable ranking snapshot to one current scouting-alliance partner at the same tournament. Only ordered team numbers and the label may be included. The proposal UUID is its retry identity.",
-    request: {
-      params: z.object({ id: z.string().uuid() }),
-      body: {
-        content: { "application/json": { schema: partnerMergeProposalSchema } },
-      },
-    },
-    responses: {
-      200: {
-        description: "Proposal recorded",
-        content: { "application/json": { schema: proposalReceipt } },
-      },
-      ...adminErrors,
-    },
-    security,
-  });
-  registry.registerPath({
-    method: "put",
-    path: merge + "/from/{sender}/{id}/accept",
-    tags: mergeTags,
-    summary:
-      "Approve a received rank-order merge and create an independent picklist",
-    description:
-      "The intended recipient's scouting lead explicitly approves with their own ranking and the observed proposal revision. Membership and roster are checked transactionally. Creates a new recipient-owned mutable picklist once; neither original picklist changes. The sender receives no recipient ranks.",
-    request: {
-      params: z.object({
-        sender: z.coerce.number().int().positive(),
-        id: z.string().uuid(),
-      }),
-      body: {
-        content: { "application/json": { schema: partnerMergeApprovalSchema } },
-      },
-    },
-    responses: {
-      200: {
-        description: "New recipient-owned picklist identity",
-        content: {
-          "application/json": { schema: z.object({ id: z.string() }) },
-        },
-      },
-      ...adminErrors,
-    },
-    security,
   });
 }

@@ -1,4 +1,3 @@
-import { registerPicklistMerge } from "./picklistMerge.js";
 import { registerAccountLink, type AccountLinkOptions } from "./accountLink.js";
 import type { FormPhotoBucket } from "./formPhotos.js";
 import { registerCustomForms } from "./customForms.js";
@@ -71,7 +70,6 @@ export function createServices(options: ServiceOptions) {
     ["catalog", () => registerCatalog(router)],
     ["collection", () => registerCollection(router)],
     ["picklists", () => registerPicklists(router)],
-    ["picklistMerge", () => registerPicklistMerge(router)],
     ["reports", () => registerReports(router)],
     ["gameReports", () => registerGameReports(router, options.gameCatalog)],
     [

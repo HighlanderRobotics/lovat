@@ -42,7 +42,7 @@ export type LocalPicklist = {
 export function readWeights(source: Record<string, unknown> | undefined) {
   return Object.fromEntries(Object.keys(weightFields).map(key => {
     const value = source?.[key];
-    return [key, typeof value === 'number' && Number.isFinite(value) ? value : source ? 0 : 3];
+    return [key, typeof value === 'number' && Number.isFinite(value) ? value : 0];
   })) as Weights;
 }
 

@@ -12,8 +12,8 @@ The client polls the server every three seconds while the view is open. Polls ca
 
 Personal watch groups and match briefings remain stored locally and isolated by account, workspace and event. The Team button explicitly loads a published team copy and offers to replace a personal draft or publish a snapshot. Publish requires a scouting lead and the last observed server revision; other members may read and copy. Brief writes additionally require the team to participate in the identified match, and assigned roles must belong to its official alliance. Published documents are visible to the same registered team only, never scouting alliance partners.
 
-## Partner picklist merges
+## Picklists
 
-Discovery is limited to accepted scouting-alliance partners in the current event roster. A lead chooses a recipient and explicitly submits an immutable snapshot of their current list's ordered team numbers. A different lead acting within the intended recipient's workspace then separately approves with its own ranking and the proposal revision. Neither partner can edit the other's list. Proposal metadata and the explicitly shared sender rankings are shown only to the sender and intended recipient. The recipient reviews a side-by-side team-number rank comparison with existing rank differences before approving. The sender cannot retrieve recipient ranks. The merge uses normalized rank averaging (missing ranks count as last, ties use team number). The transaction locks current membership/approval state and creates a new recipient-owned mutable picklist; existing lists stay unchanged. Concurrent approvals create at most one copy. Neither raw scouting reports nor notes, weights, and metrics enter the merge payload.
+Partner rank-order merges are no longer offered. Existing independent picklists are preserved. Team-local collaboration and explicit sharing still use the authenticated workspace routes.
 
-The authenticated route schemas are documented in the legacy API OpenAPI specification. The four storage kinds use existing DashboardResource transactions and database constraints.
+The authenticated route schemas are documented in the legacy API OpenAPI specification.

@@ -50,7 +50,13 @@ test("every inventoried legacy HTTP route has exactly one replacement", () => {
       1,
       route.method + " " + route.path,
     );
-  assert.equal(endpoints.length, routes.length + 43);
+  assert.equal(endpoints.length, routes.length + 40);
+  assert.equal(
+    router.endpoints.some((endpoint) =>
+      endpoint.path.startsWith("/v1/manager/picklist-merges"),
+    ),
+    false,
+  );
   for (const [method, path] of [
     ["GET", "/v1/manager/workspace/picklist-workspaces/:id/history"],
     ["GET", "/v1/manager/workspace/picklist-workspaces/:id/history/:revision"],

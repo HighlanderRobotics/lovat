@@ -13,6 +13,7 @@ import {
 	type PicklistAnalysisTeam,
 } from '#lib/api/endpoints.ts';
 import { picklistWeights, picklistWeightNames } from '#lib/metrics.ts';
+import { emptyPicklistWeights } from '#lib/picklists.ts';
 import {
 	listWorkspaces,
 	readWorkspace,
@@ -435,7 +436,7 @@ export class PicklistsStore {
 	picklistId = $state('dcmp-first');
 	picklistTeam = $state(8033);
 	editingPicklist = $state(false);
-	weights = $state<Record<string, number>>({});
+	weights = $state<Record<string, number>>(emptyPicklistWeights());
 
 	get picklist() {
 		return this.picklists.find((item) => item.id === this.picklistId);
