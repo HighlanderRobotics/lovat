@@ -62,6 +62,7 @@
 		'chevron-left': 'chevron-left',
 		'chevron-right': 'chevron-right',
 		'clipboard-list': 'clipboard-list',
+		'list-ordered': 'list-ordered',
 		check: 'check',
 		download: 'download',
 		flag: 'flag',

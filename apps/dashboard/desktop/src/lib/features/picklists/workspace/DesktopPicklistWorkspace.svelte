@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import {
 		Button,
 		Dialog,
@@ -12,13 +12,22 @@
 		MenuSeparator,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import Icon from '#lib/components/Icon.svelte';
+	import TeamLogo from '#lib/shared/components/TeamLogo.svelte';
+	import {
+		makePicklistPreview,
+		sampleCriteria,
+		sampleNote,
+	} from './preview.ts';
 	import type { DashboardSession } from '#lib/app/session.svelte.ts';
 	import type { AppAction } from '#lib/app/actions.ts';
 	import type { Picklist } from '../store.svelte.ts';
 	import type { EventSchedule } from '#lib/data/model.ts';
 	import type { RobotSeries } from '#lib/api/comparison-types.ts';
 	import { readRobotSeries } from '#lib/api/comparison.ts';
-	import { formatCell } from '#lib/features/strategy/comparison/model.ts';
+	import {
+		formatCell,
+		type ComparisonRow,
+	} from '#lib/features/strategy/comparison/model.ts';
 	import {
 		loadDraft,
 		saveDraft,
@@ -30,6 +39,8 @@
 		mergeDraftOrder,
 		moveOrder,
 		newWorkspace,
+		noteColumnLabel,
+		noteDraftChanged,
 		readWorkspace,
 		workspaceHistory,
 		workspaceRevision,
@@ -149,13 +160,26 @@
 	let selected = $state<number | null>(null),
 		compare = $state<number[]>([]);
 	let dragging = $state<number | null>(null);
+	let dragOver = $state<number | null>(null);
+	let rowMenu = $state<{ team: number; x: number; y: number } | null>(null);
+	let rowMenuElement: HTMLDivElement | undefined = $state();
+	let workspaceElement: HTMLElement | undefined = $state();
+	let restoreOpen = $state(false);
+	const removed = $derived(doc.removedTeams ?? []);
+
 	let columnsOpen = $state(false),
 		layoutName = $state(''),
 		newColumn = $state(''),
 		criterion = $state('');
 	let noteKey = $state(''),
 		noteText = $state(''),
+		noteBase = $state(''),
 		noteOpen = $state(false);
+	let noteInput: HTMLTextAreaElement | undefined = $state();
+	const noteConflict = $derived(
+		noteOpen && noteDraftChanged(noteBase, doc.notes[noteKey], noteText),
+	);
+
 	let assessmentTeam = $state<number | null>(null),
 		tier = $state<Tier>(''),
 		dnp = $state('');
@@ -167,6 +191,8 @@
 			picklistMetricColumns.find((c) => c.id === id)!,
 		),
 	);
+	const showEventRank = $derived(columns.some((c) => c.id === 'rank'));
+	const tableColumns = $derived(columns.filter((c) => c.id !== 'rank'));
 	const enabledMetrics = $derived(
 		[
 			...new Set(
@@ -214,7 +240,7 @@
 			roster.map((t) => t.number),
 		),
 	);
-	const ranked = $derived(
+	const rankedAll = $derived(
 		doc.mode === 'manual'
 			? fullOrder
 			: [...fullOrder].sort((a, b) => {
@@ -223,14 +249,28 @@
 					return x == null ? (y == null ? 0 : 1) : y == null ? -1 : y - x;
 				}),
 	);
+	const ranked = $derived(rankedAll.filter((n) => !removed.includes(n)));
 	const order = $derived(
 		personal ? mergeDraftOrder(personalOrder, ranked) : ranked,
 	);
 	const rankMap = $derived(new Map(order.map((n, i) => [n, i + 1])));
 	const rows = $derived(
-		order.flatMap((n) => dataRows.find((r) => r.team.number === n) ?? []),
+		order.flatMap((n): ComparisonRow[] => {
+			const row = dataRows.find((r) => r.team.number === n);
+			return row
+				? [
+						{
+							...row,
+							cells: {
+								...row.cells,
+								'pick-score': { value: scores[n] ?? null },
+							},
+						},
+					]
+				: [];
+		}),
 	);
-	const visible = $derived(
+	const filtered = $derived(
 		filterPicklistRows(rows, {
 			search: query,
 			pinned: doc.pinned,
@@ -246,6 +286,18 @@
 			ascending,
 		}),
 	);
+	const visible = $derived(
+		noteOpen &&
+			!filtered.some((row) => noteKey.startsWith(row.team.number + ':'))
+			? [
+					...filtered,
+					...dataRows.filter((row) =>
+						noteKey.startsWith(row.team.number + ':'),
+					),
+				]
+			: filtered,
+	);
+
 	const activeNotes = $derived(
 		Object.entries(doc.leases).filter(([, l]) => l.expiresAt > leaseNow),
 	);
@@ -256,12 +308,7 @@
 		compare.flatMap((n) => dataRows.find((r) => r.team.number === n) ?? []),
 	);
 	const reorderable = $derived(
-		mayEdit &&
-			!sort &&
-			!query &&
-			!filterTier &&
-			dnpMode === 'all' &&
-			(personal || doc.mode === 'manual'),
+		mayEdit && !sort && !query && !filterTier && dnpMode === 'all' && !noteOpen,
 	);
 	const ranges = $derived(
 		Object.fromEntries(
@@ -363,7 +410,11 @@
 				try {
 					const result = await data.listSchedule(scope);
 					if (!alive || result.eventId !== scope) return;
-					schedule = result;
+					if (data.kind === 'mock') {
+						const preview = makePicklistPreview(result, roster);
+						schedule = preview.schedule;
+						series = preview.series;
+					} else schedule = result;
 					if (
 						data.kind === 'api' &&
 						scope.startsWith('2026') &&
@@ -415,6 +466,33 @@
 			});
 		}
 	});
+	$effect(() => {
+		if (
+			session.data.kind !== 'mock' ||
+			!rosterKey ||
+			shared ||
+			!ready ||
+			pending
+		)
+			return;
+		untrack(() => {
+			if (loadDraft(partition, 'workspace-mock-seeded-v1', false)) return;
+			const next = clone(doc);
+			const column = next.noteColumns[0];
+			if (column)
+				for (const team of roster) {
+					const key = team.number + ':' + column.id;
+					if (!Object.hasOwn(next.notes, key))
+						next.notes[key] = sampleNote(team.number);
+				}
+			if (!next.criteria.length)
+				next.criteria = sampleCriteria.map((criterion) => ({ ...criterion }));
+			doc = next;
+			saveDraft(partition, 'workspace-table', next);
+			saveDraft(partition, 'workspace-mock-seeded-v1', true);
+		});
+	});
+
 	$effect(() => {
 		const ordered = ranked,
 			value = doc,
@@ -478,11 +556,122 @@
 		if (personal) {
 			personalOrder = next;
 			saveDraft(partition, 'workspace-personal-order', next);
-		} else update({ teams: next });
+		} else update({ teams: mergeDraftOrder(next, fullOrder), mode: 'manual' });
 	}
 	function changeMode(mode: 'manual' | 'weighted') {
-		if (mode !== doc.mode) update({ mode, teams: [...ranked] });
+		if (mode !== doc.mode)
+			update({ mode, teams: mergeDraftOrder(ranked, fullOrder) });
 	}
+	async function openRowMenu(
+		event: MouseEvent | KeyboardEvent,
+		number: number,
+	) {
+		if (
+			event.target instanceof HTMLTextAreaElement ||
+			event.target instanceof HTMLInputElement
+		)
+			return;
+		event.preventDefault();
+		const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+		const bounds = workspaceElement?.getBoundingClientRect();
+		const x =
+			('clientX' in event ? event.clientX : rect.left + 20) -
+			(bounds?.left ?? 0);
+		const y =
+			('clientY' in event ? event.clientY : rect.bottom) - (bounds?.top ?? 0);
+		rowMenu = {
+			team: number,
+			x: Math.max(8, Math.min(x, (bounds?.width ?? window.innerWidth) - 250)),
+			y: Math.max(8, Math.min(y, (bounds?.height ?? window.innerHeight) - 354)),
+		};
+		await tick();
+		rowMenuElement
+			?.querySelector<HTMLElement>('button:not(:disabled)')
+			?.focus();
+	}
+	function dismissRowMenu(event?: PointerEvent) {
+		if (event && rowMenuElement?.contains(event.target as Node)) return;
+		rowMenu = null;
+	}
+	function rowMenuKeys(event: KeyboardEvent) {
+		if (!rowMenu) return;
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			const n = rowMenu.team;
+			rowMenu = null;
+			document
+				.querySelector<HTMLElement>('tr[data-team="' + n + '"] .team')
+				?.focus();
+			return;
+		}
+		if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+			event.preventDefault();
+			const buttons = [
+				...(rowMenuElement?.querySelectorAll<HTMLButtonElement>(
+					'button:not(:disabled)',
+				) ?? []),
+			];
+			const index = buttons.findIndex((b) => b === document.activeElement);
+			buttons[
+				(index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) %
+					buttons.length
+			]?.focus();
+		}
+	}
+	function rowAction(action: (number: number) => void) {
+		const n = rowMenu?.team;
+		rowMenu = null;
+		if (n !== undefined) action(n);
+	}
+	function moveToEdge(number: number, top: boolean) {
+		if (!mayEdit || noteOpen) return;
+		const list = order.filter((n) => n !== number);
+		const next = top ? [number, ...list] : [...list, number];
+		if (personal) {
+			personalOrder = next;
+			saveDraft(partition, 'workspace-personal-order', next);
+		} else update({ teams: mergeDraftOrder(next, fullOrder), mode: 'manual' });
+		sort = '';
+	}
+	function sortBy(id: string, direction: boolean) {
+		sort = id;
+		ascending = direction;
+	}
+	function applySortOrder() {
+		if (!mayEdit || noteOpen || !sort) return;
+		const next = filterPicklistRows(rows, { sort, ascending }).map(
+			(row) => row.team.number,
+		);
+		if (personal) {
+			personalOrder = next;
+			saveDraft(partition, 'workspace-personal-order', next);
+		} else update({ teams: mergeDraftOrder(next, fullOrder), mode: 'manual' });
+		sort = '';
+	}
+
+	async function removeTeam(number: number) {
+		if (
+			!mayEdit ||
+			noteOpen ||
+			activeNotes.some(([key]) => key.startsWith(number + ':'))
+		) {
+			error = 'Finish active note edits before removing this team.';
+			return;
+		}
+		if (
+			!(await commit({
+				...clone(doc),
+				removedTeams: [...new Set([...removed, number])],
+			}))
+		)
+			return;
+		if (selected === number) selected = null;
+		compare = compare.filter((n) => n !== number);
+	}
+	function restoreTeam(number: number) {
+		update({ removedTeams: removed.filter((n) => n !== number) });
+	}
+
 	async function leaseNote(key: string) {
 		if (!shared) return true;
 		const lock = activeLease(doc, key);
@@ -502,49 +691,94 @@
 		if (!(await commit({ ...clone(doc), leases }, 'lease'))) return false;
 		return activeLease(doc, key)?.clientId === clientId;
 	}
+	async function focusNote() {
+		await tick();
+		noteInput?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+		noteInput?.focus();
+	}
 	async function openNote(number: number, column: string) {
-		if (!mayEdit || noteOpen) return;
 		const key = number + ':' + column;
+		if (noteOpen) {
+			if (noteKey === key) {
+				await focusNote();
+				return;
+			}
+			// Moving to another cell saves the current draft, unless it conflicts.
+			if (!(await closeNote(true))) return;
+		}
+		if (!mayEdit) return;
 		if (!doc.teams.includes(number)) {
 			if (!(await commit({ ...clone(doc), teams: [...fullOrder] }))) return;
 		}
 		if (!(await leaseNote(key))) return;
 		noteKey = key;
-		noteText = doc.notes[key] ?? '';
+		noteBase = doc.notes[key] ?? '';
+		noteText = noteBase;
 		noteOpen = true;
-	}
-	async function closeNote(save = false) {
-		if (!noteKey) {
-			noteOpen = false;
-			return;
+		// The inspector may refer to a team hidden by a search or filter.
+		if (!visible.some((row) => row.team.number === number)) {
+			query = '';
+			filterTier = '';
+			dnpMode = 'all';
 		}
-		if (pending) return;
+		await focusNote();
+	}
+	function resetNote() {
+		noteOpen = false;
+		noteKey = '';
+		noteText = '';
+		noteBase = '';
+	}
+	async function closeNote(save = false, replace = false): Promise<boolean> {
+		if (!noteKey) {
+			resetNote();
+			return true;
+		}
+		if (pending) return false;
+		if (save && noteText.length > 500) return false;
+		// Capture the latest value explicitly acknowledged by the editor. The CAS
+		// revision still guards against a concurrent write after this comparison.
+		const expected = replace ? (doc.notes[noteKey] ?? '') : noteBase;
+		if (save && noteDraftChanged(expected, doc.notes[noteKey], noteText)) {
+			error =
+				'This note changed while you were editing. Choose which version to keep.';
+			await focusNote();
+			return false;
+		}
 		if (
 			shared &&
 			(!ready || activeLease(doc, noteKey)?.clientId !== clientId)
 		) {
 			if (!save) {
-				noteOpen = false;
-				noteKey = '';
-				return;
+				resetNote();
+				return true;
 			}
 			if (!ready || !(await leaseNote(noteKey))) {
 				error =
-					'Your note is still here, but the lease was lost. Reconnect and retry.';
-				return;
+					'Your draft is still here. Reconnect and retry once the note is available.';
+				return false;
 			}
+		}
+		if (save && noteDraftChanged(expected, doc.notes[noteKey], noteText)) {
+			error =
+				'This note changed while you were editing. Choose which version to keep.';
+			await focusNote();
+			return false;
 		}
 		const next = clone(doc);
 		delete next.leases[noteKey];
 		if (save) {
-			if (noteText.trim()) next.notes[noteKey] = noteText.trim().slice(0, 500);
+			if (noteText.trim()) next.notes[noteKey] = noteText.trim();
 			else delete next.notes[noteKey];
 		}
 		if ((!shared && !save) || (await commit(next, save ? 'edit' : 'lease'))) {
-			noteOpen = false;
-			noteKey = '';
+			resetNote();
+			error = '';
+			return true;
 		}
+		return false;
 	}
+
 	function editAssessment(n: number) {
 		assessmentTeam = n;
 		tier = doc.assessments[n]?.tier ?? '';
@@ -582,7 +816,9 @@
 		if (
 			!name ||
 			doc.noteColumns.length >= 8 ||
-			doc.noteColumns.some((c) => c.name === name)
+			doc.noteColumns.some(
+				(c) => noteColumnLabel(c.name) === noteColumnLabel(name),
+			)
 		)
 			return;
 		update({
@@ -591,6 +827,10 @@
 		newColumn = '';
 	}
 	function removeColumn(id: string) {
+		if (noteOpen && noteKey.endsWith(':' + id)) {
+			error = 'Save or cancel the note before removing its column.';
+			return;
+		}
 		const next = clone(doc);
 		next.noteColumns = next.noteColumns.filter((c) => c.id !== id);
 		next.notes = Object.fromEntries(
@@ -683,7 +923,7 @@
 			'Tier',
 			'DNP reason',
 			...columns.map((c) => c.label),
-			...doc.noteColumns.map((c) => c.name),
+			...doc.noteColumns.map((c) => noteColumnLabel(c.name)),
 		];
 		const lines = rows.map((r) => {
 			const n = r.team.number;
@@ -699,7 +939,7 @@
 			];
 		});
 		downloadText(
-			doc.name + '.csv',
+			doc.name + (session.data.kind === 'mock' ? '-sample.csv' : '.csv'),
 			[header, ...lines].map((row) => row.map(csvCell).join(',')).join('\r\n'),
 			'text/csv',
 		);
@@ -724,7 +964,17 @@
 	}
 </script>
 
-<section class="workspace" aria-label="Desktop picklist workspace">
+<svelte:window
+	onpointerdown={dismissRowMenu}
+	onkeydown={rowMenuKeys}
+	onresize={() => dismissRowMenu()}
+/>
+
+<section
+	class="workspace"
+	aria-label="Desktop picklist workspace"
+	bind:this={workspaceElement}
+>
 	<div class="toolbar">
 		<div class="search">
 			<SearchField
@@ -758,13 +1008,37 @@
 				onclick={() => reload++}><Icon name="refresh" size={24} /></button
 			>
 		</div>
+		{#if sort}
+			<button
+				class="sort-chip"
+				aria-label="Reset sort"
+				onclick={() => (sort = '')}
+			>
+				{sort === 'rank'
+					? 'Event rank'
+					: sort === 'pick-score'
+						? 'Pick score'
+						: sort === 'team'
+							? 'Team'
+							: (columns.find((c) => c.id === sort)?.label ?? 'Sorted')}
+				<Icon name="close" size={14} />
+			</button>
+		{/if}
 		<span class="grow"></span>
+		<span class="team-count"
+			>{visible.length}{#if visible.length !== rows.length}
+				/ {rows.length}{/if} teams</span
+		>
 		{#if personal}<span class="mode">Personal draft</span><Button
 				variant="secondary"
 				disabled={!mayEdit}
 				onclick={async () => {
 					if (
-						await commit({ ...clone(doc), teams: [...order], mode: 'manual' })
+						await commit({
+							...clone(doc),
+							teams: mergeDraftOrder(order, fullOrder),
+							mode: 'manual',
+						})
 					)
 						personal = false;
 				}}>Merge draft</Button
@@ -832,6 +1106,22 @@
 				/>
 				<MenuSeparator />
 			{/if}
+			{#if sort}<MenuItem
+					label="Use sorted order"
+					disabled={!mayEdit || noteOpen}
+					onclick={() => {
+						menuOpen = false;
+						applySortOrder();
+					}}
+				/>{/if}
+			{#if removed.length}<MenuItem
+					label={'Restore removed teams (' + removed.length + ')'}
+					disabled={!mayEdit}
+					onclick={() => {
+						menuOpen = false;
+						restoreOpen = true;
+					}}
+				/>{/if}
 			<MenuItem
 				label="History"
 				onclick={() => {
@@ -879,11 +1169,17 @@
 		class="split"
 		class:inspecting={selected !== null || compared.length > 1}
 	>
-		<div class="table-wrap">
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard-accessible horizontal and vertical scroll.) -->
+		<div
+			class="table-wrap"
+			role="region"
+			aria-label="Picklist table scroll area"
+			tabindex="0"
+		>
 			<table aria-label="Tournament picklist">
 				<thead
 					><tr>
-						<th scope="col" class="rank-col">#</th>
+						<th scope="col" class="rank-col">Pick</th>
 						<th
 							scope="col"
 							class="team-col"
@@ -899,9 +1195,23 @@
 									/>{/if}</button
 							></th
 						>
-						<th scope="col" class="numeric">Pick score</th>
-						<th scope="col" class="numeric">Record</th>
-						{#each columns as c (c.id)}
+						<th
+							scope="col"
+							class="numeric score-column"
+							aria-sort={sort === 'pick-score'
+								? ascending
+									? 'ascending'
+									: 'descending'
+								: 'none'}
+							><button onclick={() => changeSort('pick-score')}
+								>Pick score {#if sort === 'pick-score'}<Icon
+										name={ascending ? 'arrow_up' : 'arrow_down'}
+										size={14}
+									/>{/if}</button
+							></th
+						>
+						<th scope="col" class="numeric record-column">Record</th>
+						{#each tableColumns as c (c.id)}
 							<th
 								scope="col"
 								class="numeric"
@@ -924,7 +1234,7 @@
 							>
 						{/each}
 						{#each doc.noteColumns as c (c.id)}<th scope="col" class="note-col"
-								>{c.name}</th
+								>{noteColumnLabel(c.name)}</th
 							>{/each}
 					</tr></thead
 				>
@@ -936,20 +1246,30 @@
 							class:chosen={selected === n}
 							class:excluded={!!doc.assessments[n]?.dnpReason}
 							class:own-team={session.user?.team === n}
+							class:drag-target={dragOver === n && dragging !== n}
+							class:dragging-row={dragging === n}
+							oncontextmenu={(event) => openRowMenu(event, n)}
 							draggable={reorderable}
 							ondragstart={(e) => {
 								dragging = n;
 								e.dataTransfer?.setData('text/plain', String(n));
 							}}
 							ondragover={(e) => {
-								if (reorderable) e.preventDefault();
+								if (reorderable) {
+									e.preventDefault();
+									dragOver = n;
+								}
 							}}
 							ondrop={(e) => {
 								e.preventDefault();
 								if (dragging !== null) reorder(dragging, n);
 								dragging = null;
+								dragOver = null;
 							}}
-							ondragend={() => (dragging = null)}
+							ondragend={() => {
+								dragging = null;
+								dragOver = null;
+							}}
 						>
 							<td class="rank-col"
 								><span class="rank-number">{rankMap.get(n)}</span
@@ -960,8 +1280,17 @@
 							<td class="team-col"
 								><button
 									class="team"
+									aria-pressed={selected === n}
+									title={row.team.name + ' · Right-click for actions'}
 									onclick={() => (selected = n)}
 									onkeydown={(e) => {
+										if (
+											e.key === 'ContextMenu' ||
+											(e.shiftKey && e.key === 'F10')
+										) {
+											void openRowMenu(e, n);
+											return;
+										}
 										if (e.altKey && ['ArrowUp', 'ArrowDown'].includes(e.key)) {
 											e.preventDefault();
 											const i = order.indexOf(n);
@@ -970,12 +1299,27 @@
 										}
 									}}
 								>
+									<TeamLogo
+										number={n}
+										src={row.team.branding.logo}
+										color={row.team.branding.color ?? 'transparent'}
+										size={36}
+										imageSize={32}
+									/><span class="team-identity"
+										><span class="team-number-line"
+											><strong>{row.team.displayNumber || n}</strong
+											>{#if showEventRank && row.cells.rank?.value != null}<span
+													class="event-rank"
+													title={'Event rank ' + row.cells.rank.value}
+													>#{row.cells.rank.value}</span
+												>{/if}</span
+										><small>{row.team.name}</small></span
+									>
 									{#if doc.pinned.includes(n)}<Icon
 											name="star"
 											size={16}
 											fill
-										/>{/if}<strong>{n}</strong><small>{row.team.name}</small>
-									{#if doc.assessments[n]?.tier}<span class="tier"
+										/>{/if}{#if doc.assessments[n]?.tier}<span class="tier"
 											>{doc.assessments[n].tier}</span
 										>{/if}{#if doc.assessments[n]?.dnpReason}<span class="dnp"
 											>DNP</span
@@ -985,44 +1329,118 @@
 										/>{/if}
 								</button></td
 							>
-							<td class="numeric score"
+							<td class="numeric score score-column"
 								>{scores[n] == null ? '—' : scores[n]!.toFixed(1)}</td
 							>
-							<td class="numeric"
+							<td class="numeric record-column"
 								>{session.standings.find(
 									(x) => x.eventId === eventId && x.team.number === n,
 								)?.record ?? '—'}</td
 							>
-							{#each columns as c (c.id)}{@const v = row.cells[c.id]}<td
+							{#each tableColumns as c (c.id)}{@const v = row.cells[c.id]}<td
 									class="numeric"
 									class:missing={v?.value == null}
 									style={color(c.id, v?.value)}
 									title={v?.samples === undefined
 										? ''
 										: v.samples + '/' + v.eligible + ' matches'}
-									>{formatCell(c.id, v?.value)}</td
+									>{formatCell(
+										c.id,
+										v?.value,
+									)}{#if c.id === 'scout:reportCoverage' && v?.value != null}%{/if}</td
 								>{/each}
-							{#each doc.noteColumns as c (c.id)}{@const k =
-									n + ':' + c.id}{@const l = activeLease(doc, k, leaseNow)}<td
-									class="note"
-									><button
-										disabled={!mayEdit || !!(l && l.clientId !== clientId)}
-										title={l ? 'Editing: ' + l.editor : (doc.notes[k] ?? '')}
-										aria-label={doc.notes[k]
-											? 'Edit note: ' + doc.notes[k]
-											: 'Add note'}
-										onclick={() => openNote(n, c.id)}
-										>{l && l.clientId !== clientId
-											? 'Editing · ' + l.editor
-											: doc.notes[k] || ''}{#if !doc.notes[k] && !l}<span
-												class="note-placeholder"
-												><Icon name="edit" size={18} /></span
-											>{/if}</button
-									></td
-								>{/each}
+							{#each doc.noteColumns as c (c.id)}
+								{@const k = n + ':' + c.id}
+								{@const l = activeLease(doc, k, leaseNow)}
+								<td class="note" class:editing-note={noteOpen && noteKey === k}>
+									{#if noteOpen && noteKey === k}
+										<div class="inline-note">
+											<textarea
+												bind:this={noteInput}
+												bind:value={noteText}
+												maxlength={500}
+												rows="2"
+												aria-label={'Note for ' +
+													n +
+													' · ' +
+													noteColumnLabel(c.name)}
+												placeholder="Add note"
+												disabled={pending}
+												onkeydown={(event) => {
+													if (event.isComposing) return;
+													if (event.key === 'Escape') {
+														event.preventDefault();
+														void closeNote(false);
+													}
+													if (event.key === 'Enter' && !event.shiftKey) {
+														event.preventDefault();
+														void closeNote(true);
+													}
+												}}
+											></textarea>
+											{#if noteConflict}
+												<div class="note-conflict" role="alert">
+													<strong>Newer note</strong>
+													<span>{doc.notes[k] || '(empty)'}</span>
+													<button
+														disabled={pending}
+														onclick={() => closeNote(false)}>Keep newer</button
+													>
+													<button
+														disabled={pending || !ready}
+														onclick={() => closeNote(true, true)}
+														>Replace with mine</button
+													>
+												</div>
+											{:else}
+												<div class="inline-note-actions">
+													<button
+														type="button"
+														title="Cancel (Esc)"
+														aria-label="Cancel note"
+														disabled={pending}
+														onclick={() => closeNote(false)}
+														><Icon name="close" size={18} /></button
+													>
+													<button
+														type="button"
+														title="Save (Enter)"
+														aria-label="Save note"
+														disabled={pending || !ready}
+														onclick={() => closeNote(true)}
+														><Icon name="check" size={18} /></button
+													>
+												</div>
+											{/if}
+										</div>
+									{:else}
+										<button
+											class="note-cell"
+											disabled={!mayEdit || !!(l && l.clientId !== clientId)}
+											title={l ? 'Editing: ' + l.editor : (doc.notes[k] ?? '')}
+											aria-label={doc.notes[k]
+												? 'Edit note: ' + doc.notes[k]
+												: 'Add note'}
+											onclick={() => openNote(n, c.id)}
+										>
+											{l && l.clientId !== clientId
+												? 'Editing · ' + l.editor
+												: doc.notes[k] || ''}
+											{#if !doc.notes[k] && !l}
+												<span class="note-placeholder"
+													><span class="note-empty">—</span><span
+														class="note-edit"
+														><Icon name="edit" size={16} /> Add note</span
+													></span
+												>
+											{/if}
+										</button>
+									{/if}
+								</td>
+							{/each}
 						</tr>
 					{:else}<tr
-							><td colspan={4 + columns.length + doc.noteColumns.length}
+							><td colspan={4 + tableColumns.length + doc.noteColumns.length}
 								>No teams match these filters.</td
 							></tr
 						>{/each}</tbody
@@ -1140,34 +1558,138 @@
 									>
 								</div>
 							{/if}{/snippet}
+						{#snippet notes()}
+							{#if selected !== null}
+								{#if doc.assessments[selected]?.dnpReason}
+									<div class="assessment-reason">
+										<Icon name="flag" size={16} fill />{doc.assessments[
+											selected
+										].dnpReason}
+									</div>
+								{/if}
+								<section class="notes-detail" aria-label="Picklist notes">
+									<h3>Picklist notes</h3>
+									{#each doc.noteColumns as c (c.id)}
+										{@const key = selected + ':' + c.id}
+										{@const lease = activeLease(doc, key, leaseNow)}
+										<button
+											class="note-detail-button"
+											disabled={!mayEdit ||
+												!!(lease && lease.clientId !== clientId)}
+											aria-label={'Edit ' + noteColumnLabel(c.name)}
+											onclick={() => openNote(selected!, c.id)}
+										>
+											<span
+												><strong>{noteColumnLabel(c.name)}</strong><span
+													class="note-detail-text"
+													>{lease && lease.clientId !== clientId
+														? 'Editing · ' + lease.editor
+														: doc.notes[key] || 'Add note'}</span
+												></span
+											>
+											<Icon name="edit" size={18} />
+										</button>
+									{/each}
+								</section>
+							{/if}
+						{/snippet}
 					</PicklistTeamInspector>
-					{#if selected !== null}
-						{#if doc.assessments[selected]?.dnpReason}<p
-								class="assessment-reason"
-							>
-								{doc.assessments[selected].dnpReason}
-							</p>{/if}
-						<aside class="notes-detail">
-							<h3>Picklist notes</h3>
-							{#each doc.noteColumns as c (c.id)}<p>
-									<strong>{c.name}</strong><br />{doc.notes[
-										selected + ':' + c.id
-									] || '—'}
-								</p>{/each}
-						</aside>
-					{/if}
 				{/if}
 			</div>
 		{/if}
 	</div>
 	<small class="footer-info"
-		>{visible.length} of {rows.length} teams <span>·</span>
-		{session.data.kind === 'mock' ? 'Sample preview' : 'TBA and Lovat data'}
+		>{session.data.kind === 'mock'
+			? 'Sample preview · simulated scouting metrics and notes'
+			: 'TBA and Lovat data'}
 		{#if compare.length === 1}<button onclick={() => (compare = [])}
-				>1 selected for comparison ×</button
+				>1 selected for comparison <Icon name="close" size={14} /></button
 			>{/if}</small
 	>
+
+	{#if rowMenu}
+		<div
+			class="row-menu"
+			role="menu"
+			aria-label={'Team ' + rowMenu.team + ' actions'}
+			bind:this={rowMenuElement}
+			style:left={rowMenu.x + 'px'}
+			style:top={rowMenu.y + 'px'}
+		>
+			<span class="menu-title">Team {rowMenu.team}</span>
+			<button
+				role="menuitem"
+				disabled={!mayEdit || noteOpen}
+				onclick={() => rowAction((n) => moveToEdge(n, true))}
+				><Icon name="arrow_up" size={18} />Move to top</button
+			>
+			<button
+				role="menuitem"
+				disabled={!mayEdit || noteOpen}
+				onclick={() => rowAction((n) => moveToEdge(n, false))}
+				><Icon name="arrow_down" size={18} />Move to bottom</button
+			>
+			<button
+				role="menuitem"
+				disabled={!mayEdit}
+				onclick={() => rowAction(togglePin)}
+				><Icon name="star" size={18} />{doc.pinned.includes(rowMenu.team)
+					? 'Unpin team'
+					: 'Pin team'}</button
+			>
+			{#if doc.noteColumns[0]}<button
+					role="menuitem"
+					disabled={!mayEdit}
+					onclick={() =>
+						rowAction((n) => void openNote(n, doc.noteColumns[0].id))}
+					><Icon name="edit" size={18} />Edit notes</button
+				>{/if}
+			<hr />
+			<button
+				role="menuitem"
+				onclick={() => rowAction(() => sortBy('rank', true))}
+				><Icon name="list-ordered" size={18} />Sort by event rank</button
+			>
+			<button
+				role="menuitem"
+				onclick={() => rowAction(() => sortBy('pick-score', false))}
+				><Icon name="arrow_down" size={18} />Sort by pick score</button
+			>
+			<hr />
+			<button
+				role="menuitem"
+				class="remove-team"
+				disabled={!mayEdit || noteOpen}
+				onclick={() => rowAction((n) => void removeTeam(n))}
+				><Icon name="delete" size={18} />Remove from picklist</button
+			>
+		</div>
+	{/if}
 </section>
+<Dialog bind:open={restoreOpen} title="Removed teams">
+	<div class="config">
+		{#each removed as n}
+			<div class="config-row">
+				<span
+					>{n} · {roster.find((team) => team.number === n)?.name ??
+						'Team'}</span
+				><Button
+					variant="secondary"
+					disabled={!mayEdit}
+					onclick={() => restoreTeam(n)}>Restore</Button
+				>
+			</div>
+		{:else}<p>All teams are on this picklist.</p>{/each}
+	</div>
+	{#snippet actions()}<Button
+			variant="secondary"
+			onclick={() => (restoreOpen = false)}>Done</Button
+		><Button
+			disabled={!mayEdit || !removed.length}
+			onclick={() => update({ removedTeams: [] })}>Restore all</Button
+		>{/snippet}
+</Dialog>
+
 <Dialog bind:open={filtersOpen} title="Filters">
 	<div class="config">
 		<Select
@@ -1270,7 +1792,7 @@
 			onclick={addNoteColumn}>Add note column</Button
 		>
 		{#each doc.noteColumns as c (c.id)}<div class="config-row">
-				<span>{c.name}</span><button
+				<span>{noteColumnLabel(c.name)}</span><button
 					disabled={!mayEdit}
 					onclick={() => removeColumn(c.id)}>Remove column &amp; notes</button
 				>
@@ -1319,22 +1841,6 @@
 	{#snippet actions()}<Button
 			variant="secondary"
 			onclick={() => (columnsOpen = false)}>Done</Button
-		>{/snippet}
-</Dialog>
-<Dialog
-	open={noteOpen}
-	title={'Edit note · Team ' + noteKey.split(':')[0]}
-	onclose={() => closeNote(false)}
->
-	<TextField label="Note" bind:value={noteText} />
-	{#if error}<p role="alert">{error}</p>{/if}
-	{#snippet actions()}<Button
-			variant="secondary"
-			disabled={pending}
-			onclick={() => closeNote(false)}>Cancel</Button
-		><Button
-			disabled={pending || noteText.length > 500}
-			onclick={() => closeNote(true)}>Save note</Button
 		>{/snippet}
 </Dialog>
 <Dialog
@@ -1388,27 +1894,39 @@
 
 <style>
 	.workspace {
-		display: grid;
-		gap: 8px;
+		--table-base: var(--mg-base, #1f1f1f);
+		position: relative;
+		--table-muted: var(--mg-fg-secondary, #a7a7a7);
+		--table-ink: var(--mg-fg-primary, #e6e6e6);
+		--table-line: color-mix(
+			in srgb,
+			var(--mg-line-subtle, #424242) 62%,
+			transparent
+		);
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		gap: 10px;
+		min-height: 0;
 		min-width: 0;
 	}
 	.toolbar {
 		display: flex;
+		flex-shrink: 0;
 		align-items: center;
-		gap: 10px;
-		min-height: 40px;
-		padding: 0 0 8px;
-		border-bottom: 1px solid var(--mg-line-subtle, #373737);
+		gap: 12px;
+		min-height: 44px;
+		padding: 2px 0 10px;
 	}
 	.search {
-		width: 215px;
+		width: 254px;
 		max-width: 32vw;
-		min-width: 125px;
+		min-width: 140px;
 	}
 	.tools {
 		display: flex;
 		align-items: center;
-		gap: 2px;
+		gap: 4px;
 	}
 	.grow {
 		flex: 1;
@@ -1417,10 +1935,10 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		min-width: 40px;
-		height: 40px;
-		border-radius: 6px;
-		color: var(--mg-fg-secondary, #aaa);
+		min-width: 42px;
+		height: 42px;
+		border-radius: 8px;
+		color: var(--table-muted);
 		position: relative;
 		padding: 0 8px;
 	}
@@ -1428,27 +1946,46 @@
 	.tool.active,
 	.tool[aria-pressed='true'] {
 		background: var(--mg-control-selected, #353535);
-		color: var(--mg-fg-primary, #f2f2f2);
+		color: var(--table-ink);
 	}
+	.sort-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		white-space: nowrap;
+		font-size: 12px;
+		padding: 5px 8px;
+		border-radius: 5px;
+		background: var(--mg-surface, #292929);
+		color: var(--table-muted);
+	}
+
 	.badge {
 		font-size: 10px;
 		position: absolute;
-		right: 0;
-		top: 0;
+		right: 3px;
+		top: 2px;
 		color: var(--mg-primary, #b59aff);
 	}
 	.status,
 	.presence,
 	.footer-info,
-	.mode {
+	.mode,
+	.team-count {
 		font-size: 12px;
-		color: var(--mg-fg-secondary, #aaa);
+		color: var(--table-muted);
+	}
+	.team-count {
+		white-space: nowrap;
+		font-weight: 500;
 	}
 	.status {
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
 		white-space: nowrap;
+		padding-left: 12px;
+		border-left: 1px solid var(--table-line);
 	}
 	.status .dot {
 		width: 7px;
@@ -1473,49 +2010,49 @@
 	}
 	.split {
 		display: grid;
+		flex: 1;
+		min-height: 0;
 		grid-template-columns: minmax(0, 1fr);
-		gap: 12px;
-		align-items: start;
+		gap: 22px;
+		align-items: stretch;
 	}
 	.split.inspecting {
-		grid-template-columns: minmax(0, 1fr) 290px;
+		grid-template-columns: minmax(0, 1fr) clamp(265px, 27vw, 320px);
 	}
 	.table-wrap {
 		overflow: auto;
-		max-height: calc(100dvh - 174px);
-		min-height: 180px;
-		border-radius: 6px;
-		border: 1px solid var(--mg-line-subtle, #3c3c3c);
+		min-height: 0;
+		min-width: 0;
+		border-top: 1px solid var(--table-line);
 		scrollbar-width: thin;
 	}
 	.table-wrap table {
 		border-collapse: separate;
 		border-spacing: 0;
 		width: 100%;
-		font-size: 13px;
+		font-size: 14px;
 		font-variant-numeric: tabular-nums;
 		white-space: nowrap;
 	}
 	.table-wrap th,
 	.table-wrap td {
-		height: 38px;
+		height: 52px;
 		box-sizing: border-box;
-		padding: 0 12px;
-		border-bottom: 1px solid
-			color-mix(in srgb, var(--mg-line-subtle, #424242) 71%, transparent);
+		padding: 0 10px;
+		border-bottom: 1px solid var(--table-line);
 		text-align: left;
-		background: var(--mg-surface, #252525);
+		background: var(--table-base);
 	}
 	.table-wrap th {
-		height: 34px;
+		height: 40px;
 		position: sticky;
 		top: 0;
 		z-index: 2;
-		background: #2c2c2e;
-		color: var(--mg-fg-secondary, #b1b1b1);
+		background: var(--table-base);
+		color: var(--table-muted);
 		font-size: 12px;
 		font-weight: 500;
-		line-height: 1;
+		line-height: 1.2;
 		white-space: nowrap;
 	}
 	th button {
@@ -1523,25 +2060,27 @@
 		padding: 0;
 		text-align: inherit;
 	}
+	th button:hover {
+		color: var(--table-ink);
+	}
 	.table-wrap .rank-col {
 		position: sticky;
 		left: 0;
-		width: 48px;
-		min-width: 48px;
-		max-width: 48px;
-		padding: 0 8px;
+		width: 56px;
+		min-width: 56px;
+		max-width: 56px;
+		padding: 0 10px;
 		text-align: center;
-		color: var(--mg-fg-secondary, #a4a4a4);
+		color: var(--table-muted);
 		z-index: 1;
 	}
 	.table-wrap .team-col {
 		position: sticky;
-		left: 48px;
-		min-width: 210px;
-		width: 250px;
-		padding: 0 8px;
+		left: 56px;
+		min-width: 164px;
+		width: 220px;
+		padding: 0 12px 0 6px;
 		z-index: 1;
-		border-right: 1px solid var(--mg-line-subtle, #3c3c3c);
 	}
 	.table-wrap th.rank-col,
 	.table-wrap th.team-col {
@@ -1549,31 +2088,45 @@
 	}
 	.rank-number {
 		display: block;
+		font-size: 14px;
+		font-weight: 500;
 	}
 	.row-grip {
-		display: none;
+		display: flex;
 		position: absolute;
-		left: 2px;
-		top: 10px;
-		color: var(--mg-fg-secondary, #aaa);
+		left: 1px;
+		top: 18px;
+		color: var(--table-muted);
+	}
+	.row-grip {
+		opacity: 0.55;
+		cursor: grab;
 	}
 	tr:hover .row-grip {
-		display: block;
+		opacity: 1;
 	}
-	tr:hover .rank-number {
-		transform: translateX(6px);
+	tr[draggable='true'] .rank-number {
+		transform: translateX(5px);
 	}
 	.table-wrap td.numeric,
 	.table-wrap th.numeric {
 		text-align: right;
-		min-width: 74px;
+		min-width: 67px;
+	}
+	.table-wrap .record-column {
+		min-width: 80px;
+	}
+	.table-wrap .score-column {
+		min-width: 80px;
 	}
 	.table-wrap td.score {
 		font-weight: 600;
+		font-size: 15px;
+		color: var(--table-ink);
 	}
 	.missing {
-		color: var(--mg-fg-secondary, #777);
-		opacity: 0.8;
+		color: var(--table-muted);
+		color: color-mix(in srgb, var(--table-muted) 65%, var(--table-base));
 	}
 	.team {
 		display: flex;
@@ -1581,28 +2134,55 @@
 		gap: 8px;
 		text-align: left;
 		width: 100%;
-		min-height: 38px;
-		padding: 0 2px;
+		min-height: 51px;
+		padding: 3px 0;
 		white-space: nowrap;
 	}
+	.team-identity {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-width: 0;
+		gap: 2px;
+	}
+	.team-number-line {
+		display: flex;
+		align-items: baseline;
+		gap: 5px;
+		white-space: nowrap;
+	}
+	.event-rank {
+		font-size: 11px;
+		color: var(--table-muted);
+		font-weight: 400;
+	}
+	.table-wrap tr.dragging-row td {
+		opacity: 0.55;
+	}
+	.table-wrap tr.drag-target td {
+		box-shadow: inset 0 2px var(--mg-primary, #b59aff);
+	}
+
 	.team strong {
 		font-weight: 600;
-		min-width: 34px;
-		color: var(--mg-fg-primary, #e7e7e7);
+		font-size: 17px;
+		line-height: 20px;
+		color: var(--table-ink);
 	}
 	.team small {
-		max-width: 135px;
+		max-width: 142px;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		color: var(--mg-fg-secondary, #a4a4a4);
+		color: var(--table-muted);
 		font-size: 12px;
+		line-height: 16px;
 	}
 	.tier,
 	.dnp {
-		font-size: 10px;
-		padding: 2px 4px;
-		border-radius: 3px;
+		font-size: 11px;
+		padding: 2px 5px;
+		border-radius: 4px;
 		background: #363239;
 		color: var(--mg-primary, #b59aff);
 	}
@@ -1611,13 +2191,13 @@
 		background: #483030;
 	}
 	.table-wrap tr:hover td {
-		background-color: #2c2c2f;
+		background-color: color-mix(in srgb, var(--table-base) 92%, #fff);
 	}
 	.table-wrap tr.chosen td {
-		background-color: #33303b;
+		background-color: color-mix(in srgb, var(--table-base) 90%, #b59aff);
 	}
 	.table-wrap tr.chosen td.rank-col {
-		box-shadow: inset 2px 0 var(--mg-primary, #b59aff);
+		box-shadow: inset 3px 0 var(--mg-primary, #b59aff);
 	}
 	tr.own-team .team strong {
 		color: var(--mg-primary, #b59aff);
@@ -1625,30 +2205,125 @@
 	tr.excluded .team strong {
 		text-decoration: line-through;
 	}
+	.inspecting .table-wrap .team-col {
+		width: 154px;
+		min-width: 142px;
+		padding-right: 8px;
+	}
+	.inspecting .team small {
+		max-width: 100px;
+	}
+	.inspecting .table-wrap td.numeric,
+	.inspecting .table-wrap th.numeric {
+		min-width: 54px;
+		padding-inline: 7px;
+	}
+	.inspecting .table-wrap .score-column,
+	.inspecting .table-wrap .record-column {
+		min-width: 66px;
+	}
+	.inspecting .table-wrap th.numeric {
+		white-space: normal;
+	}
+
 	.table-wrap .note-col,
 	.table-wrap .note {
-		min-width: 165px;
-		max-width: 240px;
+		min-width: 155px;
+		max-width: 320px;
 	}
-	.note button {
-		display: block;
+	.inspecting .table-wrap .note-col,
+	.inspecting .table-wrap .note {
+		min-width: 128px;
 		max-width: 210px;
-		min-height: 36px;
+	}
+
+	.note .note-cell {
+		display: block;
+		max-width: 290px;
+		min-height: 48px;
 		width: 100%;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		text-align: left;
 		white-space: nowrap;
 		padding: 0;
+		font-size: 13px;
 	}
 	.note-placeholder {
-		opacity: 0;
-		color: var(--mg-fg-secondary, #888);
+		color: var(--table-muted);
+		opacity: 0.55;
 	}
-	tr:hover .note-placeholder,
-	.note button:focus-visible .note-placeholder {
-		opacity: 0.7;
+	.note-edit {
+		display: none;
+		align-items: center;
+		gap: 5px;
 	}
+	tr:hover .note-empty,
+	.note-cell:focus-visible .note-empty {
+		display: none;
+	}
+	tr:hover .note-edit,
+	.note-cell:focus-visible .note-edit {
+		display: inline-flex;
+	}
+	.editing-note {
+		min-width: 170px !important;
+	}
+	.inline-note {
+		display: flex;
+		align-items: center;
+		gap: 5px;
+		padding: 5px 0;
+		flex-wrap: wrap;
+		min-width: 0;
+	}
+	.inline-note textarea {
+		flex: 1;
+		min-width: 85px;
+		max-width: 100%;
+		resize: vertical;
+		border: 1px solid var(--mg-primary, #b59aff);
+		border-radius: 5px;
+		background: var(--mg-surface, #292929);
+		font: inherit;
+		line-height: 18px;
+		padding: 6px 8px;
+		box-sizing: border-box;
+	}
+	.inline-note-actions {
+		display: flex;
+		flex-direction: column;
+		gap: 0;
+	}
+	.inline-note-actions button {
+		width: 26px;
+		height: 24px;
+		border-radius: 4px;
+	}
+	.inline-note-actions button:hover {
+		background: var(--mg-control-selected, #353535);
+	}
+	.inline-note-actions button:last-child {
+		color: var(--mg-primary, #b59aff);
+	}
+	.note-conflict {
+		flex-basis: 100%;
+		display: grid;
+		gap: 4px;
+		white-space: normal;
+		font-size: 12px;
+		padding: 5px 0;
+	}
+	.note-conflict span {
+		overflow-wrap: anywhere;
+		color: var(--table-muted);
+	}
+	.note-conflict button {
+		text-align: left;
+		color: var(--mg-primary, #b59aff);
+		padding: 4px 0;
+	}
+
 	button {
 		font: inherit;
 		color: inherit;
@@ -1665,66 +2340,100 @@
 		outline-offset: 1px;
 	}
 	.details {
-		display: grid;
-		gap: 8px;
-		max-height: calc(100dvh - 174px);
+		min-width: 0;
+		min-height: 0;
 		overflow: auto;
-		border: 1px solid var(--mg-line-subtle, #3c3c3c);
-		border-radius: 6px;
-		background: var(--mg-surface, #252525);
-		align-self: start;
+		border-left: 1px solid var(--table-line);
+		padding-left: 20px;
+		scrollbar-width: thin;
 	}
 	.team-tools {
 		display: flex;
 		align-items: center;
-		padding: 0 0 6px;
-		gap: 0;
+		padding: 0;
+		gap: 2px;
 	}
 	.assessment-reason {
-		font-size: 12px;
-		margin: 0 12px;
+		display: flex;
+		gap: 7px;
+		align-items: center;
+		font-size: 13px;
 		color: #dba3a3;
+		margin: 8px 0;
 	}
 	.notes-detail {
-		border-top: 1px solid var(--mg-line-subtle, #3c3c3c);
-		padding: 10px 14px;
+		margin: 0 0 18px;
 	}
 	.notes-detail h3,
 	.compare h3 {
 		margin: 0 0 8px;
-		font-size: 14px;
+		font-size: 15px;
 		font-weight: 500;
 	}
-	.notes-detail p {
-		overflow-wrap: anywhere;
+	.note-detail-button {
+		width: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		text-align: left;
+		padding: 10px 12px;
+		border-radius: 8px;
+		background: var(--mg-surface, #292929);
+		margin-bottom: 6px;
+	}
+	.note-detail-button:hover {
+		background: var(--mg-control-selected, #353535);
+	}
+	.note-detail-button > span {
+		min-width: 0;
+		display: grid;
+		gap: 3px;
+	}
+	.note-detail-button strong {
 		font-size: 12px;
-		color: var(--mg-fg-secondary, #b1b1b1);
+		font-weight: 500;
+		color: var(--table-muted);
+	}
+	.note-detail-text {
+		font-size: 13px;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
 	}
 	.compare {
-		padding: 12px;
+		padding: 6px 0;
 		overflow: auto;
 	}
 	.compare table {
 		border-spacing: 0;
 		width: 100%;
-		font-size: 12px;
+		font-size: 13px;
 	}
 	.compare th,
 	.compare td {
-		padding: 6px 4px;
+		padding: 9px 5px;
+		text-align: right;
+		border-bottom: 1px solid var(--table-line);
+	}
+	.compare th:first-child,
+	.compare td:first-child {
 		text-align: left;
-		border-bottom: 1px solid var(--mg-line-subtle, #3c3c3c);
 	}
 	.footer-info {
 		display: flex;
 		gap: 6px;
 		align-items: center;
+		flex-shrink: 0;
 	}
 	.footer-info button {
 		margin-left: auto;
 		font-size: 12px;
 		color: var(--mg-primary, #b59aff);
+		display: inline-flex;
+		gap: 4px;
+		align-items: center;
 	}
+
 	.config {
 		display: grid;
 		gap: 8px;
@@ -1753,9 +2462,52 @@
 		border: 1px solid #666;
 		padding: 8px;
 	}
+	.row-menu {
+		position: absolute;
+		z-index: 2000;
+		width: 242px;
+		padding: 6px;
+		background: var(--mg-surface, #292929);
+		color: var(--mg-fg-primary, #e6e6e6);
+		border: 1px solid var(--mg-line-subtle, #424242);
+		border-radius: 8px;
+		display: grid;
+		gap: 2px;
+		max-height: calc(100dvh - 16px);
+		overflow: auto;
+	}
+	.menu-title {
+		padding: 6px 9px;
+		font-size: 12px;
+		color: var(--mg-fg-secondary, #aaa);
+	}
+	.row-menu button {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		text-align: left;
+		padding: 8px 9px;
+		min-height: 34px;
+		border-radius: 5px;
+		font-size: 13px;
+	}
+	.row-menu button:hover:not(:disabled),
+	.row-menu button:focus-visible {
+		background: var(--mg-control-selected, #353535);
+	}
+	.row-menu hr {
+		border: 0;
+		border-top: 1px solid var(--mg-line-subtle, #424242);
+		margin: 3px 0;
+	}
+	.row-menu .remove-team {
+		color: #f1a0a0;
+	}
+
 	@media (max-width: 1000px) {
 		.split.inspecting {
-			grid-template-columns: minmax(0, 1fr) 240px;
+			grid-template-columns: minmax(0, 1fr) 270px;
+			gap: 14px;
 		}
 		.status {
 			display: none;
@@ -1767,6 +2519,17 @@
 		}
 		.details {
 			max-height: none;
+			padding-left: 0;
+			border-left: none;
+		}
+		.workspace {
+			flex: none;
+		}
+		.split {
+			flex: none;
+		}
+		.table-wrap {
+			max-height: 65vh;
 		}
 		.toolbar {
 			flex-wrap: wrap;

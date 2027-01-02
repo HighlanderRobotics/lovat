@@ -145,3 +145,33 @@ test("shared workspace validates event order, cells, leases and scope", async ()
   );
   assert.deepEqual(restored.notes, {});
 });
+
+test("removed teams are a reversible roster subset and keep their notes", async () => {
+  const original = { ...doc(), notes: { [cell]: "Keep this note" } };
+  assert.equal(
+    picklistWorkspaceSchema.safeParse({ ...original, removedTeams: [1] })
+      .success,
+    true,
+  );
+  assert.equal(
+    picklistWorkspaceSchema.safeParse({ ...original, removedTeams: [4] })
+      .success,
+    false,
+  );
+  const removed = await validatePicklistWorkspace(
+    tx,
+    ctx("a"),
+    { ...original, removedTeams: [1] },
+    original,
+  );
+  assert.deepEqual(removed.removedTeams, [1]);
+  assert.equal(removed.notes[cell], "Keep this note");
+  const restored = await validatePicklistWorkspace(
+    tx,
+    ctx("a"),
+    { ...removed, removedTeams: [] },
+    removed,
+  );
+  assert.deepEqual(restored.removedTeams, []);
+  assert.equal(restored.notes[cell], "Keep this note");
+});

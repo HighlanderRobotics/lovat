@@ -4,6 +4,8 @@ import {
 	mergeDraftOrder,
 	moveOrder,
 	newWorkspace,
+	noteDraftChanged,
+	noteColumnLabel,
 } from './collaboration.ts';
 describe('picklist workspace order', () => {
 	it('keeps every event team and ignores teams from a different event', () => {
@@ -39,4 +41,20 @@ describe('picklist workspace order', () => {
 		expect(activeLease(d, cell, 9)?.editor).toBe('Scout');
 		expect(activeLease(d, cell, 10)).toBeUndefined();
 	});
+});
+
+it('renames the historical default notes label without modifying its key', () => {
+	expect(noteColumnLabel('Selection notes')).toBe('Notes');
+	expect(noteColumnLabel('Drive team')).toBe('Drive team');
+});
+it('does not overwrite a changed note after a lease is lost', () => {
+	expect(
+		noteDraftChanged('original', 'newer remote entry', 'local draft'),
+	).toBe(true);
+	expect(noteDraftChanged('original', 'original', 'local draft')).toBe(false);
+	expect(noteDraftChanged('original', 'local draft', 'local draft')).toBe(
+		false,
+	);
+	expect(noteDraftChanged('original', undefined, 'local draft')).toBe(true);
+	expect(noteDraftChanged('', undefined, 'local draft')).toBe(false);
 });

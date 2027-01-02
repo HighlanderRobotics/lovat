@@ -440,6 +440,7 @@ export const picklistWorkspaceSchema = z
     name: z.string().trim().min(1).max(100),
     mode: z.enum(["manual", "weighted"]),
     teams: rosterOrder,
+    removedTeams: rosterOrder.optional(),
     columns: z
       .array(z.string().min(1).max(120))
       .max(40)
@@ -496,6 +497,7 @@ export const picklistWorkspaceSchema = z
     if (
       v.id !== v.eventId + ":" + v.listId ||
       v.pinned.some((n) => !teams.has(n)) ||
+      v.removedTeams?.some((n) => !teams.has(n)) ||
       Object.keys(v.assessments).some((n) => !teams.has(Number(n))) ||
       [...Object.keys(v.notes), ...Object.keys(v.leases)].some(
         (k) => !validCell(k),

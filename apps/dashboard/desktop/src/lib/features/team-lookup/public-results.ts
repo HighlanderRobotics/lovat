@@ -1,4 +1,5 @@
 import logoSeasons from '#lib/features/team-lookup/data/logo-seasons.json';
+import bundledAvatars from '#lib/features/team-lookup/data/bundled-avatars.json';
 import seasonMedia from '#lib/features/team-lookup/data/season-media.json';
 import sanFrancisco from '#lib/features/team-lookup/data/2026casnf.json';
 import lasVegas from '#lib/features/team-lookup/data/2026nvlv.json';
@@ -42,7 +43,7 @@ const existingLogos: Record<number, string> = {
 	8033: '/design-assets/3249a.png',
 };
 export function publicTeamLogo(team: number) {
-	return Object.hasOwn(logoSeasons, team)
+	return Object.hasOwn(logoSeasons, team) || bundledAvatars.includes(team)
 		? `/team-logos/${team}.png`
 		: existingLogos[team];
 }

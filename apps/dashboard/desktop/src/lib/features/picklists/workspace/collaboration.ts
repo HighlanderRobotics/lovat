@@ -15,6 +15,7 @@ export type Workspace = {
 	name: string;
 	mode: 'manual' | 'weighted';
 	teams: number[];
+	removedTeams?: number[];
 	columns: string[];
 	noteColumns: { id: string; name: string }[];
 	notes: Record<string, string>;
@@ -52,7 +53,7 @@ export function newWorkspace(
 		mode: 'manual',
 		teams: [...new Set([...ordered.filter((n) => allowed.has(n)), ...roster])],
 		columns: [...defaultPicklistColumns],
-		noteColumns: [{ id: crypto.randomUUID(), name: 'Selection notes' }],
+		noteColumns: [{ id: crypto.randomUUID(), name: 'Notes' }],
 		notes: {},
 		pinned: [],
 		assessments: {},
@@ -147,4 +148,18 @@ export function mergeDraftOrder(
 export function activeLease(doc: Workspace, key: string, now = Date.now()) {
 	const lease = doc.leases[key];
 	return lease && lease.expiresAt > now ? lease : undefined;
+}
+
+/** Old workspaces retain their stored column ID; only the default label changes. */
+export function noteColumnLabel(name: string): string {
+	return name === 'Selection notes' ? 'Notes' : name;
+}
+
+/** Saving a draft after lease expiry must not silently replace a newer note. */
+export function noteDraftChanged(
+	opening: string,
+	latest: string | undefined,
+	draft: string,
+): boolean {
+	return (latest ?? '') !== opening && (latest ?? '') !== draft.trim();
 }

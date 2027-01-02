@@ -5,7 +5,10 @@
 	import DesktopLiveDraft from './DesktopLiveDraft.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import DesktopPicklistWorkspace from './workspace/DesktopPicklistWorkspace.svelte';
-	import type { Workspace } from './workspace/collaboration.ts';
+	import {
+		mergeDraftOrder,
+		type Workspace,
+	} from './workspace/collaboration.ts';
 	import PartnerMerge from './PartnerMerge.svelte';
 	import {
 		Button,
@@ -279,7 +282,7 @@
 			listId: copy.id,
 			id: doc.eventId + ':' + copy.id,
 			name: copy.name,
-			teams: [...order],
+			teams: mergeDraftOrder(order, doc.teams),
 			leases: {},
 			change: 'edit',
 		};
@@ -747,7 +750,11 @@
 						alt=""
 					/>{/snippet}</IconButton
 			>{/if}{/snippet}
-	<div class="picklists-view" class:desktop>
+	<div
+		class="picklists-view"
+		class:desktop
+		class:workspaceMode={showWorkspace && !!current && !showLiveDraft}
+	>
 		{#if error}<p role="alert" class="notice danger">
 				{error}
 			</p>{/if}{#if notice}<p role="status" class="notice">{notice}</p>{/if}
@@ -2045,6 +2052,12 @@
 		cursor: grab;
 	}
 
+	.picklists-view.workspaceMode {
+		display: flex;
+		flex-direction: column;
+		height: 100%;
+		min-height: 0;
+	}
 	.picklist-actions {
 		display: flex;
 		gap: 8px;

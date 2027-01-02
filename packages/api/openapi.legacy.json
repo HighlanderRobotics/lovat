@@ -8537,6 +8537,14 @@
                                     },
                                     "maxItems": 300
                                   },
+                                  "removedTeams": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0
+                                    },
+                                    "maxItems": 300
+                                  },
                                   "columns": {
                                     "type": "array",
                                     "items": {
@@ -10388,6 +10396,14 @@
                               ]
                             },
                             "teams": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0
+                              },
+                              "maxItems": 300
+                            },
+                            "removedTeams": {
                               "type": "array",
                               "items": {
                                 "type": "integer",
@@ -12248,6 +12264,14 @@
                         },
                         "maxItems": 300
                       },
+                      "removedTeams": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        },
+                        "maxItems": 300
+                      },
                       "columns": {
                         "type": "array",
                         "items": {
@@ -13997,6 +14021,14 @@
                               ]
                             },
                             "teams": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0
+                              },
+                              "maxItems": 300
+                            },
+                            "removedTeams": {
                               "type": "array",
                               "items": {
                                 "type": "integer",
@@ -15908,6 +15940,14 @@
                               },
                               "maxItems": 300
                             },
+                            "removedTeams": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0
+                              },
+                              "maxItems": 300
+                            },
                             "columns": {
                               "type": "array",
                               "items": {
@@ -16386,6 +16426,14 @@
                       ]
                     },
                     "teams": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0
+                      },
+                      "maxItems": 300
+                    },
+                    "removedTeams": {
                       "type": "array",
                       "items": {
                         "type": "integer",

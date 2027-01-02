@@ -198,10 +198,9 @@ test('report flag fills and stays selected after reopening', async ({
 	await page.getByRole('button', { name: 'Flag report' }).click();
 	const flagged = page.getByRole('button', { name: 'Remove flag' });
 	await expect(flagged).toHaveAttribute('aria-pressed', 'true');
-	await expect(flagged.locator('.material-symbols-outlined')).toHaveCSS(
-		'font-variation-settings',
-		'"FILL" 1',
-	);
+	await expect(
+		flagged.locator('[data-app-glyph="flag"] svg path[fill="currentColor"]'),
+	).toBeVisible();
 	await page.reload();
 	await expect(flagged).toHaveAttribute('aria-pressed', 'true');
 	await flagged.click();
