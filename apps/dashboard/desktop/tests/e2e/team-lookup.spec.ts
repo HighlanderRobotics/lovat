@@ -432,6 +432,15 @@ test('desktop lookup defaults to compact overview with accessible score history 
 	await expect(table.getByRole('img', { name: /12 observations/ })).toHaveCount(
 		3,
 	);
+	// Every card reserves a trend, including unobserved private scouting metrics.
+	const cards = table.locator('.metric');
+	await expect(table.locator('.metric .value-line [role="img"]')).toHaveCount(
+		await cards.count(),
+	);
+	await expect(
+		table.getByRole('img', { name: /no observations/ }).first(),
+	).toBeVisible();
+
 	const search = table.getByRole('searchbox', { name: 'Search metrics' });
 	await search.fill('opponent');
 	await expect(

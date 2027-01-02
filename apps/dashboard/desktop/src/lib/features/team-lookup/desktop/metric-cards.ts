@@ -5,6 +5,8 @@ export interface MetricRow {
 	rank?: string;
 	samples?: number;
 	observations?: readonly (number | null | undefined)[];
+	trendLabel?: string;
+	trendUnavailable?: boolean;
 	range?: string;
 	href?: string;
 	accessibleLabel?: string;

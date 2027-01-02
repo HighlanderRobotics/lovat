@@ -77,9 +77,12 @@
 									<strong>{row.value === '--' ? '—' : row.value}</strong
 									>{#if row.rank}<span class="rank">{row.rank}</span>{/if}
 								</div>
-								{#if row.observations?.length}<Sparkline
-										values={row.observations}
-									/>{/if}
+								<Sparkline
+									values={row.observations ?? []}
+									label={row.trendLabel ??
+										'Trend across available observations'}
+									unavailable={row.trendUnavailable ?? false}
+								/>
 							</div>
 							{#if detailed && (row.samples != null || row.range)}<div
 									class="extra"

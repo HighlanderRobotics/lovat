@@ -586,6 +586,14 @@ export type DashboardForm = z.infer<typeof formSchema>;
 export type DashboardTemplate = z.infer<typeof templateSchema>;
 export type DashboardStrategy = z.infer<typeof strategySchema>;
 
+export const metricCardTrendSchema = z.object({
+  value: z.number().nullable(),
+  observations: z.array(z.number().nullable()),
+  samples: z.number().int().nonnegative(),
+  kind: z.enum(["match", "opr", "cumulative"]),
+});
+export type MetricCardTrend = z.infer<typeof metricCardTrendSchema>;
+
 export const overviewStatisticsSchema = z.object({
   team: z.number().int().positive(),
   tournamentKey: id,
@@ -599,6 +607,7 @@ export const overviewStatisticsSchema = z.object({
   xp: z.number().nullable(),
   xpMethod: z.literal("recent-three-adjusted-50-30-20-v1"),
   provisionalXP: z.literal(true),
+  metricCards: z.record(z.string(), metricCardTrendSchema).optional(),
 });
 
 export const allianceNotesSchema = z.object({

@@ -37,23 +37,20 @@ export function calculateOpr(alliances: ScoredAlliance[]): Map<number, number> {
   return new Map(teams.map((team, i) => [team, result[i]]));
 }
 
-export async function readEventOpr(
-  db: Context["db"],
-  event: string,
-  team: number,
-) {
+export async function readEventOprMatches(db: Context["db"], event: string) {
   const matches = await db.match.findMany({
     where: {
       tournamentKey: event,
       status: "COMPLETED",
       competitionLevel: "QUALIFICATION",
     },
+    orderBy: { matchNumber: "asc" },
     select: {
       alliances: { select: { color: true, score: true } },
       teamSlots: { select: { alliance: true, teamNumber: true } },
     },
   });
-  const alliances = matches.flatMap((match) =>
+  return matches.map((match) =>
     match.alliances.flatMap(({ color, score }) => {
       const teams = match.teamSlots
         .filter((slot) => slot.alliance === color)
@@ -66,5 +63,38 @@ export async function readEventOpr(
         : [];
     }),
   );
-  return calculateOpr(alliances).get(team) ?? null;
+}
+export async function readEventOpr(
+  db: Context["db"],
+  event: string,
+  team: number,
+) {
+  return (
+    calculateOpr((await readEventOprMatches(db, event)).flat()).get(team) ??
+    null
+  );
+}
+
+/** Refit on chronological prefixes at the team's qualification appearances,
+ * plus the final official snapshot (which can change after its last match). */
+export function oprTrend(matches: ScoredAlliance[][], team: number) {
+  const prefix: ScoredAlliance[] = [];
+  const observations: (number | null)[] = [];
+  for (const [index, match] of matches.entries()) {
+    prefix.push(...match);
+    if (
+      match.some((alliance) => alliance.teams.includes(team)) ||
+      index === matches.length - 1
+    ) {
+      const rating = calculateOpr(prefix).get(team);
+      if (rating !== undefined && Number.isFinite(rating))
+        observations.push(rating);
+    }
+  }
+  return {
+    value: observations.at(-1) ?? null,
+    observations,
+    samples: observations.length,
+    kind: "opr" as const,
+  };
 }

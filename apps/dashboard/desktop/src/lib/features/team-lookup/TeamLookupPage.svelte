@@ -44,6 +44,7 @@
 	import RecentResults from './desktop/RecentResults.svelte';
 	import WorkspaceHeader from './desktop/WorkspaceHeader.svelte';
 	import MetricCards from './desktop/MetricCards.svelte';
+	import Sparkline from './desktop/Sparkline.svelte';
 	import BreakdownGrid from './desktop/BreakdownGrid.svelte';
 	import HistoricalMatches from './desktop/HistoricalMatches.svelte';
 	import { scoreDistribution } from './desktop/score-distribution';
@@ -754,6 +755,11 @@
 																	>{/if}</span
 															>
 															<span>{item.label}</span>
+															<Sparkline
+																values={reports.map(
+																	(report) => report.metrics?.[item.id],
+																)}
+															/>
 														</a>
 													{/each}
 												</div>

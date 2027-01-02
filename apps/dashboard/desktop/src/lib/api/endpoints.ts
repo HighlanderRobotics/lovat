@@ -1237,15 +1237,22 @@ export async function getCSVExport(tournamentKey: string, format: CSVExportForma
 	return r.body;
 }
 
+export interface MetricCardTrend {
+	value: number | null;
+	observations: (number | null)[];
+	samples: number;
+	kind: 'match' | 'opr' | 'cumulative';
+}
 export interface OverviewStatistics {
 	rawLovatScore: number | null;
 	opr: number | null;
 	averageTotal: number | null;
 	averageAuto: number | null;
 	averageTeleop: number | null;
+	metricCards?: Record<string, MetricCardTrend>;
 }
-export async function getOverviewStatistics(team: number, tournamentKey: string) {
-	const r = await api.get('/v1/analysis/overview/team/' + team, { tournamentKey });
+export async function getOverviewStatistics(team: number, tournamentKey: string, metricCards = false) {
+	const r = await api.get('/v1/analysis/overview/team/' + team, { tournamentKey, ...(metricCards ? { metricCards: 'true' } : {}) });
 	if (!r.ok) raise(r, 'Could not load overview statistics.');
 	return r.json<OverviewStatistics>();
 }

@@ -5,6 +5,11 @@ import type { Analyze } from "./analysis.js";
 import { ServiceRouter, input, user, positive } from "../http/router.js";
 import { restrictToTournament } from "./analysis/scope.js";
 import { readEventOpr } from "./analysis/opr.js";
+import {
+  buildMetricCards,
+  cardMetricIds,
+  readCardContext,
+} from "./analysis/metric-cards.js";
 export function provisionalXP(values: readonly number[]) {
   const recent = values.filter(Number.isFinite).slice(-3).reverse();
   const weights = [0.5, 0.3, 0.2];
@@ -30,22 +35,30 @@ export function registerOverview(
         );
       const scope = restrictToTournament(legacyAnalysisScope(user(ctx)), event);
       const visible = scope.sources.tournaments.items.length > 0;
-      const [scouting, rating, expected] = await Promise.all([
+      const includeCards = ctx.query.metricCards === "true";
+      const [scouting, rating, expected, cardContext] = await Promise.all([
         visible
           ? analyze(scope, {
               teams: [team],
-              metrics: [
-                "rawLovatScore",
-                "totalPoints",
-                "autoPoints",
-                "teleopPoints",
-              ],
+              metrics: includeCards
+                ? cardMetricIds
+                : [
+                    "rawLovatScore",
+                    "totalPoints",
+                    "autoPoints",
+                    "teleopPoints",
+                  ],
               season: 2026,
               timeline: true,
             })
           : Promise.resolve(null),
-        readEventOpr(ctx.db, event, team),
+        includeCards
+          ? Promise.resolve(null)
+          : readEventOpr(ctx.db, event, team),
         epa(team, event).catch(() => null),
+        includeCards
+          ? readCardContext(ctx, scope, event, team)
+          : Promise.resolve(null),
       ]);
       const result = scouting?.teams[String(team)];
       const number = (id: string) => {
@@ -65,7 +78,7 @@ export function registerOverview(
         tournamentKey: event,
         rawLovatScore: number("rawLovatScore"),
         adjustedLovatScore: number("totalPoints"),
-        opr: rating,
+        opr: cardContext ? cardContext.opr.value : rating,
         averageTotal: number("totalPoints"),
         averageAuto: number("autoPoints"),
         averageTeleop: number("teleopPoints"),
@@ -73,6 +86,18 @@ export function registerOverview(
         xp: provisionalXP(recent),
         xpMethod: "recent-three-adjusted-50-30-20-v1",
         provisionalXP: true,
+        ...(cardContext
+          ? {
+              metricCards: {
+                ...buildMetricCards(
+                  result,
+                  cardContext.slots,
+                  cardContext.noShows,
+                ),
+                opr: cardContext.opr,
+              },
+            }
+          : {}),
       });
     },
   );

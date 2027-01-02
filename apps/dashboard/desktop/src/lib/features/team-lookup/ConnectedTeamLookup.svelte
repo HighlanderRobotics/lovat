@@ -33,6 +33,7 @@
 	import ScoreDistribution from './desktop/ScoreDistribution.svelte';
 	import WorkspaceHeader from './desktop/WorkspaceHeader.svelte';
 	import MetricCards from './desktop/MetricCards.svelte';
+	import Sparkline from './desktop/Sparkline.svelte';
 	import BreakdownGrid from './desktop/BreakdownGrid.svelte';
 	import type { MetricGroup } from './desktop/metric-cards';
 	import { SearchField } from '@highlanderrobotics/magnolia-svelte/v2';
@@ -89,11 +90,11 @@
 	let tournamentRanks = $state<Record<string, MetricRanking[]>>({});
 	let statistics = $state<OverviewStatistics>();
 	const scoringCards = [
-		{ label: 'Lovat', key: 'rawLovatScore' },
-		{ label: 'OPR', key: 'opr' },
-		{ label: 'Avg. Total', key: 'averageTotal' },
-		{ label: 'Avg. Auto', key: 'averageAuto' },
-		{ label: 'Avg. Teleop', key: 'averageTeleop' },
+		{ label: 'Lovat', key: 'rawLovatScore', metric: 'rawLovatScore' },
+		{ label: 'OPR', key: 'opr', metric: 'opr' },
+		{ label: 'Avg. Total', key: 'averageTotal', metric: 'totalPoints' },
+		{ label: 'Avg. Auto', key: 'averageAuto', metric: 'autoPoints' },
+		{ label: 'Avg. Teleop', key: 'averageTeleop', metric: 'teleopPoints' },
 	] as const;
 	let brokenPhoto = $state('');
 	const account = $derived(session.user?.email ?? 'demo');
@@ -318,12 +319,21 @@
 								record = qualificationRecord(rows, teamNumber);
 						})
 						.catch(() => {});
+				const overviewRequest = aliasEvent
+					? getOverviewStatistics(number, aliasEvent, desktop)
+					: Promise.resolve(undefined);
 				await Promise.all([
-					panel(
-						'Metrics',
-						categoryMetricsQuery(number, aliasEvent).fn(),
-						(value) => (metrics = value),
-					),
+					desktop
+						? panel('Metrics', overviewRequest, (value) => {
+								statistics = value;
+								if (aliasEvent && !value?.metricCards)
+									analysisErrors.Metrics = 'Metric histories are unavailable.';
+							})
+						: panel(
+								'Metrics',
+								categoryMetricsQuery(number, aliasEvent).fn(),
+								(value) => (metrics = value),
+							),
 					panel(
 						'Breakdowns',
 						breakdownMetricsQuery(number, aliasEvent).fn(),
@@ -351,13 +361,7 @@
 								analysisErrors.Overview = 'Match history is unavailable.';
 						},
 					),
-					panel(
-						'Scoring',
-						eventId
-							? getOverviewStatistics(number, eventId)
-							: Promise.resolve(undefined),
-						(value) => (statistics = value),
-					),
+					panel('Scoring', overviewRequest, (value) => (statistics = value)),
 				]);
 			}
 		} catch (e) {
@@ -422,6 +426,20 @@
 				)
 			: notes,
 	);
+	function card(id: string) {
+		const trend = statistics?.metricCards?.[id];
+		return {
+			observations: trend?.observations ?? [],
+			samples: trend?.samples,
+			trendLabel:
+				trend?.kind === 'opr'
+					? 'OPR through qualification appearances and final standings'
+					: trend?.kind === 'cumulative'
+						? 'Cumulative recorded no shows'
+						: 'Observed matches in chronological order',
+			trendUnavailable: !!analysisErrors.Metrics,
+		};
+	}
 	const desktopMetrics: MetricGroup[] = $derived([
 		{
 			label: 'Overview',
@@ -433,19 +451,24 @@
 						statistics?.rawLovatScore == null
 							? '—'
 							: statistics.rawLovatScore.toFixed(1),
+					...card('rawLovatScore'),
 					detail: false,
 				},
 				{
 					id: 'opr',
 					label: 'OPR',
 					value: statistics?.opr == null ? '—' : statistics.opr.toFixed(1),
+					...card('opr'),
 					detail: false,
 				},
 				{
 					id: 'noShows',
 					label: 'No shows',
 					value:
-						typeof metrics.noShows === 'number' ? String(metrics.noShows) : '—',
+						statistics?.metricCards?.noShows?.value == null
+							? '—'
+							: String(statistics.metricCards.noShows.value),
+					...card('noShows'),
 					detail: false,
 				},
 			],
@@ -456,20 +479,16 @@
 				const rank = tournamentRanks[metric.path]?.find(
 					(row) => row.team === number,
 				)?.rank;
+				const observedValue = statistics?.metricCards?.[metric.path]?.value;
+				const formatted =
+					observedValue == null ? '—' : formatMetric(metric, observedValue);
 				return {
 					id: metric.path,
 					label: metric.abbreviatedLocalizedName,
-					accessibleLabel:
-						metric.localizedName +
-						', ' +
-						formatMetric(metric, value(metric.path)),
-					value: formatMetric(metric, value(metric.path)),
-					rank: rank ? '#' + rank : undefined,
-					observations: history
-						.find((track) => track.metric === metric.path)
-						?.data.array.map((point) =>
-							typeof point.dataPoint === 'number' ? point.dataPoint : null,
-						),
+					accessibleLabel: metric.localizedName + ', ' + formatted,
+					value: formatted,
+					rank: rank && observedValue != null ? '#' + rank : undefined,
+					...card(metric.path),
 				};
 			}),
 		})),
@@ -657,7 +676,7 @@
 										class="overview-stats"
 										aria-busy={loading && !readyPanels.Scoring}
 									>
-										{#each scoringCards as { label, key } (key)}
+										{#each scoringCards as { label, key, metric: metricId } (key)}
 											{@const value = statistics?.[key]}
 											<div class="stat">
 												<strong
@@ -667,6 +686,13 @@
 															? '—'
 															: value.toFixed(1)}{/if}</strong
 												><small>{label}</small>
+												{#if desktop && readyPanels.Scoring}
+													<Sparkline
+														values={card(metricId).observations}
+														label={card(metricId).trendLabel}
+														unavailable={card(metricId).trendUnavailable}
+													/>
+												{/if}
 											</div>{/each}
 									</div>
 									{#if analysisErrors.Scoring}<p class="notice">
