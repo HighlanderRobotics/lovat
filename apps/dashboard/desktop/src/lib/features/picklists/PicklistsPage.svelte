@@ -4,6 +4,8 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import DesktopLiveDraft from './DesktopLiveDraft.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import PicklistSharing from './PicklistSharing.svelte';
+	import { lovatAPI, raise } from '#lib/api/client.ts';
 	import PicklistIconPicker from './PicklistIconPicker.svelte';
 	import { defaultPicklistIcon, type PicklistIcon } from './icons.ts';
 	import DesktopPicklistWorkspace from './workspace/DesktopPicklistWorkspace.svelte';
@@ -11,6 +13,8 @@
 		mergeDraftOrder,
 		readWorkspace,
 		type Workspace,
+		type PicklistPermissions,
+		defaultPermissions,
 	} from './workspace/collaboration.ts';
 	import {
 		palettePartition,
@@ -302,23 +306,75 @@
 	let sharingOpen = $state(false);
 	let sharingBusy = $state(false);
 	let sharingError = $state('');
-	function openSharing() {
+	let sharingEditable = $state(false);
+	let sharingPermissions = $state<PicklistPermissions>(defaultPermissions());
+	let sharingMembers = $state<{ id: string; name: string; role: string }[]>([]);
+	let sharingLoading = $state(false);
+	let refreshCount = $state(0);
+	let deleteTarget = $state<string>();
+	function askDelete(id: string) {
+		if (!store.canDeleteLocal(id)) return;
+		deleteTarget = id;
+		confirmation = 'delete';
+	}
+	async function openSharing() {
+		if (!workspaceView) return;
+		const scope = localPartition;
+		const state = workspaceView.sharingState();
+		sharingPermissions = state.permissions;
+		sharingEditable = state.editable;
 		sharingError = '';
+		sharingMembers = [];
 		sharingOpen = true;
+		sharingLoading = true;
+		try {
+			if (session.data.kind === 'mock') {
+				sharingMembers = [
+					{ id: 'member-1', name: 'Alex M', role: 'ANALYST' },
+					{ id: 'admin-2', name: 'Sam R', role: 'SCOUTING_LEAD' },
+				];
+			} else {
+				const response = await lovatAPI.get('/v1/manager/users');
+				if (!response.ok) raise(response, 'Could not load team members.');
+				if (scope !== localPartition || !sharingOpen) return;
+				sharingMembers = response
+					.json<
+						{
+							id: string;
+							username: string | null;
+							email: string;
+							role: string;
+						}[]
+					>()
+					.filter((m) => m.email !== session.user?.email)
+					.map((m) => ({
+						id: m.id,
+						name: m.username || m.email,
+						role: m.role,
+					}));
+			}
+		} catch (e) {
+			if (scope === localPartition)
+				sharingError = e instanceof Error ? e.message : String(e);
+		} finally {
+			if (scope === localPartition) sharingLoading = false;
+		}
 	}
 	async function publishPicklist() {
-		if (!workspaceView || sharingBusy || !admin || session.data.kind !== 'api')
-			return;
+		if (!workspaceView || sharingBusy || !sharingEditable) return;
 		sharingBusy = true;
 		sharingError = '';
 		try {
-			if (await workspaceView.sharePicklist()) sharingOpen = false;
+			if (
+				await workspaceView.sharePicklist($state.snapshot(sharingPermissions))
+			)
+				sharingOpen = false;
 			else
 				sharingError =
-					'Could not share this picklist. Try again after the workspace is ready.';
+					'Could not save sharing permissions. Reload and try again.';
 		} catch (e) {
 			sharingError =
-				e instanceof Error ? e.message : 'Could not share this picklist.';
+				e instanceof Error ? e.message : 'Could not save sharing permissions.';
 		} finally {
 			sharingBusy = false;
 		}
@@ -327,7 +383,8 @@
 	let titleDraft = $state('');
 	let titleInput = $state<HTMLInputElement>();
 	async function beginRenameTitle() {
-		if (!current || !admin || !workspaceView) return;
+		if (!current || (!admin && current.access !== 'edit') || !workspaceView)
+			return;
 		titleDraft = current.name;
 		renamingTitle = true;
 		await tick();
@@ -367,6 +424,7 @@
 			change: 'edit',
 		};
 		delete duplicate.restoreRevision;
+		delete duplicate.permissions;
 		saveDraft(partition, 'workspace-table', duplicate);
 		store.persist();
 		onaction({
@@ -698,6 +756,7 @@
 			iconPickerOpen = false;
 			sharingOpen = false;
 			confirmation = null;
+			deleteTarget = undefined;
 			sort = null;
 			assessments = loadDraft<Assessments>(
 				partition,
@@ -820,7 +879,7 @@
 		{/if}
 	{/snippet}
 	{#snippet titleText(text)}
-		{#if showWorkspace && admin && workspaceView}
+		{#if showWorkspace && (current?.source === 'workspace' ? current.access === 'edit' || (current.access === undefined && admin) : admin) && workspaceView}
 			{#if renamingTitle}
 				<input
 					class="picklist-title-input"
@@ -864,10 +923,10 @@
 				>
 					{#snippet icon()}<Icon name="download" size={24} />{/snippet}
 				</IconButton>
-				{#if session.event && store.partition}<Button
+				{#if session.event && store.partition && admin && current.access !== 'none' && (current.source !== 'workspace' || current.canShare)}<Button
 						onclick={() => (liveDraft = true)}>Live draft</Button
 					>{/if}
-				{#if admin && session.data.kind === 'api' && session.event && current.teams.length && session.user?.team && store.canCompare(current, session.event.id)}
+				{#if admin && session.data.kind === 'api' && session.event && current.access !== 'none' && current.teams.length && session.user?.team && store.canCompare(current, session.event.id)}
 					{#key localPartition}<PartnerMerge
 							eventId={session.event.id}
 							teams={current.teams}
@@ -882,28 +941,28 @@
 						/>{/key}
 				{/if}
 
-				{#if showWorkspace && (admin || current.source === 'workspace')}
+				{#if showWorkspace && (admin || current.source === 'workspace') && current.access !== 'none'}
 					<Button
 						variant="secondary"
 						onclick={openSharing}
 						disabled={!workspaceView}>Share</Button
 					>
 				{/if}
-				{#if admin}<span
-						class="corner-delete"
-						title={store.canDeleteLocal(current.id)
-							? undefined
-							: 'Shared picklists cannot be deleted'}
-					>
-						<IconButton
-							label="Delete picklist"
-							variant="tertiary"
-							disabled={!store.canDeleteLocal(current.id)}
-							onclick={() => (confirmation = 'delete')}
-						>
-							{#snippet icon()}<Icon name="delete" size={24} />{/snippet}
-						</IconButton>
-					</span>{/if}
+
+				<IconButton
+					label="Refresh metrics"
+					variant="tertiary"
+					disabled={!workspaceView}
+					onclick={() => {
+						refreshCount++;
+						workspaceView?.refreshMetrics();
+					}}
+				>
+					{#snippet icon()}{#key refreshCount}<span
+								class:refresh-spin={refreshCount > 0}
+								><Icon name="refresh" size={24} /></span
+							>{/key}{/snippet}
+				</IconButton>
 			</div>
 		{:else if library && admin}<IconButton
 				label="Create picklist"
@@ -982,6 +1041,13 @@
 												size={18}
 											/>{/snippet}</MenuItem
 									>
+									<MenuItem
+										label="Delete"
+										disabled={busy || !store.canDeleteLocal(item.id)}
+										onclick={() => askDelete(item.id)}
+									>
+										{#snippet icon()}<Icon name="delete" size={18} />{/snippet}
+									</MenuItem>
 								</Menu>
 							{/if}
 						</div>
@@ -1666,31 +1732,22 @@
 </Page>
 <Dialog bind:open={sharingOpen} title="Share picklist">
 	{#if current}
-		{#if current.source === 'workspace'}
-			<p>
-				This picklist is shared with Team {session.user?.team}. Team members
-				with access can view it, and scouting leads can collaborate.
-			</p>
-		{:else if session.data.kind === 'mock'}
-			<p>
-				Share this picklist with Team {session.user?.team}. Publishing is
-				unavailable in the local preview.
-			</p>
-		{:else}
-			<p>
-				Share <strong>{current.name}</strong> with Team {session.user?.team}.
-				Your team can access the picklist, including its notes and metrics.
-			</p>
-		{/if}
+		<p>Team {session.user?.team} · {current.name}</p>
+		<PicklistSharing
+			bind:permissions={sharingPermissions}
+			members={sharingMembers}
+			editable={sharingEditable && !sharingBusy}
+			loading={sharingLoading}
+		/>
 	{/if}
 	{#if sharingError}<p role="alert">{sharingError}</p>{/if}
 	{#snippet actions()}
 		<Button variant="tertiary" onclick={() => (sharingOpen = false)}
-			>{current?.source === 'workspace' ? 'Done' : 'Cancel'}</Button
+			>{sharingEditable ? 'Cancel' : 'Done'}</Button
 		>
-		{#if current && current.source !== 'workspace' && admin}<Button
-				disabled={sharingBusy || session.data.kind !== 'api'}
-				onclick={publishPicklist}>Share with team</Button
+		{#if sharingEditable}<Button
+				disabled={sharingBusy || sharingLoading}
+				onclick={publishPicklist}>Save permissions</Button
 			>{/if}
 	{/snippet}
 </Dialog>
@@ -1775,7 +1832,10 @@
 			? 'This freezes the current weighted order into a manually editable snapshot.'
 			: confirmation === 'reset'
 				? 'Your manual changes will be replaced by the current weighted order.'
-				: 'This removes this local picklist.'}
+				: 'Delete ' +
+					(store.picklists.find((p) => p.id === (deleteTarget ?? current?.id))
+						?.name ?? 'this picklist') +
+					'? Shared picklists cannot be deleted.'}
 	</p>
 	{#snippet actions()}<Button
 			variant="tertiary"
@@ -1785,6 +1845,15 @@
 			onclick={() =>
 				run(async () => {
 					if (!admin) throw new Error('Read-only access.');
+					if (confirmation === 'delete') {
+						const target = deleteTarget ?? current?.id;
+						if (!target || !store.deleteLocal(target))
+							throw new Error('Shared picklists cannot be deleted.');
+						deleteTarget = undefined;
+						confirmation = null;
+						onaction({ type: 'navigation.open', route: 'picklists.list' });
+						return;
+					}
 					if (current) {
 						if (confirmation === 'unlock') {
 							if (session.data.kind === 'api' && current.source === 'shared')
@@ -1795,19 +1864,14 @@
 							await store.analyze(session.data);
 							store.resetOrder();
 						}
-						if (confirmation === 'delete' && !store.deleteLocal(current.id))
-							throw new Error('Shared picklists cannot be deleted.');
+
 						store.persist();
 						onaction({
 							type: 'navigation.open',
-							route:
-								confirmation === 'delete'
-									? 'picklists.list'
-									: current.unlocked
-										? 'picklists.unlocked'
-										: 'picklists.detail',
-							params:
-								confirmation === 'delete' ? {} : { list: store.picklistId },
+							route: current.unlocked
+								? 'picklists.unlocked'
+								: 'picklists.detail',
+							params: { list: store.picklistId },
 						});
 					}
 					confirmation = null;
@@ -1853,6 +1917,21 @@
 </Dialog>
 
 <style>
+	.refresh-spin {
+		display: inline-flex;
+		animation: refresh-spin 0.45s ease-in-out;
+	}
+	@keyframes refresh-spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.refresh-spin {
+			animation: none;
+		}
+	}
+
 	.picklist-title-icon,
 	.picklist-row-icon {
 		display: inline-flex;
@@ -1927,10 +2006,6 @@
 		box-shadow: none;
 		width: max-content;
 		min-width: 140px;
-	}
-	.corner-delete {
-		margin-left: 6px;
-		color: var(--mg-fg-danger, #fa9999);
 	}
 
 	.custom-weights {

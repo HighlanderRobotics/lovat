@@ -3,6 +3,7 @@ import type { OpenAPIRegistry } from "@asteasolutions/zod-to-openapi";
 import {
   kindSchema,
   resourceSchemas,
+  picklistAccessLevel,
   partnerMergeApprovalSchema,
   partnerMergeProposalSchema,
 } from "../dashboard.js";
@@ -22,6 +23,8 @@ const record = z.object({
   revision: z.string(),
   value: resourceValue,
   deleted: z.boolean(),
+  access: picklistAccessLevel.optional(),
+  canShare: z.boolean().optional(),
 });
 const genericParams = z.object({
   kind: kindSchema,
@@ -93,7 +96,7 @@ export function registerStrategyCollaborationPaths(registry: OpenAPIRegistry) {
     tags,
     summary: "Read a workspace item by its identity",
     description:
-      "Live drafts and watch groups are keyed by the legacy tournament key. Match briefs use tournamentKey:matchKey. These three strategy kinds require a Dashboard JWT and current event registration. Only the authenticated team's data is returned.",
+      "Live drafts and watch groups are keyed by the legacy tournament key. Match briefs use tournamentKey:matchKey. These three strategy kinds require a Dashboard JWT and current event registration. Only the authenticated team's data is returned. Picklist workspace reads and history require current view or edit permission.",
     request: { params: genericParams },
     responses: {
       200: {
@@ -112,7 +115,7 @@ export function registerStrategyCollaborationPaths(registry: OpenAPIRegistry) {
     tags,
     summary: "Create or update a workspace item conditionally",
     description:
-      "Requires an authenticated scouting lead. Match the record revision with If-Match; use the exact same idempotency UUID and payload when retrying a command. Live draft mutations are team/event-wide; watch groups and match briefs are expressly published snapshots. Event roster and alliance membership are validated on write.",
+      "Requires a scouting lead, or an explicitly authorized picklist editor. Only the picklist owner may update sharing permissions. Match the record revision with If-Match; use the exact same idempotency UUID and payload when retrying a command. Live draft mutations are team/event-wide; watch groups and match briefs are expressly published snapshots. Event roster and alliance membership are validated on write.",
     request: {
       params: genericParams,
       headers: conditionalHeaders,

@@ -13,7 +13,11 @@ import {
 	type PicklistAnalysisTeam,
 } from '#lib/api/endpoints.ts';
 import { picklistWeights, picklistWeightNames } from '#lib/metrics.ts';
-import { listWorkspaces, readWorkspace } from './workspace/collaboration.ts';
+import {
+	listWorkspaces,
+	readWorkspace,
+	type AccessLevel,
+} from './workspace/collaboration.ts';
 import { selectedCustomWeights } from './custom-form-metrics.ts';
 import { normalizePicklistIcon, type PicklistIcon } from './icons.ts';
 import {
@@ -25,6 +29,8 @@ export const picklistTeams = [114, 5940, 8033, 7426] as const;
 
 export interface Picklist {
 	source?: 'shared' | 'mutable' | 'local' | 'workspace';
+	access?: AccessLevel;
+	canShare?: boolean;
 	eventId?: string | null;
 	contributions?: PicklistAnalysisTeam[];
 	id: string;
@@ -180,7 +186,9 @@ export class PicklistsStore {
 						shared: true,
 						unlocked: true,
 					})),
-				...workspaces.map(({ value }) => ({
+				...workspaces.map(({ value, access, canShare }) => ({
+					access,
+					canShare,
 					id: value.listId,
 					eventId: value.eventId,
 					source: 'workspace' as const,
@@ -255,6 +263,7 @@ export class PicklistsStore {
 	}
 	availableAtEvent(item: Picklist, eventId: string | undefined) {
 		return (
+			item.access !== 'none' &&
 			(item.source !== 'workspace' || item.eventId === eventId) &&
 			(!selectedCustomWeights(item.weights).length ||
 				(!!eventId && eventId === item.eventId))
@@ -434,7 +443,7 @@ export class PicklistsStore {
 
 	canDeleteLocal(id: string) {
 		const item = this.picklists.find((p) => p.id === id);
-		return !!item && (!item.source || item.source === 'local');
+		return !!item && !item.shared && (!item.source || item.source === 'local');
 	}
 	deleteLocal(id: string) {
 		if (!this.canDeleteLocal(id)) return false;

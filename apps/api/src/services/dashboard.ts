@@ -30,6 +30,9 @@ import {
 
 import {
   assertPicklistEvent,
+  authorizeWorkspaceWrite,
+  picklistAccess,
+  workspaceAccessRecord,
   registerPicklistWorkspaceHistory,
   validatePicklistWorkspace,
 } from "./picklistWorkspace.js";
@@ -88,16 +91,20 @@ export function registerDashboard(router: ServiceRouter) {
     });
     return {
       items: await Promise.all(
-        rows.slice(0, 20).map(async (row) =>
-          record(
-            ctx.params.kind === "forms"
-              ? {
-                  ...row,
-                  payload: await fullForm(ctx.db, team(ctx), row.payload),
-                }
-              : row,
-          ),
-        ),
+        rows
+          .slice(0, 20)
+          .filter((row) => !event || picklistAccess(row, user(ctx)) !== "none")
+          .map(async (row) => ({
+            ...record(
+              ctx.params.kind === "forms"
+                ? {
+                    ...row,
+                    payload: await fullForm(ctx.db, team(ctx), row.payload),
+                  }
+                : row,
+            ),
+            ...(event ? workspaceAccessRecord(row, ctx) : {}),
+          })),
       ),
       nextSkip: rows.length > 20 ? skip + 20 : null,
     };
@@ -131,23 +138,52 @@ export function registerDashboard(router: ServiceRouter) {
     const row = await ctx.db.dashboardResource.findFirst({
       where: { ...readable(ctx), id: ctx.params.id },
     });
-    if (!row) notFound();
+    if (
+      !row ||
+      (ctx.params.kind === "picklist-workspaces" &&
+        picklistAccess(row, user(ctx)) === "none")
+    )
+      notFound();
     return new Reply(
-      record(
-        ctx.params.kind === "forms"
-          ? { ...row, payload: await fullForm(ctx.db, team(ctx), row.payload) }
-          : row,
-      ),
+      {
+        ...record(
+          ctx.params.kind === "forms"
+            ? {
+                ...row,
+                payload: await fullForm(ctx.db, team(ctx), row.payload),
+              }
+            : row,
+        ),
+        ...(ctx.params.kind === "picklist-workspaces"
+          ? workspaceAccessRecord(row, ctx)
+          : {}),
+      },
       200,
       { ETag: '"' + row.revision + '"' },
     );
   });
   for (const method of ["PUT", "DELETE"]) {
-    router.add(method, path + "/:id", "lead", async (ctx) => {
+    router.add(method, path + "/:id", "verified", async (ctx) => {
       const who = user(ctx);
       const owner = team(ctx);
       const kind = input(kindSchema, ctx.params.kind);
       const id = input(z.string().min(1).max(128), ctx.params.id);
+      writable(ctx);
+      if (kind !== "picklist-workspaces" && who.role !== "SCOUTING_LEAD")
+        throw new HttpError(
+          403,
+          "SCOUTING_LEAD_REQUIRED",
+          "A scouting lead is required",
+        );
+      if (kind === "picklist-workspaces") {
+        await assertPicklistEvent(ctx, id.split(":")[0]);
+        if (method === "DELETE")
+          throw new HttpError(
+            400,
+            "INVALID_REQUEST",
+            "Shared picklists cannot be deleted",
+          );
+      }
       if (kind === "post-match" && (id !== "post-match" || method === "DELETE"))
         throw new HttpError(
           400,
@@ -222,6 +258,15 @@ export function registerDashboard(router: ServiceRouter) {
           where: { teamNumber_kind_id: key },
         });
         if (current?.private && current.ownerId !== who.id) notFound();
+        const authorizedWorkspace =
+          kind === "picklist-workspaces" && value
+            ? await authorizeWorkspaceWrite(
+                tx,
+                ctx,
+                current,
+                input(picklistWorkspaceSchema, value),
+              )
+            : null;
         const receipt = await tx.dashboardResourceRevision.findUnique({
           where: { teamNumber_commandId: { teamNumber: owner, commandId } },
         });
@@ -233,6 +278,7 @@ export function registerDashboard(router: ServiceRouter) {
               "This save key was already used for another change",
             );
           return {
+            ownerId: current?.ownerId ?? who.id,
             id: receipt.resourceId,
             revision: receipt.revision,
             payload: receipt.payload,
@@ -465,23 +511,14 @@ export function registerDashboard(router: ServiceRouter) {
               );
           }
         }
-        const workspace =
-          kind === "picklist-workspaces"
-            ? await (async () => {
-                if (deleting)
-                  throw new HttpError(
-                    400,
-                    "INVALID_REQUEST",
-                    "Archive this list using a new name instead of deleting shared work",
-                  );
-                return validatePicklistWorkspace(
-                  tx,
-                  ctx,
-                  input(picklistWorkspaceSchema, value),
-                  current?.payload,
-                );
-              })()
-            : null;
+        const workspace = authorizedWorkspace
+          ? await validatePicklistWorkspace(
+              tx,
+              ctx,
+              authorizedWorkspace,
+              current?.payload,
+            )
+          : null;
         const revision = randomUUID();
         const payload = (workspace ??
           storedValue ??
@@ -566,14 +603,19 @@ export function registerDashboard(router: ServiceRouter) {
         return row;
       });
       return new Reply(
-        record(
-          kind === "forms" && !saved.deleted
-            ? {
-                ...saved,
-                payload: await fullForm(ctx.db, owner, saved.payload),
-              }
-            : saved,
-        ),
+        {
+          ...record(
+            kind === "forms" && !saved.deleted
+              ? {
+                  ...saved,
+                  payload: await fullForm(ctx.db, owner, saved.payload),
+                }
+              : saved,
+          ),
+          ...(kind === "picklist-workspaces"
+            ? workspaceAccessRecord(saved, ctx)
+            : {}),
+        },
         200,
         {
           ETag: '"' + saved.revision + '"',

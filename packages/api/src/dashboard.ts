@@ -432,6 +432,25 @@ const picklistLease = z
     expiresAt: z.number().int().nonnegative(),
   })
   .strict();
+export const picklistAccessLevel = z.enum(["edit", "view", "none"]);
+export const picklistPermissionsSchema = z
+  .object({
+    leads: picklistAccessLevel,
+    members: picklistAccessLevel,
+    users: z
+      .array(
+        z
+          .object({
+            id: z.string().min(1).max(256),
+            access: picklistAccessLevel,
+          })
+          .strict(),
+      )
+      .max(1000)
+      .refine((users) => new Set(users.map((u) => u.id)).size === users.length),
+  })
+  .strict();
+export type PicklistPermissions = z.infer<typeof picklistPermissionsSchema>;
 export const picklistWorkspaceSchema = z
   .object({
     id,
@@ -490,6 +509,7 @@ export const picklistWorkspaceSchema = z
     clientId: z.string().uuid(),
     change: z.enum(["edit", "lease", "restore"]),
     restoreRevision: z.string().uuid().optional(),
+    permissions: picklistPermissionsSchema.optional(),
   })
   .strict()
   .superRefine((v, ctx) => {

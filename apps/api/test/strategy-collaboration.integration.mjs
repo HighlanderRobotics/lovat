@@ -52,7 +52,12 @@ test("live draft CAS, partner approval, isolation and revocation", async () => {
           tokenType: role === "key" ? "apiKey" : "jwt",
           user: {
             ...actors.get(Number(number)),
-            ...(role === "analyst" ? { role: "ANALYST" } : {}),
+            ...(role === "analyst"
+              ? {
+                  role: "ANALYST",
+                  id: actors.get(Number(number)).id + "-analyst",
+                }
+              : {}),
           },
         };
       },
@@ -95,6 +100,14 @@ test("live draft CAS, partner approval, isolation and revocation", async () => {
         },
       });
     }
+    await db.user.create({
+      data: {
+        id: actors.get(a).id + "-analyst",
+        email: a + "-analyst@example.invalid",
+        teamNumber: a,
+        role: "ANALYST",
+      },
+    });
     await db.tournament.create({
       data: { key: event, name: "Synthetic", seasonYear: 2026 },
     });
@@ -318,7 +331,117 @@ test("live draft CAS, partner approval, isolation and revocation", async () => {
       cas(final.revision),
     );
     assert.equal(restored.status, 200, await restored.clone().text());
-    assert.deepEqual((await restored.json()).value.notes, {});
+    const restoredRecord = await restored.json();
+    assert.deepEqual(restoredRecord.value.notes, {});
+    const member = actors.get(a).id + "-analyst";
+    const restricted = await call(
+      a,
+      "PUT",
+      workspace,
+      {
+        ...restoredRecord.value,
+        permissions: {
+          leads: "none",
+          members: "none",
+          users: [{ id: member, access: "edit" }],
+        },
+      },
+      cas(restoredRecord.revision),
+    );
+    assert.equal(restricted.status, 200, await restricted.clone().text());
+    const restrictedRecord = await restricted.json();
+    const memberRead = await call(a + "-analyst", "GET", workspace);
+    assert.equal(memberRead.status, 200);
+    const memberRecord = await memberRead.json();
+    assert.equal(memberRecord.access, "edit");
+    assert.equal(memberRecord.canShare, false);
+    const memberSave = await call(
+      a + "-analyst",
+      "PUT",
+      workspace,
+      { ...memberRecord.value, name: "Edited by a member" },
+      cas(memberRecord.revision),
+    );
+    assert.equal(memberSave.status, 200, await memberSave.clone().text());
+    const editedRecord = await memberSave.json();
+    assert.equal(
+      (
+        await call(
+          a + "-analyst",
+          "PUT",
+          workspace,
+          {
+            ...editedRecord.value,
+            permissions: { leads: "edit", members: "edit", users: [] },
+          },
+          cas(editedRecord.revision),
+        )
+      ).status,
+      403,
+    );
+    const revoked = await call(
+      a,
+      "PUT",
+      workspace,
+      {
+        ...editedRecord.value,
+        permissions: { leads: "none", members: "none", users: [] },
+      },
+      cas(editedRecord.revision),
+    );
+    assert.equal(revoked.status, 200, await revoked.clone().text());
+    const revokedRecord = await revoked.json();
+    assert.equal((await call(a + "-analyst", "GET", workspace)).status, 404);
+    assert.equal(
+      (await call(a + "-analyst", "GET", workspace + "/history")).status,
+      404,
+    );
+    assert.equal(
+      (
+        await call(
+          a + "-analyst",
+          "GET",
+          workspace + "/history/" + initialRecord.revision,
+        )
+      ).status,
+      404,
+    );
+    assert.equal(
+      (
+        await (
+          await call(
+            a + "-analyst",
+            "GET",
+            "workspace/picklist-workspaces?eventId=" + event,
+          )
+        ).json()
+      ).items.length,
+      0,
+    );
+    assert.equal(
+      (
+        await call(
+          a + "-analyst",
+          "PUT",
+          workspace,
+          editedRecord.value,
+          cas(revokedRecord.revision),
+        )
+      ).status,
+      404,
+    );
+    assert.equal(
+      (
+        await call(
+          a,
+          "DELETE",
+          workspace,
+          undefined,
+          cas(revokedRecord.revision),
+        )
+      ).status,
+      400,
+    );
 
     const proposal = {
       id: randomUUID(),

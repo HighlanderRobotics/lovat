@@ -53,6 +53,14 @@ test('collaborative workspace provides editable notes, layouts, selected teams, 
 	await note.fill(longNote);
 	await note.press('Enter');
 	const displayNote = row.locator('.note-cell').first();
+	await expect
+		.poll(() =>
+			row
+				.locator('td.note')
+				.first()
+				.evaluate((el) => el.getBoundingClientRect().width),
+		)
+		.toBeGreaterThanOrEqual(260);
 	await expect(displayNote).toHaveText(longNote);
 
 	const toggle = row.getByRole('button', {
@@ -984,7 +992,7 @@ test('recent picklists show the last three in the sidebar, remember icons and op
 	).toHaveCount(0);
 });
 
-test('share, duplicate from library, and corner deletion replace picklist settings', async ({
+test('share, duplicate and delete from library replace picklist settings', async ({
 	page,
 }) => {
 	await page.goto('/dashboard/picklists/view?list=dcmp-first');
@@ -998,10 +1006,37 @@ test('share, duplicate from library, and corner deletion replace picklist settin
 	await page.getByRole('button', { name: 'Share', exact: true }).click();
 	const share = page.getByRole('dialog', { name: 'Share picklist' });
 	await expect(share).toContainText('Team 8033');
+	await expect(share.getByRole('region', { name: 'No access' })).toContainText(
+		'All scouting leads',
+	);
+	await expect(share.getByRole('region', { name: 'No access' })).toContainText(
+		'All team members',
+	);
+	await share
+		.getByRole('button', { name: /All scouting leads, No access/ })
+		.dragTo(share.getByRole('region', { name: 'Edit', exact: true }));
 	await expect(
-		share.getByRole('button', { name: 'Share with team' }),
-	).toBeDisabled();
-	await share.getByRole('button', { name: 'Cancel' }).click();
+		share.getByRole('region', { name: 'Edit', exact: true }),
+	).toContainText('All scouting leads');
+	await share.getByRole('button', { name: 'Add user' }).click();
+	await share.getByRole('combobox', { name: 'Team member' }).click();
+	await share.getByRole('option', { name: 'Alex M', exact: true }).click();
+	await share.getByRole('button', { name: 'Add', exact: true }).click();
+	await expect(share.getByRole('region', { name: 'No access' })).toContainText(
+		'Alex M',
+	);
+	await share
+		.getByRole('button', { name: /Alex M, No access/ })
+		.dragTo(share.getByRole('region', { name: 'View', exact: true }));
+	await expect(
+		share.getByRole('region', { name: 'View', exact: true }),
+	).toContainText('Alex M');
+	await share.getByRole('button', { name: 'Save permissions' }).click();
+	await expect(share).not.toBeVisible();
+	await expect(
+		page.getByRole('button', { name: 'Filters', exact: true }),
+	).toHaveCount(0);
+	await page.getByRole('button', { name: 'Refresh metrics' }).click();
 	const row = workspace.locator('tr[data-team="8033"]');
 	await row.getByRole('button', { name: /^(Add note|Edit note:)/ }).click();
 	const note = row.getByRole('textbox', { name: 'Note for 8033 · Notes' });
@@ -1029,17 +1064,30 @@ test('share, duplicate from library, and corner deletion replace picklist settin
 	await expect(workspace.locator('tr[data-team="8033"]')).toContainText(
 		'Duplicate me',
 	);
-	const deleteButton = page.getByRole('button', {
-		name: 'Delete picklist',
+	await expect(
+		page.getByRole('button', { name: 'Delete picklist', exact: true }),
+	).toHaveCount(0);
+	await page
+		.getByRole('complementary', { name: 'Dashboard sidebar' })
+		.getByRole('button', { name: 'All picklists' })
+		.click();
+	const copyMenu = library.getByRole('button', {
+		name: 'Picklist menu for DCMP 1st Pick copy',
 		exact: true,
 	});
-	await deleteButton.click();
+	await copyMenu.click();
+	await page
+		.getByRole('menu', { name: 'Picklist menu for DCMP 1st Pick copy' })
+		.getByRole('menuitem', { name: 'Delete', exact: true })
+		.click();
 	const confirm = page.getByRole('dialog', { name: 'Delete picklist?' });
 	await confirm.getByRole('button', { name: 'Cancel' }).click();
-	await expect(
-		page.getByRole('heading', { name: 'DCMP 1st Pick copy', exact: true }),
-	).toBeVisible();
-	await deleteButton.click();
+	await expect(copyMenu).toBeVisible();
+	await copyMenu.click();
+	await page
+		.getByRole('menu', { name: 'Picklist menu for DCMP 1st Pick copy' })
+		.getByRole('menuitem', { name: 'Delete', exact: true })
+		.click();
 	await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
 	await expect(library).toBeVisible();
 	await expect(

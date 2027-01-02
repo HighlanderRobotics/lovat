@@ -16,6 +16,79 @@ import {
   type ServiceRouter,
 } from "../http/router.js";
 
+/** Owner retains control, explicit users override lead, which overrides all members. */
+export function picklistAccess(
+  row: { ownerId: string; payload: unknown },
+  who: Pick<ReturnType<typeof user>, "id" | "role">,
+) {
+  if (row.ownerId === who.id) return "edit" as const;
+  const doc = input(picklistWorkspaceSchema, row.payload);
+  const acl = doc.permissions;
+  if (!acl) return who.role === "SCOUTING_LEAD" ? "edit" : "view";
+  return (
+    acl.users.find((entry) => entry.id === who.id)?.access ??
+    (who.role === "SCOUTING_LEAD" ? acl.leads : acl.members)
+  );
+}
+export function workspaceAccessRecord(
+  row: { ownerId: string; payload: unknown },
+  ctx: Context,
+) {
+  return {
+    access: picklistAccess(row, user(ctx)),
+    canShare: row.ownerId === user(ctx).id,
+  };
+}
+export async function authorizeWorkspaceWrite(
+  tx: Prisma.TransactionClient,
+  ctx: Context,
+  current: { ownerId: string; payload: unknown } | null,
+  value: PicklistWorkspaceDocument,
+) {
+  writable(ctx);
+  const who = user(ctx);
+  if (!current && who.role !== "SCOUTING_LEAD")
+    throw new HttpError(
+      403,
+      "SCOUTING_LEAD_REQUIRED",
+      "Only scouting leads can publish a new picklist",
+    );
+  if (current) {
+    const level = picklistAccess(current, who);
+    if (level === "none") notFound();
+    if (level !== "edit")
+      throw new HttpError(403, "VIEW_ONLY", "This picklist is view only");
+  }
+  const previous = current
+    ? input(picklistWorkspaceSchema, current.payload).permissions
+    : undefined;
+  // Older clients cannot erase an existing ACL by omitting the field.
+  const permissions = value.permissions ?? previous;
+  if (JSON.stringify(permissions) !== JSON.stringify(previous)) {
+    if (current && current.ownerId !== who.id)
+      throw new HttpError(
+        403,
+        "OWNER_REQUIRED",
+        "Only the owner can change sharing permissions",
+      );
+    const added = (permissions?.users ?? []).filter(
+      (u) => !previous?.users.some((p) => p.id === u.id),
+    );
+    if (
+      added.length &&
+      (await tx.user.count({
+        where: { id: { in: added.map((u) => u.id) }, teamNumber: team(ctx) },
+      })) !== added.length
+    )
+      throw new HttpError(
+        403,
+        "INVALID_MEMBER",
+        "Choose members of your own team",
+      );
+  }
+  return permissions ? { ...value, permissions } : value;
+}
+
 const actorKey = (id: string) => createHash("sha256").update(id).digest("hex");
 const conflict = (message: string): never => {
   throw new HttpError(409, "PICKLIST_EDIT_CONFLICT", message);
@@ -98,8 +171,10 @@ export async function validatePicklistWorkspace(
     const snapshot = input(picklistWorkspaceSchema, past.payload);
     if (snapshot.teams.some((n) => !allowed.has(n)))
       conflict("Historical roster changed; restore is unavailable");
+    const { permissions: _historicPermissions, ...restored } = snapshot;
     return {
-      ...snapshot,
+      ...restored,
+      ...(old.permissions ? { permissions: old.permissions } : {}),
       clientId: value.clientId,
       change: "edit",
       leases: {},
@@ -169,7 +244,13 @@ export function registerPicklistWorkspaceHistory(router: ServiceRouter) {
         },
       },
     });
-    if (!row || row.deleted || row.private) notFound();
+    if (
+      !row ||
+      row.deleted ||
+      row.private ||
+      picklistAccess(row, user(ctx)) === "none"
+    )
+      notFound();
   }
   router.add("GET", path, "verified", async (ctx) => {
     await authorize(ctx);

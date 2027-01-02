@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { picklistWorkspaceSchema } from "@lovat/api/dashboard";
-import { validatePicklistWorkspace } from "../dist/services/picklistWorkspace.js";
+import {
+  validatePicklistWorkspace,
+  picklistAccess,
+  authorizeWorkspaceWrite,
+} from "../dist/services/picklistWorkspace.js";
 const eventId = "2026test",
   listId = randomUUID(),
   noteId = randomUUID(),
@@ -199,6 +203,80 @@ test("column ordering accepts existing metric, note and summary columns only", (
     picklistWorkspaceSchema.safeParse({
       ...original,
       columnOrder: [noteId, noteId],
+    }).success,
+    false,
+  );
+});
+
+test("permission precedence, owner control, member validation, and old client compatibility", async () => {
+  const permissions = {
+    leads: "view",
+    members: "none",
+    users: [
+      { id: "member", access: "edit" },
+      { id: "blocked", access: "none" },
+    ],
+  };
+  const row = { ownerId: "owner", payload: { ...doc(), permissions } };
+  const actor = (id, role = "ANALYST") => ({ id, role });
+  assert.equal(picklistAccess(row, actor("owner")), "edit");
+  assert.equal(picklistAccess(row, actor("lead", "SCOUTING_LEAD")), "view");
+  assert.equal(picklistAccess(row, actor("blocked", "SCOUTING_LEAD")), "none");
+  assert.equal(picklistAccess(row, actor("member")), "edit");
+  assert.equal(picklistAccess(row, actor("stranger")), "none");
+  assert.equal(
+    picklistAccess(
+      { ownerId: "owner", payload: doc() },
+      actor("lead", "SCOUTING_LEAD"),
+    ),
+    "edit",
+  );
+  const context = (id, role = "ANALYST") => ({
+    session: { tokenType: "jwt", user: { id, role, teamNumber: 1 } },
+  });
+  const database = { user: { count: async () => 0 } };
+  assert.deepEqual(
+    (await authorizeWorkspaceWrite(database, context("member"), row, doc()))
+      .permissions,
+    permissions,
+  );
+  await assert.rejects(
+    authorizeWorkspaceWrite(database, context("member"), row, {
+      ...doc(),
+      permissions: { ...permissions, members: "edit" },
+    }),
+    /owner/i,
+  );
+  await assert.rejects(
+    authorizeWorkspaceWrite(
+      database,
+      context("lead", "SCOUTING_LEAD"),
+      row,
+      doc(),
+    ),
+    /view only/i,
+  );
+  await assert.rejects(
+    authorizeWorkspaceWrite(database, context("stranger"), row, doc()),
+    /not found/i,
+  );
+  await assert.rejects(
+    authorizeWorkspaceWrite(database, context("owner"), row, {
+      ...doc(),
+      permissions: {
+        ...permissions,
+        users: [...permissions.users, { id: "external", access: "view" }],
+      },
+    }),
+    /own team/i,
+  );
+  assert.equal(
+    picklistWorkspaceSchema.safeParse({
+      ...doc(),
+      permissions: {
+        ...permissions,
+        users: [...permissions.users, permissions.users[0]],
+      },
     }).success,
     false,
   );

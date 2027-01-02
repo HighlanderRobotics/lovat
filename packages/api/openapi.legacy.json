@@ -8727,6 +8727,60 @@
                                   "restoreRevision": {
                                     "type": "string",
                                     "format": "uuid"
+                                  },
+                                  "permissions": {
+                                    "type": "object",
+                                    "properties": {
+                                      "leads": {
+                                        "type": "string",
+                                        "enum": [
+                                          "edit",
+                                          "view",
+                                          "none"
+                                        ]
+                                      },
+                                      "members": {
+                                        "type": "string",
+                                        "enum": [
+                                          "edit",
+                                          "view",
+                                          "none"
+                                        ]
+                                      },
+                                      "users": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "id": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 256
+                                            },
+                                            "access": {
+                                              "type": "string",
+                                              "enum": [
+                                                "edit",
+                                                "view",
+                                                "none"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "id",
+                                            "access"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        "maxItems": 1000
+                                      }
+                                    },
+                                    "required": [
+                                      "leads",
+                                      "members",
+                                      "users"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
@@ -8752,6 +8806,17 @@
                             ]
                           },
                           "deleted": {
+                            "type": "boolean"
+                          },
+                          "access": {
+                            "type": "string",
+                            "enum": [
+                              "edit",
+                              "view",
+                              "none"
+                            ]
+                          },
+                          "canShare": {
                             "type": "boolean"
                           }
                         },
@@ -8820,7 +8885,7 @@
           "Manager - Workspace"
         ],
         "summary": "Read a workspace item by its identity",
-        "description": "Live drafts and watch groups are keyed by the legacy tournament key. Match briefs use tournamentKey:matchKey. These three strategy kinds require a Dashboard JWT and current event registration. Only the authenticated team's data is returned.",
+        "description": "Live drafts and watch groups are keyed by the legacy tournament key. Match briefs use tournamentKey:matchKey. These three strategy kinds require a Dashboard JWT and current event registration. Only the authenticated team's data is returned. Picklist workspace reads and history require current view or edit permission.",
         "security": [
           {
             "bearerAuth": []
@@ -10602,6 +10667,60 @@
                             "restoreRevision": {
                               "type": "string",
                               "format": "uuid"
+                            },
+                            "permissions": {
+                              "type": "object",
+                              "properties": {
+                                "leads": {
+                                  "type": "string",
+                                  "enum": [
+                                    "edit",
+                                    "view",
+                                    "none"
+                                  ]
+                                },
+                                "members": {
+                                  "type": "string",
+                                  "enum": [
+                                    "edit",
+                                    "view",
+                                    "none"
+                                  ]
+                                },
+                                "users": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 256
+                                      },
+                                      "access": {
+                                        "type": "string",
+                                        "enum": [
+                                          "edit",
+                                          "view",
+                                          "none"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "access"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "maxItems": 1000
+                                }
+                              },
+                              "required": [
+                                "leads",
+                                "members",
+                                "users"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -10627,6 +10746,17 @@
                       ]
                     },
                     "deleted": {
+                      "type": "boolean"
+                    },
+                    "access": {
+                      "type": "string",
+                      "enum": [
+                        "edit",
+                        "view",
+                        "none"
+                      ]
+                    },
+                    "canShare": {
                       "type": "boolean"
                     }
                   },
@@ -10680,7 +10810,7 @@
           "Manager - Workspace"
         ],
         "summary": "Create or update a workspace item conditionally",
-        "description": "Requires an authenticated scouting lead. Match the record revision with If-Match; use the exact same idempotency UUID and payload when retrying a command. Live draft mutations are team/event-wide; watch groups and match briefs are expressly published snapshots. Event roster and alliance membership are validated on write.",
+        "description": "Requires a scouting lead, or an explicitly authorized picklist editor. Only the picklist owner may update sharing permissions. Match the record revision with If-Match; use the exact same idempotency UUID and payload when retrying a command. Live draft mutations are team/event-wide; watch groups and match briefs are expressly published snapshots. Event roster and alliance membership are validated on write.",
         "security": [
           {
             "bearerAuth": []
@@ -12472,6 +12602,60 @@
                       "restoreRevision": {
                         "type": "string",
                         "format": "uuid"
+                      },
+                      "permissions": {
+                        "type": "object",
+                        "properties": {
+                          "leads": {
+                            "type": "string",
+                            "enum": [
+                              "edit",
+                              "view",
+                              "none"
+                            ]
+                          },
+                          "members": {
+                            "type": "string",
+                            "enum": [
+                              "edit",
+                              "view",
+                              "none"
+                            ]
+                          },
+                          "users": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 256
+                                },
+                                "access": {
+                                  "type": "string",
+                                  "enum": [
+                                    "edit",
+                                    "view",
+                                    "none"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "access"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "maxItems": 1000
+                          }
+                        },
+                        "required": [
+                          "leads",
+                          "members",
+                          "users"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
@@ -14245,6 +14429,60 @@
                             "restoreRevision": {
                               "type": "string",
                               "format": "uuid"
+                            },
+                            "permissions": {
+                              "type": "object",
+                              "properties": {
+                                "leads": {
+                                  "type": "string",
+                                  "enum": [
+                                    "edit",
+                                    "view",
+                                    "none"
+                                  ]
+                                },
+                                "members": {
+                                  "type": "string",
+                                  "enum": [
+                                    "edit",
+                                    "view",
+                                    "none"
+                                  ]
+                                },
+                                "users": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 256
+                                      },
+                                      "access": {
+                                        "type": "string",
+                                        "enum": [
+                                          "edit",
+                                          "view",
+                                          "none"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "access"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "maxItems": 1000
+                                }
+                              },
+                              "required": [
+                                "leads",
+                                "members",
+                                "users"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -14270,6 +14508,17 @@
                       ]
                     },
                     "deleted": {
+                      "type": "boolean"
+                    },
+                    "access": {
+                      "type": "string",
+                      "enum": [
+                        "edit",
+                        "view",
+                        "none"
+                      ]
+                    },
+                    "canShare": {
                       "type": "boolean"
                     }
                   },
@@ -16166,6 +16415,60 @@
                             "restoreRevision": {
                               "type": "string",
                               "format": "uuid"
+                            },
+                            "permissions": {
+                              "type": "object",
+                              "properties": {
+                                "leads": {
+                                  "type": "string",
+                                  "enum": [
+                                    "edit",
+                                    "view",
+                                    "none"
+                                  ]
+                                },
+                                "members": {
+                                  "type": "string",
+                                  "enum": [
+                                    "edit",
+                                    "view",
+                                    "none"
+                                  ]
+                                },
+                                "users": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 256
+                                      },
+                                      "access": {
+                                        "type": "string",
+                                        "enum": [
+                                          "edit",
+                                          "view",
+                                          "none"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "access"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "maxItems": 1000
+                                }
+                              },
+                              "required": [
+                                "leads",
+                                "members",
+                                "users"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -16191,6 +16494,17 @@
                       ]
                     },
                     "deleted": {
+                      "type": "boolean"
+                    },
+                    "access": {
+                      "type": "string",
+                      "enum": [
+                        "edit",
+                        "view",
+                        "none"
+                      ]
+                    },
+                    "canShare": {
                       "type": "boolean"
                     }
                   },
@@ -16668,6 +16982,60 @@
                     "restoreRevision": {
                       "type": "string",
                       "format": "uuid"
+                    },
+                    "permissions": {
+                      "type": "object",
+                      "properties": {
+                        "leads": {
+                          "type": "string",
+                          "enum": [
+                            "edit",
+                            "view",
+                            "none"
+                          ]
+                        },
+                        "members": {
+                          "type": "string",
+                          "enum": [
+                            "edit",
+                            "view",
+                            "none"
+                          ]
+                        },
+                        "users": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              },
+                              "access": {
+                                "type": "string",
+                                "enum": [
+                                  "edit",
+                                  "view",
+                                  "none"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "access"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 1000
+                        }
+                      },
+                      "required": [
+                        "leads",
+                        "members",
+                        "users"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [

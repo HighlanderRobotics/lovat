@@ -36,6 +36,8 @@
 		filter_list: 'list-filter',
 		compare_arrows: 'arrow-left-right',
 		group: 'users',
+		user: 'user',
+		users: 'users',
 		person_add: 'user-plus',
 		group_add: 'user-plus',
 		today: 'calendar',

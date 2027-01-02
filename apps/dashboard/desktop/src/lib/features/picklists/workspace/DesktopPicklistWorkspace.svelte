@@ -64,6 +64,8 @@
 		noteDraftChanged,
 		orderedTableColumns,
 		readWorkspace,
+		type PicklistPermissions,
+		defaultPermissions,
 		workspaceHistory,
 		workspaceRevision,
 		writeWorkspace,
@@ -118,6 +120,9 @@
 	const clientId = crypto.randomUUID();
 	const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 	let shared = $state(untrack(() => current.source === 'workspace'));
+	let access = $state(untrack(() => current.access));
+	let canShare = $state(untrack(() => current.canShare));
+	let revoked = $state(false);
 	let doc = $state<Workspace>(
 		untrack(() => {
 			const fallback = newWorkspace(
@@ -213,11 +218,7 @@
 	let sort = $state(''),
 		ascending = $state(true),
 		recent = $state('4');
-	let filtersOpen = $state(false),
-		menuOpen = $state(false);
-	const activeFilters = $derived(
-		Number(!!filterTier) + Number(dnpMode !== 'all'),
-	);
+	let menuOpen = $state(false);
 	let selected = $state<number | null>(null),
 		compare = $state<number[]>([]);
 	let dragging = $state<number | null>(null);
@@ -750,7 +751,13 @@
 		dnp = $state('');
 	let importOpen = $state(false),
 		csvText = $state('');
-	const mayEdit = $derived(admin && ready && !pending && roster.length > 0);
+	const mayEdit = $derived(
+		(shared ? access === 'edit' || (access === undefined && admin) : admin) &&
+			ready &&
+			!pending &&
+			roster.length > 0 &&
+			!revoked,
+	);
 	const columns = $derived(
 		normalizePicklistColumns(doc.columns).flatMap((id) => {
 			const column =
@@ -1254,6 +1261,11 @@
 		}
 		ready = true;
 		shared = true;
+		access = record.access;
+		canShare = record.canShare;
+		revoked = false;
+		current.access = record.access;
+		current.canShare = record.canShare;
 		refreshError = '';
 	}
 	async function refresh() {
@@ -1263,7 +1275,13 @@
 		try {
 			const r = await readWorkspace(doc.id);
 			if (!mounted || g !== generation || pending) return;
-			if (!r) throw new Error('This shared workspace is unavailable.');
+			if (!r) {
+				revoked = true;
+				current.access = 'none';
+				current.teams = [];
+				doc = newWorkspace(eventId, current.id, current.name, [], [], clientId);
+				throw new Error('This picklist is no longer available to you.');
+			}
 			setRecord(r);
 		} catch (e) {
 			if (mounted && g === generation) {
@@ -1941,7 +1959,15 @@
 		try {
 			const old = await workspaceRevision(doc.id, target);
 			if (
-				await commit({ ...old, leases: {}, restoreRevision: target }, 'restore')
+				await commit(
+					{
+						...old,
+						permissions: doc.permissions,
+						leases: {},
+						restoreRevision: target,
+					},
+					'restore',
+				)
 			)
 				historyOpen = false;
 		} catch (e) {
@@ -1956,11 +1982,36 @@
 		saveDraft(partition, 'workspace-table', doc);
 		saveDraft(partition, 'workspace-history', localHistory);
 	}
-	export async function sharePicklist() {
-		if (shared) return true;
-		if (session.data.kind !== 'api' || !mayEdit) return false;
+	export function sharingState(): {
+		permissions: PicklistPermissions;
+		editable: boolean;
+	} {
+		return {
+			permissions: clone(
+				doc.permissions ??
+					(shared
+						? defaultPermissions()
+						: { leads: 'none', members: 'none', users: [] }),
+			),
+			editable:
+				ready &&
+				(shared
+					? canShare === true
+					: admin && (current.source === 'local' || !current.source)),
+		};
+	}
+	export async function sharePicklist(permissions: PicklistPermissions) {
+		if (!sharingState().editable || !mayEdit) return false;
 		if (noteOpen && !(await closeNote(true))) return false;
-		return commit(doc, 'edit', true);
+		return commit(
+			{ ...clone(doc), permissions },
+			'edit',
+			session.data.kind === 'api' && !shared,
+		);
+	}
+	export function refreshMetrics() {
+		reload++;
+		void refresh();
 	}
 	export async function renamePicklist(name: string) {
 		const next = name.trim();
@@ -1969,6 +2020,7 @@
 		return commit({ ...clone(doc), name: next });
 	}
 	export function exportCsv() {
+		if (revoked || (shared && !ready)) return;
 		const header = [
 			'Team',
 			'Name',
@@ -2113,24 +2165,7 @@
 				bind:value={query}
 			/>
 		</div>
-		<div class="tools">
-			<button
-				class="tool"
-				aria-label="Filters"
-				title="Filters"
-				class:active={activeFilters > 0}
-				onclick={() => (filtersOpen = true)}
-				><Icon name="filter_list" size={24} />{#if activeFilters}<span
-						class="badge">{activeFilters}</span
-					>{/if}</button
-			>
-			<button
-				class="tool"
-				aria-label="Refresh metrics"
-				title="Refresh metrics"
-				onclick={() => reload++}><Icon name="refresh" size={24} /></button
-			>
-		</div>
+
 		{#if sort}
 			<button
 				class="sort-chip"
@@ -2188,7 +2223,7 @@
 					label="Show move notifications"
 					onclick={() => setMoveToastsMuted(false)}
 				/>{/if}
-			{#if admin}
+			{#if mayEdit}
 				<MenuItem
 					label="Layouts & weights"
 					disabled={!mayEdit}
@@ -2276,7 +2311,8 @@
 		>{/if}
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 	{#if refreshError}<p class="error" role="alert">
-			{refreshError} Your last confirmed list remains visible.
+			{refreshError}{#if !revoked}
+				Your last confirmed list remains visible.{/if}
 		</p>{/if}
 	{#if statsError}<p class="error">{statsError}</p>{/if}
 	{#if statsLoading}<small role="status">Loading authorized metrics…</small
@@ -3201,43 +3237,6 @@
 		>{/snippet}
 </Dialog>
 
-<Dialog bind:open={filtersOpen} title="Filters">
-	<div class="config">
-		<Select
-			label="Tier"
-			items={[
-				{ value: '', label: 'All tiers' },
-				...tiers.filter(Boolean).map((t) => ({ value: t, label: t })),
-			]}
-			bind:value={() => filterTier, (v) => (filterTier = v ?? '')}
-		/>
-		<Select
-			label="DNP"
-			items={[
-				{ value: 'all', label: 'All teams' },
-				{ value: 'exclude', label: 'Hide DNP' },
-				{ value: 'only', label: 'DNP only' },
-			]}
-			bind:value={
-				() => dnpMode, (v) => (dnpMode = (v ?? 'all') as typeof dnpMode)
-			}
-		/>
-		<Select
-			label="Recent matches"
-			items={['3', '4', '5'].map((n) => ({ value: n, label: 'Last ' + n }))}
-			bind:value={recent}
-		/>
-	</div>
-	{#snippet actions()}<Button
-			variant="secondary"
-			onclick={() => {
-				filterTier = '';
-				dnpMode = 'all';
-				recent = '4';
-			}}>Reset</Button
-		><Button onclick={() => (filtersOpen = false)}>Done</Button>{/snippet}
-</Dialog>
-
 <Dialog bind:open={noteRemoveOpen} title="Remove note column">
 	<p>
 		Remove {noteRemovalLabel} and its {noteRemovalCount} saved notes? You can restore
@@ -4028,19 +4027,17 @@
 		white-space: normal;
 	}
 
-	.table-wrap .note-col,
+	.table-wrap .note-col:not(.minimized-column),
 	.table-wrap .note {
-		min-width: 155px;
-		max-width: 320px;
+		width: 320px;
+		min-width: 260px;
+		max-width: 440px;
 	}
-	.inspecting .table-wrap .note-col,
+	.inspecting .table-wrap .note-col:not(.minimized-column),
 	.inspecting .table-wrap .note {
-		min-width: 128px;
-		max-width: 210px;
-	}
-
-	.editing-note {
-		min-width: 170px !important;
+		width: 260px;
+		min-width: 220px;
+		max-width: 340px;
 	}
 	.inline-note {
 		display: flex;

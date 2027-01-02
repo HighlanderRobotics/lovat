@@ -8,6 +8,17 @@ export type NoteLease = {
 	editor: string;
 	expiresAt: number;
 };
+export type AccessLevel = 'edit' | 'view' | 'none';
+export type PicklistPermissions = {
+	leads: AccessLevel;
+	members: AccessLevel;
+	users: { id: string; access: AccessLevel }[];
+};
+export const defaultPermissions = (): PicklistPermissions => ({
+	leads: 'edit',
+	members: 'view',
+	users: [],
+});
 export type Workspace = {
 	id: string;
 	eventId: string;
@@ -28,12 +39,15 @@ export type Workspace = {
 	clientId: string;
 	change: 'edit' | 'lease' | 'restore';
 	restoreRevision?: string;
+	permissions?: PicklistPermissions;
 };
 export type WorkspaceRecord = {
 	id: string;
 	revision: string;
 	value: Workspace;
 	deleted: boolean;
+	access?: AccessLevel;
+	canShare?: boolean;
 };
 const base = '/v1/manager/workspace/picklist-workspaces';
 const path = (id: string) => base + '/' + encodeURIComponent(id);
