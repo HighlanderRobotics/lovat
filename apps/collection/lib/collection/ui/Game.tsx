@@ -47,6 +47,7 @@ export function Game() {
   useEffect(() => {
     if (
       reportState?.gamePhase === GamePhase.Auto &&
+      !reportState.noShow &&
       reportState.startTimestamp &&
       !timeoutsRef.current.teleop &&
       !timeoutsRef.current.endgame
@@ -61,7 +62,7 @@ export function Game() {
         setPhase(GamePhase.Endgame);
       }, rules2026.captureEndgameStart * 1000);
     }
-  }, [reportState?.gamePhase, reportState?.startTimestamp]);
+  }, [reportState?.gamePhase, reportState?.startTimestamp, reportState.noShow]);
 
   const clearTimeouts = () => {
     if (timeoutsRef.current.teleop) {
@@ -107,7 +108,7 @@ export function Game() {
     }
 
     reportState.endMatch();
-    router.replace("/game/post-match");
+    router.replace(reportState.noShow ? "/game/submit" : "/game/post-match");
   };
   const onRestart = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);

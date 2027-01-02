@@ -11,7 +11,7 @@ import {
 } from "../../lib/models/match";
 import { Suspense, useEffect, useState } from "react";
 import { ScoutReport } from "../../lib/collection/ScoutReport";
-import { useNavigation } from "expo-router";
+import { Stack, useNavigation } from "expo-router";
 import { resetToStart } from "../../lib/collection/resetNavigation";
 import { uploadReport } from "../../lib/lovatAPI/uploadReport";
 import { Icon } from "../../lib/components/Icon";
@@ -79,6 +79,9 @@ export default function Submit() {
 
   return (
     <>
+      <Stack.Screen
+        options={{ orientation: "portrait_up", statusBarHidden: false }}
+      />
       <NavBar
         title={`${reportState.meta!.teamNumber} in ${localizeMatchIdentity(reportState.meta!.matchIdentity, MatchIdentityLocalizationFormat.Short)}`}
       />

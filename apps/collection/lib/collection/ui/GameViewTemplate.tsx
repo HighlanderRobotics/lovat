@@ -142,8 +142,8 @@ export const GameViewTemplate = (props: {
               <TrainingReadyButton />
             ) : (
               <IconButton
-                label={noShow ? "Continue to post match" : "Start match"}
-                icon={noShow ? "arrow_forward_ios" : "play_arrow"}
+                label={noShow ? "Submit no-show report" : "Start match"}
+                icon={noShow ? "check" : "play_arrow"}
                 color={colors.onBackground.default}
                 size={30}
                 disabled={!startEnabled && !noShow}

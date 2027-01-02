@@ -9,6 +9,7 @@ import { meta } from "./fixtures";
 
 jest.mock("expo-router", () => ({
   useNavigation: () => ({ dispatch: jest.fn() }),
+  Stack: { Screen: () => null },
 }));
 jest.mock("../../lib/collection/resetNavigation", () => ({
   resetToStart: jest.fn(),
@@ -62,4 +63,16 @@ test("failed upload keeps an offline report and QR fallback after Done", async (
   await fireEvent.press(screen.getByText("Done"));
   expect(useHistoryStore.getState().history).toHaveLength(1);
   expect(useHistoryStore.getState().history[0].uploaded).toBe(false);
+});
+
+test("no-show submission immediately uploads and keeps the report in history", async () => {
+  useReportStateStore.getState().setNoShow(true);
+  jest.mocked(uploadReport).mockResolvedValue(undefined);
+  await render(<Submit />);
+  expect(await screen.findByText("Uploaded")).toBeOnTheScreen();
+  expect(uploadReport).toHaveBeenCalledWith(
+    expect.objectContaining({ noShow: true }),
+    expect.anything(),
+  );
+  expect(useHistoryStore.getState().history[0].scoutReport.noShow).toBe(true);
 });

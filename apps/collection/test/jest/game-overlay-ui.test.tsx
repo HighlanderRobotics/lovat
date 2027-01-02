@@ -1,6 +1,8 @@
 import React from "react";
 import { render, screen, userEvent } from "@testing-library/react-native";
 import { expect, jest, test } from "@jest/globals";
+import { router } from "expo-router";
+import { Game } from "../../lib/collection/ui/Game";
 import { GameViewTemplate } from "../../lib/collection/ui/GameViewTemplate";
 import { PreMatchActions } from "../../lib/collection/ui/actions/PreMatchActions";
 import { useReportStateStore } from "../../lib/collection/reportStateStore";
@@ -12,6 +14,7 @@ import { meta } from "./fixtures";
 import { MatchEventType } from "../../lib/collection/MatchEventType";
 import { MatchEventPosition } from "../../lib/collection/MatchEventPosition";
 
+jest.mock("expo-router", () => ({ router: { replace: jest.fn() } }));
 jest.mock("@react-native-menu/menu", () => ({ MenuView: () => null }));
 jest.mock("../../lib/training/TrainingReadyButton", () => ({
   TrainingReadyButton: () => null,
@@ -82,7 +85,7 @@ test("pre-match no-show skips the field and continues without a start position",
     screen.queryByRole("button", { name: "Start position Hub" }),
   ).toBeNull();
   expect(
-    screen.getByRole("button", { name: "Continue to post match" }),
+    screen.getByRole("button", { name: "Submit no-show report" }),
   ).toBeEnabled();
   await user.press(screen.getByRole("checkbox", { name: "No show" }));
   expect(useReportStateStore.getState().noShow).toBe(false);
@@ -91,10 +94,26 @@ test("pre-match no-show skips the field and continues without a start position",
   ).toBeTruthy();
   await user.press(screen.getByRole("checkbox", { name: "No show" }));
   await user.press(
-    screen.getByRole("button", { name: "Continue to post match" }),
+    screen.getByRole("button", { name: "Submit no-show report" }),
   );
   expect(onEnd).toHaveBeenCalledTimes(1);
   expect(useReportStateStore.getState().exportScoutReport()?.noShow).toBe(true);
   expect(useReportStateStore.getState().startTimestamp).toBeDefined();
   expect(screen.queryByRole("checkbox", { name: "No show" })).toBeNull();
+});
+
+test("confirmed no-show opens the actual submission route, not post-match", async () => {
+  useTeamStore.setState({ number: null, code: "" });
+  useTrainingModeStore.setState({ value: false });
+  useReportStateStore.getState().scoutMatch(meta);
+  jest.mocked(router.replace).mockClear();
+  await render(<Game />);
+  const user = userEvent.setup();
+  await user.press(screen.getByRole("checkbox", { name: "No show" }));
+  await user.press(
+    screen.getByRole("button", { name: "Submit no-show report" }),
+  );
+  expect(router.replace).toHaveBeenCalledWith("/game/submit");
+  expect(router.replace).not.toHaveBeenCalledWith("/game/post-match");
+  expect(useReportStateStore.getState().exportScoutReport()?.noShow).toBe(true);
 });
