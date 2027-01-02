@@ -45,7 +45,29 @@ const state = createState(redisUrl, prefix, {
 });
 const accountLink = configuredAccountLink(process.env, issuer, state.oauth);
 if (accountLink) origins.push(new URL(accountLink.baseUrl).origin);
+const dashboardPilot =
+  process.env.LOVAT_AUTH_PILOT === "1" &&
+  process.env.LOVAT_AUTH_DASHBOARD === "1"
+    ? (await import("./pilot-sessions.js")).pilotSessions(
+        db,
+        process.env.AUTH0_PILOT_ISSUER!,
+        process.env.BETTER_AUTH_SECRET!,
+      )
+    : undefined;
+const pilot =
+  process.env.LOVAT_AUTH_PILOT === "1"
+    ? (await import("./auth-pilot.js")).createPilot(
+        db,
+        process.env,
+        state.limiter,
+        dashboardPilot
+          ? { sessions: dashboardPilot, store: state.oauth, origins }
+          : undefined,
+      )
+    : undefined;
+
 const identity = createIdentityService(db, {
+  pilot: dashboardPilot,
   issuer,
   audience,
   limiter: state.limiter,
@@ -79,6 +101,7 @@ const analyze = createAnalysisService(
     : undefined,
 );
 const v2 = await startV2({
+  pilot: dashboardPilot,
   db,
   analyze,
   issuer,
@@ -132,14 +155,6 @@ const api = createApi({
   origins,
   log: (event) => console.log(JSON.stringify(event)),
 });
-const pilot =
-  process.env.LOVAT_AUTH_PILOT === "1"
-    ? (await import("./auth-pilot.js")).createPilot(
-        db,
-        process.env,
-        state.limiter,
-      )
-    : undefined;
 export const runtime = startApi(api, {
   pilot,
   port,

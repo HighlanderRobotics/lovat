@@ -11,6 +11,7 @@ import { RateLimit } from "./platform/rate-limit.js";
 import { createTokens } from "./platform/tokens.js";
 
 export async function startV2(options: {
+  pilot?: import("../pilot-sessions.js").PilotSessions;
   db: PrismaClient;
   analyze: Analyze;
   issuer: string;
@@ -93,6 +94,10 @@ export async function startV2(options: {
     audience: options.audience,
     clients,
   });
+  if (options.pilot) {
+    if ("pilot" in bindingKeys) throw new Error("Reserved pilot binding key");
+    bindingKeys.pilot = options.pilot.bindingKey;
+  }
   const authorizer = new Authorizer(db, redis, { namespace, bindingKeys });
   const auth = new AuthService(db, authorizer, tokens, {
     clients,
@@ -139,6 +144,7 @@ export async function startV2(options: {
   });
 
   const app = createApp({
+    pilot: options.pilot,
     db,
     analyze: options.analyze,
     tokens,

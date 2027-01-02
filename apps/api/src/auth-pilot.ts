@@ -1,3 +1,4 @@
+import { loginRoute, type LoginOptions } from "./pilot-login.js";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { genericOAuth } from "better-auth/plugins";
@@ -80,11 +81,42 @@ export function createPilot(
   db: PrismaClient,
   env: NodeJS.ProcessEnv,
   limiter: RateLimiter,
+  login?: LoginOptions,
 ) {
   const { baseURL, issuer, secret, clientId, clientSecret } = pilotConfig(env);
   const auth = betterAuth({
     baseURL,
     secret,
+    ...(login
+      ? {
+          trustedOrigins: [baseURL, "https://appleid.apple.com"],
+          emailAndPassword: {
+            enabled: true,
+            disableSignUp: true,
+            requireEmailVerification: true,
+          },
+          socialProviders: {
+            ...(env.PILOT_GOOGLE_CLIENT_ID
+              ? {
+                  google: {
+                    clientId: required(env, "PILOT_GOOGLE_CLIENT_ID"),
+                    clientSecret: required(env, "PILOT_GOOGLE_CLIENT_SECRET"),
+                    disableSignUp: true,
+                  },
+                }
+              : {}),
+            ...(env.PILOT_APPLE_CLIENT_ID
+              ? {
+                  apple: {
+                    clientId: required(env, "PILOT_APPLE_CLIENT_ID"),
+                    clientSecret: required(env, "PILOT_APPLE_CLIENT_SECRET"),
+                    disableSignUp: true,
+                  },
+                }
+              : {}),
+          },
+        }
+      : {}),
     database: prismaAdapter(db, { provider: "postgresql", transaction: true }),
     user: { modelName: "authUser" },
     session: {
@@ -100,7 +132,19 @@ export function createPilot(
       updateAccountOnSignIn: false,
       accountLinking: { enabled: false, disableImplicitLinking: true },
     },
-    advanced: { cookiePrefix: "lovat-pilot", useSecureCookies: true },
+    advanced: {
+      cookiePrefix: "lovat-pilot",
+      useSecureCookies: true,
+      ...(login
+        ? {
+            cookies: {
+              state: {
+                attributes: { sameSite: "none" as const, secure: true },
+              },
+            },
+          }
+        : {}),
+    },
     databaseHooks: {
       session: {
         create: {
@@ -147,6 +191,29 @@ export function createPilot(
       });
     if (url.origin !== baseURL || request.headers.has("authorization"))
       return reply(403, "Forbidden");
+    if (
+      login &&
+      (url.pathname.startsWith("/api/auth/dashboard/") ||
+        url.pathname === "/api/auth/callback/google" ||
+        url.pathname === "/api/auth/callback/apple")
+    )
+      return loginRoute(request, peer, baseURL, login, limiter, {
+        handle: (req) => auth.handler(req),
+        sessionId: async (headers) =>
+          (await auth.api.getSession({ headers }))?.session.id,
+        email: async (email, password) => {
+          const result = await auth.api.signInEmail({
+            body: { email, password },
+          });
+          if (!result.token) return;
+          return (
+            await db.authSession.findUnique({
+              where: { token: result.token },
+              select: { id: true },
+            })
+          )?.id;
+        },
+      });
     if (request.method === "POST" && request.headers.get("origin") !== baseURL)
       return reply(403, "Forbidden");
     const route = request.method + " " + url.pathname;

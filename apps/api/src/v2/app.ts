@@ -51,6 +51,7 @@ import type { ProjectionCache } from "./platform/projection-cache.js";
 export type Dependencies = {
   db: Database;
   analyze: Analyze;
+  pilot?: import("../pilot-sessions.js").PilotSessions;
   tokens: Tokens;
   authorizer: Authorizer;
   auth: AuthService;
@@ -225,7 +226,17 @@ export function createApp(deps: Dependencies) {
       const authorization = request.headers.get("authorization");
       if (!authorization?.startsWith("Bearer ") || authorization.length > 16384)
         fail(401, "invalid_authentication_proof");
-      access = await deps.tokens.access(authorization.slice(7));
+      const raw = authorization.slice(7);
+      if (raw.startsWith("pilot.")) {
+        if (
+          binding.authentication !== "session" ||
+          request.headers.get("x-lovat-session") !== raw
+        )
+          fail(401, "invalid_authentication_proof");
+        access =
+          (await deps.pilot?.resolve(raw)) ??
+          fail(401, "invalid_authentication_proof");
+      } else access = await deps.tokens.access(raw);
       if (binding.authentication === "session") {
         state = await deps.authorizer.authorize(
           access,

@@ -13,6 +13,7 @@ export function createIdentityService(
   options: {
     issuer: string;
     audience: string;
+    pilot?: import("./pilot-sessions.js").PilotSessions;
     limiter: RateLimiter;
     verify?: (token: string) => Promise<{ sub?: string }>;
     provision?: (token: string, subject: string) => Promise<void>;
@@ -67,14 +68,16 @@ export function createIdentityService(
     }
     let subject: string | undefined;
     try {
-      subject = (await verify(token)).sub;
+      subject = token.startsWith("pilot.")
+        ? (await options.pilot?.resolve(token))?.subject
+        : (await verify(token)).sub;
     } catch {
       throw new HttpError(401, "UNAUTHORIZED", "Invalid authorization token");
     }
     if (!subject)
       throw new HttpError(401, "UNAUTHORIZED", "Token has no subject");
     let user = await db.user.findUnique({ where: { id: subject }, select });
-    if (!user && options.provision) {
+    if (!user && options.provision && !token.startsWith("pilot.")) {
       await options.provision(token, subject);
       user = await db.user.findUnique({ where: { id: subject }, select });
     }
