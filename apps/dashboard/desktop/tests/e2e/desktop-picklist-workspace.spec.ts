@@ -1012,9 +1012,39 @@ test('share, duplicate and delete from library replace picklist settings', async
 	await expect(share.getByRole('region', { name: 'No access' })).toContainText(
 		'All team members',
 	);
-	await share
-		.getByRole('button', { name: /All scouting leads, No access/ })
-		.dragTo(share.getByRole('region', { name: 'Edit', exact: true }));
+	const leadChip = share.getByRole('button', {
+		name: /All scouting leads, No access/,
+	});
+	const leadBounds = (await leadChip.boundingBox())!;
+	const editBounds = (await share
+		.getByRole('region', { name: 'Edit', exact: true })
+		.boundingBox())!;
+	await page.mouse.move(
+		leadBounds.x + leadBounds.width / 2,
+		leadBounds.y + leadBounds.height / 2,
+	);
+	await page.mouse.down();
+	await page.mouse.move(
+		editBounds.x + editBounds.width / 2,
+		editBounds.y + editBounds.height / 2,
+		{ steps: 10 },
+	);
+	const floating = share.locator('.floating-chip');
+	await expect(floating).toBeVisible();
+	await expect(floating).toContainText('All scouting leads');
+	await expect(
+		share.getByRole('region', { name: 'Edit', exact: true }),
+	).toHaveClass(/over/);
+	const floatingBounds = (await floating.boundingBox())!;
+	expect(
+		Math.abs(
+			floatingBounds.y +
+				floatingBounds.height / 2 -
+				(editBounds.y + editBounds.height / 2),
+		),
+	).toBeLessThan(12);
+	await page.mouse.up();
+	await expect(floating).toHaveCount(0);
 	await expect(
 		share.getByRole('region', { name: 'Edit', exact: true }),
 	).toContainText('All scouting leads');
@@ -1031,6 +1061,22 @@ test('share, duplicate and delete from library replace picklist settings', async
 	await expect(
 		share.getByRole('region', { name: 'View', exact: true }),
 	).toContainText('Alex M');
+	const teamChip = share.getByRole('button', {
+		name: /All team members, No access/,
+	});
+	const teamBounds = (await teamChip.boundingBox())!;
+	const titleBounds = (await share
+		.getByRole('heading', { name: 'Share picklist' })
+		.boundingBox())!;
+	await page.mouse.move(
+		teamBounds.x + teamBounds.width / 2,
+		teamBounds.y + teamBounds.height / 2,
+	);
+	await page.mouse.down();
+	await page.mouse.move(titleBounds.x + 20, titleBounds.y + 10, { steps: 8 });
+	await page.mouse.up();
+	await expect(floating).toHaveCount(0);
+	await expect(teamChip).toBeVisible();
 	await share.getByRole('button', { name: 'Save permissions' }).click();
 	await expect(share).not.toBeVisible();
 	await expect(
