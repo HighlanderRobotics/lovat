@@ -298,14 +298,18 @@
 			? preparedPlan
 			: plan;
 	}
-	const totalSlots = $derived(alliances.length * (rankedDraft ? 2 : 3));
+	const totalSlots = $derived(
+		alliances.length *
+			((rankedDraft ? 2 : 3) + Number(!!plan.fourTeamAlliances)),
+	);
 	const completedSlots = $derived(
 		alliances.reduce(
 			(sum, row) =>
 				sum +
 				Number(!rankedDraft && row.captain !== undefined) +
 				Number(row.first !== undefined) +
-				Number(row.second !== undefined),
+				Number(row.second !== undefined) +
+				Number(!!plan.fourTeamAlliances && row.third !== undefined),
 			0,
 		),
 	);
@@ -323,7 +327,9 @@
 				? 'Round 1'
 				: clock?.slot === 'second'
 					? 'Round 2'
-					: 'Complete',
+					: clock?.slot === 'third'
+						? 'Round 3'
+						: 'Complete',
 	);
 	const selectionAction: DraftAction | null = $derived(
 		selected !== null && clock
@@ -343,16 +349,22 @@
 			})
 		);
 	}
-	function recordSelected() {
-		if (
-			!mayWrite ||
-			!selectionAction ||
-			!canRecord(planFor(selectionAction), selectionAction)
-		)
+	function recordTeam(number: number | null) {
+		if (number === null || !clock || !mayWrite || !allTeams.includes(number))
 			return;
-		persist(recordDraft(planFor(selectionAction), selectionAction));
+		const action: DraftAction = {
+			team: number,
+			slot: clock.slot,
+			alliance: clock.alliance,
+		};
+		const before = planFor(action);
+		if (!canRecord(before, action)) return;
+		persist(recordDraft(before, action));
 		selected = null;
 		query = '';
+	}
+	function recordSelected() {
+		recordTeam(selected);
 	}
 	function cross(number: number) {
 		const action: DraftAction = { team: number, slot: 'crossed' };
@@ -363,13 +375,19 @@
 	function actionLabel(action: DraftAction): string {
 		if (action.slot === 'crossed') return 'Crossed off';
 		if (action.slot === 'declined') return 'Declined';
-		if (action.slot === 'skip-first' || action.slot === 'skip-second')
+		if (
+			action.slot === 'skip-first' ||
+			action.slot === 'skip-second' ||
+			action.slot === 'skip-third'
+		)
 			return 'Skipped pick';
 		return action.slot === 'captain'
 			? 'Captain'
 			: action.slot === 'first'
 				? 'First pick'
-				: 'Second pick';
+				: action.slot === 'second'
+					? 'Second pick'
+					: 'Third pick';
 	}
 	const target: DraftAction | null = $derived(
 		team === null
@@ -378,13 +396,13 @@
 				? { team, slot }
 				: {
 						team,
-						slot: slot as 'captain' | 'first' | 'second',
+						slot: slot as 'captain' | 'first' | 'second' | 'third',
 						alliance: Number(alliance),
 					},
 	);
 	const rowIsOurs = (row: (typeof alliances)[number]) =>
 		ourTeam !== undefined &&
-		[row.captain, row.first, row.second].includes(ourTeam);
+		[row.captain, row.first, row.second, row.third].includes(ourTeam);
 	function persist(next: DraftPlan) {
 		if (!mayWrite) return;
 		plan = next;
@@ -414,10 +432,15 @@
 		team = null;
 	}
 	function skip() {
-		if (clock?.slot === 'first' || clock?.slot === 'second')
+		if (clock && clock.slot !== 'captain')
 			persist(
 				recordDraft(preparedPlan, {
-					slot: clock.slot === 'first' ? 'skip-first' : 'skip-second',
+					slot:
+						clock.slot === 'first'
+							? 'skip-first'
+							: clock.slot === 'second'
+								? 'skip-second'
+								: 'skip-third',
 					alliance: clock.alliance,
 				}),
 			);
@@ -432,12 +455,20 @@
 	}
 	function printSheet() {
 		const rows = [
-			['Alliance', 'Captain', 'Pick 1', 'Pick 2', 'Our alliance'],
+			[
+				'Alliance',
+				'Captain',
+				'Pick 1',
+				'Pick 2',
+				...(plan.fourTeamAlliances ? ['Pick 3'] : []),
+				'Our alliance',
+			],
 			...alliances.map((row) => [
 				row.alliance,
 				row.captain,
 				row.first,
 				row.second,
+				...(plan.fourTeamAlliances ? [row.third] : []),
 				rowIsOurs(row) ? 'Yes' : '',
 			]),
 			[],
@@ -538,7 +569,7 @@
 			<span class="phase">{phase}</span>
 			<h2>
 				{clock
-					? `A${clock.alliance} · ${clock.slot === 'captain' ? 'Set captain' : clock.slot === 'first' ? 'First pick' : 'Second pick'}`
+					? `A${clock.alliance} · ${clock.slot === 'captain' ? 'Set captain' : clock.slot === 'first' ? 'First pick' : clock.slot === 'second' ? 'Second pick' : 'Third pick'}`
 					: 'Draft complete'}
 			</h2>
 			{#if clock?.captain}<span class="clock-captain"
@@ -568,7 +599,12 @@
 				><Icon name="chevron_right" size={14} /><span
 					class:current-phase={clock?.slot === 'second'}
 					>Round 2 · A{alliances.length}–A1</span
-				>
+				>{#if plan.fourTeamAlliances}<Icon
+						name="chevron_right"
+						size={14}
+					/><span class:current-phase={clock?.slot === 'third'}
+						>Round 3 · A1–A{alliances.length}</span
+					>{/if}
 			</div>
 		</div>
 		<div class="record-block">
@@ -682,6 +718,11 @@
 									class:unavailable={status !== 'Available'}
 									class:selected={selected === number}
 									data-team={number}
+									ondblclick={(event) => {
+										const button = (event.target as Element).closest('button');
+										if (!button || button.classList.contains('team-button'))
+											recordTeam(number);
+									}}
 								>
 									<td class="rank"
 										><span
@@ -697,6 +738,9 @@
 											class="team-button"
 											aria-label={'Select team ' + number}
 											aria-pressed={selected === number}
+											title={canCurrentPick(number) && mayWrite
+												? 'Double-click to record pick'
+												: undefined}
 											onclick={() =>
 												(selected = selected === number ? null : number)}
 										>
@@ -798,12 +842,13 @@
 					<h2>Alliances</h2>
 					<span>{alliances.length} alliances</span>
 				</div>
-				<table class="alliance-table">
+				<table class="alliance-table" class:four-team={plan.fourTeamAlliances}>
 					<thead
 						><tr
 							><th scope="col" class="alliance-number">#</th><th scope="col"
 								>Captain</th
-							><th scope="col">Pick 1</th><th scope="col">Pick 2</th></tr
+							><th scope="col">Pick 1</th><th scope="col">Pick 2</th
+							>{#if plan.fourTeamAlliances}<th scope="col">Pick 3</th>{/if}</tr
 						></thead
 					>
 					<tbody
@@ -817,8 +862,9 @@
 											>Ours</small
 										>{/if}</td
 								>
-								{#each ['captain', 'first', 'second'] as key}
-									{@const pick = key as 'captain' | 'first' | 'second'}
+								{#each plan.fourTeamAlliances ? ['captain', 'first', 'second', 'third'] : ['captain', 'first', 'second'] as key}
+									{@const pick = key as
+										'captain' | 'first' | 'second' | 'third'}
 									{@const projectedLead =
 										pick === 'captain' && row.captain === undefined
 											? shownCaptains.get(row.alliance)
@@ -969,6 +1015,19 @@
 					})}
 			/>{/if}
 	{/if}
+	{#if plan.format}<Checkbox
+			label="Four-team alliances"
+			checked={!!plan.fourTeamAlliances}
+			disabled={!mayWrite ||
+				plan.actions.some(
+					(action) => action.slot === 'third' || action.slot === 'skip-third',
+				)}
+			onchange={(event) =>
+				persist({
+					...plan,
+					fourTeamAlliances: (event.currentTarget as HTMLInputElement).checked,
+				})}
+		/>{/if}
 	<p class="secondary">
 		{plan.format === 'frc-sequential'
 			? plan.qualificationOrder?.length
@@ -977,6 +1036,8 @@
 			: plan.format === 'serpentine'
 				? 'Legacy captain setup. Reset to use corrected order.'
 				: 'Manual draft. Reset to use turn order.'}
+		{#if plan.fourTeamAlliances}
+			Third picks go from A1 through A{alliances.length}.{/if}
 	</p>
 	<Button
 		variant="secondary"
@@ -1006,6 +1067,9 @@
 				: []),
 			{ value: 'first', label: 'First pick' },
 			{ value: 'second', label: 'Second pick' },
+			...(plan.fourTeamAlliances
+				? [{ value: 'third', label: 'Third pick' }]
+				: []),
 			{ value: 'declined', label: 'Record declined invitation' },
 			{ value: 'crossed', label: 'Cross off team' },
 		]}
@@ -1040,7 +1104,11 @@
 		><Button
 			variant="danger"
 			onclick={() => {
-				persist(newDraft(teams, qualificationOrder));
+				persist({
+					...newDraft(teams, qualificationOrder),
+					allianceCount: plan.allianceCount ?? 8,
+					...(plan.fourTeamAlliances ? { fourTeamAlliances: true } : {}),
+				});
 				selected = null;
 				confirmReset = false;
 			}}>Reset</Button
@@ -1487,6 +1555,12 @@
 		font-weight: 500;
 		font-size: 13px;
 		color: var(--mg-fg-primary, #e6e6e6);
+	}
+	.alliance-table.four-team .alliance-team {
+		gap: 4px;
+	}
+	.alliance-table.four-team td {
+		padding-inline: 3px;
 	}
 	.alliance-table {
 		table-layout: fixed;

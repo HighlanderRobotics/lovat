@@ -22,8 +22,9 @@ test("live draft CAS, partner approval, isolation and revocation", async () => {
   const a = 1_430_000_000 + Math.floor(Math.random() * 100000);
   const b = a + 1,
     c = a + 2,
-    d = a + 3;
-  const numbers = [a, b, c, d];
+    d = a + 3,
+    e = a + 4;
+  const numbers = [a, b, c, d, e];
   const actors = new Map(
     numbers.map((number) => [
       number,
@@ -112,7 +113,7 @@ test("live draft CAS, partner approval, isolation and revocation", async () => {
       data: { key: event, name: "Synthetic", seasonYear: 2026 },
     });
     await db.teamTournament.createMany({
-      data: [a, b, c].map((teamNumber) => ({
+      data: [a, b, c, e].map((teamNumber) => ({
         teamNumber,
         tournamentKey: event,
       })),
@@ -210,6 +211,25 @@ test("live draft CAS, partner approval, isolation and revocation", async () => {
         )
       ).status,
       400,
+    );
+    const fourTeam = {
+      ...sequential,
+      qualificationOrder: [a, b, c, e],
+      fourTeamAlliances: true,
+      actions: [
+        ...sequential.actions,
+        { team: c, slot: "second", alliance: 1 },
+        { team: e, slot: "third", alliance: 1 },
+      ],
+    };
+    const fourSaved = await call(a, "PUT", draftPath, fourTeam, {
+      "If-Match": '"' + correctedRecord.revision + '"',
+      "Idempotency-Key": randomUUID(),
+    });
+    assert.equal(fourSaved.status, 200, await fourSaved.clone().text());
+    assert.deepEqual(
+      (await (await call(a, "GET", draftPath)).json()).value,
+      fourTeam,
     );
     // A separate event/list workspace is discoverable only by the owning
     // team, and note locks are honored by every conditional update.

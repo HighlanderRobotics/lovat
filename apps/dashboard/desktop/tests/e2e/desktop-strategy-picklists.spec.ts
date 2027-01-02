@@ -369,3 +369,72 @@ test('replays all 16 accepted selections from the 2026 San Francisco alliance bo
 			).toContainText(String(expected[i][j]));
 	}
 });
+
+test('double-click records one pick and optional four-team alliances add a forward third round', async ({
+	page,
+}) => {
+	await page.goto('/dashboard/picklists/manual?list=dcmp-second');
+	await page.getByRole('button', { name: 'Live draft', exact: true }).click();
+	const draft = page.getByRole('region', { name: 'Live draft', exact: true });
+	const clock = draft.getByRole('region', { name: 'On the clock' });
+	const board = draft.getByRole('region', { name: 'Alliance picks' });
+	await draft.getByRole('button', { name: 'Draft settings' }).click();
+	const settings = page.getByRole('dialog', { name: 'Draft settings' });
+	await settings.getByRole('combobox', { name: 'Alliance count' }).click();
+	await settings.getByRole('option', { name: '2', exact: true }).click();
+	await settings.getByRole('checkbox', { name: 'Four-team alliances' }).check();
+	await settings.getByRole('button', { name: 'Done' }).click();
+	await expect(clock.getByRole('progressbar')).toHaveAttribute(
+		'aria-valuemax',
+		'6',
+	);
+	await expect(
+		board.getByRole('columnheader', { name: 'Pick 3' }),
+	).toBeVisible();
+	const clickTeam = async (number: number) =>
+		draft
+			.getByRole('button', { name: 'Select team ' + number, exact: true })
+			.dblclick();
+	await clickTeam(1323); // cannot pick the current captain
+	await expect(clock.getByRole('progressbar')).toHaveAttribute(
+		'aria-valuenow',
+		'0',
+	);
+	await clickTeam(5940);
+	await expect(clock.getByRole('heading')).toHaveText('A2 · First pick');
+	await expect(clock.getByRole('progressbar')).toHaveAttribute(
+		'aria-valuenow',
+		'1',
+	);
+	await draft.locator('tr[data-team="8033"] td.rank').dblclick();
+	await expect(clock.getByRole('heading')).toHaveText('A2 · Second pick');
+	await clickTeam(10281);
+	await expect(clock.getByRole('heading')).toHaveText('A1 · Second pick');
+	await clickTeam(253);
+	await expect(clock.getByRole('heading')).toHaveText('A1 · Third pick');
+	await clickTeam(7667);
+	await expect(clock.getByRole('heading')).toHaveText('A2 · Third pick');
+	await clickTeam(5104);
+	await expect(clock.getByRole('heading')).toHaveText('Draft complete');
+	await expect(clock.getByRole('progressbar')).toHaveAttribute(
+		'aria-valuenow',
+		'6',
+	);
+	await expect(
+		board.locator('tbody tr').first().locator('td').nth(4),
+	).toContainText('7667');
+	await expect(
+		board.locator('tbody tr').nth(1).locator('td').nth(4),
+	).toContainText('5104');
+	await draft.getByRole('button', { name: 'Draft settings' }).click();
+	await expect(
+		settings.getByRole('checkbox', { name: 'Four-team alliances' }),
+	).toBeDisabled();
+	await settings.getByRole('button', { name: 'Done' }).click();
+	await page.reload();
+	await page.getByRole('button', { name: 'Live draft', exact: true }).click();
+	await expect(clock.getByRole('heading')).toHaveText('Draft complete');
+	await expect(
+		board.getByRole('columnheader', { name: 'Pick 3' }),
+	).toBeVisible();
+});

@@ -1,4 +1,4 @@
-type Pick = 'first' | 'second';
+type Pick = 'first' | 'second' | 'third';
 /** Display-only snapshot of the currently authorized picklist; never synced with a draft. */
 export type DraftTeamContext = Record<
 	number,
@@ -10,21 +10,23 @@ export type DraftTeamContext = Record<
 export type DraftAction =
 	| { team: number; slot: 'captain' | Pick; alliance: number }
 	| { team: number; slot: 'crossed' | 'declined' }
-	| { slot: 'skip-first' | 'skip-second'; alliance: number };
+	| { slot: 'skip-first' | 'skip-second' | 'skip-third'; alliance: number };
 export type DraftPlan = {
 	baseline: number[];
 	actions: DraftAction[];
 	format?: 'serpentine' | 'frc-sequential';
 	qualificationOrder?: number[];
 	allianceCount?: number;
+	fourTeamAlliances?: boolean;
 	allowDeclinedCaptains?: boolean;
-	backups?: Record<Pick, number[]>;
+	backups?: Record<'first' | 'second', number[]>;
 };
 export type DraftAlliance = {
 	alliance: number;
 	captain?: number;
 	first?: number | 'skipped';
 	second?: number | 'skipped';
+	third?: number | 'skipped';
 };
 
 export function newDraft(
@@ -52,6 +54,7 @@ export function draftAlliances(plan: DraftPlan): DraftAlliance[] {
 		const row = alliances[action.alliance - 1];
 		if (action.slot === 'skip-first') row.first = 'skipped';
 		else if (action.slot === 'skip-second') row.second = 'skipped';
+		else if (action.slot === 'skip-third') row.third = 'skipped';
 		else if ('team' in action) row[action.slot] = action.team;
 	}
 	return alliances;
@@ -74,6 +77,10 @@ export function draftTurn(plan: DraftPlan) {
 		.reverse()
 		.find((row) => row.captain && row.second === undefined);
 	if (second) return { slot: 'second', ...second } as const;
+	if (plan.fourTeamAlliances) {
+		const third = rows.find((row) => row.captain && row.third === undefined);
+		if (third) return { slot: 'third', ...third } as const;
+	}
 	return null;
 }
 export function draftStatus(plan: DraftPlan, team: number) {
@@ -139,12 +146,26 @@ export function prepareDraftTurn(plan: DraftPlan): DraftPlan {
 		: plan;
 }
 export function canRecord(plan: DraftPlan, action: DraftAction) {
-	const skip = action.slot === 'skip-first' || action.slot === 'skip-second';
+	const skip =
+		action.slot === 'skip-first' ||
+		action.slot === 'skip-second' ||
+		action.slot === 'skip-third';
+	if (
+		(action.slot === 'third' || action.slot === 'skip-third') &&
+		!plan.fourTeamAlliances
+	)
+		return false;
 	if (skip === 'team' in action) return false;
 	if (
-		['captain', 'first', 'second', 'skip-first', 'skip-second'].includes(
-			action.slot,
-		) !==
+		[
+			'captain',
+			'first',
+			'second',
+			'third',
+			'skip-first',
+			'skip-second',
+			'skip-third',
+		].includes(action.slot) !==
 		'alliance' in action
 	)
 		return false;
@@ -176,7 +197,9 @@ export function canRecord(plan: DraftPlan, action: DraftAction) {
 			? 'first'
 			: action.slot === 'skip-second'
 				? 'second'
-				: action.slot;
+				: action.slot === 'skip-third'
+					? 'third'
+					: action.slot;
 	const turn = plan.format ? draftTurn(plan) : null;
 	if (plan.format && (turn?.alliance !== action.alliance || turn.slot !== slot))
 		return false;
@@ -201,7 +224,8 @@ export function canRecord(plan: DraftPlan, action: DraftAction) {
 	return (
 		row[slot] === undefined &&
 		(slot === 'captain' || !!row.captain) &&
-		(slot !== 'second' || row.first !== undefined)
+		(slot !== 'second' || row.first !== undefined) &&
+		(slot !== 'third' || row.second !== undefined)
 	);
 }
 export function recordDraft(plan: DraftPlan, action: DraftAction): DraftPlan {
@@ -247,6 +271,7 @@ export function parseDraft(
 		allowDeclinedCaptains,
 		qualificationOrder: savedOrder,
 		allianceCount,
+		fourTeamAlliances,
 		backups,
 	} = value as Partial<DraftPlan>;
 	const validTeam = (team: number) => Number.isSafeInteger(team) && team > 0;
@@ -276,6 +301,7 @@ export function parseDraft(
 			? { allianceCount }
 			: {}),
 		...(allowDeclinedCaptains === true ? { allowDeclinedCaptains } : {}),
+		...(fourTeamAlliances === true ? { fourTeamAlliances } : {}),
 	};
 	if (
 		!actions.length &&
@@ -312,10 +338,12 @@ export function parseDraft(
 				'captain',
 				'first',
 				'second',
+				'third',
 				'crossed',
 				'declined',
 				'skip-first',
 				'skip-second',
+				'skip-third',
 			].includes(action.slot) ||
 			('team' in action && allowed && !allowed.has(action.team)) ||
 			!canRecord(plan, action)
@@ -343,6 +371,7 @@ export function upgradePracticeSetup(
 	return {
 		...newDraft(plan.baseline, qualificationOrder),
 		allianceCount: plan.allianceCount ?? 8,
+		...(plan.fourTeamAlliances ? { fourTeamAlliances: true } : {}),
 		...(plan.backups ? { backups: plan.backups } : {}),
 	};
 }

@@ -8244,7 +8244,8 @@
                                               "type": "string",
                                               "enum": [
                                                 "skip-first",
-                                                "skip-second"
+                                                "skip-second",
+                                                "skip-third"
                                               ]
                                             },
                                             "alliance": {
@@ -8271,7 +8272,8 @@
                                               "enum": [
                                                 "captain",
                                                 "first",
-                                                "second"
+                                                "second",
+                                                "third"
                                               ]
                                             },
                                             "alliance": {
@@ -8310,6 +8312,9 @@
                                     "type": "integer",
                                     "minimum": 1,
                                     "maximum": 8
+                                  },
+                                  "fourTeamAlliances": {
+                                    "type": "boolean"
                                   },
                                   "allowDeclinedCaptains": {
                                     "type": "boolean"
@@ -10193,7 +10198,8 @@
                                         "type": "string",
                                         "enum": [
                                           "skip-first",
-                                          "skip-second"
+                                          "skip-second",
+                                          "skip-third"
                                         ]
                                       },
                                       "alliance": {
@@ -10220,7 +10226,8 @@
                                         "enum": [
                                           "captain",
                                           "first",
-                                          "second"
+                                          "second",
+                                          "third"
                                         ]
                                       },
                                       "alliance": {
@@ -10259,6 +10266,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 8
+                            },
+                            "fourTeamAlliances": {
+                              "type": "boolean"
                             },
                             "allowDeclinedCaptains": {
                               "type": "boolean"
@@ -12137,7 +12147,8 @@
                                   "type": "string",
                                   "enum": [
                                     "skip-first",
-                                    "skip-second"
+                                    "skip-second",
+                                    "skip-third"
                                   ]
                                 },
                                 "alliance": {
@@ -12164,7 +12175,8 @@
                                   "enum": [
                                     "captain",
                                     "first",
-                                    "second"
+                                    "second",
+                                    "third"
                                   ]
                                 },
                                 "alliance": {
@@ -12203,6 +12215,9 @@
                         "type": "integer",
                         "minimum": 1,
                         "maximum": 8
+                      },
+                      "fourTeamAlliances": {
+                        "type": "boolean"
                       },
                       "allowDeclinedCaptains": {
                         "type": "boolean"
@@ -13973,7 +13988,8 @@
                                         "type": "string",
                                         "enum": [
                                           "skip-first",
-                                          "skip-second"
+                                          "skip-second",
+                                          "skip-third"
                                         ]
                                       },
                                       "alliance": {
@@ -14000,7 +14016,8 @@
                                         "enum": [
                                           "captain",
                                           "first",
-                                          "second"
+                                          "second",
+                                          "third"
                                         ]
                                       },
                                       "alliance": {
@@ -14039,6 +14056,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 8
+                            },
+                            "fourTeamAlliances": {
+                              "type": "boolean"
                             },
                             "allowDeclinedCaptains": {
                               "type": "boolean"
@@ -15968,7 +15988,8 @@
                                         "type": "string",
                                         "enum": [
                                           "skip-first",
-                                          "skip-second"
+                                          "skip-second",
+                                          "skip-third"
                                         ]
                                       },
                                       "alliance": {
@@ -15995,7 +16016,8 @@
                                         "enum": [
                                           "captain",
                                           "first",
-                                          "second"
+                                          "second",
+                                          "third"
                                         ]
                                       },
                                       "alliance": {
@@ -16034,6 +16056,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 8
+                            },
+                            "fourTeamAlliances": {
+                              "type": "boolean"
                             },
                             "allowDeclinedCaptains": {
                               "type": "boolean"

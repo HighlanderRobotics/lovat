@@ -166,3 +166,62 @@ test("FRC sequential draft confirms each captain before its first pick, promotes
     false,
   );
 });
+
+test("four-team alliance selection requires explicit opt-in and snakes back forward for round three", () => {
+  const order = [11, 12, 13, 14, 15, 16, 17, 18];
+  const base = {
+    id: "2026casnf",
+    eventId: "2026casnf",
+    baseline: order,
+    qualificationOrder: order,
+    format: "frc-sequential",
+    allianceCount: 2,
+    fourTeamAlliances: true,
+  };
+  const actions = [
+    { team: 11, slot: "captain", alliance: 1 },
+    { team: 12, slot: "first", alliance: 1 },
+    { team: 13, slot: "captain", alliance: 2 },
+    { team: 14, slot: "first", alliance: 2 },
+    { team: 15, slot: "second", alliance: 2 },
+    { team: 16, slot: "second", alliance: 1 },
+    { team: 17, slot: "third", alliance: 1 },
+    { team: 18, slot: "third", alliance: 2 },
+  ];
+  assert.ok(liveDraftSchema.safeParse({ ...base, actions }).success);
+  assert.ok(
+    liveDraftSchema.safeParse({
+      ...base,
+      actions: [...actions.slice(0, -1), { slot: "skip-third", alliance: 2 }],
+    }).success,
+  );
+  assert.equal(
+    liveDraftSchema.safeParse({ ...base, fourTeamAlliances: false, actions })
+      .success,
+    false,
+  );
+  assert.equal(
+    liveDraftSchema.safeParse({
+      ...base,
+      actions: [...actions.slice(0, -2), actions.at(-1)],
+    }).success,
+    false,
+  );
+  assert.equal(
+    liveDraftSchema.safeParse({
+      ...base,
+      actions: [...actions.slice(0, 4), actions[6]],
+    }).success,
+    false,
+  );
+  assert.equal(
+    liveDraftSchema.safeParse({
+      ...base,
+      actions: [
+        ...actions.slice(0, -1),
+        { team: 12, slot: "third", alliance: 2 },
+      ],
+    }).success,
+    false,
+  );
+});

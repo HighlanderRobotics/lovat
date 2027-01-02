@@ -233,3 +233,49 @@ it('undoes one accepted ranked first pick and the automatic captain confirmation
 	});
 	expect(undoDraft(next)).toEqual(first);
 });
+
+it('optionally adds a third round in forward alliance order and preserves it on reload', () => {
+	let plan: DraftPlan = {
+		...newDraft(
+			[11, 12, 13, 14, 15, 16, 17, 18],
+			[11, 12, 13, 14, 15, 16, 17, 18],
+		),
+		allianceCount: 2,
+		fourTeamAlliances: true,
+	};
+	const picks = [
+		[1, 'first', 12],
+		[2, 'first', 14],
+		[2, 'second', 15],
+		[1, 'second', 16],
+		[1, 'third', 17],
+		[2, 'third', 18],
+	] as const;
+	for (const [alliance, slot, team] of picks) {
+		expect(draftTurn(prepareDraftTurn(plan))).toMatchObject({ alliance, slot });
+		plan = recordDraft(prepareDraftTurn(plan), { alliance, slot, team });
+	}
+	expect(draftTurn(plan)).toBeNull();
+	expect(draftAlliances(plan)).toEqual([
+		{ alliance: 1, captain: 11, first: 12, second: 16, third: 17 },
+		{ alliance: 2, captain: 13, first: 14, second: 15, third: 18 },
+	]);
+	expect(parseDraft(plan, [], undefined).actions).toEqual(plan.actions);
+	expect(parseDraft(plan, [], undefined).fourTeamAlliances).toBe(true);
+	expect(draftTurn(undoDraft(plan))).toMatchObject({
+		alliance: 2,
+		slot: 'third',
+	});
+	expect(
+		recordDraft(undoDraft(plan), {
+			alliance: 2,
+			slot: 'skip-third',
+		}).actions.at(-1),
+	).toEqual({ alliance: 2, slot: 'skip-third' });
+	expect(
+		canRecord(
+			{ ...undoDraft(plan), fourTeamAlliances: false },
+			{ alliance: 2, slot: 'third', team: 18 },
+		),
+	).toBe(false);
+});

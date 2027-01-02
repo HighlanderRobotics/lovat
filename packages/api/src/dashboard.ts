@@ -270,14 +270,14 @@ const draftActionSchema = z.union([
     .strict(),
   z
     .object({
-      slot: z.enum(["skip-first", "skip-second"]),
+      slot: z.enum(["skip-first", "skip-second", "skip-third"]),
       alliance: z.number().int().min(1).max(8),
     })
     .strict(),
   z
     .object({
       team: rosterNumber,
-      slot: z.enum(["captain", "first", "second"]),
+      slot: z.enum(["captain", "first", "second", "third"]),
       alliance: z.number().int().min(1).max(8),
     })
     .strict(),
@@ -291,6 +291,7 @@ export const liveDraftSchema = z
     format: z.enum(["serpentine", "frc-sequential"]).optional(),
     qualificationOrder: rosterOrder.optional(),
     allianceCount: z.number().int().min(1).max(8).optional(),
+    fourTeamAlliances: z.boolean().optional(),
     allowDeclinedCaptains: z.boolean().optional(),
     backups: z
       .object({
@@ -319,6 +320,7 @@ export const liveDraftSchema = z
             ...forward.map((n) => n + ":first"),
           ]),
       ...[...forward].reverse().map((n) => n + ":second"),
+      ...(plan.fourTeamAlliances ? forward.map((n) => n + ":third") : []),
     ];
     const order =
       plan.format === "frc-sequential" ? plan.qualificationOrder : undefined;
@@ -334,7 +336,9 @@ export const liveDraftSchema = z
           ? "first"
           : action.slot === "skip-second"
             ? "second"
-            : action.slot;
+            : action.slot === "skip-third"
+              ? "third"
+              : action.slot;
       const key = "alliance" in action ? action.alliance + ":" + slot : null;
       const team = "team" in action ? action.team : null;
       if (
@@ -353,6 +357,9 @@ export const liveDraftSchema = z
             (plan.format !== undefined && key !== turns[slots.size]) ||
             (slot !== "captain" && !slots.has(action.alliance + ":captain")) ||
             (slot === "second" && !slots.has(action.alliance + ":first")) ||
+            (slot === "third" &&
+              (!plan.fourTeamAlliances ||
+                !slots.has(action.alliance + ":second"))) ||
             (order?.length &&
               team !== null &&
               (slot === "captain"
