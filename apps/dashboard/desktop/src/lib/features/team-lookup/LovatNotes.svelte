@@ -3,11 +3,13 @@
 		Button,
 		IconButton,
 		TextArea,
+		SearchField,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { Report } from '#lib/features/team-lookup/model.ts';
 
 	let {
 		reports,
+		desktop = false,
 		sourceLabel,
 		edits,
 		onedit,
@@ -15,6 +17,7 @@
 		onreport,
 	}: {
 		reports: readonly Report[];
+		desktop?: boolean;
 		sourceLabel: string;
 		edits: Record<string, string>;
 		onedit: (id: string, text: string) => void;
@@ -22,10 +25,23 @@
 		onreport: (event: MouseEvent, id: string) => void;
 	} = $props();
 
+	let query = $state('');
 	const groups = $derived.by(() => {
 		const events = new Map<string, Report[]>();
 		for (const report of reports) {
 			if (!(edits[report.id] ?? report.note)?.trim()) continue;
+			if (
+				desktop &&
+				query.trim() &&
+				![
+					edits[report.id] ?? report.note ?? '',
+					report.scouter ?? '',
+					report.match ?? '',
+				].some((value) =>
+					value.toLowerCase().includes(query.trim().toLowerCase()),
+				)
+			)
+				continue;
 			const label = report.event ?? sourceLabel;
 			const group = events.get(label);
 			if (group) group.push(report);
@@ -44,8 +60,21 @@
 	}
 </script>
 
+{#if desktop}<div class="desktop-notes-heading">
+		<div>
+			<h3>Scouting notes</h3>
+			<p>{groups.reduce((sum, [, rows]) => sum + rows.length, 0)} notes</p>
+		</div>
+		<div class="search">
+			<SearchField
+				label="Search notes"
+				placeholder="Search notes"
+				bind:value={query}
+			/>
+		</div>
+	</div>{/if}
 {#each groups as [label, group] (label)}
-	<section aria-label={label}>
+	<section aria-label={label} class:desktop>
 		<h3>
 			<button
 				type="button"
@@ -104,10 +133,61 @@
 		{/if}
 	</section>
 {:else}
-	<p>No Lovat notes recorded for this source.</p>
+	<p>
+		{desktop && query.trim()
+			? 'No matching notes.'
+			: 'No Lovat notes recorded for this source.'}
+	</p>
 {/each}
 
 <style>
+	.desktop-notes-heading {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		flex-wrap: wrap;
+		margin-bottom: 4px;
+	}
+	.desktop-notes-heading h3 {
+		font:
+			500 18px/24px Roboto,
+			sans-serif;
+		margin: 0;
+	}
+	.desktop-notes-heading p {
+		font-size: 12px;
+		color: var(--mg-v2-color-fg-secondary, #b7b7b7);
+		margin: 3px 0;
+	}
+	.search {
+		width: 260px;
+		max-width: 100%;
+	}
+	section.desktop {
+		gap: 0;
+		border: 1px solid var(--mg-line-subtle, #424242);
+		border-radius: 8px;
+		overflow: hidden;
+		background: var(--mg-surface, #262626);
+	}
+	section.desktop h3 {
+		padding: 12px 14px;
+		margin: 0;
+	}
+	section.desktop h3 button {
+		font-size: 16px;
+	}
+	section.desktop article {
+		border: 0;
+		border-top: 1px solid var(--mg-line-subtle, #424242);
+		border-radius: 0;
+		background: none;
+	}
+	section.desktop a {
+		padding: 12px 14px;
+	}
+
 	section {
 		display: grid;
 		gap: 8px;

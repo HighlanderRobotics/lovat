@@ -381,6 +381,11 @@ test('desktop lookup defaults to compact overview with accessible score history 
 	await expect(chart).toHaveAttribute('aria-valuemax', '12');
 	const distribution = page.getByRole('region', { name: 'Score distribution' });
 	await expect(
+		distribution.getByRole('img', { name: /Alliance: minimum/ }),
+	).toBeVisible();
+	await expect(distribution.getByRole('table')).toHaveCount(0);
+	await distribution.getByRole('button', { name: 'Statistics' }).click();
+	await expect(
 		distribution.getByRole('row', { name: /Alliance 12 170.1/ }),
 	).toBeVisible();
 	const results = page.getByRole('region', {
@@ -408,14 +413,54 @@ test('desktop lookup defaults to compact overview with accessible score history 
 		page.getByRole('combobox', { name: 'Data source' }),
 	).toContainText('Official match results');
 	await tabs.getByRole('button', { name: 'Metrics', exact: true }).click();
+	const table = page.getByRole('region', { name: 'Team metrics', exact: true });
+	await expect(table).toBeVisible();
+	await expect(
+		table.getByRole('button', { name: 'Show details' }),
+	).toBeVisible();
+	await expect(table.getByRole('img', { name: /12 observations/ })).toHaveCount(
+		3,
+	);
+	const search = table.getByRole('searchbox', { name: 'Search metrics' });
+	await search.fill('opponent');
+	await expect(
+		table.getByRole('link', { name: /Opponent score/ }),
+	).toBeVisible();
+	await expect(table.getByRole('link', { name: /Alliance score/ })).toHaveCount(
+		0,
+	);
+	await search.clear();
+
 	await expect(page.getByRole('img', { name: 'Team 8033 robot' })).toHaveCount(
 		0,
 	);
 	await expect(
 		page.getByRole('link', { name: /Alliance score, 170.1 pts/ }),
 	).toBeVisible();
+	await tabs.getByRole('button', { name: 'Breakdowns', exact: true }).click();
+	const breakdowns = page.getByRole('region', { name: 'Team breakdowns' });
+	await expect(breakdowns.getByText('Win', { exact: true })).toBeVisible();
+	await breakdowns
+		.getByRole('searchbox', { name: 'Search breakdowns' })
+		.fill('nonexistent');
+	await expect(breakdowns.getByText('No breakdowns available.')).toBeVisible();
+	await tabs.getByRole('button', { name: 'Notes', exact: true }).click();
+	await expect(
+		page.getByRole('searchbox', { name: 'Search notes' }),
+	).toBeVisible();
 	await tabs.getByRole('button', { name: 'Matches', exact: true }).click();
-	await expect(page.getByLabel('Team match schedule')).toBeVisible();
+	await expect(
+		page.getByLabel('Team match schedule', { exact: true }),
+	).toBeVisible();
+	const filter = page.getByRole('group', { name: 'Team match filter' });
+	await filter.getByRole('button', { name: 'Completed', exact: true }).click();
+	await expect(
+		filter.getByRole('button', { name: 'Completed', exact: true }),
+	).toHaveAttribute('aria-pressed', 'true');
+	await page
+		.getByRole('searchbox', { name: 'Search team matches' })
+		.fill('not-a-match');
+	await expect(page.getByText('No matching matches')).toBeVisible();
 	await page.goto('/dashboard/team-lookup?team=7426&source=2026nvlv');
 	await expect(
 		tabs.getByRole('button', { name: 'Overview', exact: true }),
@@ -423,7 +468,21 @@ test('desktop lookup defaults to compact overview with accessible score history 
 	await tabs.getByRole('button', { name: 'Matches', exact: true }).click();
 	const historic = page.getByLabel('Historical team match results');
 	await expect(historic).toContainText('Las Vegas Regional');
-	await expect(historic.locator('tbody tr')).toHaveCount(10);
+	await expect(historic.locator('[data-match-result]')).toHaveCount(10);
+	await expect(
+		historic.getByLabel('Blue alliance', { exact: true }),
+	).toHaveCount(10);
+	await expect(
+		historic.getByLabel('Red alliance', { exact: true }),
+	).toHaveCount(10);
+	await historic
+		.getByRole('searchbox', { name: 'Search historical matches' })
+		.fill('not-a-match');
+	await expect(historic.getByText('No matching matches.')).toBeVisible();
+	await historic
+		.getByRole('searchbox', { name: 'Search historical matches' })
+		.clear();
+
 	await expect(historic.getByRole('link').first()).toHaveAttribute(
 		'href',
 		/2026nvlv_qm/,

@@ -31,7 +31,12 @@
 	import TeamLookupPage from './TeamLookupPage.svelte';
 	import DesktopLookupOverview from './desktop/OverviewLayout.svelte';
 	import ScoreDistribution from './desktop/ScoreDistribution.svelte';
-	import SegmentedChoice from '#lib/shared/components/SegmentedChoice.svelte';
+	import WorkspaceHeader from './desktop/WorkspaceHeader.svelte';
+	import MetricCards from './desktop/MetricCards.svelte';
+	import BreakdownGrid from './desktop/BreakdownGrid.svelte';
+	import type { MetricGroup } from './desktop/metric-cards';
+	import { SearchField } from '@highlanderrobotics/magnolia-svelte/v2';
+	import ScheduleSnapshot from './desktop/ScheduleSnapshot.svelte';
 	import {
 		readWorkspaceForms,
 		demoPitFormId,
@@ -92,9 +97,9 @@
 	] as const;
 	let brokenPhoto = $state('');
 	const account = $derived(session.user?.email ?? 'demo');
-	let history = $state<{ label: string; color: string; data: MetricDetails }[]>(
-		[],
-	);
+	let history = $state<
+		{ metric: string; label: string; color: string; data: MetricDetails }[]
+	>([]);
 	const section = $derived(session.teamLookup.connectedSection);
 	const tab = $derived(session.teamLookup.tab);
 	const requestedForm = $derived(params.get('workspaceForm'));
@@ -397,6 +402,82 @@
 			params: { match: key },
 		});
 	}
+	let noteSearch = $state('');
+	const visibleNotes = $derived(
+		desktop && noteSearch.trim()
+			? notes.filter((note) =>
+					[
+						note.body,
+						note.author ?? '',
+						note.matchIdentity.getShortLocalizedDescription(),
+					].some((text) =>
+						text.toLowerCase().includes(noteSearch.trim().toLowerCase()),
+					),
+				)
+			: notes,
+	);
+	const desktopMetrics: MetricGroup[] = $derived([
+		...(typeof metrics.noShows === 'number'
+			? [
+					{
+						label: 'Attendance',
+						rows: [
+							{
+								id: 'noShows',
+								label: 'No shows',
+								value: String(metrics.noShows),
+								detail: false,
+							},
+						],
+					},
+				]
+			: []),
+		...metricCategories.map((category) => ({
+			label: category.localizedName,
+			rows: category.metrics
+				.filter((m) => !m.hideOverview)
+				.map((metric) => {
+					const rank = tournamentRanks[metric.path]?.find(
+						(row) => row.team === number,
+					)?.rank;
+					return {
+						id: metric.path,
+						label: metric.localizedName,
+						value: formatMetric(metric, value(metric.path)),
+						rank: rank ? '#' + rank : undefined,
+						observations: history
+							.find((track) => track.metric === metric.path)
+							?.data.array.map((point) =>
+								typeof point.dataPoint === 'number' ? point.dataPoint : null,
+							),
+					};
+				}),
+		})),
+	]);
+	const desktopBreakdowns = $derived(
+		breakdowns.map((definition) => ({
+			id: definition.path,
+			label: definition.localizedName,
+			segments: breakdown[definition.path]
+				? definition.segments.map((segment) => ({
+						id: segment.path,
+						label: segment.localizedNameSingular,
+						percent: 100 * (breakdown[definition.path]?.[segment.path] ?? 0),
+					}))
+				: [],
+		})),
+	);
+	const connectedSourceItems = $derived([
+		{ value: 'lovat', label: 'Lovat Match Scouting' },
+		...formOptions.map((form) => ({
+			value: form.id,
+			label:
+				form.label +
+				' (' +
+				formsData.reports.filter((row) => row.forms?.[form.id]).length +
+				' reports)',
+		})),
+	]);
 </script>
 
 {#if requestedForm && availableForm}
@@ -463,7 +544,29 @@
 							onerror={() => (brokenPhoto = team.branding.photo ?? '')}
 						/>
 					</div>{/if}
-				{#if overview}<div class="lookup-sticky">
+				{#if overview && desktop}
+					<WorkspaceHeader
+						{number}
+						displayNumber={team.displayNumber}
+						name={team.name}
+						logo={team.branding.logo}
+						{account}
+						favorite={!team.robotBuildId}
+						rank={standing?.rank}
+						record={standing?.record ?? record}
+						event={session.event?.name}
+						active={section === 'Data' ? tab : section}
+						onsection={selectDesktopSection}
+					>
+						{#snippet filters()}{#if section === 'Data'}<LookupSourceSelect
+									value="lovat"
+									items={connectedSourceItems}
+									onchange={(id) => {
+										if (id && id !== 'lovat') openForm(id);
+									}}
+								/>{/if}{/snippet}
+					</WorkspaceHeader>
+				{:else if overview}<div class="lookup-sticky">
 						<div class="team-header">
 							<TeamLogo {number} src={team.branding.logo} imageSize={38} />
 							<h2>
@@ -500,22 +603,6 @@
 									aria-selected={section === name}
 									onclick={() => selectSection(name)}>{name}</button
 								>{/each}
-						</div>
-						<div class="desktop-section-tabs">
-							<SegmentedChoice
-								label="Team Lookup sections"
-								items={[
-									'Overview',
-									'Metrics',
-									'Breakdowns',
-									'Notes',
-									'Matches',
-								].map((name) => ({ value: name, label: name }))}
-								bind:value={
-									() => (section === 'Data' ? tab : section),
-									selectDesktopSection
-								}
-							/>
 						</div>
 					</div>{/if}
 				{#if visibleError}
@@ -557,38 +644,33 @@
 							}}
 						>
 							{#if section === 'Matches'}<TeamMatchSchedule
+									{desktop}
 									{session}
 									{onaction}
 									team={number}
 								/>
 							{:else if section === 'Overview'}
-								<div class="overview-context">
-									<span>{session.event?.name ?? 'No tournament selected'}</span
-									><small
-										>{session.event?.id?.startsWith('2026')
-											? 'Event scouting data'
-											: 'Available scouting data'}</small
+								{#snippet scoreSummary()}
+									<div
+										class="overview-stats"
+										aria-busy={loading && !readyPanels.Scoring}
 									>
-								</div>
-								<div
-									class="overview-stats"
-									aria-busy={loading && !readyPanels.Scoring}
-								>
-									{#each scoringCards as { label, key } (key)}
-										{@const value = statistics?.[key]}
-										<div class="stat">
-											<strong
-												>{#if loading && !readyPanels.Scoring}<span
-														class="skeleton score-placeholder"
-													></span>{:else}{value == null
-														? '—'
-														: value.toFixed(1)}{/if}</strong
-											><small>{label}</small>
-										</div>{/each}
-								</div>
-								{#if analysisErrors.Scoring}<p class="notice">
-										Some score summaries are unavailable.
-									</p>{/if}
+										{#each scoringCards as { label, key } (key)}
+											{@const value = statistics?.[key]}
+											<div class="stat">
+												<strong
+													>{#if loading && !readyPanels.Scoring}<span
+															class="skeleton score-placeholder"
+														></span>{:else}{value == null
+															? '—'
+															: value.toFixed(1)}{/if}</strong
+												><small>{label}</small>
+											</div>{/each}
+									</div>
+									{#if analysisErrors.Scoring}<p class="notice">
+											Some score summaries are unavailable.
+										</p>{/if}{/snippet}
+								{#if !desktop}{@render scoreSummary()}{/if}
 								{#snippet chart(wide: boolean)}
 									{#if loading && !readyPanels.Overview}
 										<SkeletonRows
@@ -609,7 +691,10 @@
 								<div class="desktop-history">
 									<DesktopLookupOverview>
 										{#snippet main()}
-											{@render chart(true)}
+											<div class="performance-card">
+												{@render scoreSummary()}
+												{@render chart(true)}
+											</div>
 											{#if readyPanels.Overview && hasHistory}
 												<ScoreDistribution
 													series={history.map((track) => ({
@@ -635,52 +720,43 @@
 															(brokenPhoto = team.branding.photo ?? '')}
 													/>
 												</div>{/if}
-											<section class="event-context-card">
-												<h2>Event summary</h2>
-												<dl>
-													<div>
-														<dt>Tournament</dt>
-														<dd>
-															{session.event?.name ?? 'No event selected'}
-														</dd>
-													</div>
-													<div>
-														<dt>Qualification record</dt>
-														<dd>{standing?.record ?? record ?? '—'}</dd>
-													</div>
-													<div>
-														<dt>Rank</dt>
-														<dd>
-															{standing?.rank == null
-																? '—'
-																: '#' + standing.rank}
-														</dd>
-													</div>
-												</dl>
-											</section>
+											<ScheduleSnapshot
+												{session}
+												team={number}
+												onview={() => selectSection('Matches')}
+												{onaction}
+											/>
+											<div class="event-context-card">
+												<h2>Scouting data</h2>
+												<p>
+													{history.length
+														? 'Available metrics from match scouting'
+														: 'No scoring history available'}
+												</p>
+											</div>
 										{/snippet}
 									</DesktopLookupOverview>
 								</div>
-							{:else}<div class="analysis-source">
-									<LookupSourceSelect
-										value="lovat"
-										onchange={(id) => {
-											if (id && id !== 'lovat') openForm(id);
-										}}
-										items={[
-											{ value: 'lovat', label: 'Lovat Match Scouting' },
-											...formOptions.map((form) => {
-												const count = formsData.reports.filter(
-													(row) => row.forms?.[form.id],
-												).length;
-												return {
-													value: form.id,
-													label: `${form.label} (${count} ${count === 1 ? 'report' : 'reports'})`,
-												};
-											}),
-										]}
-									/>
-								</div>
+							{:else}{#if !desktop}<div class="analysis-source">
+										<LookupSourceSelect
+											value="lovat"
+											onchange={(id) => {
+												if (id && id !== 'lovat') openForm(id);
+											}}
+											items={[
+												{ value: 'lovat', label: 'Lovat Match Scouting' },
+												...formOptions.map((form) => {
+													const count = formsData.reports.filter(
+														(row) => row.forms?.[form.id],
+													).length;
+													return {
+														value: form.id,
+														label: `${form.label} (${count} ${count === 1 ? 'report' : 'reports'})`,
+													};
+												}),
+											]}
+										/>
+									</div>{/if}
 								<div
 									class="tabs analysis-tabs"
 									role="tablist"
@@ -706,67 +782,83 @@
 										height={76}
 									/>
 								{:else if tab === 'Metrics'}
-									{#if typeof metrics.noShows === 'number'}
-										<h2>Attendance</h2>
-										<div class="metrics">
-											<div class="stat">
-												<strong>{metrics.noShows}</strong><small>No shows</small
-												>
+									{#if desktop}<MetricCards
+											groups={desktopMetrics}
+											onopen={(id) => detail(id, 'metric')}
+										/>{:else}
+										{#if typeof metrics.noShows === 'number'}
+											<h2>Attendance</h2>
+											<div class="metrics">
+												<div class="stat">
+													<strong>{metrics.noShows}</strong><small
+														>No shows</small
+													>
+												</div>
 											</div>
-										</div>
-									{/if}
-									{#each metricCategories as category}<h2>
-											{category.localizedName === 'Score'
-												? 'Scoring'
-												: category.localizedName === 'Driving & Defense'
-													? 'Driving and Defense'
-													: category.localizedName}
-										</h2>
-										<div
-											class="metrics"
-											class:wide={category.metrics.length > 3}
-										>
-											{#each category.metrics.filter((m) => !m.hideOverview) as metric}<button
-													class="stat"
-													onclick={() => detail(metric.path, 'metric')}
-													><strong
-														>{formatMetric(
-															metric,
-															value(metric.path),
-														)}{#if tournamentRanks[metric.path]?.find((row) => row.team === number)?.rank}<span
-																class="metric-rank"
-																>#{tournamentRanks[metric.path].find(
-																	(row) => row.team === number,
-																)!.rank}</span
-															>{/if}</strong
-													><small>{metric.abbreviatedLocalizedName}</small
-													></button
-												>{/each}
-										</div>{/each}
-								{:else if tab === 'Breakdowns'}{#each breakdowns as definition}<section
-											class="breakdown-card"
-										>
-											<button
-												class="breakdown-heading"
-												onclick={() => detail(definition.path, 'breakdown')}
-												>{definition.localizedName}<img
-													src="/design-assets/ee233.svg"
-													width="16"
-													height="16"
-													alt=""
-												/></button
+										{/if}
+										{#each metricCategories as category}<h2>
+												{category.localizedName === 'Score'
+													? 'Scoring'
+													: category.localizedName === 'Driving & Defense'
+														? 'Driving and Defense'
+														: category.localizedName}
+											</h2>
+											<div
+												class="metrics"
+												class:wide={category.metrics.length > 3}
 											>
-											{#if breakdown[definition.path]}<Segments
-													segments={definition.segments.map((segment) => ({
-														id: segment.path,
-														label: segment.localizedNameSingular,
-														percent:
-															100 *
-															(breakdown[definition.path]?.[segment.path] ?? 0),
-													}))}
-												/>{:else}<p class="missing">No data available</p>{/if}
-										</section>{/each}
-								{:else}{#each [...new Set(notes.map((note) => note.matchIdentity.localizedTournament))] as event}<h2
+												{#each category.metrics.filter((m) => !m.hideOverview) as metric}<button
+														class="stat"
+														onclick={() => detail(metric.path, 'metric')}
+														><strong
+															>{formatMetric(
+																metric,
+																value(metric.path),
+															)}{#if tournamentRanks[metric.path]?.find((row) => row.team === number)?.rank}<span
+																	class="metric-rank"
+																	>#{tournamentRanks[metric.path].find(
+																		(row) => row.team === number,
+																	)!.rank}</span
+																>{/if}</strong
+														><small>{metric.abbreviatedLocalizedName}</small
+														></button
+													>{/each}
+											</div>{/each}{/if}
+								{:else if tab === 'Breakdowns'}{#if desktop}<BreakdownGrid
+											rows={desktopBreakdowns}
+											onopen={(id) => detail(id, 'breakdown')}
+										/>{:else}{#each breakdowns as definition}<section
+												class="breakdown-card"
+											>
+												<button
+													class="breakdown-heading"
+													onclick={() => detail(definition.path, 'breakdown')}
+													>{definition.localizedName}<img
+														src="/design-assets/ee233.svg"
+														width="16"
+														height="16"
+														alt=""
+													/></button
+												>
+												{#if breakdown[definition.path]}<Segments
+														segments={definition.segments.map((segment) => ({
+															id: segment.path,
+															label: segment.localizedNameSingular,
+															percent:
+																100 *
+																(breakdown[definition.path]?.[segment.path] ??
+																	0),
+														}))}
+													/>{:else}<p class="missing">No data available</p>{/if}
+											</section>{/each}{/if}
+								{:else}{#if desktop}<div class="notes-toolbar">
+											<h2>Scouting notes</h2>
+											<SearchField
+												label="Search notes"
+												placeholder="Search notes"
+												bind:value={noteSearch}
+											/>
+										</div>{/if}{#each [...new Set(visibleNotes.map((note) => note.matchIdentity.localizedTournament))] as event}<h2
 										>
 											{event}<img
 												src="/design-assets/ee233.svg"
@@ -775,7 +867,7 @@
 												alt=""
 											/>
 										</h2>
-										{#each notes.filter((note) => note.matchIdentity.localizedTournament === event) as note}<div
+										{#each visibleNotes.filter((note) => note.matchIdentity.localizedTournament === event) as note}<div
 												class="note-card"
 											>
 												<p data-copyable>{note.body}</p>
@@ -835,9 +927,7 @@
 >
 
 <style>
-	.desktop-section-tabs,
-	.desktop-history,
-	.overview-context {
+	.desktop-history {
 		display: none;
 	}
 	.history-empty,
@@ -852,32 +942,15 @@
 		margin: 0;
 		font-size: 18px;
 	}
-	.event-context-card dl {
-		margin: 6px 0 0;
-	}
-	.event-context-card dl > div {
-		padding: 8px 0;
-		border-bottom: 1px solid var(--mg-line-subtle, #424242);
-	}
-	.event-context-card dl > div:last-child {
-		border: 0;
-	}
-	.event-context-card dt {
-		color: var(--mg-fg-secondary, #b7b7b7);
-		font-size: 12px;
-	}
-	.event-context-card dd {
-		margin: 3px 0 0;
-	}
 	:global(.desktop-layout) .connected-lookup {
 		background: var(--mg-base, #171717);
 	}
 	:global(.desktop-layout) .connected-lookup header {
-		padding: 22px 6px 14px;
+		padding: 8px 12px 0;
 	}
 	:global(.desktop-layout) .connected-lookup h1 {
-		font-size: 28px;
-		line-height: 36px;
+		font-size: 16px;
+		line-height: 24px;
 		text-align: start;
 	}
 	:global(.desktop-layout) .lookup-body {
@@ -899,29 +972,32 @@
 	:global(.desktop-layout) .analysis-tabs {
 		display: none;
 	}
-	:global(.desktop-layout) .desktop-section-tabs {
-		display: flex;
-		margin: 8px 0 0;
-		flex-wrap: wrap;
-	}
 	:global(.desktop-layout) .desktop-history {
 		display: grid;
 		margin-top: 12px;
 	}
-	:global(.desktop-layout) .overview-context {
-		display: flex;
-		align-items: baseline;
-		gap: 12px;
-		flex-wrap: wrap;
-		margin: 12px 0;
-	}
 	:global(.desktop-layout) .connected-lookup .overview-stats {
-		grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+		gap: 8px;
 	}
 	:global(.desktop-layout) .overview-stats > .stat {
 		grid-column: auto;
 		align-items: flex-start;
 		padding: 10px 12px;
+		background: var(--mg-surface, #262626);
+		border: 1px solid var(--mg-line-subtle, #424242);
+		border-radius: 8px;
+	}
+	.notes-toolbar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		flex-wrap: wrap;
+	}
+	.notes-toolbar :global(.mg2-search) {
+		width: 260px;
+		max-width: 100%;
 	}
 	:global(.desktop-layout) .overview-stats .stat strong {
 		font-size: 21px;

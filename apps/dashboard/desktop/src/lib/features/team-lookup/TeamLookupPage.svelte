@@ -43,7 +43,12 @@
 	import DesktopLookupOverview from './desktop/OverviewLayout.svelte';
 	import ScoreDistribution from './desktop/ScoreDistribution.svelte';
 	import RecentResults from './desktop/RecentResults.svelte';
-	import SegmentedChoice from '#lib/shared/components/SegmentedChoice.svelte';
+	import WorkspaceHeader from './desktop/WorkspaceHeader.svelte';
+	import MetricCards from './desktop/MetricCards.svelte';
+	import BreakdownGrid from './desktop/BreakdownGrid.svelte';
+	import HistoricalMatches from './desktop/HistoricalMatches.svelte';
+	import { scoreDistribution } from './desktop/score-distribution';
+	import type { MetricGroup } from './desktop/metric-cards';
 
 	let {
 		session,
@@ -428,6 +433,62 @@
 			return isAnswered(answer) ? [{ report, answer }] : [];
 		});
 	}
+	const desktopMetricGroups: MetricGroup[] = $derived(
+		(season?.categories ?? []).map((category) => ({
+			label: category.label,
+			rows: category.metrics.map((item) => {
+				const standing = metricStanding(item, scoped, teamNumber);
+				const stats = scoreDistribution(
+					reports.map((report) => report.metrics?.[item.id]),
+				);
+				const formatted = format(standing.value, item.units);
+				return {
+					id: item.id,
+					label: item.label,
+					value: formatted,
+					rank:
+						standing.rank && item.showRank !== false
+							? '#' + standing.rank
+							: undefined,
+					samples: stats?.count ?? 0,
+					observations: reports.map((report) => report.metrics?.[item.id]),
+					range: stats
+						? format(stats.min, item.units) +
+							' – ' +
+							format(stats.max, item.units)
+						: undefined,
+					href:
+						routePath('lookup.metric') +
+						'?' +
+						new URLSearchParams(detailParams(item.id)),
+					accessibleLabel: `${item.label}, ${formatted}, ${standing.rank ? `Rank ${standing.rank} of ${standing.total}` : 'Unranked'}`,
+				};
+			}),
+		})),
+	);
+	const desktopBreakdowns = $derived(
+		(season?.breakdowns ?? []).map((item) => ({
+			id: item.id,
+			label: item.label,
+			href:
+				routePath('lookup.breakdown') +
+				'?' +
+				new URLSearchParams(detailParams(item.id)),
+			segments: distribution(
+				item.options,
+				reports
+					.map((report) => report.breakdowns?.[item.id])
+					.filter(isAnswered),
+			),
+		})),
+	);
+	function openDesktopDetail(id: string, target: RouteName) {
+		onaction({
+			type: 'navigation.open',
+			route: target,
+			params: detailParams(id),
+		});
+	}
 </script>
 
 {#snippet link(
@@ -548,58 +609,80 @@
 		}}
 	>
 		{#if overview}
-			<div class="lookup-hero">
-				<div class="lookup-identity">
-					{#if !desktop}<div class="compact-media">
-							{@render robotMedia()}
-						</div>{/if}
-					<div class="team-header" bind:clientHeight={teamHeaderHeight}>
-						<TeamLogo number={teamNumber} src={team?.logo} imageSize={38} />
-						<h2>
-							<strong
-								>{teamNumber}<FavoriteTeamButton
-									{account}
-									number={teamNumber}
-								/></strong
-							>
-							{#if team}<span>{team.name}</span>{/if}
-						</h2>
-						{#if source.teamStandings?.[teamNumber]}
-							<div class="team-standing">
-								<strong>#{source.teamStandings[teamNumber].rank}</strong><small
-									>{source.teamStandings[teamNumber].record}</small
+			{#if desktop}
+				<WorkspaceHeader
+					number={teamNumber}
+					name={team?.name}
+					logo={team?.logo}
+					{account}
+					rank={source.teamStandings?.[teamNumber]?.rank}
+					record={source.teamStandings?.[teamNumber]?.record}
+					event={!workspace && tournamentItems.length > 1
+						? undefined
+						: source.label}
+					eventUrl={source.eventUrl}
+					active={section === 'Data'
+						? selectedForm
+							? ''
+							: lookup.tab
+						: section}
+					onsection={selectDesktopSection}
+				>
+					{#snippet filters()}
+						{#if !workspace && tournamentItems.length > 1}<Select
+								label="Tournament"
+								items={tournamentItems}
+								bind:value={() => source.id, selectTournament}
+							/>{/if}
+						{#if section !== 'Matches'}<LookupSourceSelect
+								items={sourceItems}
+								value={workspace?.form ?? (selectedForm ? 'custom' : 'lovat')}
+								onchange={(value) => {
+									setSource(value);
+									if (value === 'custom') lookup.section = 'Data';
+								}}
+							/>{/if}
+					{/snippet}
+				</WorkspaceHeader>
+			{:else}
+				<div class="lookup-hero">
+					<div class="lookup-identity">
+						{#if !desktop}<div class="compact-media">
+								{@render robotMedia()}
+							</div>{/if}
+						<div class="team-header" bind:clientHeight={teamHeaderHeight}>
+							<TeamLogo number={teamNumber} src={team?.logo} imageSize={38} />
+							<h2>
+								<strong
+									>{teamNumber}<FavoriteTeamButton
+										{account}
+										number={teamNumber}
+									/></strong
 								>
-							</div>
-						{/if}
+								{#if team}<span>{team.name}</span>{/if}
+							</h2>
+							{#if source.teamStandings?.[teamNumber]}
+								<div class="team-standing">
+									<strong>#{source.teamStandings[teamNumber].rank}</strong
+									><small>{source.teamStandings[teamNumber].record}</small>
+								</div>
+							{/if}
+						</div>
 					</div>
 				</div>
-			</div>
-			<div class="desktop-sections">
-				<SegmentedChoice
-					label="Team Lookup sections"
-					items={['Overview', ...tabs, 'Matches'].map((name) => ({
-						value: name,
-						label: name,
-					}))}
-					bind:value={
-						() =>
-							section === 'Data' ? (selectedForm ? '' : lookup.tab) : section,
-						selectDesktopSection
-					}
-				/>
-			</div>
-			<div
-				class="lookup-tabs lookup-sections"
-				aria-label="Team Lookup sections"
-			>
-				{#each ['Overview', 'Data', 'Matches'] as name}
-					<button
-						type="button"
-						aria-pressed={section === name}
-						onclick={() => (lookup.section = name)}>{name}</button
-					>
-				{/each}
-			</div>
+				<div
+					class="lookup-tabs lookup-sections"
+					aria-label="Team Lookup sections"
+				>
+					{#each ['Overview', 'Data', 'Matches'] as name}
+						<button
+							type="button"
+							aria-pressed={section === name}
+							onclick={() => (lookup.section = name)}>{name}</button
+						>
+					{/each}
+				</div>
+			{/if}
 			{#key section}<div
 					class="section-panel"
 					in:fly={{
@@ -609,58 +692,56 @@
 				>
 					{#if section === 'Overview'}
 						<div class="desktop-overview">
-							<div class="desktop-context">
-								{#if !workspace && tournamentItems.length > 1}
-									<Select
-										label="Tournament"
-										items={tournamentItems}
-										bind:value={() => source.id, selectTournament}
-									/>
-								{:else}<span>{source.label}</span>{/if}
-								<LookupSourceSelect
-									items={sourceItems}
-									value="lovat"
-									onchange={(value) => {
-										setSource(value);
-										if (value === 'custom') lookup.section = 'Data';
-									}}
-								/>
-							</div>
-							<div class="desktop-hero-details">
-								{#if reports.length}
-									<div class="desktop-metrics" aria-label="Team metrics">
-										{#each (season?.categories[0]?.metrics ?? []).slice(0, 5) as item (item.id)}
-											{@const standing = metricStanding(
-												item,
-												scoped,
-												teamNumber,
-											)}
-											<a
-												class="metric-tile"
-												href={routePath('lookup.metric') +
-													'?' +
-													new URLSearchParams(detailParams(item.id))}
-												onclick={(event) =>
-													follow(event, 'lookup.metric', item.id)}
-											>
-												<span
-													>{format(
-														standing.value,
-														item.units,
-													)}{#if standing.rank && item.showRank !== false}<small
-															>#{standing.rank}</small
-														>{/if}</span
-												>
-												<span>{item.label}</span>
-											</a>
-										{/each}
-									</div>
-								{/if}
-							</div>
 							<DesktopLookupOverview>
 								{#snippet main()}
+									<div class="performance-card">
+										<div class="desktop-hero-details">
+											{#if reports.length}
+												<div class="desktop-metrics" aria-label="Team metrics">
+													{#each (season?.categories[0]?.metrics ?? []).slice(0, 5) as item (item.id)}
+														{@const standing = metricStanding(
+															item,
+															scoped,
+															teamNumber,
+														)}
+														<a
+															class="metric-tile"
+															href={routePath('lookup.metric') +
+																'?' +
+																new URLSearchParams(detailParams(item.id))}
+															onclick={(event) =>
+																follow(event, 'lookup.metric', item.id)}
+														>
+															<span
+																>{format(
+																	standing.value,
+																	item.units,
+																)}{#if standing.rank && item.showRank !== false}<small
+																		>#{standing.rank}</small
+																	>{/if}</span
+															>
+															<span>{item.label}</span>
+														</a>
+													{/each}
+												</div>
+											{/if}
+										</div>
+										{#if officialMatches.length}
+											<MatchScoreChart {reports} wide />
+										{:else}<section class="desktop-blank">
+												<h3>Match history</h3>
+												<p>No official match scores for this source.</p>
+												{#if reports.length}<button
+														class="text-action"
+														onclick={() => selectDesktopSection('Metrics')}
+														>View scouting metrics <Glyph
+															name="chevron_right"
+															size={18}
+														/></button
+													>{/if}
+											</section>{/if}
+									</div>
 									{#if officialMatches.length}
-										<MatchScoreChart {reports} wide />
 										<ScoreDistribution
 											series={[
 												{
@@ -685,23 +766,7 @@
 												},
 											]}
 											description="Official alliance scores · not individual robot contribution"
-										/>
-										<RecentResults
-											reports={officialMatches}
-											onview={() => selectDesktopSection('Matches')}
-										/>
-									{:else}<section class="desktop-blank">
-											<h3>Match history</h3>
-											<p>No official match scores for this source.</p>
-											{#if reports.length}<button
-													class="text-action"
-													onclick={() => selectDesktopSection('Metrics')}
-													>View scouting metrics <Glyph
-														name="chevron_right"
-														size={18}
-													/></button
-												>{/if}
-										</section>{/if}
+										/>{/if}
 								{/snippet}
 								{#snippet side()}
 									{#if photo && brokenPhoto !== photo}
@@ -709,34 +774,31 @@
 											{@render robotMedia()}
 										</div>
 									{/if}
-									<div class="event-overview desktop-team-info">
-										<h3>Event summary</h3>
-										<dl>
-											<div>
-												<dt>Tournament</dt>
-												<dd>
-													{#if source.eventUrl}<a
-															class="source-link"
-															href={source.eventUrl}
-															target="_blank"
-															rel="noreferrer">{source.label}</a
-														>{:else}{source.displayName ?? source.label}{/if}
-												</dd>
-											</div>
-											<div>
-												<dt>Data available</dt>
-												<dd>
-													{reports.length}
-													{source.eventUrl
-														? 'official matches'
-														: 'scouting reports'}
-												</dd>
-											</div>
-											{#if source.teamStandings?.[teamNumber]}<div>
-													<dt>Qualification record</dt>
-													<dd>{source.teamStandings[teamNumber].record}</dd>
-												</div>{/if}
-										</dl>
+									{#if officialMatches.length}
+										<RecentResults
+											reports={officialMatches}
+											onview={() => selectDesktopSection('Matches')}
+											compact
+										/>
+									{/if}
+									<div class="data-provenance">
+										<strong>{reports.length}</strong>
+										{source.eventUrl
+											? 'official qualification matches'
+											: 'scouting reports'}<small
+											>{source.eventUrl
+												? 'Official event results from The Blue Alliance'
+												: 'Data in selected source'}</small
+										>
+										{#if source.eventUrl}<a
+												href={source.eventUrl}
+												target="_blank"
+												rel="noreferrer"
+												>View tournament on The Blue Alliance <Glyph
+													name="chevron_right"
+													size={14}
+												/></a
+											>{/if}
 									</div>
 								{/snippet}
 							</DesktopLookupOverview>
@@ -768,63 +830,33 @@
 						</div>
 					{:else if section === 'Matches'}
 						{#if desktop && source.eventUrl && source.id !== session.event?.id}
-							<section
-								class="historical-matches"
-								aria-label="Historical team match results"
-							>
-								<h3>{source.label}</h3>
-								<table>
-									<thead
-										><tr
-											><th>Match</th><th>Alliance</th><th>Opponent</th><th
-												>Result</th
-											></tr
-										></thead
-									><tbody>
-										{#each officialMatches as report (report.id)}
-											{@const ours = report.metrics?.scoreFor}
-											{@const theirs = report.metrics?.scoreAgainst}
-											<tr
-												><td
-													><a
-														href={report.officialMatch?.url}
-														target="_blank"
-														rel="noreferrer">{report.match}</a
-													></td
-												><td>{ours ?? '—'}</td><td>{theirs ?? '—'}</td><td
-													>{ours == null || theirs == null
-														? '—'
-														: ours > theirs
-															? 'Win'
-															: ours < theirs
-																? 'Loss'
-																: 'Tie'}</td
-												></tr
-											>
-										{/each}
-									</tbody>
-								</table>
-							</section>
+							<HistoricalMatches
+								reports={officialMatches}
+								event={source.label}
+							/>
 						{:else}<TeamMatchSchedule
+								{desktop}
 								{session}
 								{onaction}
 								team={teamNumber}
 							/>{/if}
 					{:else}
-						<div class="source-field" bind:this={sourceField}>
-							{#if desktop && !workspace && tournamentItems.length > 1}
-								<Select
-									label="Tournament"
-									items={tournamentItems}
-									bind:value={() => source.id, selectTournament}
+						{#if !desktop}
+							<div class="source-field" bind:this={sourceField}>
+								{#if desktop && !workspace && tournamentItems.length > 1}
+									<Select
+										label="Tournament"
+										items={tournamentItems}
+										bind:value={() => source.id, selectTournament}
+									/>
+								{/if}
+								<LookupSourceSelect
+									items={sourceItems}
+									value={workspace?.form ?? (selectedForm ? 'custom' : 'lovat')}
+									onchange={setSource}
 								/>
-							{/if}
-							<LookupSourceSelect
-								items={sourceItems}
-								value={workspace?.form ?? (selectedForm ? 'custom' : 'lovat')}
-								onchange={setSource}
-							/>
-						</div>
+							</div>
+						{/if}
 						{#if !selectedForm}
 							<div
 								class="lookup-tabs overview-tabs"
@@ -847,66 +879,85 @@
 								class="overview-panel"
 								hidden={!!selectedForm || lookup.tab !== 'Metrics'}
 							>
-								{#each season?.categories ?? [] as category (category.id)}
-									<section class="metric-group">
-										<a
-											class="category"
-											href={routePath('lookup.metric') +
-												'?' +
-												new URLSearchParams(
-													detailParams(category.metrics[0].id),
-												)}
-											onclick={(event) =>
-												follow(event, 'lookup.metric', category.metrics[0].id)}
-											>{category.label}<img
-												src="/design-assets/ee233.svg"
-												alt=""
-											/></a
-										>
-										<div class="metric-tiles">
-											{#each category.metrics as item (item.id)}
-												{@const standing = metricStanding(
-													item,
-													scoped,
-													teamNumber,
-												)}
-												<a
-													class="metric-tile"
-													aria-label={`${item.label}, ${format(standing.value, item.units)}, ${standing.rank ? `Rank ${standing.rank} of ${standing.total}` : 'Unranked'}`}
-													href={routePath('lookup.metric') +
-														'?' +
-														new URLSearchParams(detailParams(item.id))}
-													onclick={(event) =>
-														follow(event, 'lookup.metric', item.id)}
-												>
-													<span
-														>{format(standing.value, item.units)}
-														{#if standing.rank && item.showRank !== false}<small
-																>#{standing.rank}</small
-															>{/if}</span
+								{#if desktop}<MetricCards
+										groups={desktopMetricGroups}
+										onopen={(id) => openDesktopDetail(id, 'lookup.metric')}
+									/>{:else}
+									{#each season?.categories ?? [] as category (category.id)}
+										<section class="metric-group">
+											<a
+												class="category"
+												href={routePath('lookup.metric') +
+													'?' +
+													new URLSearchParams(
+														detailParams(category.metrics[0].id),
+													)}
+												onclick={(event) =>
+													follow(
+														event,
+														'lookup.metric',
+														category.metrics[0].id,
+													)}
+												>{category.label}<img
+													src="/design-assets/ee233.svg"
+													alt=""
+												/></a
+											>
+											<div class="metric-tiles">
+												{#each category.metrics as item (item.id)}
+													{@const standing = metricStanding(
+														item,
+														scoped,
+														teamNumber,
+													)}
+													<a
+														class="metric-tile"
+														aria-label={`${item.label}, ${format(standing.value, item.units)}, ${standing.rank ? `Rank ${standing.rank} of ${standing.total}` : 'Unranked'}`}
+														href={routePath('lookup.metric') +
+															'?' +
+															new URLSearchParams(detailParams(item.id))}
+														onclick={(event) =>
+															follow(event, 'lookup.metric', item.id)}
 													>
-													<span>{item.label}</span>
-												</a>
-											{/each}
-										</div>
-									</section>
-								{/each}
+														<span
+															>{format(standing.value, item.units)}
+															{#if standing.rank && item.showRank !== false}<small
+																	>#{standing.rank}</small
+																>{/if}</span
+														>
+														<span>{item.label}</span>
+													</a>
+												{/each}
+											</div>
+										</section>
+									{/each}{/if}
 							</div>
 							<div
 								class="overview-panel"
 								hidden={!!selectedForm || lookup.tab !== 'Breakdowns'}
 							>
-								{#each season?.breakdowns ?? [] as item (item.id)}
-									{@const values = reports
-										.map((report) => report.breakdowns?.[item.id])
-										.filter(isAnswered)}
-									<section class="breakdown-card">
-										{@render link('lookup.breakdown', item.id, item.label, '')}
-										{#if values.length}<Segments
-												segments={distribution(item.options, values)}
-											/>{/if}
-									</section>
-								{:else}<p>No breakdowns configured for this season.</p>{/each}
+								{#if desktop}<BreakdownGrid
+										rows={desktopBreakdowns}
+										onopen={(id) => openDesktopDetail(id, 'lookup.breakdown')}
+									/>{:else}
+									{#each season?.breakdowns ?? [] as item (item.id)}
+										{@const values = reports
+											.map((report) => report.breakdowns?.[item.id])
+											.filter(isAnswered)}
+										<section class="breakdown-card">
+											{@render link(
+												'lookup.breakdown',
+												item.id,
+												item.label,
+												'',
+											)}
+											{#if values.length}<Segments
+													segments={distribution(item.options, values)}
+												/>{/if}
+										</section>
+									{:else}<p>
+											No breakdowns configured for this season.
+										</p>{/each}{/if}
 							</div>
 							<div
 								class="overview-panel"
@@ -914,6 +965,7 @@
 							>
 								{#key `${source.id}:${teamNumber}`}
 									<LovatNotes
+										{desktop}
 										{reports}
 										sourceLabel={source.label}
 										edits={lookup.noteEdits}
@@ -1259,7 +1311,6 @@
 
 <style>
 	.desktop-hero-details,
-	.desktop-sections,
 	.desktop-overview {
 		display: none;
 	}
@@ -1272,12 +1323,12 @@
 	}
 	:global(.desktop-layout) .lookup > header {
 		grid-template-columns: 44px minmax(0, 1fr) 44px;
-		padding: 22px 6px 14px;
+		padding: 8px 12px 0;
 	}
 	:global(.desktop-layout) .lookup h1 {
 		text-align: start;
 		font:
-			500 var(--mg-text-title-lg, 28px)/var(--mg-text-title-lg-lh, 36px) Roboto,
+			500 16px/24px Roboto,
 			sans-serif;
 	}
 	:global(.desktop-layout) .lookup-body {
@@ -1317,25 +1368,20 @@
 	}
 	:global(.desktop-layout) .desktop-metrics {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-		gap: 8px;
+		grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+		gap: 10px;
 	}
 	:global(.desktop-layout) .desktop-metrics .metric-tile {
 		min-width: 0;
 		text-align: left;
-		padding: 10px 12px;
+		padding: 12px 14px;
+		border: 1px solid var(--mg-line-subtle, #424242);
+		border-radius: 8px;
+		background: var(--mg-surface, #262626);
 	}
 	:global(.desktop-layout) .desktop-metrics .metric-tile span:first-child {
 		font-size: 21px;
 		line-height: 26px;
-	}
-	:global(.desktop-layout) .desktop-sections {
-		position: sticky;
-		top: 0;
-		z-index: 6;
-		padding-block: 4px 8px;
-		background: var(--mg-base, #171717);
-		border-bottom: 1px solid var(--mg-line-subtle, #424242);
 	}
 	:global(.desktop-layout) .source-field {
 		max-width: none;
@@ -1357,26 +1403,36 @@
 		align-items: start;
 		gap: 16px;
 	}
-	.historical-matches table {
-		width: 100%;
-		border-collapse: separate;
-		border-spacing: 0;
-		max-width: 920px;
-		white-space: nowrap;
+	.data-provenance {
+		font-size: 14px;
+		display: grid;
+		grid-template-columns: auto 1fr;
+		align-items: baseline;
+		gap: 4px 8px;
+		padding: 12px 14px;
+		border-top: 1px solid var(--mg-line-subtle, #424242);
 	}
-	.historical-matches th,
-	.historical-matches td {
-		text-align: left;
-		padding: 12px;
-		border-bottom: 1px solid var(--mg-line-subtle, #424242);
-	}
-	.historical-matches th {
+	.data-provenance a {
+		grid-column: 1/-1;
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
 		font-size: 12px;
-		color: var(--mg-fg-secondary, #b7b7b7);
+		color: var(--mg-primary, #b59aff);
+		text-decoration: none;
+	}
+	.data-provenance a:hover {
+		text-decoration: underline;
+	}
+	.data-provenance strong {
+		font-size: 22px;
+		line-height: 26px;
 		font-weight: 500;
 	}
-	.historical-matches a {
-		color: var(--mg-primary, #b59aff);
+	.data-provenance small {
+		grid-column: 1/-1;
+		color: var(--mg-v2-color-fg-secondary, #b7b7b7);
+		font-size: 12px;
 	}
 	.desktop-blank {
 		padding: 20px;
@@ -1397,10 +1453,6 @@
 		padding: 0;
 		cursor: pointer;
 	}
-	:global(.desktop-layout) .desktop-sections {
-		display: flex;
-		flex-wrap: wrap;
-	}
 	:global(.desktop-layout) .lookup-sections,
 	:global(.desktop-layout) .lookup.overview .overview-tabs,
 	:global(.desktop-layout) .compact-overview {
@@ -1412,40 +1464,6 @@
 	:global(.desktop-layout) .desktop-overview {
 		display: grid;
 		gap: 12px;
-	}
-	.desktop-context {
-		display: flex;
-		gap: 12px;
-		align-items: end;
-		flex-wrap: wrap;
-	}
-	.desktop-context :global(.mg2-select) {
-		min-width: 220px;
-	}
-	.desktop-context > span {
-		color: var(--mg-fg-secondary, #b7b7b7);
-	}
-	.desktop-team-info {
-		padding: 12px 14px;
-	}
-	.desktop-team-info dl {
-		margin: 6px 0 0;
-	}
-	.desktop-team-info dl > div {
-		display: grid;
-		gap: 3px;
-		padding-block: 7px;
-		border-bottom: 1px solid #ffffff18;
-	}
-	.desktop-team-info dl > div:last-child {
-		border-bottom: none;
-	}
-	.desktop-team-info dt {
-		color: var(--mg-fg-secondary, #b7b7b7);
-		font-size: 12px;
-	}
-	.desktop-team-info dd {
-		margin: 0;
 	}
 	:global(.desktop-layout) .lookup-body .overview-panel {
 		min-height: 0;

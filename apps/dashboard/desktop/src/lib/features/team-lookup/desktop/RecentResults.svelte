@@ -1,8 +1,15 @@
 <script lang="ts">
 	import type { Report } from '../model';
 	import Glyph from '#lib/components/Icon.svelte';
-	let { reports, onview }: { reports: readonly Report[]; onview: () => void } =
-		$props();
+	let {
+		reports,
+		onview,
+		compact = false,
+	}: {
+		reports: readonly Report[];
+		onview: () => void;
+		compact?: boolean;
+	} = $props();
 	const recent = $derived(
 		reports
 			.filter((r) => r.officialMatch)
@@ -12,7 +19,11 @@
 </script>
 
 {#if recent.length}
-	<section class="results" aria-label="Recent qualification results">
+	<section
+		class="results"
+		class:compact
+		aria-label="Recent qualification results"
+	>
 		<header>
 			<h3>Recent results</h3>
 			<button type="button" onclick={onview}
@@ -22,9 +33,9 @@
 		<table>
 			<thead
 				><tr
-					><th scope="col">Match</th><th scope="col">Alliance</th><th
-						scope="col">Opponent</th
-					><th scope="col">Margin</th><th scope="col">Result</th></tr
+					><th scope="col">Match</th>{#if compact}<th scope="col">Score</th
+						>{:else}<th scope="col">Alliance</th><th scope="col">Opponent</th
+						><th scope="col">Margin</th>{/if}<th scope="col">Result</th></tr
 				></thead
 			>
 			<tbody
@@ -46,9 +57,11 @@
 								rel="noreferrer"
 								>{report.match?.replace('Qualification ', 'Q') ?? 'Match'}</a
 							></th
-						><td>{a ?? '—'}</td><td>{b ?? '—'}</td><td
-							>{margin == null ? '—' : margin > 0 ? '+' + margin : margin}</td
-						><td
+						>{#if compact}<td>{a ?? '—'} – {b ?? '—'}</td>{:else}<td
+								>{a ?? '—'}</td
+							><td>{b ?? '—'}</td><td
+								>{margin == null ? '—' : margin > 0 ? '+' + margin : margin}</td
+							>{/if}<td
 							class:win={margin != null && margin > 0}
 							class:loss={margin != null && margin < 0}
 							>{margin == null
@@ -67,6 +80,13 @@
 {/if}
 
 <style>
+	.compact th,
+	.compact td {
+		padding-block: 10px;
+	}
+	.compact td:last-child {
+		font-weight: 500;
+	}
 	.results {
 		background: var(--mg-surface, #262626);
 		border: 1px solid var(--mg-line-subtle, #424242);

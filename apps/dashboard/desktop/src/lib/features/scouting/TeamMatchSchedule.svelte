@@ -2,8 +2,9 @@
 	import SkeletonRows from '#lib/shared/loading/SkeletonRows.svelte';
 	import { untrack } from 'svelte';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
-	import { Button } from '@highlanderrobotics/magnolia-svelte/v2';
+	import { Button, SearchField } from '@highlanderrobotics/magnolia-svelte/v2';
 	import { officialMatchScores } from '#lib/features/team-lookup/public-results.ts';
+	import SegmentedChoice from '#lib/shared/components/SegmentedChoice.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import DesktopMatchRow from './desktop/MatchRow.svelte';
 	import type { ScheduledMatch } from '#lib/data/model.ts';
@@ -11,10 +12,12 @@
 		session,
 		onaction,
 		team,
+		desktop = false,
 	}: {
 		session: FeaturePageProps['session'];
 		onaction: FeaturePageProps['onaction'];
 		team: number;
+		desktop?: boolean;
 	} = $props();
 	let error = $state('');
 	let retry = $state(0);
@@ -26,6 +29,30 @@
 					[...match.red, ...match.blue].includes(team),
 				)
 			: [],
+	);
+	let search = $state('');
+	let filter = $state('All');
+	const visible = $derived(
+		desktop
+			? selected.filter((match) => {
+					if (
+						(filter === 'Completed' && match.phase !== 'completed') ||
+						(filter === 'Upcoming' && match.phase === 'completed')
+					)
+						return false;
+					const needle = search.trim().toLowerCase();
+					return (
+						!needle ||
+						[
+							match.key,
+							(match.level === 'qualification' ? 'Q' : 'Elimination ') +
+								match.number,
+							...match.blue.map(String),
+							...match.red.map(String),
+						].some((value) => value.toLowerCase().includes(needle))
+					);
+				})
+			: selected,
 	);
 	function open(match: ScheduledMatch) {
 		onaction({
@@ -77,7 +104,27 @@
 	{:else if eventId && !loaded}
 		<SkeletonRows label="Loading matches" height={140} />
 	{:else}
-		{#each selected as match (match.key)}
+		{#if desktop}<div class="schedule-toolbar">
+				<div>
+					<h3>Team match schedule</h3>
+					<small>{visible.length} of {selected.length} matches</small>
+				</div>
+				<div class="schedule-controls">
+					<SearchField
+						label="Search team matches"
+						placeholder="Search match or team"
+						bind:value={search}
+					/><SegmentedChoice
+						label="Team match filter"
+						items={['All', 'Upcoming', 'Completed'].map((value) => ({
+							value,
+							label: value,
+						}))}
+						bind:value={filter}
+					/>
+				</div>
+			</div>{/if}
+		{#each visible as match (match.key)}
 			{@const fallback = officialMatchScores(
 				session.event!.id,
 				match.number,
@@ -152,13 +199,42 @@
 			</article>
 		{:else}
 			<EmptyState
-				title={eventId ? 'No matches for this team' : 'No tournament selected'}
+				title={desktop && selected.length
+					? 'No matching matches'
+					: eventId
+						? 'No matches for this team'
+						: 'No tournament selected'}
 			/>
 		{/each}
 	{/if}
 </div>
 
 <style>
+	.schedule-toolbar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		flex-wrap: wrap;
+		margin-bottom: 4px;
+	}
+	.schedule-toolbar h3 {
+		font:
+			500 18px/24px Roboto,
+			sans-serif;
+		margin: 0;
+	}
+	.schedule-toolbar small {
+		color: var(--mg-v2-color-fg-secondary, #b7b7b7);
+		font-size: 12px;
+	}
+	.schedule-controls {
+		display: flex;
+		gap: 10px;
+		align-items: center;
+		flex-wrap: wrap;
+	}
+
 	.desktop-row {
 		display: none;
 	}
