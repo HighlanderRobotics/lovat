@@ -703,6 +703,7 @@ test('new metric follows cursor and can be inserted before another column or can
 test('user settings palette dropdown supports all palettes and persists across reload', async ({
 	page,
 }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page.goto('/dashboard/picklists/view?list=dcmp-first&workspace=1');
 	const workspace = page.getByRole('region', {
 		name: 'Desktop picklist workspace',
@@ -767,6 +768,74 @@ test('user settings palette dropdown supports all palettes and persists across r
 	await expect
 		.poll(() => scoreCells.last().evaluate(style))
 		.toBe('rgba(147, 96, 224, 0.1)');
+	// The pick cell's translucent heatmap must never blend with scrolled metrics.
+	await page.setViewportSize({ width: 1060, height: 820 });
+	const scroll = workspace.getByLabel('Picklist table scroll area');
+	const rank = table.locator('tbody td.rank-col').first();
+	const team = table.locator('tbody td.team-col').first();
+	const plus = table.getByRole('button', { name: 'Add column', exact: true });
+	const menu = page.getByRole('menu', { name: 'Add column' });
+	await plus.click();
+	await menu.getByRole('menuitem', { name: 'TBA', exact: true }).click();
+	await menu
+		.getByRole('menuitem', { name: 'Win rate (%)', exact: true })
+		.click();
+	await plus.click();
+	await expect(
+		table.getByRole('columnheader', { name: 'Win rate (%)', exact: true }),
+	).toBeAttached();
+	await expect
+		.poll(() => scroll.evaluate((el) => el.scrollWidth - el.clientWidth))
+		.toBeGreaterThan(30);
+	await expect(rank).toHaveCSS(
+		'background-image',
+		/rgba\(147, 96, 224, 0.64\)/,
+	);
+	await expect(rank).toHaveCSS('background-color', /^rgb\(/);
+	await expect(team).toHaveCSS('background-color', /^rgb\(/);
+	await page.mouse.move(0, 0);
+	const cell = (await rank.boundingBox())!;
+	const clip = {
+		x: Math.floor(cell.x + 8),
+		y: Math.floor(cell.y + 6),
+		width: 12,
+		height: 12,
+	};
+	const metric = (await scoreCells.first().boundingBox())!;
+	const desired = Math.ceil(metric.x - clip.x + 4);
+	await expect
+		.poll(() => scroll.evaluate((el) => el.scrollWidth - el.clientWidth))
+		.toBeGreaterThanOrEqual(desired);
+	const initialPixel = await page.screenshot({ clip, animations: 'disabled' });
+	await scroll.evaluate((el, left) => {
+		el.scrollLeft = left;
+	}, desired);
+	await expect
+		.poll(() => scroll.evaluate((el) => el.scrollLeft))
+		.toBeGreaterThan(30);
+	const fixed = (await rank.boundingBox())!;
+	expect(Math.abs(fixed.x - cell.x)).toBeLessThanOrEqual(1);
+	expect(
+		await rank.evaluate((el) => {
+			const r = el.getBoundingClientRect();
+			return el.contains(
+				document.elementFromPoint(r.left + r.width / 2, r.top + 8),
+			);
+		}),
+	).toBe(true);
+	const under = (await scoreCells.first().boundingBox())!;
+	expect(under.x).toBeLessThanOrEqual(clip.x);
+	expect(under.x + under.width).toBeGreaterThan(clip.x + clip.width);
+	await expect
+		.poll(async () =>
+			(await page.screenshot({ clip, animations: 'disabled' })).equals(
+				initialPixel,
+			),
+		)
+		.toBe(true);
+	await scroll.evaluate((el) => {
+		el.scrollLeft = 0;
+	});
 	await page.reload();
 	await expect
 		.poll(() => scoreCells.first().evaluate(style))

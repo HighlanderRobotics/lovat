@@ -2690,7 +2690,7 @@
 						>
 							<td
 								class="rank-col"
-								style:background-color={color('pick-rank', rankMap.get(n))}
+								style:--rank-tint={color('pick-rank', rankMap.get(n))}
 								><span class="rank-number">{rankMap.get(n)}</span
 								>{#if reorderable}<button
 										class="row-grip"
@@ -3555,6 +3555,7 @@
 	}
 	.table-wrap {
 		overflow: auto;
+		isolation: isolate;
 		min-height: 0;
 		min-width: 0;
 		border-top: 1px solid var(--table-line);
@@ -3583,6 +3584,13 @@
 	.table-wrap table.heatmapped tbody td {
 		border-bottom-color: transparent;
 	}
+	/* Keep the translucent palette over an opaque surface, not over scrolling cells. */
+	.table-wrap table.heatmapped tbody td.rank-col {
+		background-image: linear-gradient(
+			var(--rank-tint, transparent),
+			var(--rank-tint, transparent)
+		);
+	}
 	.table-wrap tbody td.numeric,
 	.table-wrap tbody td.rank-col {
 		padding-top: 16px;
@@ -3593,7 +3601,7 @@
 		height: 40px;
 		position: sticky;
 		top: 0;
-		z-index: 2;
+		z-index: 8;
 		background: var(--table-base);
 		color: var(--table-muted);
 		font-size: 12px;
@@ -3608,9 +3616,6 @@
 		min-width: 158px;
 		max-width: min(360px, calc(100vw - 16px));
 		overflow-x: hidden;
-	}
-	.table-wrap th.team-col {
-		z-index: 6;
 	}
 	.team-add-column {
 		position: absolute;
@@ -3842,8 +3847,8 @@
 		outline: 1px solid var(--table-line);
 		outline-offset: -1px;
 	}
-	.table-wrap th.column-dragging {
-		z-index: 5;
+	.drag-preview .table-wrap th.column-dragging {
+		z-index: 9;
 		cursor: grabbing;
 	}
 	.drag-preview .table-wrap tr.dragging-row {
@@ -3879,7 +3884,7 @@
 		padding: 0 10px;
 		text-align: center;
 		color: var(--table-muted);
-		z-index: 1;
+		z-index: 6;
 	}
 	.table-wrap .team-col {
 		position: sticky;
@@ -3887,11 +3892,11 @@
 		min-width: 164px;
 		width: 220px;
 		padding: 0 12px 0 6px;
-		z-index: 1;
+		z-index: 6;
 	}
 	.table-wrap th.rank-col,
 	.table-wrap th.team-col {
-		z-index: 3;
+		z-index: 10;
 	}
 	.rank-number {
 		display: block;
