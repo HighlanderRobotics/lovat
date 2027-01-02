@@ -297,6 +297,26 @@
 			});
 		});
 	}
+	const qualificationOrder = $derived.by(() => {
+		const known = (session.standings ?? []).filter(
+			(row) =>
+				row.eventId === session.event?.id &&
+				Number.isInteger(row.rank) &&
+				(row.rank ?? 0) > 0,
+		);
+		const rosterNumbers = new Set((session.roster ?? []).map((t) => t.number));
+		if (
+			!rosterNumbers.size ||
+			known.length !== rosterNumbers.size ||
+			new Set(known.map((row) => row.rank)).size !== known.length ||
+			new Set(known.map((row) => row.team.number)).size !== known.length ||
+			known.some((row) => !rosterNumbers.has(row.team.number))
+		)
+			return undefined;
+		return [...known]
+			.sort((a, b) => a.rank! - b.rank!)
+			.map((row) => row.team.number);
+	});
 	const standingByTeam = $derived(
 		new Map(session.standings.map((row) => [row.team.number, row])),
 	);
@@ -1350,6 +1370,7 @@
 					shared={draftShared}
 					teams={current?.teams ?? []}
 					roster={session.roster}
+					{qualificationOrder}
 					scores={current?.scores}
 					{assessments}
 					context={liveContext}

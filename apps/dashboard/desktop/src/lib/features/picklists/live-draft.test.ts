@@ -5,6 +5,8 @@ import {
 	draftAlliances,
 	draftStatus,
 	draftTurn,
+	projectedCaptains,
+	prepareDraftTurn,
 	newDraft,
 	parseDraft,
 	recordDraft,
@@ -23,8 +25,12 @@ describe('live alliance selection', () => {
 			false,
 		);
 		plan = recordDraft(plan, { team: 11, slot: 'captain', alliance: 1 });
-		plan = recordDraft(plan, { team: 12, slot: 'captain', alliance: 2 });
+		expect(draftTurn(plan)).toMatchObject({ alliance: 1, slot: 'first' });
+		expect(canRecord(plan, { team: 12, slot: 'captain', alliance: 2 })).toBe(
+			false,
+		);
 		plan = recordDraft(plan, { slot: 'skip-first', alliance: 1 });
+		plan = recordDraft(plan, { team: 12, slot: 'captain', alliance: 2 });
 		plan = recordDraft(plan, { team: 13, slot: 'first', alliance: 2 });
 		expect(draftTurn(plan)).toMatchObject({ alliance: 2, slot: 'second' });
 		plan = recordDraft(plan, { team: 14, slot: 'second', alliance: 2 });
@@ -53,6 +59,94 @@ describe('live alliance selection', () => {
 			false,
 		);
 		expect(parseDraft(allowed, [], undefined).actions).toEqual(allowed.actions);
+	});
+	it('projects leads from qualification standings, promotes a picked lead, and keeps decline eligibility', () => {
+		let plan: DraftPlan = {
+			...newDraft([16, 15, 14, 13, 12, 11], [11, 12, 13, 14, 15, 16]),
+			allianceCount: 2,
+		};
+		expect([...projectedCaptains(plan)]).toEqual([
+			[1, 11],
+			[2, 12],
+		]);
+		expect(draftTurn(prepareDraftTurn(plan))).toMatchObject({
+			alliance: 1,
+			slot: 'first',
+			captain: 11,
+		});
+		expect(plan.actions).toHaveLength(0);
+		expect(canRecord(plan, { team: 16, slot: 'captain', alliance: 1 })).toBe(
+			false,
+		);
+		plan = recordDraft(prepareDraftTurn(plan), {
+			team: 12,
+			slot: 'first',
+			alliance: 1,
+		});
+		expect([...projectedCaptains(plan)]).toEqual([[2, 13]]);
+		expect(draftTurn(prepareDraftTurn(plan))).toMatchObject({
+			alliance: 2,
+			slot: 'first',
+			captain: 13,
+		});
+		const declinedLead = recordDraft(
+			{ ...newDraft([16, 15, 14], [11, 12, 13, 14, 15, 16]), allianceCount: 2 },
+			{ team: 12, slot: 'declined' },
+		);
+		expect(projectedCaptains(declinedLead).get(2)).toBe(12);
+		let declinePlan = recordDraft(prepareDraftTurn(declinedLead), {
+			team: 14,
+			slot: 'first',
+			alliance: 1,
+		});
+		expect(draftTurn(prepareDraftTurn(declinePlan))).toMatchObject({
+			captain: 12,
+			alliance: 2,
+			slot: 'first',
+		});
+		expect(
+			canRecord(prepareDraftTurn(declinePlan), {
+				team: 12,
+				slot: 'first',
+				alliance: 2,
+			}),
+		).toBe(false);
+		const declinedNonLead = recordDraft(
+			{ ...newDraft([], [11, 12, 13, 14, 15, 16]), allianceCount: 2 },
+			{ team: 13, slot: 'declined' },
+		);
+		expect(
+			projectedCaptains(
+				recordDraft(prepareDraftTurn(declinedNonLead), {
+					team: 12,
+					slot: 'first',
+					alliance: 1,
+				}),
+			).get(2),
+		).toBe(14);
+		expect(parseDraft(plan, [], undefined).actions).toEqual(plan.actions);
+	});
+	it('upgrades only untouched old drafts and preserves started captain-first legacy records', () => {
+		const old = {
+			baseline: [11, 12],
+			actions: [],
+			format: 'serpentine',
+			allianceCount: 2,
+		};
+		expect(parseDraft(old, [], undefined, [11, 12]).format).toBe(
+			'frc-sequential',
+		);
+		const started = {
+			...old,
+			actions: [
+				{ team: 11, slot: 'captain', alliance: 1 },
+				{ team: 12, slot: 'captain', alliance: 2 },
+			],
+		};
+		expect(parseDraft(started, [], undefined, [11, 12]).actions).toEqual(
+			started.actions,
+		);
+		expect(parseDraft(started, [], undefined).format).toBe('serpentine');
 	});
 	it('does not reinterpret the order of saved legacy boards', () => {
 		const action = { team: 14, slot: 'captain', alliance: 4 } as const;

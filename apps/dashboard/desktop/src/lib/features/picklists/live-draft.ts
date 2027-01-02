@@ -14,7 +14,8 @@ export type DraftAction =
 export type DraftPlan = {
 	baseline: number[];
 	actions: DraftAction[];
-	format?: 'serpentine';
+	format?: 'serpentine' | 'frc-sequential';
+	qualificationOrder?: number[];
 	allianceCount?: number;
 	allowDeclinedCaptains?: boolean;
 	backups?: Record<Pick, number[]>;
@@ -26,11 +27,17 @@ export type DraftAlliance = {
 	second?: number | 'skipped';
 };
 
-export function newDraft(teams: readonly number[]): DraftPlan {
+export function newDraft(
+	teams: readonly number[],
+	qualificationOrder?: readonly number[],
+): DraftPlan {
 	return {
 		baseline: [...new Set(teams)],
 		actions: [],
-		format: 'serpentine',
+		format: 'frc-sequential',
+		...(qualificationOrder?.length
+			? { qualificationOrder: [...new Set(qualificationOrder)] }
+			: {}),
 		allianceCount: 8,
 	};
 }
@@ -51,6 +58,13 @@ export function draftAlliances(plan: DraftPlan): DraftAlliance[] {
 }
 export function draftTurn(plan: DraftPlan) {
 	const rows = draftAlliances(plan);
+	if (plan.format === 'frc-sequential') {
+		for (const row of rows) {
+			if (row.captain === undefined)
+				return { slot: 'captain', ...row } as const;
+			if (row.first === undefined) return { slot: 'first', ...row } as const;
+		}
+	}
 	const setup = rows.find((row) => row.captain === undefined);
 	if (plan.format === 'serpentine' && setup)
 		return { slot: 'captain', ...setup } as const;
@@ -73,6 +87,57 @@ export function draftStatus(plan: DraftPlan, team: number) {
 		? `${action.slot === 'captain' ? 'Captain' : 'Picked'} · A${action.alliance}`
 		: 'Available';
 }
+/** Project unconfirmed captains from official qualification rank, never picklist order.
+ * A team that declined while a prospective lead can still captain an alliance.
+ */
+export function projectedCaptains(plan: DraftPlan): Map<number, number> {
+	if (plan.format !== 'frc-sequential' || !plan.qualificationOrder?.length)
+		return new Map();
+	const used = new Set<number>(),
+		declined = new Set<number>(),
+		eligible = new Set<number>();
+	let confirmed = 0;
+	const count = plan.allianceCount ?? 8;
+	const candidates = () =>
+		plan
+			.qualificationOrder!.filter(
+				(n) => !used.has(n) && (!declined.has(n) || eligible.has(n)),
+			)
+			.slice(0, count - confirmed);
+	for (const action of plan.actions) {
+		if (!('team' in action)) continue;
+		if (action.slot === 'declined') {
+			if (candidates().includes(action.team)) eligible.add(action.team);
+			declined.add(action.team);
+		} else {
+			used.add(action.team);
+			if (action.slot === 'captain') confirmed++;
+		}
+	}
+	const remaining = candidates();
+	return new Map(
+		draftAlliances(plan)
+			.filter((row) => row.captain === undefined)
+			.flatMap((row, i) =>
+				remaining[i] === undefined ? [] : [[row.alliance, remaining[i]]],
+			),
+	);
+}
+/** Confirm the on-clock lead only when a first pick is actually recorded. */
+export function prepareDraftTurn(plan: DraftPlan): DraftPlan {
+	const turn = draftTurn(plan);
+	const candidate =
+		turn?.slot === 'captain'
+			? projectedCaptains(plan).get(turn.alliance)
+			: undefined;
+	return turn && candidate !== undefined
+		? recordDraft(plan, {
+				team: candidate,
+				slot: 'captain',
+				alliance: turn.alliance,
+			})
+		: plan;
+}
 export function canRecord(plan: DraftPlan, action: DraftAction) {
 	const skip = action.slot === 'skip-first' || action.slot === 'skip-second';
 	if (skip === 'team' in action) return false;
@@ -91,7 +156,9 @@ export function canRecord(plan: DraftPlan, action: DraftAction) {
 			!(
 				status === 'Declined' &&
 				action.slot === 'captain' &&
-				plan.allowDeclinedCaptains
+				(plan.format === 'frc-sequential' && plan.qualificationOrder?.length
+					? projectedCaptains(plan).get(action.alliance) === action.team
+					: plan.allowDeclinedCaptains)
 			)
 		)
 			return false;
@@ -110,12 +177,27 @@ export function canRecord(plan: DraftPlan, action: DraftAction) {
 			: action.slot === 'skip-second'
 				? 'second'
 				: action.slot;
-	const turn = plan.format === 'serpentine' ? draftTurn(plan) : null;
-	if (
-		plan.format === 'serpentine' &&
-		(turn?.alliance !== action.alliance || turn.slot !== slot)
-	)
+	const turn = plan.format ? draftTurn(plan) : null;
+	if (plan.format && (turn?.alliance !== action.alliance || turn.slot !== slot))
 		return false;
+	if (
+		plan.format === 'frc-sequential' &&
+		plan.qualificationOrder?.length &&
+		'team' in action
+	) {
+		const order = plan.qualificationOrder;
+		if (
+			slot === 'captain' &&
+			projectedCaptains(plan).get(action.alliance) !== action.team
+		)
+			return false;
+		if (slot !== 'captain') {
+			const captainRank = order.indexOf(row.captain ?? -1),
+				teamRank = order.indexOf(action.team);
+			if (captainRank >= 0 && (teamRank < 0 || teamRank <= captainRank))
+				return false;
+		}
+	}
 	return (
 		row[slot] === undefined &&
 		(slot === 'captain' || !!row.captain) &&
@@ -141,13 +223,16 @@ export function parseDraft(
 	value: unknown,
 	teams: readonly number[],
 	roster: readonly number[] | undefined,
+	qualificationOrder?: readonly number[],
 ): DraftPlan {
-	if (!value || typeof value !== 'object') return newDraft(teams);
+	if (!value || typeof value !== 'object')
+		return newDraft(teams, qualificationOrder);
 	const {
 		baseline,
 		actions,
 		format,
 		allowDeclinedCaptains,
+		qualificationOrder: savedOrder,
 		allianceCount,
 		backups,
 	} = value as Partial<DraftPlan>;
@@ -158,11 +243,19 @@ export function parseDraft(
 		!Array.isArray(actions) ||
 		baseline.some((team) => !validTeam(team))
 	)
-		return newDraft(teams);
+		return newDraft(teams, qualificationOrder);
 	let plan: DraftPlan = {
 		baseline: [...new Set(baseline)],
 		actions: [],
-		...(format === 'serpentine' ? { format } : {}),
+		...(format === 'serpentine' || format === 'frc-sequential'
+			? { format }
+			: {}),
+		...(format === 'frc-sequential' &&
+		Array.isArray(savedOrder) &&
+		savedOrder.every((n) => validTeam(n) && (!allowed || allowed.has(n))) &&
+		new Set(savedOrder).size === savedOrder.length
+			? { qualificationOrder: [...savedOrder] }
+			: {}),
 		...(allianceCount &&
 		Number.isInteger(allianceCount) &&
 		allianceCount >= 1 &&
@@ -171,6 +264,13 @@ export function parseDraft(
 			: {}),
 		...(allowDeclinedCaptains === true ? { allowDeclinedCaptains } : {}),
 	};
+	if (!actions.length && format !== 'frc-sequential') {
+		plan = {
+			...plan,
+			...newDraft(plan.baseline, qualificationOrder),
+			allianceCount: plan.allianceCount ?? 8,
+		};
+	}
 	if (backups) {
 		const clean = (values: unknown) =>
 			Array.isArray(values)

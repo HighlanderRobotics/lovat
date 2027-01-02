@@ -8294,8 +8294,17 @@
                                   "format": {
                                     "type": "string",
                                     "enum": [
-                                      "serpentine"
+                                      "serpentine",
+                                      "frc-sequential"
                                     ]
+                                  },
+                                  "qualificationOrder": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0
+                                    },
+                                    "maxItems": 300
                                   },
                                   "allianceCount": {
                                     "type": "integer",
@@ -10234,8 +10243,17 @@
                             "format": {
                               "type": "string",
                               "enum": [
-                                "serpentine"
+                                "serpentine",
+                                "frc-sequential"
                               ]
+                            },
+                            "qualificationOrder": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0
+                              },
+                              "maxItems": 300
                             },
                             "allianceCount": {
                               "type": "integer",
@@ -12169,8 +12187,17 @@
                       "format": {
                         "type": "string",
                         "enum": [
-                          "serpentine"
+                          "serpentine",
+                          "frc-sequential"
                         ]
+                      },
+                      "qualificationOrder": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        },
+                        "maxItems": 300
                       },
                       "allianceCount": {
                         "type": "integer",
@@ -13996,8 +14023,17 @@
                             "format": {
                               "type": "string",
                               "enum": [
-                                "serpentine"
+                                "serpentine",
+                                "frc-sequential"
                               ]
+                            },
+                            "qualificationOrder": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0
+                              },
+                              "maxItems": 300
                             },
                             "allianceCount": {
                               "type": "integer",
@@ -15982,8 +16018,17 @@
                             "format": {
                               "type": "string",
                               "enum": [
-                                "serpentine"
+                                "serpentine",
+                                "frc-sequential"
                               ]
+                            },
+                            "qualificationOrder": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0
+                              },
+                              "maxItems": 300
                             },
                             "allianceCount": {
                               "type": "integer",

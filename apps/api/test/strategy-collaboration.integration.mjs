@@ -178,6 +178,39 @@ test("live draft CAS, partner approval, isolation and revocation", async () => {
       400,
     );
 
+    const sequential = {
+      ...plan,
+      format: "frc-sequential",
+      allianceCount: 1,
+      qualificationOrder: [a, b, c],
+      actions: [
+        { team: a, slot: "captain", alliance: 1 },
+        { team: b, slot: "first", alliance: 1 },
+      ],
+    };
+    const draftCas = {
+      "If-Match": '"' + saved.revision + '"',
+      "Idempotency-Key": randomUUID(),
+    };
+    const corrected = await call(a, "PUT", draftPath, sequential, draftCas);
+    assert.equal(corrected.status, 200, await corrected.clone().text());
+    const correctedRecord = await corrected.json();
+    assert.deepEqual(correctedRecord.value, sequential);
+    assert.equal(
+      (
+        await call(
+          a,
+          "PUT",
+          draftPath,
+          { ...sequential, qualificationOrder: [a, b, c, d] },
+          {
+            "If-Match": '"' + correctedRecord.revision + '"',
+            "Idempotency-Key": randomUUID(),
+          },
+        )
+      ).status,
+      400,
+    );
     // A separate event/list workspace is discoverable only by the owning
     // team, and note locks are honored by every conditional update.
     const listId = randomUUID(),

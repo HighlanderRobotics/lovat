@@ -32,6 +32,8 @@
 		draftAlliances,
 		draftStatus,
 		draftTurn,
+		projectedCaptains,
+		prepareDraftTurn,
 		type DraftAction,
 		type DraftTeamContext,
 		type DraftPlan,
@@ -48,6 +50,7 @@
 		shared: boolean;
 		teams: number[];
 		roster?: TeamSummary[];
+		qualificationOrder?: number[];
 		scores?: Record<number, number | undefined>;
 		assessments: Assessments;
 		context?: DraftTeamContext;
@@ -61,6 +64,7 @@
 		shared,
 		teams,
 		roster,
+		qualificationOrder,
 		scores,
 		assessments,
 		context = {},
@@ -83,6 +87,7 @@
 					shared ? null : loadDraft(partition, 'live-draft', null),
 					teams,
 					roster ? [...teams, ...roster.map((row) => row.number)] : undefined,
+					qualificationOrder,
 				),
 		),
 	);
@@ -108,7 +113,9 @@
 			const nextRevision = row?.revision ?? 'new';
 			if (loaded && revision !== nextRevision) selected = null;
 			revision = nextRevision;
-			plan = row ? parseDraft(row.value, teams, undefined) : newDraft(teams);
+			plan = row
+				? parseDraft(row.value, teams, undefined, qualificationOrder)
+				: newDraft(teams, qualificationOrder);
 			loaded = true;
 			error = '';
 		} catch (e) {
@@ -138,7 +145,8 @@
 			revision = saved.revision;
 			const next = acknowledgeWrite(journal, revision);
 			error = storeJournal(next) ?? '';
-			if (!next) plan = parseDraft(saved.value, teams, undefined);
+			if (!next)
+				plan = parseDraft(saved.value, teams, undefined, qualificationOrder);
 		} catch (e) {
 			if (!alive) return;
 			if (
@@ -222,7 +230,15 @@
 				),
 		),
 	);
-	const clock = $derived(draftTurn(plan));
+	const preparedPlan = $derived(prepareDraftTurn(plan));
+	const clock = $derived(draftTurn(preparedPlan));
+	const projected = $derived(projectedCaptains(plan));
+	const projectedCurrent = $derived(preparedPlan !== plan);
+	function planFor(action: DraftAction) {
+		return 'alliance' in action && action.slot !== 'captain'
+			? preparedPlan
+			: plan;
+	}
 	const totalSlots = $derived(alliances.length * 3);
 	const completedSlots = $derived(
 		alliances.reduce(
@@ -253,12 +269,12 @@
 			: null,
 	);
 	const canSelect = $derived(
-		!!selectionAction && canRecord(plan, selectionAction),
+		!!selectionAction && canRecord(planFor(selectionAction), selectionAction),
 	);
 	function canCurrentPick(number: number) {
 		return (
 			!!clock &&
-			canRecord(plan, {
+			canRecord(preparedPlan, {
 				team: number,
 				slot: clock.slot,
 				alliance: clock.alliance,
@@ -266,9 +282,13 @@
 		);
 	}
 	function recordSelected() {
-		if (!mayWrite || !selectionAction || !canRecord(plan, selectionAction))
+		if (
+			!mayWrite ||
+			!selectionAction ||
+			!canRecord(planFor(selectionAction), selectionAction)
+		)
 			return;
-		persist(recordDraft(plan, selectionAction));
+		persist(recordDraft(planFor(selectionAction), selectionAction));
 		selected = null;
 		query = '';
 	}
@@ -324,17 +344,17 @@
 			!target ||
 			!('team' in target) ||
 			!allTeams.includes(target.team) ||
-			!canRecord(plan, target)
+			!canRecord(planFor(target), target)
 		)
 			return;
-		persist(recordDraft(plan, target));
+		persist(recordDraft(planFor(target), target));
 		if (selected === team) selected = null;
 		team = null;
 	}
 	function skip() {
 		if (clock?.slot === 'first' || clock?.slot === 'second')
 			persist(
-				recordDraft(plan, {
+				recordDraft(preparedPlan, {
 					slot: clock.slot === 'first' ? 'skip-first' : 'skip-second',
 					alliance: clock.alliance,
 				}),
@@ -374,7 +394,7 @@
 		error = storeJournal(null) ?? '';
 		conflict = false;
 		loaded = false;
-		plan = newDraft(teams);
+		plan = newDraft(teams, qualificationOrder);
 		selected = null;
 		await refresh();
 	}
@@ -441,6 +461,12 @@
 		</div>
 	{/if}
 	{#if error}<p class="draft-error" role="alert">{error}</p>{/if}
+	{#if plan.format !== 'frc-sequential' && plan.actions.length}<p
+			class="legacy-order"
+		>
+			This saved draft uses the older selection order. Reset in Draft settings
+			to start a new correctly ordered draft.
+		</p>{/if}
 	<section class="clock-bar" aria-label="On the clock">
 		<div class="clock-title">
 			<span class="phase">{phase}</span>
@@ -450,7 +476,8 @@
 					: 'Draft complete'}
 			</h2>
 			{#if clock?.captain}<span class="clock-captain"
-					>Captain {clock.captain} · {names.get(clock.captain) ?? ''}</span
+					>Captain {clock.captain} · {names.get(clock.captain) ??
+						''}{projectedCurrent ? ' · projected' : ''}</span
 				>{/if}
 		</div>
 		<div class="progress-block">
@@ -469,11 +496,12 @@
 				<span style:width={(100 * completedSlots) / totalSlots + '%'}></span>
 			</div>
 			<div class="phase-steps">
-				<span class:current-phase={clock?.slot === 'captain'}>Captains</span
+				<span
+					class:current-phase={clock?.slot === 'captain' ||
+						clock?.slot === 'first'}>Round 1 · A1–A{alliances.length}</span
 				><Icon name="chevron_right" size={14} /><span
-					class:current-phase={clock?.slot === 'first'}>First picks</span
-				><Icon name="chevron_right" size={14} /><span
-					class:current-phase={clock?.slot === 'second'}>Second picks</span
+					class:current-phase={clock?.slot === 'second'}
+					>Round 2 · A{alliances.length}–A1</span
 				>
 			</div>
 		</div>
@@ -612,7 +640,11 @@
 									<td
 										><span
 											class="team-status"
-											class:taken={status !== 'Available'}>{status}</span
+											class:taken={status !== 'Available'}
+											>{status === 'Available' &&
+											[...projected.values()].includes(number)
+												? 'Alliance lead'
+												: status}</span
 										></td
 									>
 									{#if editable}<td class="row-actions"
@@ -692,10 +724,21 @@
 								>
 								{#each ['captain', 'first', 'second'] as key}
 									{@const pick = key as 'captain' | 'first' | 'second'}
-									{@const number = row[pick]}
+									{@const projectedLead =
+										pick === 'captain' && row.captain === undefined
+											? projected.get(row.alliance)
+											: undefined}
+									{@const number = row[pick] ?? projectedLead}
 									{@const active =
 										row.alliance === clock?.alliance && clock.slot === pick}
-									<td class="slot" class:active-slot={active}>
+									<td
+										class="slot"
+										class:active-slot={active}
+										class:projected-lead={projectedLead !== undefined}
+										title={projectedLead !== undefined
+											? 'Provisional alliance lead; updates after accepted first picks'
+											: undefined}
+									>
 										{#if typeof number === 'number'}{@const identity =
 												identities.get(number)}<span class="alliance-team"
 												><TeamLogo
@@ -804,7 +847,7 @@
 </section>
 
 <Dialog bind:open={settingsOpen} title="Draft settings">
-	{#if !plan.actions.length && plan.format === 'serpentine'}
+	{#if !plan.actions.length && !!plan.format}
 		<Select
 			label="Alliance count"
 			items={Array.from({ length: 8 }, (_, i) => ({
@@ -818,22 +861,26 @@
 				}
 			}
 		/>
-		<Checkbox
-			label="Event rules let declined teams become captains"
-			checked={!!plan.allowDeclinedCaptains}
-			disabled={!mayWrite}
-			onchange={(event) =>
-				persist({
-					...plan,
-					allowDeclinedCaptains: (event.currentTarget as HTMLInputElement)
-						.checked,
-				})}
-		/>
+		{#if !plan.qualificationOrder?.length}<Checkbox
+				label="Event rules let declined teams become captains"
+				checked={!!plan.allowDeclinedCaptains}
+				disabled={!mayWrite}
+				onchange={(event) =>
+					persist({
+						...plan,
+						allowDeclinedCaptains: (event.currentTarget as HTMLInputElement)
+							.checked,
+					})}
+			/>{/if}
 	{/if}
 	<p class="secondary">
-		{plan.format === 'serpentine'
-			? 'First round forward, second round reversed. Verify the tournament’s rules.'
-			: 'Manual draft. Reset to use turn order.'}
+		{plan.format === 'frc-sequential'
+			? plan.qualificationOrder?.length
+				? 'Captains are projected from qualification standings. First picks A1 onward, then second picks in reverse.'
+				: 'Qualification ranks unavailable. Confirm each announced captain, then record their first pick. Second picks run in reverse.'
+			: plan.format === 'serpentine'
+				? 'Legacy captain setup. Reset to use corrected order.'
+				: 'Manual draft. Reset to use turn order.'}
 	</p>
 	<Button
 		variant="secondary"
@@ -866,7 +913,7 @@
 		]}
 		bind:value={() => slot, (value) => (slot = value ?? 'crossed')}
 	/>
-	{#if plan.format !== 'serpentine' && slot !== 'crossed' && slot !== 'declined'}<Select
+	{#if !plan.format && slot !== 'crossed' && slot !== 'declined'}<Select
 			label="Alliance"
 			items={alliances.map((row) => ({
 				value: String(row.alliance),
@@ -874,13 +921,13 @@
 			}))}
 			bind:value={() => alliance, (value) => (alliance = value ?? '1')}
 		/>{/if}
-	{#if target && !canRecord(plan, target)}<small
+	{#if target && !canRecord(planFor(target), target)}<small
 			>This team or slot is not eligible for the current turn.</small
 		>{/if}
 	{#snippet actions()}<Button variant="secondary" onclick={() => (team = null)}
 			>Cancel</Button
 		><Button
-			disabled={!mayWrite || !target || !canRecord(plan, target)}
+			disabled={!mayWrite || !target || !canRecord(planFor(target), target)}
 			onclick={record}>Record action</Button
 		>{/snippet}
 </Dialog>
@@ -895,7 +942,7 @@
 		><Button
 			variant="danger"
 			onclick={() => {
-				persist(newDraft(teams));
+				persist(newDraft(teams, qualificationOrder));
 				selected = null;
 				confirmReset = false;
 			}}>Reset</Button
@@ -904,8 +951,8 @@
 
 <Dialog bind:open={confirmSkip} title="Skip the current pick?">
 	<p>
-		This records an empty pick and moves to the next turn. Use it only when the
-		event confirms the skip.
+		Record an empty slot only if the event has confirmed the alliance will not
+		receive this pick. Do not use this for a temporary pick-timer delay.
 	</p>
 	{#snippet actions()}
 		<Button variant="secondary" onclick={() => (confirmSkip = false)}
@@ -1474,6 +1521,14 @@
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 		font-size: 13px;
+	}
+	.projected-lead {
+		opacity: 0.67;
+	}
+	.legacy-order {
+		margin: 0;
+		font-size: 12px;
+		color: var(--mg-fg-secondary, #b7b7b7);
 	}
 	.sr-only {
 		position: absolute;

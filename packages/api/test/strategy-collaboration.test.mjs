@@ -115,3 +115,54 @@ test("serpentine draft validates skips, roster backups, and event-specific capta
     false,
   );
 });
+
+test("FRC sequential draft confirms each captain before its first pick, promotes leads and rejects invalid ranks", () => {
+  const base = {
+    id: "2026casnf",
+    eventId: "2026casnf",
+    baseline: [16, 15, 14, 13, 12, 11],
+    qualificationOrder: [11, 12, 13, 14, 15, 16],
+    format: "frc-sequential",
+    allianceCount: 2,
+  };
+  const captain1 = { team: 11, slot: "captain", alliance: 1 };
+  const first1 = { team: 12, slot: "first", alliance: 1 };
+  const captain2 = { team: 13, slot: "captain", alliance: 2 };
+  const first2 = { team: 14, slot: "first", alliance: 2 };
+  const second2 = { team: 15, slot: "second", alliance: 2 };
+  const second1 = { team: 16, slot: "second", alliance: 1 };
+  assert.ok(
+    liveDraftSchema.safeParse({
+      ...base,
+      actions: [captain1, first1, captain2, first2, second2, second1],
+    }).success,
+  );
+  for (const actions of [
+    [captain1, captain2],
+    [captain1, first1, { ...captain2, team: 14 }],
+    [{ ...captain1, team: 16 }],
+    [captain1, first1, captain2, first2, second1],
+  ])
+    assert.equal(
+      liveDraftSchema.safeParse({ ...base, actions }).success,
+      false,
+    );
+  assert.ok(
+    liveDraftSchema.safeParse({
+      ...base,
+      actions: [
+        { team: 12, slot: "declined" },
+        captain1,
+        { team: 14, slot: "first", alliance: 1 },
+        { team: 12, slot: "captain", alliance: 2 },
+      ],
+    }).success,
+  );
+  assert.equal(
+    liveDraftSchema.safeParse({
+      ...base,
+      actions: [{ team: 13, slot: "declined" }, captain1, first1, captain2],
+    }).success,
+    false,
+  );
+});

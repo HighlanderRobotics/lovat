@@ -420,6 +420,7 @@ export function registerDashboard(router: ServiceRouter) {
           if (
             [
               ...draft.baseline,
+              ...(draft.qualificationOrder ?? []),
               ...draft.actions.flatMap((action) =>
                 "team" in action ? [action.team] : [],
               ),

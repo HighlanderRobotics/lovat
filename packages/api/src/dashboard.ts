@@ -288,7 +288,8 @@ export const liveDraftSchema = z
     eventId: id,
     baseline: rosterOrder,
     actions: z.array(draftActionSchema).max(300),
-    format: z.literal("serpentine").optional(),
+    format: z.enum(["serpentine", "frc-sequential"]).optional(),
+    qualificationOrder: rosterOrder.optional(),
     allianceCount: z.number().int().min(1).max(8).optional(),
     allowDeclinedCaptains: z.boolean().optional(),
     backups: z
@@ -303,16 +304,30 @@ export const liveDraftSchema = z
   .superRefine((plan, ctx) => {
     const used = new Set<number>(),
       declined = new Set<number>(),
-      slots = new Set<string>();
+      eligibleDeclined = new Set<number>(),
+      slots = new Set<string>(),
+      captains = new Map<number, number>();
     const forward = Array.from(
       { length: plan.allianceCount ?? 8 },
       (_, i) => i + 1,
     );
     const turns = [
-      ...forward.map((n) => n + ":captain"),
-      ...forward.map((n) => n + ":first"),
+      ...(plan.format === "frc-sequential"
+        ? forward.flatMap((n) => [n + ":captain", n + ":first"])
+        : [
+            ...forward.map((n) => n + ":captain"),
+            ...forward.map((n) => n + ":first"),
+          ]),
       ...[...forward].reverse().map((n) => n + ":second"),
     ];
+    const order =
+      plan.format === "frc-sequential" ? plan.qualificationOrder : undefined;
+    const candidates = () =>
+      (order ?? [])
+        .filter(
+          (n) => !used.has(n) && (!declined.has(n) || eligibleDeclined.has(n)),
+        )
+        .slice(0, forward.length - captains.size);
     for (const action of plan.actions) {
       const slot =
         action.slot === "skip-first"
@@ -326,13 +341,24 @@ export const liveDraftSchema = z
         (team !== null &&
           (used.has(team) ||
             (declined.has(team) &&
-              !(action.slot === "captain" && plan.allowDeclinedCaptains)))) ||
+              !(
+                action.slot === "captain" &&
+                (order?.length
+                  ? eligibleDeclined.has(team)
+                  : plan.allowDeclinedCaptains)
+              )))) ||
         ("alliance" in action &&
           (!forward.includes(action.alliance) ||
             (key !== null && slots.has(key)) ||
-            (plan.format === "serpentine" && key !== turns[slots.size]) ||
+            (plan.format !== undefined && key !== turns[slots.size]) ||
             (slot !== "captain" && !slots.has(action.alliance + ":captain")) ||
-            (slot === "second" && !slots.has(action.alliance + ":first"))))
+            (slot === "second" && !slots.has(action.alliance + ":first")) ||
+            (order?.length &&
+              team !== null &&
+              (slot === "captain"
+                ? candidates()[0] !== team
+                : order.indexOf(team) <=
+                  order.indexOf(captains.get(action.alliance) ?? -1)))))
       ) {
         ctx.addIssue({
           code: "custom",
@@ -341,8 +367,13 @@ export const liveDraftSchema = z
         return;
       }
       if (team !== null) {
-        if (action.slot === "declined") declined.add(team);
-        else used.add(team);
+        if (action.slot === "declined") {
+          if (candidates().includes(team)) eligibleDeclined.add(team);
+          declined.add(team);
+        } else {
+          used.add(team);
+          if (action.slot === "captain") captains.set(action.alliance, team);
+        }
       }
       if (key) slots.add(key);
     }

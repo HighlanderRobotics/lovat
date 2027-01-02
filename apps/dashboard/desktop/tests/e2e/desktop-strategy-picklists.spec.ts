@@ -60,7 +60,7 @@ test('desktop picklists sort, compare and keep local assessments and draft actio
 	const draft = live.getByRole('region', { name: 'Live draft', exact: true });
 	await expect(draft).toContainText('Local practice draft');
 	const clock = draft.getByRole('region', { name: 'On the clock' });
-	await expect(clock.getByRole('heading')).toHaveText('A1 · Set captain');
+	await expect(clock.getByRole('heading')).toHaveText('A1 · First pick');
 	const draftRows = draft
 		.getByRole('region', { name: 'Draft rankings' })
 		.locator('tbody tr');
@@ -68,14 +68,14 @@ test('desktop picklists sort, compare and keep local assessments and draft actio
 		.getByRole('button', { name: 'Select team 114', exact: true })
 		.click();
 	await expect(
-		draft.getByRole('button', { name: 'Set captain', exact: true }),
+		draft.getByRole('button', { name: 'Record pick', exact: true }),
 	).toBeEnabled();
 	await expect(draft.locator('.selection-notes')).toContainText('Notes');
 	await expect(draft.locator('.draft-metrics')).toBeVisible();
-	await draft.getByRole('button', { name: 'Set captain', exact: true }).click();
+	await draft.getByRole('button', { name: 'Record pick', exact: true }).click();
 	await expect(clock.getByRole('progressbar')).toHaveAttribute(
 		'aria-valuenow',
-		'1',
+		'2',
 	);
 	const action = page.getByRole('dialog', { name: /Draft action/ });
 	await expect(
@@ -84,7 +84,7 @@ test('desktop picklists sort, compare and keep local assessments and draft actio
 			.locator('tbody tr')
 			.first(),
 	).toContainText('114');
-	await expect(clock.getByRole('heading')).toHaveText('A2 · Set captain');
+	await expect(clock.getByRole('heading')).toHaveText('A2 · First pick');
 	await draft
 		.getByRole('button', { name: 'Record draft action for 8033', exact: true })
 		.click();
@@ -103,7 +103,7 @@ test('desktop picklists sort, compare and keep local assessments and draft actio
 	).toContainText('Crossed off');
 	await draft.getByRole('button', { name: 'Undo last action' }).click();
 	await expect(draftRows.filter({ hasText: '8033' })).toContainText(
-		'Available',
+		'Alliance lead',
 	);
 	await draft
 		.getByRole('button', { name: 'Cross off team 8033', exact: true })
@@ -113,7 +113,7 @@ test('desktop picklists sort, compare and keep local assessments and draft actio
 	);
 	await draft.getByRole('button', { name: 'Undo last action' }).click();
 	await expect(draftRows.filter({ hasText: '8033' })).toContainText(
-		'Available',
+		'Alliance lead',
 	);
 	await live.getByRole('button', { name: 'Back to picklist' }).click();
 	await page.reload();
@@ -186,14 +186,14 @@ test('live draft records a complete smaller alliance selection and keeps the act
 			.click();
 		await clock.getByRole('button', { name: label, exact: true }).click();
 	};
-	await choose(1323, 'Set captain');
-	await choose(8033, 'Set captain');
 	await expect(clock.getByRole('heading')).toHaveText('A1 · First pick');
+	await expect(board.locator('tbody tr').nth(1)).toContainText('5940');
 	await choose(5940, 'Record pick');
 	await expect(clock.getByRole('heading')).toHaveText('A2 · First pick');
+	await expect(board.locator('tbody tr').nth(1)).toContainText('840');
 	await choose(3970, 'Record pick');
 	await expect(clock.getByRole('heading')).toHaveText('A2 · Second pick');
-	await choose(840, 'Record pick');
+	await choose(8033, 'Record pick');
 	await expect(clock.getByRole('heading')).toHaveText('A1 · Second pick');
 	await clock.getByRole('button', { name: 'Skip this pick' }).click();
 	await page
