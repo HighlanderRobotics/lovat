@@ -649,7 +649,7 @@ test('new metric follows cursor and can be inserted before another column or can
 	await expect(ghost).toHaveCount(0);
 });
 
-test('settings performance colors use purple best, red worst and persist across reload', async ({
+test('settings performance colors use strong purple best, faint purple worst and persist across reload', async ({
 	page,
 }) => {
 	await page.goto('/dashboard/picklists/view?list=dcmp-first&workspace=1');
@@ -667,14 +667,14 @@ test('settings performance colors use purple best, red worst and persist across 
 	await settings.getByRole('button', { name: 'Done', exact: true }).click();
 	await expect
 		.poll(() => scoreCells.first().evaluate(style))
-		.toBe('rgba(147, 96, 224, 0.48)');
+		.toBe('rgba(147, 96, 224, 0.64)');
 	await expect
 		.poll(() => scoreCells.last().evaluate(style))
-		.toBe('rgba(184, 68, 82, 0.48)');
+		.toBe('rgba(147, 96, 224, 0.1)');
 	await page.reload();
 	await expect
 		.poll(() => scoreCells.first().evaluate(style))
-		.toBe('rgba(147, 96, 224, 0.48)');
+		.toBe('rgba(147, 96, 224, 0.64)');
 	await page.getByRole('button', { name: 'Picklist settings' }).click();
 	await settings.getByRole('radio', { name: 'No colors' }).check();
 	await settings.getByRole('button', { name: 'Done', exact: true }).click();

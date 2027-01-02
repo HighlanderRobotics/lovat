@@ -1,4 +1,9 @@
 /** Colors represent relative performance within the unfiltered picklist cohort. */
+const purpleTint = (strength: number) =>
+	'rgba(147,96,224,' + (0.1 + strength * 0.54).toFixed(2) + ')';
+export const performanceLegend =
+	'linear-gradient(90deg,' + purpleTint(0) + ',' + purpleTint(1) + ')';
+
 export type PerformanceRange = readonly [number, number];
 export function performanceRange(
 	values: ReadonlyArray<number | null | undefined>,
@@ -49,15 +54,7 @@ export function performanceBackground(
 		Math.min(1, (value - range[0]) / (range[1] - range[0])),
 	);
 	const strength = inverted ? 1 - relative : relative;
-	const red = [184, 68, 82],
-		purple = [147, 96, 224],
-		neutral = [109, 96, 123];
-	const distance = Math.abs(strength - 0.5) * 2;
-	const target = strength >= 0.5 ? purple : red;
-	const rgb = neutral.map((v, i) => Math.round(v + (target[i] - v) * distance));
-	return (
-		'rgba(' + rgb.join(',') + ',' + (0.16 + distance * 0.32).toFixed(2) + ')'
-	);
+	return purpleTint(strength);
 }
 export function recordScore(record: string | null | undefined): number | null {
 	const match = record?.match(/^(\d+)\s*[–-]\s*(\d+)\s*[–-]\s*(\d+)$/);

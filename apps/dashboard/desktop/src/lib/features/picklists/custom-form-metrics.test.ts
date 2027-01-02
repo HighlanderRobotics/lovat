@@ -99,13 +99,11 @@ describe('event-scoped custom ratings', () => {
 			true,
 		);
 		expect(
-			metric.teams
-				.get(8033)
-				?.samples?.map(({ key, value, observations }) => ({
-					key,
-					value,
-					observations,
-				})),
+			metric.teams.get(8033)?.samples?.map(({ key, value, observations }) => ({
+				key,
+				value,
+				observations,
+			})),
 		).toEqual([
 			{ key: eventId + '_qm1', value: 2, observations: 2 },
 			{ key: eventId + '_qm2', value: 10, observations: 1 },

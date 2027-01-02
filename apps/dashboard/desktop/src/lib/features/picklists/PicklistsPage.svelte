@@ -9,6 +9,7 @@
 		mergeDraftOrder,
 		type Workspace,
 	} from './workspace/collaboration.ts';
+	import { performanceLegend } from './workspace/performance-colors.ts';
 	import PartnerMerge from './PartnerMerge.svelte';
 	import {
 		Button,
@@ -1491,7 +1492,8 @@
 						onchange={persistColorMode}
 					/>
 					{#if colorMode === 'performance'}<div class="performance-legend">
-							<span>Worst</span><i></i><span>Best</span>
+							<span>Worst</span><i style:background={performanceLegend}
+							></i><span>Best</span>
 						</div>{/if}
 				</div>
 			{/if}
@@ -1661,12 +1663,6 @@
 		height: 8px;
 		flex: 1;
 		border-radius: 4px;
-		background: linear-gradient(
-			90deg,
-			rgba(184, 68, 82, 0.65),
-			rgba(109, 96, 123, 0.3),
-			rgba(147, 96, 224, 0.65)
-		);
 	}
 
 	.custom-weights {
