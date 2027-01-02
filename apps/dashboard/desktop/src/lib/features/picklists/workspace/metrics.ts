@@ -20,42 +20,155 @@ export type MetricColumn = {
 	kind: 'official' | 'scouting';
 	metric?: string;
 };
+
+type Statistic =
+	| 'average'
+	| 'recent'
+	| 'median'
+	| 'consistency'
+	| 'max'
+	| 'min'
+	| 'samples'
+	| 'coverage';
+const statisticLabels: Record<Statistic, string> = {
+	average: 'Average',
+	recent: 'Recent average',
+	median: 'Median',
+	consistency: 'Standard deviation',
+	max: 'Maximum',
+	min: 'Minimum',
+	samples: 'Observed matches',
+	coverage: 'Coverage (%)',
+};
+const statistics: Statistic[] = [
+	'average',
+	'recent',
+	'median',
+	'consistency',
+	'max',
+	'min',
+	'samples',
+	'coverage',
+];
+const statisticPrefix: Record<Statistic, string> = {
+	average: '',
+	recent: 'Recent · ',
+	median: 'Median · ',
+	consistency: 'Std dev · ',
+	max: 'Max · ',
+	min: 'Min · ',
+	samples: 'Observed · ',
+	coverage: 'Coverage (%) · ',
+};
+export type MetricPickerGroup = {
+	id: string;
+	label: string;
+	options: { id: string; label: string }[];
+};
+const scoutingGroups: MetricPickerGroup[] = scoutingMetrics.map(
+	({ id, label }) => ({
+		id,
+		label,
+		options:
+			id === ROBOT_COVERAGE
+				? [{ id: 'scout:' + id, label: 'Coverage (%)' }]
+				: statistics.map((stat) => ({
+						id: (stat === 'average' ? 'scout' : stat) + ':' + id,
+						label: statisticLabels[stat],
+					})),
+	}),
+);
+const officialGroups: MetricPickerGroup[] = [
+	{ id: 'rank', label: 'Event rank', options: [{ id: 'rank', label: 'Rank' }] },
+	{
+		id: 'rp',
+		label: 'Ranking points',
+		options: [{ id: 'rp', label: 'Total' }],
+	},
+	{
+		id: 'played',
+		label: 'Played',
+		options: [{ id: 'played', label: 'Count' }],
+	},
+	{
+		id: 'winRate',
+		label: 'Win rate (%)',
+		options: [{ id: 'winRate', label: 'Rate' }],
+	},
+];
+const officialSeries = [
+	{ id: 'allianceScore', label: 'Alliance score', observation: 'score' },
+	{ id: 'opponentScore', label: 'Opponent score', observation: 'opponent' },
+	{ id: 'margin', label: 'Score margin', observation: 'margin' },
+	{ id: 'allianceAuto', label: 'Alliance auto score', observation: 'auto' },
+] as const;
+function officialStatisticId(id: string, stat: Statistic) {
+	if (stat === 'average') return id;
+	if (id === 'allianceScore' && stat === 'recent') return 'recentScore';
+	if (id === 'allianceScore' && stat === 'consistency') return 'scoreSpread';
+	return 'official:' + stat + ':' + id;
+}
+for (const group of officialSeries) {
+	officialGroups.push({
+		id: group.id,
+		label: group.label,
+		options: [
+			...statistics.map((stat) => ({
+				id: officialStatisticId(group.id, stat),
+				label: statisticLabels[stat],
+			})),
+			...(group.id === 'allianceScore'
+				? [{ id: 'scoreChange', label: 'Recent − overall' }]
+				: []),
+		],
+	});
+}
+export function picklistMetricGroups(
+	kind: 'official' | 'scouting',
+): readonly MetricPickerGroup[] {
+	return kind === 'official' ? officialGroups : scoutingGroups;
+}
 export const picklistMetricColumns: readonly MetricColumn[] = [
 	...officialColumns.map((c) =>
 		c.id === 'recentScore' ? { ...c, label: 'Recent alliance avg' } : c,
 	),
+	...officialSeries.flatMap((group) =>
+		statistics
+			.filter(
+				(stat) =>
+					!officialColumns.some(
+						(c) => c.id === officialStatisticId(group.id, stat),
+					),
+			)
+			.map((stat) => ({
+				id: officialStatisticId(group.id, stat),
+				label: statisticPrefix[stat] + group.label,
+				kind: 'official' as const,
+			})),
+	),
 	...scoutingMetrics.flatMap(({ id, label }) =>
 		id === ROBOT_COVERAGE
 			? [{ id: 'scout:' + id, label, kind: 'scouting' as const, metric: id }]
-			: [
-					{ id: 'scout:' + id, label, kind: 'scouting' as const, metric: id },
-					{
-						id: 'recent:' + id,
-						label: 'Recent · ' + label,
-						kind: 'scouting' as const,
-						metric: id,
-					},
-					{
-						id: 'consistency:' + id,
-						label: 'Std dev · ' + label,
-						kind: 'scouting' as const,
-						metric: id,
-					},
-					{
-						id: 'samples:' + id,
-						label: 'Observed · ' + label,
-						kind: 'scouting' as const,
-						metric: id,
-					},
-					{
-						id: 'coverage:' + id,
-						label: 'Coverage (%) · ' + label,
-						kind: 'scouting' as const,
-						metric: id,
-					},
-				],
+			: statistics.map((stat) => ({
+					id: (stat === 'average' ? 'scout' : stat) + ':' + id,
+					label: statisticPrefix[stat] + label,
+					kind: 'scouting' as const,
+					metric: id,
+				})),
 	),
 ];
+/** Maps all variants of an official match statistic to its originating observation. */
+export function officialObservationKind(
+	columnId: string,
+): 'score' | 'opponent' | 'margin' | 'auto' | 'winRate' | undefined {
+	const normalized = columnId.startsWith('official:')
+		? columnId.split(':')[2]
+		: columnId;
+	if (normalized === 'winRate') return 'winRate';
+	if (['recentScore', 'scoreChange', 'scoreSpread'].includes(normalized))
+		return 'score';
+	return officialSeries.find((group) => group.id === normalized)?.observation;
+}
 const knownColumns = new Set(picklistMetricColumns.map((c) => c.id));
 export const defaultPicklistColumns = [
 	'rank',
@@ -99,6 +212,32 @@ function spread(values: readonly (number | null)[]): Cell {
 				: null,
 	};
 }
+
+function summarizeStatistic(
+	values: readonly (number | null)[],
+	stat: Statistic,
+	window: number,
+): Cell {
+	const summary = summarize(values);
+	if (stat === 'recent') return summarize(values.slice(-window));
+	if (stat === 'consistency') return spread(values);
+	if (stat === 'average') return summary;
+	const sorted = values.filter(finite).sort((a, b) => a - b);
+	let value: number | null = null;
+	if (stat === 'samples') value = sorted.length;
+	else if (stat === 'coverage')
+		value = values.length ? (100 * sorted.length) / values.length : null;
+	else if (sorted.length) {
+		if (stat === 'min') value = sorted[0];
+		else if (stat === 'max') value = sorted[sorted.length - 1];
+		else if (stat === 'median')
+			value =
+				(sorted[Math.floor((sorted.length - 1) / 2)] +
+					sorted[Math.floor(sorted.length / 2)]) /
+				2;
+	}
+	return { ...summary, value };
+}
 export function buildPicklistMetricRows(
 	roster: readonly TeamSummary[],
 	standings: readonly TeamStanding[],
@@ -128,6 +267,28 @@ export function buildPicklistMetricRows(
 						: null,
 			};
 		}
+
+		for (const group of officialSeries) {
+			const values = observations.map((o) =>
+				group.observation === 'score'
+					? o.score
+					: group.observation === 'opponent'
+						? o.opponent
+						: group.observation === 'auto'
+							? o.auto
+							: o.score === null || o.opponent === null
+								? null
+								: o.score - o.opponent,
+			);
+			for (const stat of statistics) {
+				const id = officialStatisticId(group.id, stat);
+				if (id.startsWith('official:'))
+					cells[id] =
+						schedule?.eventId === eventId
+							? summarizeStatistic(values, stat, window)
+							: { value: null };
+			}
+		}
 		for (const metric of scoutingMetrics) {
 			if (metric.id === ROBOT_COVERAGE) continue;
 			const id = metric.id;
@@ -138,21 +299,12 @@ export function buildPicklistMetricRows(
 				Object.hasOwn(series.teams, String(row.team.number));
 			const values = observations.map((o) => o.scout[id] ?? null);
 			const summary = summarize(values);
-			cells['recent:' + id] = loaded
-				? summarize(values.slice(-window))
-				: { value: null };
-			cells['consistency:' + id] = loaded ? spread(values) : { value: null };
-			cells['samples:' + id] = loaded
-				? { ...summary, value: summary.samples! }
-				: { value: null };
-			cells['coverage:' + id] = loaded
-				? {
-						...summary,
-						value: values.length
-							? (100 * summary.samples!) / values.length
-							: null,
-					}
-				: { value: null };
+			for (const stat of statistics) {
+				if (stat === 'average') continue;
+				cells[stat + ':' + id] = loaded
+					? summarizeStatistic(values, stat, window)
+					: { value: null };
+			}
 			cells['change:' + id] = loaded
 				? {
 						...cells['recent:' + id],

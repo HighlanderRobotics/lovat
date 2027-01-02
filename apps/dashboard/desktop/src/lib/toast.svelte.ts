@@ -10,6 +10,7 @@ export interface Toast {
 	message: string;
 	detail?: string;
 	action?: ToastAction;
+	secondaryAction?: ToastAction;
 	tone: 'normal' | 'error';
 }
 
@@ -20,7 +21,13 @@ class ToastStore {
 
 	show(
 		message: string,
-		options: { detail?: string; action?: ToastAction; tone?: 'normal' | 'error'; duration?: number } = {}
+		options: {
+			detail?: string;
+			action?: ToastAction;
+			secondaryAction?: ToastAction;
+			tone?: 'normal' | 'error';
+			duration?: number;
+		} = {},
 	) {
 		if (this.timer) clearTimeout(this.timer);
 		const toast: Toast = {
@@ -28,7 +35,8 @@ class ToastStore {
 			message,
 			detail: options.detail,
 			action: options.action,
-			tone: options.tone ?? 'normal'
+			secondaryAction: options.secondaryAction,
+			tone: options.tone ?? 'normal',
 		};
 		this.current = toast;
 		this.timer = setTimeout(() => {

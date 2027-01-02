@@ -12,6 +12,7 @@
 		MenuSeparator,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import Icon from '#lib/components/Icon.svelte';
+	import { toast } from '#lib/toast.svelte.ts';
 	import TeamLogo from '#lib/shared/components/TeamLogo.svelte';
 	import {
 		makePicklistPreview,
@@ -56,6 +57,8 @@
 		normalizePicklistColumns,
 		parsePicklistTeamCsv,
 		picklistMetricColumns,
+		picklistMetricGroups,
+		type MetricPickerGroup,
 		scorePicklistRows,
 	} from './metrics.ts';
 	import PicklistTeamInspector from './PicklistTeamInspector.svelte';
@@ -68,6 +71,7 @@
 		session,
 		current,
 		partition,
+		preferencesPartition,
 		onaction,
 		onupdated,
 		onduplicate,
@@ -75,6 +79,7 @@
 		session: DashboardSession;
 		current: Picklist;
 		partition: string;
+		preferencesPartition: string;
 		onaction: (a: AppAction) => void;
 		onupdated: (
 			doc: Workspace,
@@ -141,6 +146,36 @@
 	let historyOpen = $state(false),
 		historyLoading = $state(false);
 	let personal = $state(false);
+	let moveToastsMuted = $state(
+		untrack(() =>
+			loadDraft(preferencesPartition, 'picklist-move-toasts-muted', false),
+		),
+	);
+	function setMoveToastsMuted(muted: boolean) {
+		moveToastsMuted = muted;
+		const failure = saveDraft(
+			preferencesPartition,
+			'picklist-move-toasts-muted',
+			muted,
+		);
+		if (failure) toast.error(failure);
+	}
+	function movedToast(message: string, undo: () => void) {
+		if (moveToastsMuted || !mounted) return;
+		toast.show(message, {
+			duration: 10000,
+			action: { label: 'Undo', run: undo },
+			secondaryAction: {
+				label: "Don't show again",
+				run: () => setMoveToastsMuted(true),
+			},
+		});
+	}
+	const same = (a: unknown, b: unknown) =>
+		JSON.stringify(a) === JSON.stringify(b);
+	function undoUnavailable() {
+		toast.error('The order has changed. Undo is no longer available.');
+	}
 	let personalOrder = $state<number[]>(
 		untrack(() => loadDraft(partition, 'workspace-personal-order', [])),
 	);
@@ -165,12 +200,139 @@
 		compare = $state<number[]>([]);
 	let dragging = $state<number | null>(null);
 	let dragOver = $state<number | null>(null);
+	let rowMotion = $state<Record<string, number>>({});
+	let columnMotion = $state<Record<string, number>>({});
+	type DragSlot = { id: string; start: number; size: number };
+	type DragGeometry = {
+		slots: DragSlot[];
+		scrollStart: number;
+		start: number;
+		size: number;
+		source: number;
+	};
+	function dragGeometry(
+		selector: string,
+		key: 'column' | 'team',
+		axis: 'x' | 'y',
+		id: string,
+	): DragGeometry | null {
+		const scroll = workspaceElement?.querySelector('.table-wrap');
+		if (!scroll) return null;
+		const slots = Array.from(
+			scroll.querySelectorAll<HTMLElement>(selector),
+		).map((el) => {
+			const rect = el.getBoundingClientRect();
+			return {
+				id: el.dataset[key]!,
+				start: axis === 'x' ? rect.left : rect.top,
+				size: axis === 'x' ? rect.width : rect.height,
+			};
+		});
+		const source = slots.findIndex((slot) => slot.id === id);
+		if (source < 0) return null;
+		return {
+			slots,
+			source,
+			scrollStart: axis === 'x' ? scroll.scrollLeft : scroll.scrollTop,
+			start: slots[source].start,
+			size: slots[source].size,
+		};
+	}
+	function dragMotion(
+		geometry: DragGeometry,
+		delta: number,
+		pointerStart: number,
+	) {
+		const { slots, source, size } = geometry;
+		const center = pointerStart + delta;
+		const target = slots.reduce(
+			(best, slot, i) =>
+				Math.abs(slot.start + slot.size / 2 - center) <
+				Math.abs(slots[best].start + slots[best].size / 2 - center)
+					? i
+					: best,
+			source,
+		);
+		const shifts: Record<string, number> = { [slots[source].id]: delta };
+		for (let i = Math.min(source, target); i <= Math.max(source, target); i++)
+			if (i !== source) shifts[slots[i].id] = target > source ? -size : size;
+		return { target: slots[target].id, shifts };
+	}
+	let hold: {
+		id: number;
+		x: number;
+		y: number;
+		timer: ReturnType<typeof setTimeout>;
+	} | null = null;
+	let suppressedClick: HTMLElement | null = null;
+	let suppressionTimer: ReturnType<typeof setTimeout> | undefined;
+	function startHold(event: PointerEvent) {
+		if (
+			event.button !== 0 ||
+			!(event.currentTarget instanceof HTMLElement) ||
+			(event.target instanceof Element &&
+				event.target.closest('textarea,input,.row-grip,.column-grip'))
+		)
+			return;
+		cancelHold();
+		const target = event.currentTarget,
+			x = event.clientX,
+			y = event.clientY;
+		hold = {
+			id: event.pointerId,
+			x,
+			y,
+			timer: setTimeout(() => {
+				hold = null;
+				suppressedClick = target;
+				clearTimeout(suppressionTimer);
+
+				target.dispatchEvent(
+					new MouseEvent('contextmenu', {
+						bubbles: true,
+						cancelable: true,
+						clientX: x,
+						clientY: y,
+						button: 2,
+					}),
+				);
+			}, 500),
+		};
+	}
+	function cancelHold(event?: PointerEvent) {
+		if (!hold || (event && hold.id !== event.pointerId)) return;
+		clearTimeout(hold.timer);
+		hold = null;
+	}
+	function moveHold(event: PointerEvent) {
+		if (
+			hold &&
+			hold.id === event.pointerId &&
+			Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > 6
+		)
+			cancelHold(event);
+	}
+	function releaseHold(event: PointerEvent) {
+		cancelHold(event);
+		if (suppressedClick) {
+			clearTimeout(suppressionTimer);
+			suppressionTimer = setTimeout(() => (suppressedClick = null), 300);
+		}
+	}
+	function suppressHeldClick(event: MouseEvent) {
+		if (suppressedClick === event.currentTarget) {
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			suppressedClick = null;
+		}
+	}
 	let pointerDrag: {
 		id: number;
 		team: number;
 		x: number;
 		y: number;
 		moved: boolean;
+		geometry: DragGeometry;
 	} | null = null;
 	let metricDetail = $state<{ team: number; column: string } | null>(null);
 	function toggleMetric(team: number, column: string) {
@@ -186,10 +348,86 @@
 	let restoreOpen = $state(false);
 	const removed = $derived(doc.removedTeams ?? []);
 
+	let addColumnOpen = $state(false);
+	let addCategory = $state<'root' | 'lovat' | 'tba'>('root');
+	let addMetricGroup = $state<MetricPickerGroup | null>(null);
+	const sourceGroups = $derived(
+		addCategory === 'root'
+			? []
+			: picklistMetricGroups(addCategory === 'lovat' ? 'scouting' : 'official'),
+	);
+	const availableGroups = $derived(
+		sourceGroups.filter((group) =>
+			group.options.some((option) => !doc.columns.includes(option.id)),
+		),
+	);
+	async function focusAddMenu() {
+		await tick();
+		document
+			.querySelector<HTMLElement>(
+				'[role="menu"][aria-label="Add column"] [role="menuitem"]:not(:disabled)',
+			)
+			?.focus();
+	}
+	function selectMetricGroup(event: MouseEvent, group: MetricPickerGroup) {
+		if (group.options.length === 1) {
+			addMetric(group.options[0].id);
+			return;
+		}
+		event.preventDefault();
+		addMetricGroup = group;
+		void focusAddMenu();
+	}
+	function backToMetrics(event: MouseEvent) {
+		event.preventDefault();
+		addMetricGroup = null;
+		void focusAddMenu();
+	}
+	let addNotesOpen = $state(false);
+	$effect(() => {
+		if (!addColumnOpen) {
+			addCategory = 'root';
+			addMetricGroup = null;
+		}
+	});
+	async function selectAddCategory(
+		event: MouseEvent,
+		category: typeof addCategory,
+	) {
+		event.preventDefault();
+		addCategory = category;
+		addMetricGroup = null;
+		await tick();
+		document
+			.querySelector<HTMLElement>(
+				'[role="menu"][aria-label="Add column"] [role="menuitem"]:not(:disabled)',
+			)
+			?.focus();
+	}
+	function openAddNote() {
+		let n = 1;
+		while (
+			doc.noteColumns.some(
+				(c) => noteColumnLabel(c.name) === (n === 1 ? 'Notes' : 'Notes ' + n),
+			)
+		)
+			n++;
+		newColumn = n === 1 ? 'Notes' : 'Notes ' + n;
+		addNotesOpen = true;
+	}
 	let columnsOpen = $state(false),
 		layoutName = $state(''),
 		newColumn = $state(''),
 		criterion = $state('');
+	const possibleNoteName = $derived(
+		!!newColumn.trim() &&
+			doc.noteColumns.length < 8 &&
+			!doc.noteColumns.some(
+				(c) =>
+					noteColumnLabel(c.name) ===
+					noteColumnLabel(newColumn.trim().slice(0, 60)),
+			),
+	);
 	let noteKey = $state(''),
 		noteText = $state(''),
 		noteBase = $state(''),
@@ -251,6 +489,7 @@
 		x: number;
 		y: number;
 		moved: boolean;
+		geometry: DragGeometry;
 	} | null = null;
 	let pendingNoteRemoval = $state('');
 	let noteRemoveOpen = $state(false);
@@ -286,16 +525,22 @@
 			},
 		};
 	}
-	function moveTableColumn(from: string, to: string) {
+	async function moveTableColumn(from: string, to: string) {
 		if (!mayEdit || from === to) return;
 		const next = tableColumns.map((c) => c.id);
 		const i = next.indexOf(from),
 			j = next.indexOf(to);
 		if (i < 0 || j < 0) return;
+		const previous = {
+			columnOrder: doc.columnOrder ? [...doc.columnOrder] : undefined,
+			columns: [...doc.columns],
+			noteColumns: clone(doc.noteColumns),
+		};
+		const label = tableColumns[i].label;
 		next.splice(i, 1);
 		next.splice(j, 0, from);
 		const rank = doc.columns.includes('rank') ? ['rank'] : [];
-		update({
+		const patch = {
 			columnOrder: next,
 			columns: [
 				...rank,
@@ -305,7 +550,23 @@
 			noteColumns: next.flatMap(
 				(id) => doc.noteColumns.find((c) => c.id === id) ?? [],
 			),
-		});
+		};
+		if (await commit({ ...clone(doc), ...patch })) {
+			movedToast(
+				'Moved ' + label + ' from column ' + (i + 3) + ' to ' + (j + 3),
+				async () => {
+					if (
+						!mounted ||
+						!mayEdit ||
+						!same(doc.columnOrder, patch.columnOrder) ||
+						!same(doc.columns, patch.columns) ||
+						!same(doc.noteColumns, patch.noteColumns)
+					)
+						return undoUnavailable();
+					await commit({ ...clone(doc), ...previous });
+				},
+			);
+		}
 	}
 	function shiftTableColumn(id: string, delta: number) {
 		const index = tableColumns.findIndex((c) => c.id === id);
@@ -316,7 +577,11 @@
 		if (!mayEdit || event.button !== 0) return;
 		event.preventDefault();
 		event.stopPropagation();
+		const geometry = dragGeometry('th[data-column]', 'column', 'x', column);
+		if (!geometry) return;
+		cancelHold();
 		columnPointer = {
+			geometry,
 			id: event.pointerId,
 			column,
 			x: event.clientX,
@@ -337,16 +602,23 @@
 			return;
 		columnPointer.moved = true;
 		columnDragging = columnPointer.column;
-		const header = document
-			.elementFromPoint(event.clientX, event.clientY)
-			?.closest<HTMLElement>('th[data-column]');
-		columnTarget = header?.dataset.column ?? '';
 		const scroll = workspaceElement?.querySelector('.table-wrap');
 		if (scroll) {
 			const bounds = scroll.getBoundingClientRect();
 			if (event.clientX > bounds.right - 35) scroll.scrollLeft += 16;
 			else if (event.clientX < bounds.left + 35) scroll.scrollLeft -= 16;
 		}
+		const g = columnPointer.geometry;
+		const motion = dragMotion(
+			g,
+			event.clientX -
+				columnPointer.x +
+				(scroll?.scrollLeft ?? g.scrollStart) -
+				g.scrollStart,
+			columnPointer.x,
+		);
+		columnTarget = motion.target;
+		columnMotion = motion.shifts;
 	}
 	function finishColumnDrag(event?: PointerEvent, cancel = false) {
 		if (!columnPointer || (event && event.pointerId !== columnPointer.id))
@@ -356,11 +628,13 @@
 		columnPointer = null;
 		columnDragging = '';
 		columnTarget = '';
+		columnMotion = {};
 		if (!cancel && moved && target) moveTableColumn(column, target);
 	}
 	async function openColumnMenu(event: MouseEvent | KeyboardEvent, id: string) {
 		event.preventDefault();
 		rowMenu = null;
+		cancelHold();
 		const rect = (event.currentTarget as HTMLElement).getBoundingClientRect(),
 			bounds = workspaceElement?.getBoundingClientRect();
 		const context = event.type === 'contextmenu';
@@ -391,7 +665,7 @@
 			columnMenu = null;
 			workspaceElement
 				?.querySelector<HTMLElement>(
-					'th[data-column="' + CSS.escape(id) + '"] .column-actions',
+					'th[data-column="' + CSS.escape(id) + '"] .column-grip',
 				)
 				?.focus();
 			event.preventDefault();
@@ -832,24 +1106,73 @@
 		const visibleSet = new Set(shown);
 		let index = 0;
 		const next = base.map((n) => (visibleSet.has(n) ? moved[index++] : n));
+		const prior = {
+			personal,
+			personalOrder: [...personalOrder],
+			teams: [...doc.teams],
+			mode: doc.mode,
+			sort,
+			ascending,
+			pinned: [...doc.pinned],
+			removed: [...removed],
+		};
+		const persisted = mergeDraftOrder(next, fullOrder);
 		if (personal) {
 			personalOrder = next;
 			saveDraft(partition, 'workspace-personal-order', next);
 			sort = '';
-		} else if (
-			await commit({
-				...clone(doc),
-				teams: mergeDraftOrder(next, fullOrder),
-				mode: 'manual',
-			})
-		)
+		} else {
+			if (!(await commit({ ...clone(doc), teams: persisted, mode: 'manual' })))
+				return;
 			sort = '';
+		}
+		movedToast(
+			'Moved ' +
+				team +
+				' from row ' +
+				(shown.indexOf(team) + 1) +
+				' to ' +
+				(shown.indexOf(target) + 1),
+			async () => {
+				if (
+					!mounted ||
+					!mayEdit ||
+					personal !== prior.personal ||
+					!same(doc.pinned, prior.pinned) ||
+					!same(removed, prior.removed) ||
+					sort !== ''
+				)
+					return undoUnavailable();
+				if (prior.personal) {
+					if (!same(personalOrder, next)) return undoUnavailable();
+					personalOrder = prior.personalOrder;
+					saveDraft(partition, 'workspace-personal-order', personalOrder);
+				} else {
+					if (!same(doc.teams, persisted) || doc.mode !== 'manual')
+						return undoUnavailable();
+					if (
+						!(await commit({
+							...clone(doc),
+							teams: prior.teams,
+							mode: prior.mode,
+						}))
+					)
+						return;
+				}
+				sort = prior.sort;
+				ascending = prior.ascending;
+			},
+		);
 	}
 	function startPointerDrag(event: PointerEvent, team: number) {
 		if (!reorderable || event.button !== 0) return;
 		event.preventDefault();
 		event.stopPropagation();
+		const geometry = dragGeometry('tr[data-team]', 'team', 'y', String(team));
+		if (!geometry) return;
+		cancelHold();
 		pointerDrag = {
+			geometry,
 			id: event.pointerId,
 			team,
 			x: event.clientX,
@@ -868,16 +1191,23 @@
 			return;
 		pointerDrag.moved = true;
 		dragging = pointerDrag.team;
-		const row = document
-			.elementFromPoint(event.clientX, event.clientY)
-			?.closest('tr[data-team]') as HTMLElement | null;
-		dragOver = row ? Number(row.dataset.team) : null;
 		const scroll = workspaceElement?.querySelector('.table-wrap');
 		if (scroll) {
 			const bounds = scroll.getBoundingClientRect();
 			if (event.clientY > bounds.bottom - 30) scroll.scrollTop += 16;
 			else if (event.clientY < bounds.top + 30) scroll.scrollTop -= 16;
 		}
+		const g = pointerDrag.geometry;
+		const motion = dragMotion(
+			g,
+			event.clientY -
+				pointerDrag.y +
+				(scroll?.scrollTop ?? g.scrollStart) -
+				g.scrollStart,
+			pointerDrag.y,
+		);
+		dragOver = Number(motion.target);
+		rowMotion = motion.shifts;
 	}
 	function finishPointerDrag(event: PointerEvent, cancel = false) {
 		if (!pointerDrag || event.pointerId !== pointerDrag.id) return;
@@ -887,6 +1217,7 @@
 		pointerDrag = null;
 		dragging = null;
 		dragOver = null;
+		rowMotion = {};
 		if (!cancel && moved && to !== null) void reorder(from, to);
 	}
 
@@ -1144,7 +1475,7 @@
 			? compare.filter((x) => x !== n)
 			: [...compare.slice(-3), n];
 	}
-	function addNoteColumn() {
+	async function addNoteColumn() {
 		const name = newColumn.trim().slice(0, 60);
 		if (
 			!name ||
@@ -1154,10 +1485,15 @@
 			)
 		)
 			return;
-		update({
-			noteColumns: [...doc.noteColumns, { id: crypto.randomUUID(), name }],
-		});
-		newColumn = '';
+		if (
+			await commit({
+				...clone(doc),
+				noteColumns: [...doc.noteColumns, { id: crypto.randomUUID(), name }],
+			})
+		) {
+			newColumn = '';
+			addNotesOpen = false;
+		}
 	}
 	function removeColumn(id: string) {
 		if (
@@ -1176,18 +1512,6 @@
 			Object.entries(next.leases).filter(([k]) => !k.endsWith(':' + id)),
 		);
 		void commit(next);
-	}
-	function moveColumn(id: string, delta: number) {
-		if (id !== 'rank') {
-			shiftTableColumn(id, delta);
-			return;
-		}
-		const next = [...doc.columns],
-			i = next.indexOf(id),
-			j = i + delta;
-		if (j < 0 || j >= next.length) return;
-		[next[i], next[j]] = [next[j], next[i]];
-		update({ columns: next });
 	}
 	function addMetric(id: string) {
 		if (!id || doc.columns.includes(id) || doc.columns.length >= 14) return;
@@ -1318,18 +1642,24 @@
 		dismissColumnMenu(event);
 	}}
 	onpointermove={(event) => {
+		moveHold(event);
 		movePointerDrag(event);
 		moveColumnDrag(event);
 	}}
 	onpointerup={(event) => {
+		releaseHold(event);
 		finishPointerDrag(event);
 		finishColumnDrag(event);
 	}}
 	onpointercancel={(event) => {
+		releaseHold(event);
 		finishPointerDrag(event, true);
 		finishColumnDrag(event, true);
 	}}
 	onblur={() => {
+		cancelHold();
+		suppressedClick = null;
+		rowMotion = {};
 		pointerDrag = null;
 		finishColumnDrag(undefined, true);
 		dragging = null;
@@ -1347,6 +1677,7 @@
 
 <section
 	class="workspace"
+	class:drag-preview={!!columnDragging || dragging !== null}
 	aria-label="Desktop picklist workspace"
 	bind:this={workspaceElement}
 >
@@ -1368,13 +1699,6 @@
 				><Icon name="filter_list" size={24} />{#if activeFilters}<span
 						class="badge">{activeFilters}</span
 					>{/if}</button
-			>
-			<button
-				class="tool"
-				aria-label="Columns & weights"
-				title="Columns & weights"
-				onclick={() => (columnsOpen = true)}
-				><Icon name="view_column" size={24} /></button
 			>
 			<button
 				class="tool"
@@ -1440,7 +1764,19 @@
 					aria-label="More actions"
 					title="More actions"><Icon name="more_horiz" size={24} /></button
 				>{/snippet}
+			{#if moveToastsMuted}<MenuItem
+					label="Show move notifications"
+					onclick={() => setMoveToastsMuted(false)}
+				/>{/if}
 			{#if admin}
+				<MenuItem
+					label="Layouts & weights"
+					disabled={!mayEdit}
+					onclick={() => {
+						menuOpen = false;
+						columnsOpen = true;
+					}}
+				/>
 				<MenuItem
 					label={doc.mode === 'manual'
 						? 'Switch to weighted order'
@@ -1579,8 +1915,6 @@
 								class:note-col={c.kind === 'note'}
 								class:score-column={c.kind === 'score'}
 								class:record-column={c.kind === 'record'}
-								class:column-target={columnTarget === c.id &&
-									columnDragging !== c.id}
 								class:column-dragging={columnDragging === c.id}
 								aria-sort={c.kind === 'note' || c.kind === 'record'
 									? undefined
@@ -1589,7 +1923,16 @@
 											? 'ascending'
 											: 'descending'
 										: 'none'}
+								style:transform={columnMotion[c.id]
+									? 'translateX(' + columnMotion[c.id] + 'px)'
+									: undefined}
+								onpointerdown={startHold}
+								onclickcapture={suppressHeldClick}
 								oncontextmenu={(event) => openColumnMenu(event, c.id)}
+								onkeydown={(event) => {
+									if (event.key === 'F10' && event.shiftKey)
+										void openColumnMenu(event, c.id);
+								}}
 							>
 								<div class="column-header">
 									{#if mayEdit}<button
@@ -1612,21 +1955,139 @@
 												/>{/if}</button
 										>
 									{/if}
-									<button
-										class="column-actions"
-										aria-haspopup="menu"
-										aria-label={c.label + ' column actions'}
-										title="Column actions"
-										onclick={(event) => openColumnMenu(event, c.id)}
-										onkeydown={(event) => {
-											if (event.key === 'F10' && event.shiftKey)
-												void openColumnMenu(event, c.id);
-										}}><Icon name="more_horiz" size={16} /></button
-									>
 								</div>
 							</th>
 						{/each}
-						<th class="row-action-col" aria-label="Actions"></th>
+						<th
+							scope="col"
+							class="add-column-cell"
+							aria-label="Add column control"
+							><Menu label="Add column" bind:open={addColumnOpen}>
+								{#snippet trigger(attrs)}
+									<button
+										{...attrs}
+										class="add-column-button"
+										aria-label="Add column"
+										title="Add column"
+										disabled={!mayEdit}><Icon name="add" size={24} /></button
+									>
+								{/snippet}
+								{#if addCategory === 'root'}
+									<MenuItem
+										label="Lovat metric"
+										onclick={(event) => selectAddCategory(event, 'lovat')}
+									>
+										{#snippet icon()}<img
+												class="provider-logo lovat-provider-logo"
+												src="/favicon.png"
+												alt=""
+												width="18"
+												height="18"
+											/>{/snippet}
+									</MenuItem>
+									<MenuItem
+										label="TBA metric"
+										onclick={(event) => selectAddCategory(event, 'tba')}
+									>
+										{#snippet icon()}<img
+												class="provider-logo"
+												src="/sources/tba.png"
+												alt=""
+												width="18"
+												height="18"
+											/>{/snippet}
+									</MenuItem>
+									<MenuItem
+										label="Notes"
+										disabled={!mayEdit || doc.noteColumns.length >= 8}
+										onclick={openAddNote}
+									>
+										{#snippet icon()}<Icon name="edit" size={18} />{/snippet}
+									</MenuItem>
+								{:else}
+									{#if !addMetricGroup}<MenuItem
+											label={addCategory === 'lovat'
+												? 'Lovat metrics'
+												: 'TBA metrics'}
+											onclick={(event) => selectAddCategory(event, 'root')}
+										>
+											{#snippet icon()}<Icon
+													name="arrow_back"
+													size={18}
+												/>{/snippet}
+										</MenuItem>
+										<MenuSeparator />{/if}
+									{#if !addMetricGroup && addCategory === 'lovat' && !tableColumns.some((c) => c.id === 'pick-score')}
+										<MenuItem
+											label="Pick score"
+											onclick={() => restoreSummaryColumn('pick-score')}
+											>{#snippet icon()}<Icon
+													name="add"
+													size={18}
+												/>{/snippet}</MenuItem
+										>
+									{:else if !addMetricGroup && addCategory === 'tba' && !tableColumns.some((c) => c.id === 'record')}
+										<MenuItem
+											label="Record"
+											onclick={() => restoreSummaryColumn('record')}
+											>{#snippet icon()}<Icon
+													name="add"
+													size={18}
+												/>{/snippet}</MenuItem
+										>
+									{/if}
+
+									{#if addMetricGroup}
+										<MenuItem
+											label={addMetricGroup.label}
+											onclick={backToMetrics}
+											>{#snippet icon()}<Icon
+													name="arrow_back"
+													size={18}
+												/>{/snippet}</MenuItem
+										>
+										<MenuSeparator />
+										{#each addMetricGroup.options as option (option.id)}
+											<MenuItem
+												label={option.label}
+												disabled={doc.columns.includes(option.id) ||
+													doc.columns.length >= 14}
+												onclick={() => addMetric(option.id)}
+												>{#snippet icon()}<Icon
+														name="add"
+														size={18}
+													/>{/snippet}</MenuItem
+											>
+										{/each}
+									{:else}
+										{#each availableGroups as group (group.id)}
+											<MenuItem
+												label={group.label}
+												disabled={doc.columns.length >= 14}
+												onclick={(event) => selectMetricGroup(event, group)}
+												>{#snippet icon()}<Icon
+														name={group.options.length > 1
+															? 'chevron_right'
+															: 'add'}
+														size={18}
+													/>{/snippet}</MenuItem
+											>
+										{:else}
+											<MenuItem label="All metrics added" disabled />
+										{/each}
+									{/if}
+									{#if addCategory === 'tba'}
+										<MenuSeparator />
+										<a
+											class="source-attribution"
+											href="https://www.thebluealliance.com/"
+											target="_blank"
+											rel="noopener noreferrer">Powered by The Blue Alliance</a
+										>
+									{/if}
+								{/if}
+							</Menu></th
+						>
 					</tr></thead
 				>
 				<tbody
@@ -1636,8 +2097,12 @@
 							data-team={n}
 							class:chosen={selected === n}
 							class:excluded={!!doc.assessments[n]?.dnpReason}
-							class:drag-target={dragOver === n && dragging !== n}
 							class:dragging-row={dragging === n}
+							style:transform={rowMotion[n]
+								? 'translateY(' + rowMotion[n] + 'px)'
+								: undefined}
+							onpointerdown={startHold}
+							onclickcapture={suppressHeldClick}
 							oncontextmenu={(event) => openRowMenu(event, n)}
 						>
 							<td class="rank-col"
@@ -1704,7 +2169,13 @@
 							>
 							{#each tableColumns as c (c.id)}
 								{#if c.kind === 'score'}
-									<td class="numeric score score-column"
+									<td
+										class="numeric score score-column"
+										data-column={c.id}
+										class:column-dragging={columnDragging === c.id}
+										style:transform={columnMotion[c.id]
+											? 'translateX(' + columnMotion[c.id] + 'px)'
+											: undefined}
 										><button
 											class="metric-cell"
 											aria-label={'Details for ' + n + ' · Pick score'}
@@ -1724,7 +2195,13 @@
 										></td
 									>
 								{:else if c.kind === 'record'}
-									<td class="numeric record-column"
+									<td
+										class="numeric record-column"
+										data-column={c.id}
+										class:column-dragging={columnDragging === c.id}
+										style:transform={columnMotion[c.id]
+											? 'translateX(' + columnMotion[c.id] + 'px)'
+											: undefined}
 										>{session.standings.find(
 											(x) => x.eventId === eventId && x.team.number === n,
 										)?.record ?? '—'}</td
@@ -1734,6 +2211,11 @@
 									<td
 										class="numeric"
 										class:missing={v?.value == null}
+										data-column={c.id}
+										class:column-dragging={columnDragging === c.id}
+										style:transform={columnMotion[c.id]
+											? 'translateX(' + columnMotion[c.id] + 'px)'
+											: undefined}
 										style={color(c.id, v?.value)}
 									>
 										<button
@@ -1768,6 +2250,11 @@
 									{@const l = activeLease(doc, k, leaseNow)}
 									<td
 										class="note"
+										data-column={c.id}
+										class:column-dragging={columnDragging === c.id}
+										style:transform={columnMotion[c.id]
+											? 'translateX(' + columnMotion[c.id] + 'px)'
+											: undefined}
 										class:editing-note={noteOpen && noteKey === k}
 									>
 										{#if noteOpen && noteKey === k}
@@ -1844,17 +2331,7 @@
 										{/if}
 									</td>
 								{/if}
-							{/each}
-							<td class="row-action-col"
-								><button
-									class="row-action"
-									aria-label={'Team ' + n + ' actions'}
-									title="Team actions"
-									aria-haspopup="menu"
-									onclick={(event) => openRowMenu(event, n)}
-									><Icon name="more_horiz" size={18} /></button
-								></td
-							>
+							{/each}<td class="add-column-cell" aria-hidden="true"></td>
 						</tr>
 
 						{#if metricDetail?.team === n}
@@ -2239,61 +2716,20 @@
 		>
 	{/snippet}
 </Dialog>
-<Dialog bind:open={columnsOpen} title="Columns, layouts and weighted criteria">
-	<div class="config">
-		<h3>Metric columns</h3>
-		{#if !tableColumns.some((c) => c.id === 'pick-score')}<Button
-				variant="secondary"
-				disabled={!mayEdit}
-				onclick={() => restoreSummaryColumn('pick-score')}
-				>Add pick score</Button
-			>{/if}
-		{#if !tableColumns.some((c) => c.id === 'record')}<Button
-				variant="secondary"
-				disabled={!mayEdit}
-				onclick={() => restoreSummaryColumn('record')}>Add record</Button
-			>{/if}
-		<Select
-			label="Add metric"
-			items={[
-				{ value: '', label: 'Choose metric' },
-				...picklistMetricColumns
-					.filter((c) => !doc.columns.includes(c.id))
-					.map((c) => ({ value: c.id, label: c.label })),
-			]}
-			bind:value={
-				() => '',
-				(v) => {
-					if (v) addMetric(v);
-				}
-			}
-		/>
-		{#each columns as c (c.id)}<div class="config-row">
-				<span>{c.label}</span><button
-					disabled={!mayEdit}
-					onclick={() => moveColumn(c.id, -1)}
-					aria-label="Move column up"><Icon name="arrow_up" size={20} /></button
-				><button
-					disabled={!mayEdit}
-					onclick={() => moveColumn(c.id, 1)}
-					aria-label="Move column down"
-					><Icon name="arrow_down" size={20} /></button
-				><button
-					disabled={!mayEdit}
-					onclick={() =>
-						update({ columns: doc.columns.filter((x) => x !== c.id) })}
-					>Remove</button
-				>
-			</div>{/each}
-		<Button
-			variant="secondary"
-			disabled={!mayEdit}
-			onclick={() =>
-				update({
-					columns: [...defaultPicklistColumns],
-					columnOrder: undefined,
-				})}>Reset columns</Button
+
+<Dialog bind:open={addNotesOpen} title="Add notes column">
+	<TextField label="Note column name" bind:value={newColumn} />
+	{#snippet actions()}
+		<Button variant="secondary" onclick={() => (addNotesOpen = false)}
+			>Cancel</Button
 		>
+		<Button disabled={!mayEdit || !possibleNoteName} onclick={addNoteColumn}
+			>Add note column</Button
+		>
+	{/snippet}
+</Dialog>
+<Dialog bind:open={columnsOpen} title="Layouts and weights">
+	<div class="config">
 		<h3>Saved layouts</h3>
 		<TextField label="Layout name" bind:value={layoutName} /><Button
 			disabled={!mayEdit || !layoutName.trim()}
@@ -2314,18 +2750,15 @@
 					>Remove</button
 				>
 			</div>{/each}
-		<h3>Note columns</h3>
-		<TextField label="Note column name" bind:value={newColumn} /><Button
-			disabled={!mayEdit || !newColumn.trim() || doc.noteColumns.length >= 8}
-			onclick={addNoteColumn}>Add note column</Button
+		<Button
+			variant="secondary"
+			disabled={!mayEdit}
+			onclick={() =>
+				update({
+					columns: [...defaultPicklistColumns],
+					columnOrder: undefined,
+				})}>Reset layout</Button
 		>
-		{#each doc.noteColumns as c (c.id)}<div class="config-row">
-				<span>{noteColumnLabel(c.name)}</span><button
-					disabled={!mayEdit}
-					onclick={() => removeTableColumn(c.id)}
-					>Remove column &amp; notes</button
-				>
-			</div>{/each}
 		<h3>Weighted formula</h3>
 		<small
 			>Positive weights prefer higher values; negative weights prefer lower.
@@ -2593,6 +3026,53 @@
 		line-height: 1.2;
 		white-space: nowrap;
 	}
+	:global(.mg2-menu[aria-label='Add column']) {
+		box-shadow: none;
+		max-height: min(420px, calc(100dvh - 16px));
+		width: min(360px, calc(100vw - 16px));
+		overflow-x: hidden;
+	}
+	.table-wrap .add-column-cell {
+		width: 38px;
+		min-width: 38px;
+		max-width: 38px;
+		padding: 0 4px;
+		text-align: center;
+	}
+	.add-column-button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 30px;
+		height: 30px;
+		border-radius: 5px;
+	}
+
+	:global(.mg2-menu[aria-label='Add column'] .mg2-menu-item) {
+		width: 100%;
+		max-width: 100%;
+	}
+	:global(.mg2-menu[aria-label='Add column'] .mg2-menu-label) {
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+	.lovat-provider-logo {
+		transform: scale(1.17);
+	}
+	.source-attribution {
+		display: block;
+		color: var(--table-muted);
+		font-size: 11px;
+		padding: 7px 10px;
+		text-align: left;
+	}
+	.provider-logo {
+		object-fit: contain;
+		border-radius: 3px;
+	}
+	.add-column-button:hover {
+		background: var(--mg-control-selected, #353535);
+	}
 	.column-header {
 		display: flex;
 		align-items: center;
@@ -2601,7 +3081,7 @@
 		white-space: nowrap;
 	}
 	.numeric .column-header {
-		justify-content: flex-end;
+		justify-content: center;
 	}
 	.column-title {
 		display: inline-flex;
@@ -2609,35 +3089,59 @@
 		gap: 2px;
 		white-space: nowrap;
 	}
-	.column-grip,
-	.column-actions {
+	.column-grip {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
 		flex: none;
 		color: var(--table-muted);
-		opacity: 0.55;
-	}
-	.column-grip {
-		touch-action: none;
+		opacity: 0;
 		cursor: grab;
+		touch-action: none;
+		transition: opacity 100ms ease;
 	}
-	.column-actions {
-		cursor: pointer;
-	}
-	th:hover .column-grip,
-	th:hover .column-actions,
-	th:focus-within .column-grip,
-	th:focus-within .column-actions {
+	thead:hover .column-grip,
+	thead:has(.column-grip:focus-visible) .column-grip,
+	.column-dragging .column-grip {
 		opacity: 1;
 	}
-	.table-wrap th.column-target {
-		outline: 1px solid var(--mg-primary, #b59aff);
+	.drag-preview .table-wrap th[data-column],
+	.drag-preview .table-wrap td[data-column],
+	.drag-preview .table-wrap tr[data-team] {
+		transition: transform 140ms cubic-bezier(0.2, 0.75, 0.3, 1);
+	}
+	.table-wrap td[data-column] {
+		position: relative;
+	}
+	.drag-preview .table-wrap th.column-dragging,
+	.drag-preview .table-wrap td.column-dragging {
+		transition: none;
+		z-index: 4;
+		background: var(--mg-control-selected, #353535);
+		outline: 1px solid var(--table-line);
 		outline-offset: -1px;
 	}
 	.table-wrap th.column-dragging {
-		opacity: 0.6;
+		z-index: 5;
+		cursor: grabbing;
 	}
+	.drag-preview .table-wrap tr.dragging-row {
+		position: relative;
+		z-index: 4;
+		transition: none;
+	}
+	.table-wrap tr.dragging-row td {
+		background: var(--mg-control-selected, #353535);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.drag-preview .table-wrap th[data-column],
+		.drag-preview .table-wrap td[data-column],
+		.drag-preview .table-wrap tr[data-team],
+		.column-grip {
+			transition: none;
+		}
+	}
+
 	th button {
 		font-weight: inherit;
 		padding: 0;
@@ -2682,14 +3186,16 @@
 		color: var(--table-muted);
 	}
 	.row-grip {
-		opacity: 0.55;
+		opacity: 0;
 		cursor: grab;
 		touch-action: none;
 		padding: 0;
 		width: 20px;
 		height: 20px;
 	}
-	tr:hover .row-grip {
+	tr:hover .row-grip,
+	tr:has(.row-grip:focus-visible) .row-grip,
+	tr.dragging-row .row-grip {
 		opacity: 1;
 	}
 	tr:has(.row-grip) .rank-number {
@@ -2697,7 +3203,7 @@
 	}
 	.table-wrap td.numeric,
 	.table-wrap th.numeric {
-		text-align: right;
+		text-align: center;
 		min-width: 67px;
 	}
 	.table-wrap .record-column {
@@ -2732,23 +3238,6 @@
 	}
 	.metric-cell[aria-expanded='true'] {
 		color: var(--mg-primary, #b59aff);
-	}
-	.table-wrap .row-action-col {
-		width: 32px;
-		min-width: 32px;
-		padding: 0 2px;
-		text-align: center;
-	}
-	.row-action {
-		height: 44px;
-		width: 28px;
-		display: grid;
-		place-items: center;
-		color: var(--table-muted);
-		border-radius: 6px;
-	}
-	.row-action:hover {
-		background: var(--mg-control-selected, #353535);
 	}
 	.table-wrap .metric-detail-row td {
 		padding: 0;
@@ -2792,12 +3281,6 @@
 		font-size: 11px;
 		color: var(--table-muted);
 		font-weight: 400;
-	}
-	.table-wrap tr.dragging-row td {
-		opacity: 0.55;
-	}
-	.table-wrap tr.drag-target td {
-		box-shadow: inset 0 2px var(--mg-primary, #b59aff);
 	}
 
 	.team strong {

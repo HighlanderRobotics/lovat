@@ -3,6 +3,7 @@ import { ROBOT_COVERAGE } from '#lib/api/comparison-types.ts';
 import {
 	scorePicklistRows,
 	picklistMetricColumns,
+	officialObservationKind,
 	type MetricCriterion,
 	type MetricColumn,
 } from './metrics.ts';
@@ -14,29 +15,18 @@ export function metricObservations(
 	row: ComparisonRow,
 	column: MetricColumn,
 ): MetricObservation[] {
-	const supported =
-		!!column.metric ||
-		[
-			'allianceScore',
-			'recentScore',
-			'scoreChange',
-			'scoreSpread',
-			'opponentScore',
-			'margin',
-			'winRate',
-			'allianceAuto',
-		].includes(column.id);
-	if (!supported) return [];
+	const kind = officialObservationKind(column.id);
+	if (!column.metric && !kind) return [];
 	return row.observations.map((o) => {
 		let value: number | null = null;
 		if (column.metric) {
 			value = o.scout[column.metric] ?? null;
-		} else if (column.id === 'opponentScore') value = o.opponent;
-		else if (column.id === 'allianceAuto') value = o.auto;
-		else if (column.id === 'margin')
+		} else if (kind === 'opponent') value = o.opponent;
+		else if (kind === 'auto') value = o.auto;
+		else if (kind === 'margin')
 			value =
 				o.score === null || o.opponent === null ? null : o.score - o.opponent;
-		else if (column.id === 'winRate')
+		else if (kind === 'winRate')
 			value =
 				o.score === null || o.opponent === null
 					? null

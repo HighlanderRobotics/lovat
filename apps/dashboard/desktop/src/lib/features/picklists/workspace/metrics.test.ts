@@ -7,6 +7,7 @@ import type {
 import type { RobotSeries } from '#lib/api/comparison-types.ts';
 import {
 	buildPicklistMetricRows,
+	picklistMetricGroups,
 	normalizePicklistColumns,
 	defaultPicklistColumns,
 	filterPicklistRows,
@@ -49,6 +50,25 @@ const series: RobotSeries = {
 };
 const rows = buildPicklistMetricRows(roster, [], eventId, schedule, series, 3);
 describe('picklist metrics', () => {
+	it('groups metric variants and calculates median, minimum and maximum from actual known observations', () => {
+		const group = picklistMetricGroups('scouting').find(
+			(g) => g.id === 'totalPoints',
+		)!;
+		expect(group.options.map((o) => o.label)).toContain('Median');
+		expect(rows[0].cells['median:totalPoints']).toEqual({
+			value: 10,
+			samples: 3,
+			eligible: 5,
+		});
+		expect(rows[0].cells['min:totalPoints'].value).toBe(0);
+		expect(rows[0].cells['max:totalPoints'].value).toBe(20);
+		expect(rows[1].cells['median:totalPoints'].value).toBeNull();
+		expect(rows[2].cells['max:totalPoints'].value).toBeNull();
+		expect(rows[0].cells['official:median:allianceScore'].value).toBe(10);
+		expect(rows[0].cells['official:min:opponentScore'].value).toBe(0);
+		expect(rows[0].cells['official:max:allianceAuto'].value).toBeNull();
+	});
+
 	it('keeps recent chronological windows, real zero, coverage, and unknown distinct', () => {
 		expect(rows[0].cells['recent:totalPoints']).toEqual({
 			value: 10,

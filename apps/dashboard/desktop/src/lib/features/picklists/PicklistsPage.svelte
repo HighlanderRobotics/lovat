@@ -1064,6 +1064,7 @@
 					{session}
 					{current}
 					partition={localPartition}
+					preferencesPartition={store.partition}
 					{onaction}
 					onupdated={updateWorkspace}
 					onduplicate={duplicateWorkspace}

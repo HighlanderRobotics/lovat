@@ -70,8 +70,10 @@ test('desktop workspace glyphs are visible and use valid artwork', async ({
 	await expectGlyphs(page);
 	await workspace.getByRole('button', { name: 'Pin 8033' }).click();
 	await expectGlyphs(page);
-	await workspace.getByRole('button', { name: 'Columns & weights' }).click();
-	await expect(page.getByRole('dialog')).toBeVisible();
+	await workspace
+		.getByRole('button', { name: 'Add column', exact: true })
+		.click();
+	await expect(page.getByRole('menu', { name: 'Add column' })).toBeVisible();
 	await expectGlyphs(page);
 });
 
