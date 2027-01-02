@@ -399,9 +399,7 @@
 	// Keep Figma-derived fallback scenes at their intrinsic size; only the
 	// implemented screens may participate in the responsive desktop grid.
 	const wideFrame = $derived(desktopLayout && !!Screen);
-	const frameWidth = $derived(
-		wideFrame ? windowWidth - desktopRailWidth - 48 : 393,
-	);
+	const frameWidth = $derived(wideFrame ? windowWidth - desktopRailWidth : 393);
 	const scale = $derived(Math.min(width / 393, 1));
 	const displayHeight = $derived(
 		!reference && availableHeight > 0

@@ -11,6 +11,7 @@ export function deriveCustomRatings(
 	schedule: EventSchedule,
 	forms: readonly FormDefinition[],
 	roster: readonly number[] = [],
+	includeSamples = false,
 ): CustomRatingMetric[] {
 	if (schedule.eventId !== eventId)
 		throw new Error('Schedule event does not match this workspace.');
@@ -27,7 +28,11 @@ export function deriveCustomRatings(
 			for (const team of scheduled) teams.add(team);
 		}
 	}
-	return formRatingMetrics({ event: eventId, matches: slots, teams }, forms);
+	return formRatingMetrics(
+		{ event: eventId, matches: slots, teams },
+		forms,
+		includeSamples,
+	);
 }
 interface FormPage {
 	items: { id: string; value: FormDefinition; deleted: boolean }[];
@@ -39,6 +44,7 @@ export async function loadCustomRatings(
 	data: DashboardDataSource,
 	eventId: string,
 	isCurrent: () => boolean,
+	includeSamples = false,
 ) {
 	if (data.kind !== 'api')
 		throw new Error('Custom form ratings require a connected workspace.');
@@ -81,6 +87,7 @@ export async function loadCustomRatings(
 		schedule,
 		[...forms.values()],
 		roster.map((team) => team.number),
+		includeSamples,
 	);
 }
 

@@ -94,12 +94,13 @@ for (const width of [1050, 1440, 1920]) {
 					.boundingBox(),
 			]);
 			expect(frame?.width, path).toBeGreaterThan(width * 0.65);
-			expect(frame!.x, path).toBeGreaterThanOrEqual(rail!.width + 24);
-			expect(frame!.x + frame!.width, path).toBeLessThanOrEqual(width - 23);
-			expect(
-				Math.abs(frame!.width - (width - rail!.width - 48)),
-				path,
-			).toBeLessThan(2);
+			expect(Math.abs(frame!.x - (rail!.x + rail!.width)), path).toBeLessThan(
+				2,
+			);
+			expect(Math.abs(frame!.x + frame!.width - width), path).toBeLessThan(2);
+			expect(Math.abs(frame!.width - (width - rail!.width)), path).toBeLessThan(
+				2,
+			);
 			expect(frame!.height, path).toBeGreaterThanOrEqual(858);
 		}
 	});

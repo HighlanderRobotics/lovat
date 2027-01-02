@@ -5,13 +5,10 @@
 	import { IconButton } from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { ComparisonRow } from '#lib/features/strategy/comparison/model.ts';
 	import { formatCell } from '#lib/features/strategy/comparison/model.ts';
-	import {
-		normalizePicklistColumns,
-		picklistMetricColumns,
-	} from './metrics.ts';
+	import type { MetricColumn } from './metrics.ts';
 	let {
 		row,
-		columnIds,
+		fields,
 		onteam,
 		onreports,
 		onpit,
@@ -20,7 +17,7 @@
 		notes,
 	}: {
 		row: ComparisonRow | undefined;
-		columnIds: readonly string[];
+		fields: readonly MetricColumn[];
 		onteam: (team: number) => void;
 		onreports?: (team: number) => void;
 		onpit?: (team: number) => void;
@@ -28,11 +25,6 @@
 		actions?: Snippet;
 		notes?: Snippet;
 	} = $props();
-	const fields = $derived(
-		normalizePicklistColumns(columnIds).map((id) =>
-			picklistMetricColumns.find((c) => c.id === id)!,
-		),
-	);
 </script>
 
 <aside aria-label="Selected team details" class="inspector">

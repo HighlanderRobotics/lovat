@@ -13,6 +13,25 @@
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import Icon from '#lib/components/Icon.svelte';
 	import { toast } from '#lib/toast.svelte.ts';
+	import {
+		performanceRange,
+		performanceBackground,
+		lowerIsBetter,
+		recordScore,
+	} from './performance-colors.ts';
+	import {
+		deriveCustomRatings,
+		loadCustomRatings,
+	} from '../custom-form-metrics.ts';
+	import {
+		formColumnsFor,
+		formColumnId,
+		formColumnDescriptor,
+		formColumnHeading,
+		formMetricSamples,
+		withFormMetricCells,
+		type FormColumns,
+	} from './form-columns.ts';
 	import TeamLogo from '#lib/shared/components/TeamLogo.svelte';
 	import {
 		makePicklistPreview,
@@ -73,6 +92,7 @@
 		current,
 		partition,
 		preferencesPartition,
+		performanceColors = false,
 		onaction,
 		onupdated,
 		onduplicate,
@@ -81,6 +101,7 @@
 		current: Picklist;
 		partition: string;
 		preferencesPartition: string;
+		performanceColors?: boolean;
 		onaction: (a: AppAction) => void;
 		onupdated: (
 			doc: Workspace,
@@ -190,8 +211,7 @@
 		filterTier = $state('');
 	let sort = $state(''),
 		ascending = $state(true),
-		recent = $state('4'),
-		heatmap = $state(false);
+		recent = $state('4');
 	let filtersOpen = $state(false),
 		menuOpen = $state(false);
 	const activeFilters = $derived(
@@ -272,7 +292,7 @@
 			event.button !== 0 ||
 			!(event.currentTarget instanceof HTMLElement) ||
 			(event.target instanceof Element &&
-				event.target.closest('textarea,input,.row-grip,.column-grip'))
+				event.target.closest('textarea,input,.row-grip'))
 		)
 			return;
 		cancelHold();
@@ -350,12 +370,236 @@
 	const removed = $derived(doc.removedTeams ?? []);
 
 	let addColumnOpen = $state(false);
-	let addCategory = $state<'root' | 'lovat' | 'tba'>('root');
+	let addCategory = $state<'root' | 'lovat' | 'tba' | 'forms'>('root');
+	let placingColumn = $state<{
+		id: string;
+		name: string;
+		statistic?: string;
+		x: number;
+		y: number;
+		index: number | null;
+	} | null>(null);
+	let suppressPlacementUntil = 0;
+	function beginColumnPlacement(id: string, event?: MouseEvent) {
+		if (
+			!mayEdit ||
+			!id ||
+			doc.columns.includes(id) ||
+			tableColumns.some((c) => c.id === id)
+		)
+			return;
+		const summary = id === 'pick-score' || id === 'record';
+		if (!summary && doc.columns.length >= 14) return;
+		if (id === 'rank') {
+			update({ columns: [...doc.columns, id] });
+			return;
+		}
+		const descriptor =
+			picklistMetricColumns.find((c) => c.id === id) ??
+			formColumnDescriptor(id, formMetrics.columns);
+		if (!summary && !descriptor) return;
+		const heading =
+			picklistMetricHeading(id) ?? formColumnHeading(id, formMetrics.columns);
+		const add = workspaceElement
+			?.querySelector('.add-column-cell')
+			?.getBoundingClientRect();
+		const keyboard = !event || event.detail === 0;
+		placingColumn = {
+			id,
+			name:
+				heading?.name ??
+				descriptor?.label ??
+				(id === 'pick-score' ? 'Pick score' : 'Record'),
+			statistic: heading?.statistic,
+			x: keyboard ? (add?.left ?? 0) : event!.clientX,
+			y: keyboard ? (add?.top ?? 0) : event!.clientY,
+			index: keyboard ? tableColumns.length : null,
+		};
+	}
+	function placementIndexAt(x: number, y: number) {
+		const header = workspaceElement?.querySelector(
+			'table[aria-label="Tournament picklist"] thead',
+		);
+		if (!header) return null;
+		const rect = header.getBoundingClientRect();
+		const wrapper = workspaceElement
+			?.querySelector('.table-wrap')
+			?.getBoundingClientRect();
+		if (
+			y < rect.top ||
+			y > rect.bottom ||
+			!wrapper ||
+			x < wrapper.left ||
+			x > wrapper.right
+		)
+			return null;
+		const fixed = header.querySelector('.team-col')?.getBoundingClientRect();
+		if (fixed && x < fixed.right) return 0;
+		const items = Array.from(
+			header.querySelectorAll<HTMLElement>('th[data-column]'),
+		);
+		for (let i = 0; i < items.length; i++) {
+			const box = items[i].getBoundingClientRect();
+			if (x < box.left + box.width / 2) return i;
+		}
+		return items.length;
+	}
+	function movePlacement(event: PointerEvent) {
+		if (!placingColumn) return;
+		const index = placementIndexAt(event.clientX, event.clientY);
+		placingColumn = {
+			...placingColumn,
+			x: event.clientX,
+			y: event.clientY,
+			index,
+		};
+	}
+	function placePendingColumn(index: number) {
+		const item = placingColumn;
+		if (!item || !mayEdit) return;
+		const next = tableColumns.map((c) => c.id);
+		if (next.includes(item.id)) {
+			placingColumn = null;
+			return;
+		}
+		const summary = item.id === 'pick-score' || item.id === 'record';
+		if (!summary && doc.columns.length >= 14) {
+			placingColumn = null;
+			return;
+		}
+		next.splice(Math.max(0, Math.min(index, next.length)), 0, item.id);
+		const cols = summary ? [...doc.columns] : [...doc.columns, item.id];
+		placingColumn = null;
+		update({ columns: cols, columnOrder: next });
+	}
+	function placementPointerDown(event: PointerEvent) {
+		if (!placingColumn || event.button !== 0) return;
+		const index = placementIndexAt(event.clientX, event.clientY);
+		if (index === null) return;
+		event.preventDefault();
+		event.stopPropagation();
+		suppressPlacementUntil = Date.now() + 400;
+		placePendingColumn(index);
+	}
+	function suppressPlacementClick(event: MouseEvent) {
+		if (Date.now() > suppressPlacementUntil) return;
+		suppressPlacementUntil = 0;
+		event.preventDefault();
+		event.stopImmediatePropagation();
+	}
+	function placementKey(event: KeyboardEvent) {
+		if (!placingColumn) return false;
+		if (event.key === 'Escape') {
+			placingColumn = null;
+			event.preventDefault();
+			return true;
+		}
+		if (event.key === 'Enter') {
+			event.preventDefault();
+			placePendingColumn(placingColumn.index ?? tableColumns.length);
+			return true;
+		}
+		if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+			event.preventDefault();
+			placingColumn = {
+				...placingColumn,
+				index: Math.max(
+					0,
+					Math.min(
+						tableColumns.length,
+						(placingColumn.index ?? tableColumns.length) +
+							(event.key === 'ArrowLeft' ? -1 : 1),
+					),
+				),
+			};
+			return true;
+		}
+		return false;
+	}
+	let formMetrics = $state.raw<FormColumns>({ groups: [], columns: {} });
+	let formMetricsLoading = $state(false),
+		formMetricsError = $state('');
+	const needsFormRatings = $derived(
+		addCategory === 'forms' ||
+			(placingColumn !== null && formColumnId.test(placingColumn.id)) ||
+			doc.columns.some((id) => formColumnId.test(id)) ||
+			doc.criteria.some((c) => formColumnId.test(c.metric)),
+	);
+	$effect(() => {
+		const need = needsFormRatings,
+			scope = eventId,
+			data = session.data,
+			user = session.user,
+			refresh = reload;
+		void refresh;
+		if (!need || !scope || user?.role !== 'admin') return;
+		let alive = true;
+		untrack(() => {
+			formMetrics = { groups: [], columns: {} };
+			formMetricsLoading = true;
+			formMetricsError = '';
+			void (async () => {
+				try {
+					const ratings =
+						data.kind === 'api'
+							? await loadCustomRatings(
+									data,
+									scope,
+									() =>
+										alive &&
+										mounted &&
+										session.event?.id === scope &&
+										session.user?.team === user.team &&
+										session.user?.email === user.email,
+									true,
+								)
+							: await (async () => {
+									await session.forms.load(data, user);
+									const [schedule, teams] = await Promise.all([
+										data.listSchedule(scope),
+										data.listTeams(scope),
+									]);
+									return deriveCustomRatings(
+										scope,
+										schedule,
+										session.forms.definitions,
+										teams.map((t) => t.number),
+										true,
+									);
+								})();
+					const definitions = await formColumnsFor(ratings);
+					if (
+						alive &&
+						mounted &&
+						session.event?.id === scope &&
+						session.user?.team === user.team &&
+						session.user?.email === user.email
+					)
+						formMetrics = definitions;
+				} catch (error) {
+					if (alive && mounted)
+						formMetricsError =
+							error instanceof Error
+								? error.message
+								: 'Could not load form ratings.';
+				} finally {
+					if (alive && mounted) formMetricsLoading = false;
+				}
+			})();
+		});
+		return () => {
+			alive = false;
+		};
+	});
 	let addMetricGroup = $state<MetricPickerGroup | null>(null);
 	const sourceGroups = $derived(
 		addCategory === 'root'
 			? []
-			: picklistMetricGroups(addCategory === 'lovat' ? 'scouting' : 'official'),
+			: addCategory === 'forms'
+				? formMetrics.groups
+				: picklistMetricGroups(
+						addCategory === 'lovat' ? 'scouting' : 'official',
+					),
 	);
 	const availableGroups = $derived(
 		sourceGroups.filter((group) =>
@@ -372,12 +616,39 @@
 	}
 	function selectMetricGroup(event: MouseEvent, group: MetricPickerGroup) {
 		if (group.options.length === 1) {
-			addMetric(group.options[0].id);
+			beginColumnPlacement(group.options[0].id, event);
 			return;
 		}
 		event.preventDefault();
 		addMetricGroup = group;
 		void focusAddMenu();
+	}
+	function statisticIcon(label: string) {
+		const icons: Record<string, string> = {
+			Average: 'bar_chart',
+			'Recent average': 'schedule',
+			Median: 'compare_arrows',
+			'Standard deviation': 'swap_vert',
+			Maximum: 'arrow_up',
+			Minimum: 'arrow_down',
+			'Observed matches': 'format_list_numbered',
+			'Observed ratings': 'assignment',
+			'Coverage (%)': 'check_circle',
+			'Recent − overall': 'compare_arrows',
+		};
+		return icons[label] ?? 'add';
+	}
+	function groupIcon(group: MetricPickerGroup) {
+		if (addCategory === 'forms') return 'assignment';
+		const id = group.id.toLowerCase();
+		if (id.includes('defense')) return 'shield';
+		if (id.includes('time') || id.includes('rate')) return 'schedule';
+		if (id.includes('climb')) return 'arrow_up';
+		if (id.includes('score') || id.includes('points')) return 'bar_chart';
+		if (id.includes('rank') || id === 'played') return 'format_list_numbered';
+		if (id.includes('coverage') || id.includes('win')) return 'check_circle';
+		if (id.includes('driver') || id.includes('accuracy')) return 'star';
+		return 'compare_arrows';
 	}
 	function backToMetrics(event: MouseEvent) {
 		event.preventDefault();
@@ -445,9 +716,12 @@
 		csvText = $state('');
 	const mayEdit = $derived(admin && ready && !pending && roster.length > 0);
 	const columns = $derived(
-		normalizePicklistColumns(doc.columns).map((id) =>
-			picklistMetricColumns.find((c) => c.id === id)!,
-		),
+		normalizePicklistColumns(doc.columns).flatMap((id) => {
+			const column =
+				picklistMetricColumns.find((c) => c.id === id) ??
+				formColumnDescriptor(id, formMetrics.columns);
+			return column ? [column] : [];
+		}),
 	);
 	const showEventRank = $derived(columns.some((c) => c.id === 'rank'));
 	const tableColumns = $derived(
@@ -477,7 +751,10 @@
 							: 'metric',
 				note,
 				metric,
-				heading: metric ? picklistMetricHeading(metric.id) : undefined,
+				heading: metric
+					? (picklistMetricHeading(metric.id) ??
+						formColumnHeading(metric.id, formMetrics.columns))
+					: undefined,
 			};
 		}),
 	);
@@ -492,6 +769,7 @@
 		y: number;
 		moved: boolean;
 		geometry: DragGeometry;
+		element: HTMLElement;
 	} | null = null;
 	let pendingNoteRemoval = $state('');
 	let noteRemoveOpen = $state(false);
@@ -576,21 +854,26 @@
 		if (target) moveTableColumn(id, target.id);
 	}
 	function startColumnDrag(event: PointerEvent, column: string) {
-		if (!mayEdit || event.button !== 0) return;
-		event.preventDefault();
-		event.stopPropagation();
+		if (
+			placingColumn ||
+			event.button !== 0 ||
+			!(event.currentTarget instanceof HTMLElement)
+		)
+			return;
+		startHold(event);
+		if (!mayEdit) return;
 		const geometry = dragGeometry('th[data-column]', 'column', 'x', column);
 		if (!geometry) return;
-		cancelHold();
+
 		columnPointer = {
 			geometry,
+			element: event.currentTarget,
 			id: event.pointerId,
 			column,
 			x: event.clientX,
 			y: event.clientY,
 			moved: false,
 		};
-		(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
 	}
 	function moveColumnDrag(event: PointerEvent) {
 		if (!columnPointer || event.pointerId !== columnPointer.id) return;
@@ -602,6 +885,14 @@
 			) < 4
 		)
 			return;
+		if (!columnPointer.moved) {
+			cancelHold();
+			try {
+				columnPointer.element.setPointerCapture?.(event.pointerId);
+			} catch {
+				/* a release may have raced the move */
+			}
+		}
 		columnPointer.moved = true;
 		columnDragging = columnPointer.column;
 		const scroll = workspaceElement?.querySelector('.table-wrap');
@@ -625,18 +916,24 @@
 	function finishColumnDrag(event?: PointerEvent, cancel = false) {
 		if (!columnPointer || (event && event.pointerId !== columnPointer.id))
 			return;
-		const { column, moved } = columnPointer,
+		const { column, moved, element } = columnPointer,
 			target = columnTarget;
 		columnPointer = null;
 		columnDragging = '';
 		columnTarget = '';
 		columnMotion = {};
+		if (moved) {
+			suppressedClick = element;
+			clearTimeout(suppressionTimer);
+			suppressionTimer = setTimeout(() => (suppressedClick = null), 300);
+		}
 		if (!cancel && moved && target) moveTableColumn(column, target);
 	}
 	async function openColumnMenu(event: MouseEvent | KeyboardEvent, id: string) {
 		event.preventDefault();
 		rowMenu = null;
 		cancelHold();
+		if (columnPointer && !columnPointer.moved) columnPointer = null;
 		const rect = (event.currentTarget as HTMLElement).getBoundingClientRect(),
 			bounds = workspaceElement?.getBoundingClientRect();
 		const context = event.type === 'contextmenu';
@@ -667,7 +964,7 @@
 			columnMenu = null;
 			workspaceElement
 				?.querySelector<HTMLElement>(
-					'th[data-column="' + CSS.escape(id) + '"] .column-grip',
+					'th[data-column="' + CSS.escape(id) + '"] .column-title',
 				)
 				?.focus();
 			event.preventDefault();
@@ -714,9 +1011,6 @@
 			columnOrder: tableColumns.map((c) => c.id).filter((c) => c !== id),
 		});
 	}
-	function restoreSummaryColumn(id: string) {
-		update({ columnOrder: [...tableColumns.map((c) => c.id), id] });
-	}
 	const enabledMetrics = $derived.by(() => {
 		const requested = [
 			...new Set(
@@ -741,12 +1035,17 @@
 			.join(','),
 	);
 	const dataRows = $derived(
-		buildPicklistMetricRows(
-			roster,
-			session.standings,
-			eventId,
-			schedule,
-			series,
+		withFormMetricCells(
+			buildPicklistMetricRows(
+				roster,
+				session.standings,
+				eventId,
+				schedule,
+				series,
+				Number(recent),
+			),
+			[...doc.columns, ...doc.criteria.map((c) => c.metric)],
+			formMetrics.columns,
 			Number(recent),
 		),
 	);
@@ -838,35 +1137,43 @@
 		compare.flatMap((n) => dataRows.find((r) => r.team.number === n) ?? []),
 	);
 	const reorderable = $derived(mayEdit);
+	const valueForColor = (id: string, row: ComparisonRow) =>
+		id === 'pick-rank'
+			? rankMap.get(row.team.number)
+			: id === 'record'
+				? (recordScore(
+						session.standings.find(
+							(x) => x.eventId === eventId && x.team.number === row.team.number,
+						)?.record,
+					) ??
+					(row.cells.winRate?.value == null
+						? null
+						: row.cells.winRate.value / 100))
+				: row.cells[id]?.value;
 	const ranges = $derived(
 		Object.fromEntries(
-			columns.map((c) => {
-				const nums = dataRows
-					.map((r) => r.cells[c.id]?.value)
-					.filter((v): v is number => v != null && Number.isFinite(v));
-				return [
-					c.id,
-					nums.length ? [Math.min(...nums), Math.max(...nums)] : null,
-				];
-			}),
+			[
+				...new Set([
+					'pick-rank',
+					'pick-score',
+					'record',
+					...columns.map((c) => c.id),
+				]),
+			].map((id) => [
+				id,
+				performanceRange(rows.map((row) => valueForColor(id, row))),
+			]),
 		),
 	);
 	function color(id: string, value: number | null | undefined) {
-		const range = ranges[id];
-		if (!heatmap || value == null || !range || range[0] === range[1]) return '';
-		const f = (value - range[0]) / (range[1] - range[0]);
-		const good =
-			id === 'rank' || id.includes('consistency:') || id === 'scoreSpread'
-				? 1 - f
-				: f;
-		return (
-			'background-color: rgba(' +
-			(good > 0.5 ? '88,155,103' : '198,112,112') +
-			',' +
-			(Math.abs(good - 0.5) * 0.35).toFixed(2) +
-			')'
+		if (!performanceColors) return undefined;
+		return performanceBackground(
+			value,
+			ranges[id],
+			lowerIsBetter(id, doc.criteria.find((c) => c.metric === id)?.weight),
 		);
 	}
+
 	function setRecord(record: WorkspaceRecord) {
 		if (record.value.id !== doc.id) throw new Error('Wrong picklist received');
 		if (revision !== record.revision) {
@@ -1515,10 +1822,6 @@
 		);
 		void commit(next);
 	}
-	function addMetric(id: string) {
-		if (!id || doc.columns.includes(id) || doc.columns.length >= 14) return;
-		update({ columns: [...doc.columns, id] });
-	}
 	function addCriterion() {
 		if (
 			!criterion ||
@@ -1639,11 +1942,14 @@
 </script>
 
 <svelte:window
+	onpointerdowncapture={placementPointerDown}
+	onclickcapture={suppressPlacementClick}
 	onpointerdown={(event) => {
 		dismissRowMenu(event);
 		dismissColumnMenu(event);
 	}}
 	onpointermove={(event) => {
+		movePlacement(event);
 		moveHold(event);
 		movePointerDrag(event);
 		moveColumnDrag(event);
@@ -1668,6 +1974,7 @@
 		dragOver = null;
 	}}
 	onkeydown={(event) => {
+		if (placementKey(event)) return;
 		rowMenuKeys(event);
 		columnMenuKeys(event);
 	}}
@@ -1683,6 +1990,33 @@
 	aria-label="Desktop picklist workspace"
 	bind:this={workspaceElement}
 >
+	{#if placingColumn}
+		{@const bounds = workspaceElement?.getBoundingClientRect()}
+		<div
+			class="column-placement-ghost"
+			role="status"
+			aria-label="Placing metric"
+			style:left={Math.max(
+				0,
+				Math.min(
+					placingColumn.x - (bounds?.left ?? 0) + 12,
+					(bounds?.width ?? window.innerWidth) - 235,
+				),
+			) + 'px'}
+			style:top={Math.max(
+				0,
+				Math.min(
+					placingColumn.y - (bounds?.top ?? 0) + 12,
+					(bounds?.height ?? window.innerHeight) - 80,
+				),
+			) + 'px'}
+		>
+			<strong>{placingColumn.name}</strong>{#if placingColumn.statistic}<small
+					>{placingColumn.statistic}</small
+				>{/if}
+			<span>Click header to place · Esc to cancel</span>
+		</div>
+	{/if}
 	<div class="toolbar">
 		<div class="search">
 			<SearchField
@@ -1856,14 +2190,6 @@
 					window.print();
 				}}
 			/>
-			<MenuSeparator />
-			<MenuItem
-				label={heatmap ? 'Hide color scales' : 'Show color scales'}
-				onclick={() => {
-					menuOpen = false;
-					heatmap = !heatmap;
-				}}
-			/>
 		</Menu>
 	</div>
 	{#if activeNotes.length}<small class="presence"
@@ -1891,6 +2217,9 @@
 		>
 			<table aria-label="Tournament picklist">
 				<thead
+					class:two-line-header={tableColumns.some(
+						(c) => !!c.heading?.statistic,
+					)}
 					><tr>
 						<th scope="col" class="rank-col">Pick</th>
 						<th
@@ -1922,6 +2251,8 @@
 								class:score-column={c.kind === 'score'}
 								class:record-column={c.kind === 'record'}
 								class:column-dragging={columnDragging === c.id}
+								class:placing-before={placingColumn?.index != null &&
+									tableColumns[placingColumn.index]?.id === c.id}
 								aria-sort={c.kind === 'note' || c.kind === 'record'
 									? undefined
 									: sort === c.id
@@ -1932,7 +2263,7 @@
 								style:transform={columnMotion[c.id]
 									? 'translateX(' + columnMotion[c.id] + 'px)'
 									: undefined}
-								onpointerdown={startHold}
+								onpointerdown={(event) => startColumnDrag(event, c.id)}
 								onclickcapture={suppressHeldClick}
 								oncontextmenu={(event) => openColumnMenu(event, c.id)}
 								onkeydown={(event) => {
@@ -1941,15 +2272,9 @@
 								}}
 							>
 								<div class="column-header">
-									{#if mayEdit}<button
-											class="column-grip"
-											aria-label={'Drag ' + c.label + ' column'}
-											title="Drag to reorder column"
-											onpointerdown={(event) => startColumnDrag(event, c.id)}
-											><Icon name="drag_indicator" size={15} /></button
-										>{/if}
-									{#if c.kind === 'note' || c.kind === 'record'}<span
-											>{c.label}</span
+									{#if c.kind === 'note' || c.kind === 'record'}<button
+											class="column-title static-column-title"
+											><span class="column-title-main">{c.label}</span></button
 										>{:else}
 										<button
 											class="column-title"
@@ -1974,6 +2299,8 @@
 						<th
 							scope="col"
 							class="add-column-cell"
+							class:placing-before={placingColumn?.index ===
+								tableColumns.length}
 							aria-label="Add column control"
 							><Menu label="Add column" bind:open={addColumnOpen}>
 								{#snippet trigger(attrs)}
@@ -1985,121 +2312,158 @@
 										disabled={!mayEdit}><Icon name="add" size={24} /></button
 									>
 								{/snippet}
-								{#if addCategory === 'root'}
-									<MenuItem
-										label="Lovat metric"
-										onclick={(event) => selectAddCategory(event, 'lovat')}
+								{#key addMetricGroup?.id ?? addCategory}<div
+										class="metric-menu-level"
 									>
-										{#snippet icon()}<img
-												class="provider-logo lovat-provider-logo"
-												src="/favicon.png"
-												alt=""
-												width="18"
-												height="18"
-											/>{/snippet}
-									</MenuItem>
-									<MenuItem
-										label="TBA metric"
-										onclick={(event) => selectAddCategory(event, 'tba')}
-									>
-										{#snippet icon()}<img
-												class="provider-logo"
-												src="/sources/tba.png"
-												alt=""
-												width="18"
-												height="18"
-											/>{/snippet}
-									</MenuItem>
-									<MenuItem
-										label="Notes"
-										disabled={!mayEdit || doc.noteColumns.length >= 8}
-										onclick={openAddNote}
-									>
-										{#snippet icon()}<Icon name="edit" size={18} />{/snippet}
-									</MenuItem>
-								{:else}
-									{#if !addMetricGroup}<MenuItem
-											label={addCategory === 'lovat'
-												? 'Lovat metrics'
-												: 'TBA metrics'}
-											onclick={(event) => selectAddCategory(event, 'root')}
-										>
-											{#snippet icon()}<Icon
-													name="arrow_back"
-													size={18}
-												/>{/snippet}
-										</MenuItem>
-										<MenuSeparator />{/if}
-									{#if !addMetricGroup && addCategory === 'lovat' && !tableColumns.some((c) => c.id === 'pick-score')}
-										<MenuItem
-											label="Pick score"
-											onclick={() => restoreSummaryColumn('pick-score')}
-											>{#snippet icon()}<Icon
-													name="add"
-													size={18}
-												/>{/snippet}</MenuItem
-										>
-									{:else if !addMetricGroup && addCategory === 'tba' && !tableColumns.some((c) => c.id === 'record')}
-										<MenuItem
-											label="Record"
-											onclick={() => restoreSummaryColumn('record')}
-											>{#snippet icon()}<Icon
-													name="add"
-													size={18}
-												/>{/snippet}</MenuItem
-										>
-									{/if}
-
-									{#if addMetricGroup}
-										<MenuItem
-											label={addMetricGroup.label}
-											onclick={backToMetrics}
-											>{#snippet icon()}<Icon
-													name="arrow_back"
-													size={18}
-												/>{/snippet}</MenuItem
-										>
-										<MenuSeparator />
-										{#each addMetricGroup.options as option (option.id)}
+										{#if addCategory === 'root'}
 											<MenuItem
-												label={option.label}
-												disabled={doc.columns.includes(option.id) ||
-													doc.columns.length >= 14}
-												onclick={() => addMetric(option.id)}
+												label="Lovat"
+												onclick={(event) => selectAddCategory(event, 'lovat')}
+											>
+												{#snippet icon()}<img
+														class="provider-logo lovat-provider-logo"
+														src="/favicon.png"
+														alt=""
+														width="18"
+														height="18"
+													/>{/snippet}
+											</MenuItem>
+											<MenuItem
+												label="TBA"
+												onclick={(event) => selectAddCategory(event, 'tba')}
+											>
+												{#snippet icon()}<img
+														class="provider-logo"
+														src="/sources/tba.png"
+														alt=""
+														width="18"
+														height="18"
+													/>{/snippet}
+											</MenuItem>
+											<MenuItem
+												label="Lovat forms"
+												onclick={(event) => selectAddCategory(event, 'forms')}
 												>{#snippet icon()}<Icon
-														name="add"
+														name="assignment"
 														size={18}
 													/>{/snippet}</MenuItem
 											>
-										{/each}
-									{:else}
-										{#each availableGroups as group (group.id)}
 											<MenuItem
-												label={group.label}
-												disabled={doc.columns.length >= 14}
-												onclick={(event) => selectMetricGroup(event, group)}
-												>{#snippet icon()}<Icon
-														name={group.options.length > 1
-															? 'chevron_right'
-															: 'add'}
-														size={18}
-													/>{/snippet}</MenuItem
+												label="Notes"
+												disabled={!mayEdit || doc.noteColumns.length >= 8}
+												onclick={openAddNote}
 											>
+												{#snippet icon()}<Icon
+														name="edit"
+														size={18}
+													/>{/snippet}
+											</MenuItem>
 										{:else}
-											<MenuItem label="All metrics added" disabled />
-										{/each}
-									{/if}
-									{#if addCategory === 'tba'}
-										<MenuSeparator />
-										<a
-											class="source-attribution"
-											href="https://www.thebluealliance.com/"
-											target="_blank"
-											rel="noopener noreferrer">Powered by The Blue Alliance</a
-										>
-									{/if}
-								{/if}
-							</Menu></th
+											{#if !addMetricGroup}<MenuItem
+													label={addCategory === 'lovat'
+														? 'Lovat'
+														: addCategory === 'forms'
+															? 'Lovat forms'
+															: 'TBA'}
+													onclick={(event) => selectAddCategory(event, 'root')}
+												>
+													{#snippet icon()}<Icon
+															name="arrow_back"
+															size={18}
+														/>{/snippet}
+												</MenuItem>
+												<MenuSeparator />{/if}
+											{#if !addMetricGroup && addCategory === 'lovat' && !tableColumns.some((c) => c.id === 'pick-score')}
+												<MenuItem
+													label="Pick score"
+													onclick={(event) =>
+														beginColumnPlacement('pick-score', event)}
+													>{#snippet icon()}<Icon
+															name="add"
+															size={18}
+														/>{/snippet}</MenuItem
+												>
+											{:else if !addMetricGroup && addCategory === 'tba' && !tableColumns.some((c) => c.id === 'record')}
+												<MenuItem
+													label="Record"
+													onclick={(event) =>
+														beginColumnPlacement('record', event)}
+													>{#snippet icon()}<Icon
+															name="add"
+															size={18}
+														/>{/snippet}</MenuItem
+												>
+											{/if}
+
+											{#if addMetricGroup}
+												<MenuItem
+													label={addMetricGroup.label}
+													onclick={backToMetrics}
+													>{#snippet icon()}<Icon
+															name="arrow_back"
+															size={18}
+														/>{/snippet}</MenuItem
+												>
+												<MenuSeparator />
+												{#each addMetricGroup.options as option (option.id)}
+													<MenuItem
+														label={option.label}
+														disabled={doc.columns.includes(option.id) ||
+															doc.columns.length >= 14}
+														onclick={(event) =>
+															beginColumnPlacement(option.id, event)}
+														>{#snippet icon()}<Icon
+																name={statisticIcon(option.label)}
+																size={18}
+															/>{/snippet}</MenuItem
+													>
+												{/each}
+											{:else}
+												{#each availableGroups as group (group.id)}
+													<MenuItem
+														label={group.label}
+														disabled={doc.columns.length >= 14}
+														onclick={(event) => selectMetricGroup(event, group)}
+														>{#snippet icon()}<Icon
+																name={groupIcon(group)}
+																size={18}
+															/>{/snippet}</MenuItem
+													>
+												{:else}
+													<MenuItem
+														label={addCategory === 'forms'
+															? formMetricsLoading
+																? 'Loading form ratings…'
+																: formMetricsError
+																	? 'Could not load form ratings'
+																	: formMetrics.groups.length
+																		? 'All form ratings added'
+																		: 'No event-scoped rating responses'
+															: 'All metrics added'}
+														disabled
+													/>
+													{#if addCategory === 'forms' && formMetricsError}<MenuItem
+															label="Try again"
+															onclick={(event) => {
+																event.preventDefault();
+																reload++;
+															}}
+														/>{/if}
+												{/each}
+											{/if}
+											{#if addCategory === 'tba'}
+												<MenuSeparator />
+												<a
+													class="source-attribution"
+													href="https://www.thebluealliance.com/"
+													target="_blank"
+													rel="noopener noreferrer"
+													>Powered by The Blue Alliance</a
+												>
+											{/if}
+										{/if}
+									</div>{/key}</Menu
+							></th
 						>
 					</tr></thead
 				>
@@ -2118,7 +2482,9 @@
 							onclickcapture={suppressHeldClick}
 							oncontextmenu={(event) => openRowMenu(event, n)}
 						>
-							<td class="rank-col"
+							<td
+								class="rank-col"
+								style:background-color={color('pick-rank', rankMap.get(n))}
 								><span class="rank-number">{rankMap.get(n)}</span
 								>{#if reorderable}<button
 										class="row-grip"
@@ -2184,6 +2550,7 @@
 								{#if c.kind === 'score'}
 									<td
 										class="numeric score score-column"
+										style:background-color={color('pick-score', scores[n])}
 										data-column={c.id}
 										class:column-dragging={columnDragging === c.id}
 										style:transform={columnMotion[c.id]
@@ -2210,6 +2577,10 @@
 								{:else if c.kind === 'record'}
 									<td
 										class="numeric record-column"
+										style:background-color={color(
+											'record',
+											valueForColor('record', row),
+										)}
 										data-column={c.id}
 										class:column-dragging={columnDragging === c.id}
 										style:transform={columnMotion[c.id]
@@ -2229,7 +2600,7 @@
 										style:transform={columnMotion[c.id]
 											? 'translateX(' + columnMotion[c.id] + 'px)'
 											: undefined}
-										style={color(c.id, v?.value)}
+										style:background-color={color(c.id, v?.value)}
 									>
 										<button
 											class="metric-cell"
@@ -2369,6 +2740,10 @@
 										><PicklistMetricDetails
 											{row}
 											{column}
+											formSamples={formMetricSamples(
+												formMetrics.columns[column.id],
+												n,
+											)}
 											recent={Number(recent)}
 											sample={session.data.kind === 'mock'}
 											onclose={() => (metricDetail = null)}
@@ -2413,7 +2788,7 @@
 				{:else}
 					<PicklistTeamInspector
 						row={selectedRow}
-						columnIds={doc.columns}
+						fields={columns}
 						onteam={(n) => {
 							session.teamLookup.connectedSection = 'Overview';
 							onaction({ type: 'lookup.team', team: n });
@@ -3042,7 +3417,9 @@
 	:global(.mg2-menu[aria-label='Add column']) {
 		box-shadow: none;
 		max-height: min(420px, calc(100dvh - 16px));
-		width: min(360px, calc(100vw - 16px));
+		width: max-content;
+		min-width: 158px;
+		max-width: min(360px, calc(100vw - 16px));
 		overflow-x: hidden;
 	}
 	.table-wrap .add-column-cell {
@@ -3061,10 +3438,43 @@
 		border-radius: 5px;
 	}
 
-	:global(.mg2-menu[aria-label='Add column'] .mg2-menu-item) {
-		width: 100%;
-		max-width: 100%;
+	.metric-menu-level {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		animation: metric-menu-enter 150ms cubic-bezier(0.2, 0.75, 0.3, 1) both;
 	}
+	@keyframes metric-menu-enter {
+		from {
+			opacity: 0;
+			transform: translateX(6px);
+		}
+		to {
+			opacity: 1;
+			transform: translateX(0);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.metric-menu-level {
+			animation: none;
+		}
+	}
+	:global(.mg2-menu[aria-label='Add column'] .mg2-menu-item) {
+		width: auto;
+		min-width: 0;
+		max-width: 100%;
+		padding-inline: 10px 18px;
+	}
+	:global(.mg2-menu[aria-label='Add column'] .mg2-menu-separator) {
+		width: 100%;
+		min-width: 0;
+	}
+	:global(
+		.mg2-menu[aria-label='Add column'] .mg2-menu-separator > .mg2-divider
+	) {
+		max-width: none;
+		margin-inline: 8px;
+	}
+
 	:global(.mg2-menu[aria-label='Add column'] .mg2-menu-label) {
 		white-space: normal;
 		overflow-wrap: anywhere;
@@ -3099,10 +3509,56 @@
 	.numeric .column-header {
 		justify-content: center;
 	}
-	.table-wrap th[data-column].note-col,
-	.table-wrap td.note {
-		padding-inline-start: 19px;
+	.table-wrap th[data-column] {
+		cursor: grab;
+		touch-action: pan-y;
+		user-select: none;
 	}
+	.column-title {
+		cursor: grab;
+	}
+	.table-wrap th.column-dragging {
+		cursor: grabbing;
+	}
+	.table-wrap th.placing-before::before {
+		content: '';
+		position: absolute;
+		inset-block: 0;
+		inset-inline-start: 0;
+		width: 2px;
+		background: var(--mg-primary, #b59aff);
+		z-index: 6;
+	}
+	.column-placement-ghost {
+		position: absolute;
+		z-index: 50;
+		pointer-events: none;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		min-width: 140px;
+		max-width: 220px;
+		white-space: normal;
+		text-align: center;
+		gap: 3px;
+		padding: 9px 12px;
+		border: 1px solid var(--mg-primary, #b59aff);
+		border-radius: 7px;
+		background: var(--mg-control-selected, #353535);
+		color: var(--table-ink);
+	}
+	.column-placement-ghost strong {
+		font-size: 13px;
+		font-weight: 500;
+		line-height: 16px;
+	}
+	.column-placement-ghost small,
+	.column-placement-ghost span {
+		font-size: 11px;
+		color: var(--table-muted);
+		line-height: 14px;
+	}
+
 	.column-title {
 		display: inline-flex;
 		flex-direction: column;
@@ -3110,6 +3566,15 @@
 		gap: 2px;
 		white-space: nowrap;
 		text-align: center;
+	}
+	.table-wrap .two-line-header th {
+		height: 48px;
+		vertical-align: top;
+		padding-top: 9px;
+		padding-bottom: 7px;
+	}
+	.table-wrap .two-line-header .add-column-cell {
+		padding-top: 8px;
 	}
 	.column-title-main {
 		position: relative;
@@ -3129,29 +3594,6 @@
 		color: var(--table-muted);
 	}
 
-	.column-grip {
-		position: absolute;
-		inset-inline-start: 2px;
-		top: 50%;
-		transform: translateY(-50%);
-		width: 16px;
-		height: 22px;
-		z-index: 1;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		flex: none;
-		color: var(--table-muted);
-		opacity: 0;
-		cursor: grab;
-		touch-action: none;
-		transition: opacity 100ms ease;
-	}
-	thead:hover .column-grip,
-	thead:has(.column-grip:focus-visible) .column-grip,
-	.column-dragging .column-grip {
-		opacity: 1;
-	}
 	.drag-preview .table-wrap th[data-column],
 	.drag-preview .table-wrap td[data-column],
 	.drag-preview .table-wrap tr[data-team] {
@@ -3183,8 +3625,7 @@
 	@media (prefers-reduced-motion: reduce) {
 		.drag-preview .table-wrap th[data-column],
 		.drag-preview .table-wrap td[data-column],
-		.drag-preview .table-wrap tr[data-team],
-		.column-grip {
+		.drag-preview .table-wrap tr[data-team] {
 			transition: none;
 		}
 	}

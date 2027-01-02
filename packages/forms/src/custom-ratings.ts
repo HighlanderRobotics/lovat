@@ -1,9 +1,16 @@
 import { formResponseInEvent } from "./event-scope.js";
 
+export interface RatingSample {
+  key: string;
+  value: number;
+  observations: number;
+  receivedAt?: string;
+}
 export interface RatingSummary {
   mean: number;
   observations: number;
   matches: number;
+  samples?: RatingSample[];
 }
 export interface CustomRatingMetric {
   id: string;
@@ -28,6 +35,7 @@ interface RatingForm {
     match: string | null;
     alliance: string | null;
     tournamentKey?: string;
+    receivedAt?: string;
     voided?: boolean;
     answers: Readonly<Record<string, unknown>>;
     questions: readonly {
@@ -40,7 +48,10 @@ interface RatingForm {
   }[];
 }
 type MetricSamples = Omit<CustomRatingMetric, "teams"> & {
-  teams: Map<number, Map<string, { sum: number; count: number }>>;
+  teams: Map<
+    number,
+    Map<string, { sum: number; count: number; receivedAt?: string }>
+  >;
 };
 export interface RatingScope {
   event: string;
@@ -53,6 +64,7 @@ export interface RatingScope {
 export function formRatingMetrics(
   scope: RatingScope,
   forms: readonly RatingForm[],
+  includeSamples = false,
 ) {
   const metrics = new Map<string, MetricSamples>();
   const seenForms = new Set<string>();
@@ -133,7 +145,11 @@ export function formRatingMetrics(
           metric.teams.set(response.team, samples);
         }
         const group = target === "team" ? response.id : response.match!;
-        const sample = samples.get(group) ?? { sum: 0, count: 0 };
+        const sample = samples.get(group) ?? {
+          sum: 0,
+          count: 0,
+          receivedAt: response.receivedAt,
+        };
         sample.sum += answer;
         sample.count++;
         samples.set(group, sample);
@@ -156,6 +172,18 @@ export function formRatingMetrics(
                 ) / values.length,
               observations: values.reduce((sum, value) => sum + value.count, 0),
               matches: metric.target === "match" ? values.length : 0,
+              ...(includeSamples
+                ? {
+                    samples: [...samples].map(([key, sample]) => ({
+                      key,
+                      value: sample.sum / sample.count,
+                      observations: sample.count,
+                      ...(sample.receivedAt
+                        ? { receivedAt: sample.receivedAt }
+                        : {}),
+                    })),
+                  }
+                : {}),
             },
           ];
         }),

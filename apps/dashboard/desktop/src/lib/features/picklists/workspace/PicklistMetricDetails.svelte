@@ -11,17 +11,27 @@
 	let {
 		row,
 		column,
+		formSamples,
 		recent,
 		sample,
 		onclose,
 	}: {
 		row: ComparisonRow;
 		column: MetricColumn;
+		formSamples?: {
+			match: string;
+			value: number | null;
+			recentEligible: boolean;
+		}[];
 		recent: number;
 		sample: boolean;
 		onclose: () => void;
 	} = $props();
-	const observations = $derived(metricObservations(row, column));
+	const observations = $derived(
+		column.kind === 'form'
+			? (formSamples ?? [])
+			: metricObservations(row, column),
+	);
 	const stats = $derived(describeObservations(observations, recent));
 	const coverage = $derived(isCoverage(column));
 	const loaded = $derived(
@@ -41,7 +51,16 @@
 		{ label: 'Std. deviation', value: stats.deviation },
 		{ label: 'Minimum', value: stats.minimum },
 		{ label: 'Maximum', value: stats.maximum },
-		{ label: 'Last ' + recent + ' avg', value: stats.recent },
+		{
+			label: 'Last ' + recent + ' avg',
+			value:
+				column.kind === 'form'
+					? describeObservations(
+							formSamples?.filter((s) => s.recentEligible) ?? [],
+							recent,
+						).recent
+					: stats.recent,
+		},
 	]);
 </script>
 
@@ -57,7 +76,9 @@
 					? 'Sample data'
 					: column.kind === 'scouting'
 						? 'Lovat reports'
-						: 'Official event data'}</small
+						: column.kind === 'form'
+							? 'Lovat form responses'
+							: 'Official event data'}</small
 			>
 		</div>
 		<button class="close" aria-label="Close metric details" onclick={onclose}
@@ -77,7 +98,11 @@
 				>
 			</div>
 			<div class="summary">
-				<small>Coverage</small><strong>{score(stats.coverage)}%</strong>
+				<small>{column.kind === 'form' ? 'Samples' : 'Coverage'}</small><strong
+					>{column.kind === 'form'
+						? (row.cells[column.id]?.samples ?? '—')
+						: score(stats.coverage) + '%'}</strong
+				>
 			</div>
 		</div>
 		{#if column.metric === 'totalPoints' && (row.cells['scout:autoPoints']?.value != null || row.cells['scout:teleopPoints']?.value != null)}
@@ -93,7 +118,12 @@
 				>
 			</div>
 		{/if}
-		<div class="observations" aria-label="Per-match breakdown">
+		<div
+			class="observations"
+			aria-label={column.kind === 'form'
+				? 'Form rating samples'
+				: 'Per-match breakdown'}
+		>
 			{#each observations as observation}
 				<div class="observation">
 					<span>{observation.match}</span>
@@ -118,7 +148,9 @@
 		<small class="footnote"
 			>{coverage
 				? 'Based on completed qualifications with a scored report.'
-				: 'Standard deviation uses the observed values only. Missing matches are not counted as zero.'}{column.kind ===
+				: column.kind === 'form'
+					? 'Missing ratings are not zero. Multiple ratings of a robot in a match are averaged before calculating statistics.'
+					: 'Standard deviation uses the observed values only. Missing matches are not counted as zero.'}{column.kind ===
 				'official' && !coverage
 				? ' Alliance scores are not individual robot scores.'
 				: ''}</small
@@ -133,8 +165,12 @@
 		</div>
 		<p>
 			{!loaded
-				? 'No authorized scouting observations are loaded for this metric.'
-				: 'This is an official event standing; no per-match metric history is available.'}
+				? column.kind === 'form'
+					? 'No authorized event-scoped form ratings are loaded for this metric.'
+					: 'No authorized scouting observations are loaded for this metric.'
+				: column.kind === 'form'
+					? 'No event-scoped form rating samples are available.'
+					: 'This is an official event standing; no per-match metric history is available.'}
 		</p>
 	{/if}
 </section>

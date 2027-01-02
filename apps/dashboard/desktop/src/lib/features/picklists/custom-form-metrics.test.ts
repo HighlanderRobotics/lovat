@@ -83,6 +83,34 @@ const schedule: EventSchedule = {
 	})),
 };
 describe('event-scoped custom ratings', () => {
+	test('opt-in samples preserve match-balanced ratings and ignore cross-event responses', () => {
+		const [metric] = deriveCustomRatings(
+			eventId,
+			schedule,
+			[
+				form([
+					response('r1', eventId + '_qm1', 0),
+					response('r2', eventId + '_qm1', 4),
+					response('r3', eventId + '_qm2', 10),
+					response('foreign', '2025test_qm1', 9),
+				]),
+			],
+			[],
+			true,
+		);
+		expect(
+			metric.teams
+				.get(8033)
+				?.samples?.map(({ key, value, observations }) => ({
+					key,
+					value,
+					observations,
+				})),
+		).toEqual([
+			{ key: eventId + '_qm1', value: 2, observations: 2 },
+			{ key: eventId + '_qm2', value: 10, observations: 1 },
+		]);
+	});
 	test('balances per-match averages and preserves both observation and match sample sizes', () => {
 		const [metric] = deriveCustomRatings(eventId, schedule, [
 			form([

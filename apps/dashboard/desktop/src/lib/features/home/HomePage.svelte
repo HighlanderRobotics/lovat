@@ -382,10 +382,10 @@
 		background: transparent;
 	}
 	:global(.desktop-layout) .home-body {
-		padding: 16px 0 24px;
+		padding: 16px 16px 24px;
 	}
 	:global(.desktop-layout) header {
-		padding-inline: 0;
+		padding-inline: 16px;
 		padding-block-start: 16px;
 		height: 62px;
 		gap: 16px;

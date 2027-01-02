@@ -17,6 +17,7 @@
 		SearchField,
 		Select,
 		IconButton,
+		Radio,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { FeaturePageProps } from '#lib/app/screens.ts';
 	import Page from '#lib/shared/workspace/Page.svelte';
@@ -60,6 +61,23 @@
 		library = $derived(['picklists.list', 'picklists.empty'].includes(route)),
 		editing = $derived(route === 'picklists.create'),
 		teamPage = $derived(route === 'picklists.team');
+	let colorMode = $state<string | null>('off');
+	$effect(() => {
+		const partition = store.partition;
+		untrack(() => {
+			colorMode = partition
+				? loadDraft(partition, 'picklist-performance-colors', 'off')
+				: 'off';
+		});
+	});
+	function persistColorMode() {
+		if (store.partition)
+			saveDraft(
+				store.partition,
+				'picklist-performance-colors',
+				colorMode === 'performance' ? 'performance' : 'off',
+			);
+	}
 	const appleNativeAppearance =
 		isTauri && ['ios', 'macos'].includes(operatingSystem());
 	const minWeight = 0,
@@ -1065,6 +1083,7 @@
 					{current}
 					partition={localPartition}
 					preferencesPartition={store.partition}
+					performanceColors={colorMode === 'performance'}
 					{onaction}
 					onupdated={updateWorkspace}
 					onduplicate={duplicateWorkspace}
@@ -1450,6 +1469,32 @@
 </Page>
 <Dialog bind:open={settings} title="Picklist settings"
 	>{#if current}<div class="fields">
+			{#if desktop}
+				<div
+					class="picklist-color-options"
+					role="radiogroup"
+					aria-label="Column colors"
+				>
+					<strong>Column colors</strong>
+					<Radio
+						name="picklist-column-colors"
+						bind:group={colorMode}
+						value="off"
+						label="No colors"
+						onchange={persistColorMode}
+					/>
+					<Radio
+						name="picklist-column-colors"
+						bind:group={colorMode}
+						value="performance"
+						label="Performance colors"
+						onchange={persistColorMode}
+					/>
+					{#if colorMode === 'performance'}<div class="performance-legend">
+							<span>Worst</span><i></i><span>Best</span>
+						</div>{/if}
+				</div>
+			{/if}
 			{#if admin && current.source !== 'workspace'}<Button
 					variant="secondary"
 					onclick={() => {
@@ -1594,6 +1639,36 @@
 </Dialog>
 
 <style>
+	.picklist-color-options {
+		display: grid;
+		gap: 6px;
+		padding: 4px 0 12px;
+		border-bottom: 1px solid var(--mg-line-subtle, #333);
+	}
+	.picklist-color-options strong {
+		font-size: 13px;
+		font-weight: 500;
+	}
+	.performance-legend {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 0 2px;
+		font-size: 11px;
+		color: var(--mg-fg-secondary, #aaa);
+	}
+	.performance-legend i {
+		height: 8px;
+		flex: 1;
+		border-radius: 4px;
+		background: linear-gradient(
+			90deg,
+			rgba(184, 68, 82, 0.65),
+			rgba(109, 96, 123, 0.3),
+			rgba(147, 96, 224, 0.65)
+		);
+	}
+
 	.custom-weights {
 		display: grid;
 		gap: 10px;

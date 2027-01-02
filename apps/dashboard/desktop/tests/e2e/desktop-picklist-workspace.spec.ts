@@ -111,17 +111,17 @@ test('collaborative workspace provides editable notes, layouts, selected teams, 
 	await expect
 		.poll(() =>
 			addMenu
-				.getByRole('menuitem', { name: 'TBA metric', exact: true })
+				.getByRole('menuitem', { name: 'TBA', exact: true })
 				.locator('img')
 				.evaluate((el: HTMLImageElement) => el.naturalWidth),
 		)
 		.toBeGreaterThan(0);
 
 	await expect(
-		addMenu.getByRole('menuitem', { name: 'Lovat metric', exact: true }),
+		addMenu.getByRole('menuitem', { name: 'Lovat', exact: true }),
 	).toBeVisible();
 	await expect(
-		addMenu.getByRole('menuitem', { name: 'TBA metric', exact: true }),
+		addMenu.getByRole('menuitem', { name: 'TBA', exact: true }),
 	).toBeVisible();
 	await addMenu.getByRole('menuitem', { name: 'Notes', exact: true }).click();
 	const addNotes = page.getByRole('dialog', { name: 'Add notes column' });
@@ -135,21 +135,21 @@ test('collaborative workspace provides editable notes, layouts, selected teams, 
 	await workspace
 		.getByRole('button', { name: 'Add column', exact: true })
 		.click();
-	await addMenu
-		.getByRole('menuitem', { name: 'TBA metric', exact: true })
-		.click();
+	await addMenu.getByRole('menuitem', { name: 'TBA', exact: true }).click();
 	await addMenu
 		.getByRole('menuitem', { name: 'Win rate (%)', exact: true })
 		.click();
+	await expect(
+		workspace.getByRole('status', { name: 'Placing metric' }),
+	).toBeVisible();
+	await table.getByRole('columnheader', { name: 'Add column control' }).click();
 	await expect(
 		table.getByRole('columnheader', { name: 'Win rate (%)' }),
 	).toBeVisible();
 	await workspace
 		.getByRole('button', { name: 'Add column', exact: true })
 		.click();
-	await addMenu
-		.getByRole('menuitem', { name: 'Lovat metric', exact: true })
-		.click();
+	await addMenu.getByRole('menuitem', { name: 'Lovat', exact: true }).click();
 	await expect(
 		addMenu.getByRole('menuitem', {
 			name: 'Observed immobile role (%)',
@@ -160,6 +160,10 @@ test('collaborative workspace provides editable notes, layouts, selected teams, 
 		.getByRole('menuitem', { name: 'Observed immobile role (%)', exact: true })
 		.click();
 	await addMenu.getByRole('menuitem', { name: 'Average', exact: true }).click();
+	await expect(
+		workspace.getByRole('status', { name: 'Placing metric' }),
+	).toBeVisible();
+	await table.getByRole('columnheader', { name: 'Add column control' }).click();
 
 	await expect(
 		table.getByRole('columnheader', {
@@ -171,9 +175,7 @@ test('collaborative workspace provides editable notes, layouts, selected teams, 
 	await workspace
 		.getByRole('button', { name: 'Add column', exact: true })
 		.click();
-	await addMenu
-		.getByRole('menuitem', { name: 'Lovat metric', exact: true })
-		.click();
+	await addMenu.getByRole('menuitem', { name: 'Lovat', exact: true }).click();
 	await expect(
 		addMenu.getByRole('menuitem', { name: /Median · Defense/ }),
 	).toHaveCount(0);
@@ -184,6 +186,10 @@ test('collaborative workspace provides editable notes, layouts, selected teams, 
 		addMenu.getByRole('menuitem', { name: 'Maximum', exact: true }),
 	).toBeVisible();
 	await addMenu.getByRole('menuitem', { name: 'Median', exact: true }).click();
+	await expect(
+		workspace.getByRole('status', { name: 'Placing metric' }),
+	).toBeVisible();
+	await table.getByRole('columnheader', { name: 'Add column control' }).click();
 	await expect(
 		table.getByRole('columnheader', {
 			name: 'Defense effectiveness · Median',
@@ -359,41 +365,27 @@ test('header drag reorders metric and note columns and removal persists', async 
 			.locator('th[data-column]')
 			.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')));
 	const initial = await order();
-	const grip = notes.getByRole('button', { name: 'Drag Notes column' });
-	await page.mouse.move(40, 40);
-	await expect(grip).toHaveCSS('opacity', '0');
-	const center = (box: { x: number; width: number }) => box.x + box.width / 2;
-	const scoreTitle = score.locator('.column-title');
+	const scoreTitle = score.locator('.column-title-main');
 	const scoreBefore = (await scoreTitle.boundingBox())!;
 	const notesBefore = (await notes
-		.locator('.column-header > span')
+		.locator('.column-title-main')
 		.boundingBox())!;
+	const center = (box: { x: number; width: number }) => box.x + box.width / 2;
 	expect(
 		Math.abs(
 			center(scoreBefore) -
 				center((await row.locator('td.score').boundingBox())!),
 		),
 	).toBeLessThanOrEqual(1);
-
 	await notes.hover();
-	await expect(grip).toHaveCSS('opacity', '1');
-	expect((await grip.boundingBox())!.x).toBeLessThan(
-		(await notes.locator('.column-header > span').boundingBox())!.x,
-	);
+	await expect(
+		table.locator('.column-grip,.column-actions,.row-action'),
+	).toHaveCount(0);
 	expect(await scoreTitle.boundingBox()).toEqual(scoreBefore);
-	expect(await notes.locator('.column-header > span').boundingBox()).toEqual(
+	expect(await notes.locator('.column-title-main').boundingBox()).toEqual(
 		notesBefore,
 	);
-	expect(
-		Math.abs(
-			center((await scoreTitle.boundingBox())!) -
-				center((await row.locator('td.score').boundingBox())!),
-		),
-	).toBeLessThanOrEqual(1);
-
-	await expect(table.locator('.column-actions,.row-action')).toHaveCount(0);
-	await grip.scrollIntoViewIfNeeded();
-	const from = await grip.boundingBox(),
+	const from = await notes.boundingBox(),
 		to = await score.boundingBox();
 	expect(from && to).toBeTruthy();
 	await page.mouse.move(from!.x + from!.width / 2, from!.y + from!.height / 2);
@@ -484,7 +476,7 @@ test('row and column moves notify, undo precisely, and honor the durable opt-out
 		exact: true,
 	});
 	await notes.hover();
-	await notes.getByRole('button', { name: 'Drag Notes column' }).dragTo(score);
+	await notes.dragTo(score);
 	await expect(moveToast).toContainText('Moved Notes from column');
 	await moveToast.getByRole('button', { name: 'Undo', exact: true }).click();
 	await expect
@@ -508,4 +500,183 @@ test('row and column moves notify, undo precisely, and honor the durable opt-out
 	await page.getByRole('menuitem', { name: 'Show move notifications' }).click();
 	await rowGrip.dragTo(rows.first().locator('.rank-col'));
 	await expect(moveToast).toContainText('Moved 8033 from row 2 to 1');
+});
+
+test('compact metric source menus animate, align header tops, and add scoped form statistics', async ({
+	page,
+}) => {
+	await page.goto('/dashboard/picklists/view?list=dcmp-first&workspace=1');
+	const workspace = page.getByRole('region', {
+		name: 'Desktop picklist workspace',
+	});
+	const table = workspace.getByRole('table', { name: 'Tournament picklist' });
+	const top = (el: Element) => {
+		const range = document.createRange();
+		range.selectNodeContents(el);
+		return range.getBoundingClientRect().top;
+	};
+	const single = table
+		.getByRole('columnheader', { name: 'Pick score', exact: true })
+		.locator('.column-title-main');
+	const total = table
+		.getByRole('columnheader', { name: 'Total · Avg', exact: true })
+		.locator('.column-title-main');
+	await expect(total).toBeVisible();
+	expect(
+		Math.abs((await single.evaluate(top)) - (await total.evaluate(top))),
+	).toBeLessThanOrEqual(1);
+	await expect(table.locator('thead')).toHaveClass(/two-line-header/);
+	expect(
+		(await table
+			.getByRole('columnheader', { name: 'Pick score', exact: true })
+			.boundingBox())!.height,
+	).toBeGreaterThanOrEqual(48);
+	await workspace
+		.getByRole('button', { name: 'Add column', exact: true })
+		.click();
+	const menu = page.getByRole('menu', { name: 'Add column' });
+	await expect(
+		menu.getByRole('menuitem', { name: 'Lovat forms', exact: true }),
+	).toBeVisible();
+	const rootWidth = (await menu.boundingBox())!.width;
+	expect(rootWidth).toBeLessThan(220);
+	await menu.getByRole('menuitem', { name: 'Lovat', exact: true }).click();
+	await expect(menu.locator('.metric-menu-level')).toHaveCSS(
+		'animation-name',
+		/metric-menu-enter/,
+	);
+	expect((await menu.boundingBox())!.width).toBeGreaterThan(rootWidth);
+	await menu
+		.getByRole('menuitem', { name: 'Defense effectiveness', exact: true })
+		.click();
+	await expect(
+		menu.getByRole('menuitem', { name: 'Median', exact: true }),
+	).toBeVisible();
+	await expect
+		.poll(() => menu.evaluate((el) => el.scrollWidth - el.clientWidth))
+		.toBeLessThanOrEqual(1);
+	await menu
+		.getByRole('menuitem', { name: 'Defense effectiveness', exact: true })
+		.click();
+	await menu.getByRole('menuitem', { name: 'Lovat', exact: true }).click();
+	await menu
+		.getByRole('menuitem', { name: 'Lovat forms', exact: true })
+		.click();
+	const choice = menu.getByRole('menuitem', {
+		name: /SF Pit Scouting · Rate their electrical reliability/,
+	});
+	await expect(choice).toBeVisible();
+	await choice.click();
+	await menu.getByRole('menuitem', { name: 'Median', exact: true }).click();
+	await expect(
+		workspace.getByRole('status', { name: 'Placing metric' }),
+	).toBeVisible();
+	await table.getByRole('columnheader', { name: 'Add column control' }).click();
+	const header = table.getByRole('columnheader', {
+		name: /SF Pit Scouting · Rate their electrical reliability.*Median/,
+	});
+	await expect(header).toBeVisible();
+	const id = await header.getAttribute('data-column');
+	const cell = table.locator(
+		'tr[data-team="8033"] td[data-column="' + id + '"]',
+	);
+	await expect(cell).toHaveText('7.0');
+	await cell.locator('button').click();
+	await expect(workspace.getByLabel('Form rating samples')).toBeVisible();
+	await page.reload();
+	await expect(cell).toHaveText('7.0');
+	await table.locator('tr[data-team="8033"] .team').click();
+	await expect(
+		workspace.getByRole('complementary', { name: 'Selected team details' }),
+	).toContainText('SF Pit Scouting');
+});
+
+test('new metric follows cursor and can be inserted before another column or canceled', async ({
+	page,
+}) => {
+	await page.goto('/dashboard/picklists/view?list=dcmp-first&workspace=1');
+	const workspace = page.getByRole('region', {
+		name: 'Desktop picklist workspace',
+	});
+	const table = workspace.getByRole('table', { name: 'Tournament picklist' });
+	const frame = page.locator('.design-frame'),
+		rail = page.locator('.desktop-rail');
+	await expect(table).toBeVisible();
+	const frameBox = await frame.boundingBox();
+	expect(frameBox!.x + frameBox!.width).toBeCloseTo(1440, 0);
+	expect(frameBox!.x).toBeCloseTo(208, 0);
+	const plus = workspace.getByRole('button', {
+		name: 'Add column',
+		exact: true,
+	});
+	const menu = page.getByRole('menu', { name: 'Add column' });
+	const choose = async () => {
+		await plus.click();
+		await menu.getByRole('menuitem', { name: 'Lovat', exact: true }).click();
+		await menu
+			.getByRole('menuitem', { name: 'Defense effectiveness', exact: true })
+			.click();
+		await menu.getByRole('menuitem', { name: 'Median', exact: true }).click();
+	};
+	await choose();
+	const ghost = workspace.getByRole('status', { name: 'Placing metric' });
+	const header = table.getByRole('columnheader', {
+		name: 'Defense effectiveness · Median',
+		exact: true,
+	});
+	await expect(ghost).toBeVisible();
+	await expect(header).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await expect(ghost).toHaveCount(0);
+	await expect(header).toHaveCount(0);
+	await choose();
+	const target = table.getByRole('columnheader', {
+		name: 'Pick score',
+		exact: true,
+	});
+	const rect = (await target.boundingBox())!;
+	await page.mouse.move(rect.x + 5, rect.y + 10);
+	await expect(target).toHaveClass(/placing-before/);
+	const ghostBefore = await ghost.boundingBox();
+	await page.mouse.move(rect.x + 15, rect.y + 14);
+	expect((await ghost.boundingBox())!.x).not.toBe(ghostBefore!.x);
+	await page.mouse.click(rect.x + 15, rect.y + 14);
+	await expect(header).toBeVisible();
+	await expect(table.locator('th[data-column]').first()).toHaveAttribute(
+		'aria-label',
+		'Defense effectiveness · Median',
+	);
+	await expect(ghost).toHaveCount(0);
+});
+
+test('settings performance colors use purple best, red worst and persist across reload', async ({
+	page,
+}) => {
+	await page.goto('/dashboard/picklists/view?list=dcmp-first&workspace=1');
+	const workspace = page.getByRole('region', {
+		name: 'Desktop picklist workspace',
+	});
+	const table = workspace.getByRole('table', { name: 'Tournament picklist' });
+	const scoreCells = table.locator('td.score');
+	await expect(scoreCells.first()).not.toHaveText('—');
+	const style = (el: HTMLElement) => el.style.backgroundColor;
+	expect(await scoreCells.first().evaluate(style)).toBe('');
+	await page.getByRole('button', { name: 'Picklist settings' }).click();
+	const settings = page.getByRole('dialog', { name: 'Picklist settings' });
+	await settings.getByRole('radio', { name: 'Performance colors' }).check();
+	await settings.getByRole('button', { name: 'Done', exact: true }).click();
+	await expect
+		.poll(() => scoreCells.first().evaluate(style))
+		.toBe('rgba(147, 96, 224, 0.48)');
+	await expect
+		.poll(() => scoreCells.last().evaluate(style))
+		.toBe('rgba(184, 68, 82, 0.48)');
+	await page.reload();
+	await expect
+		.poll(() => scoreCells.first().evaluate(style))
+		.toBe('rgba(147, 96, 224, 0.48)');
+	await page.getByRole('button', { name: 'Picklist settings' }).click();
+	await settings.getByRole('radio', { name: 'No colors' }).check();
+	await settings.getByRole('button', { name: 'Done', exact: true }).click();
+	await expect.poll(() => scoreCells.first().evaluate(style)).toBe('');
 });

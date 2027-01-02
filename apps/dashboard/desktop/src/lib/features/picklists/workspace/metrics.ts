@@ -13,11 +13,12 @@ import {
 	type ComparisonRow,
 } from '#lib/features/strategy/comparison/model.ts';
 import { csvCell } from '#lib/shared/workspace/storage.ts';
+import { formColumnId, formColumnDescriptor } from './form-columns.ts';
 
 export type MetricColumn = {
 	id: string;
 	label: string;
-	kind: 'official' | 'scouting';
+	kind: 'official' | 'scouting' | 'form';
 	metric?: string;
 };
 
@@ -206,10 +207,11 @@ export const defaultPicklistColumns = [
 export const MAX_PICKLIST_COLUMNS = 14;
 
 export function normalizePicklistColumns(ids: readonly string[]): string[] {
-	return [...new Set(ids.filter((id) => knownColumns.has(id)))].slice(
-		0,
-		MAX_PICKLIST_COLUMNS,
-	);
+	return [
+		...new Set(
+			ids.filter((id) => knownColumns.has(id) || formColumnId.test(id)),
+		),
+	].slice(0, MAX_PICKLIST_COLUMNS);
 }
 function finite(value: unknown): value is number {
 	return typeof value === 'number' && Number.isFinite(value);
@@ -409,7 +411,7 @@ export function scorePicklistRows(
 		criteria.length > MAX_PICKLIST_COLUMNS ||
 		criteria.some(
 			(c) =>
-				!knownColumns.has(c.id) ||
+				(!knownColumns.has(c.id) && !formColumnId.test(c.id)) ||
 				!finite(c.weight) ||
 				c.weight < 0 ||
 				c.weight > 100 ||
@@ -449,9 +451,12 @@ export function picklistMetricCsv(
 	rows: readonly ComparisonRow[],
 	columnIds: readonly string[],
 ) {
-	const columns = normalizePicklistColumns(columnIds).map((id) =>
-		picklistMetricColumns.find((c) => c.id === id)!,
-	);
+	const columns = normalizePicklistColumns(columnIds).flatMap((id) => {
+		const col =
+			picklistMetricColumns.find((c) => c.id === id) ??
+			formColumnDescriptor(id, {});
+		return col ? [col] : [];
+	});
 	const header = [
 		'Team',
 		'Name',
