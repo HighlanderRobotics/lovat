@@ -11,6 +11,9 @@ datasource db {
 
 // App API identities are issuer/subject pairs; email is never an identity key.
 model AppIdentity {
+  authUserId    String?          @unique
+  authUser      AuthUser?        @relation(fields: [authUserId], references: [id], onDelete: Restrict)
+  authSwitchedAt DateTime?
   id            String           @id @default(uuid())
   issuer        String
   subject       String
@@ -1138,4 +1141,63 @@ model DashboardResourceRevision {
   createdAt DateTime @default(now())
   @@id([teamNumber, commandId])
   @@index([teamNumber, kind, resourceId, createdAt], map: "DashboardResourceRevision_teamNumber_kind_resourceId_createdAt_")
+}
+
+// Better Auth owns credentials only. Lovat User and AppIdentity retain authorization.
+model AuthUser {
+  id            String        @id
+  name          String
+  email         String        @unique
+  emailVerified Boolean       @default(false)
+  image         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  accounts      AuthAccount[]
+  sessions      AuthSession[]
+  identity      AppIdentity?
+}
+
+model AuthAccount {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  AuthUser  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+}
+
+model AuthSession {
+  id        String   @id
+  token     String   @unique
+  userId    String
+  user      AuthUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model AuthVerification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
 }
