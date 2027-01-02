@@ -3,7 +3,11 @@ import type {
 	Cell,
 	ComparisonRow,
 } from '#lib/features/strategy/comparison/model.ts';
-import type { MetricColumn, MetricPickerGroup } from './metrics.ts';
+import type {
+	MetricColumn,
+	MetricPickerGroup,
+	MetricHeading,
+} from './metrics.ts';
 export const formColumnId =
 	/^form:(avg|recent|median|std|maximum|minimum|observations|matches):[a-f0-9]{64}$/;
 type FormStatistic =
@@ -29,16 +33,21 @@ type FormColumn = {
 	descriptor: MetricColumn;
 	statistic: FormStatistic;
 	rating: CustomRatingMetric;
-	heading: { name: string; statistic: string };
+	heading: MetricHeading & { statistic: string };
+};
+export type FormPickerGroup = {
+	id: string;
+	label: string;
+	questions: MetricPickerGroup[];
 };
 export type FormColumns = {
-	groups: MetricPickerGroup[];
+	forms: FormPickerGroup[];
 	columns: Record<string, FormColumn>;
 };
 export async function formColumnsFor(
 	ratings: readonly CustomRatingMetric[],
 ): Promise<FormColumns> {
-	const groups: MetricPickerGroup[] = [];
+	const forms = new Map<string, FormPickerGroup>();
 	const columns: Record<string, FormColumn> = {};
 	for (const rating of ratings) {
 		const digest = Array.from(
@@ -50,10 +59,13 @@ export async function formColumnsFor(
 			),
 			(v) => v.toString(16).padStart(2, '0'),
 		).join('');
-		const name = rating.label.replace(
-			/\s*\(v(\d+),\s*-?\d+[–-]-?\d+\)$/,
-			' (v$1)',
-		);
+		const name = rating.formName;
+		const question = rating.questionTitle + ' (v' + rating.version + ')';
+		let form = forms.get(rating.formId);
+		if (!form) {
+			form = { id: rating.formId, label: name, questions: [] };
+			forms.set(rating.formId, form);
+		}
 		const stats: FormStatistic[] = [
 			'avg',
 			'recent',
@@ -66,11 +78,11 @@ export async function formColumnsFor(
 		];
 		const options = stats.map((statistic) => {
 			const id = 'form:' + statistic + ':' + digest;
-			const heading = { name, statistic: labels[statistic].short };
+			const heading = { name, question, statistic: labels[statistic].short };
 			columns[id] = {
 				descriptor: {
 					id,
-					label: name + ' · ' + heading.statistic,
+					label: [name, question, heading.statistic].join(' · '),
 					kind: 'form',
 				},
 				statistic,
@@ -79,9 +91,9 @@ export async function formColumnsFor(
 			};
 			return { id, label: labels[statistic].label };
 		});
-		groups.push({ id: digest, label: name, options });
+		form.questions.push({ id: digest, label: question, options });
 	}
-	return { groups, columns };
+	return { forms: [...forms.values()], columns };
 }
 export function formColumnHeading(id: string, columns: FormColumns['columns']) {
 	const known = columns[id];

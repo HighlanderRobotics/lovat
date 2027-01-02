@@ -15,6 +15,11 @@ export interface RatingSummary {
 export interface CustomRatingMetric {
   id: string;
   label: string;
+  formId: string;
+  formName: string;
+  questionId: string;
+  questionTitle: string;
+  version: number;
   target: "team" | "match";
   minimum: number;
   maximum: number;
@@ -129,6 +134,11 @@ export function formRatingMetrics(
           metric = {
             id: key,
             label,
+            formId: form.id,
+            formName: form.name,
+            questionId: id,
+            questionTitle: title,
+            version: response.version,
             target,
             minimum,
             maximum,

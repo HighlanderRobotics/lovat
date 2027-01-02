@@ -12,6 +12,11 @@ it('builds stable form columns with actual observed statistics and unknowns', as
 	const metric: CustomRatingMetric = {
 		id: 'test-rating',
 		label: 'Pit Scout · Driver rating (v1, 1–10)',
+		formId: 'pit',
+		formName: 'Pit Scout',
+		questionId: 'driver',
+		questionTitle: 'Driver rating',
+		version: 1,
 		target: 'match',
 		minimum: 1,
 		maximum: 10,
@@ -32,7 +37,7 @@ it('builds stable form columns with actual observed statistics and unknowns', as
 	};
 	const result = await formColumnsFor([metric]);
 	const opts = Object.fromEntries(
-		result.groups[0].options.map((x) => [x.label, x.id]),
+		result.forms[0].questions[0].options.map((x) => [x.label, x.id]),
 	);
 	const rows = [8033, 5940].map((number) => ({
 		team: { number, name: String(number), branding: {} },
@@ -61,10 +66,49 @@ it('builds stable form columns with actual observed statistics and unknowns', as
 	expect(formColumnId.test(opts.Median)).toBe(true);
 	expect(normalizePicklistColumns([opts.Median])).toEqual([opts.Median]);
 	expect(formColumnHeading(opts.Median, result.columns)).toEqual({
-		name: 'Pit Scout · Driver rating (v1)',
+		name: 'Pit Scout',
+		question: 'Driver rating (v1)',
 		statistic: 'Median',
 	});
-	expect((await formColumnsFor([metric])).groups[0].options).toEqual(
-		result.groups[0].options,
+	expect(
+		(await formColumnsFor([metric])).forms[0].questions[0].options,
+	).toEqual(result.forms[0].questions[0].options);
+});
+
+it('groups questions by stable form identity, not punctuation in display names', async () => {
+	const base: CustomRatingMetric = {
+		id: 'rating-a',
+		label: 'not used for grouping',
+		formId: 'form1',
+		formName: 'Pit · Main',
+		questionId: 'q1',
+		questionTitle: 'Reliability · electrical',
+		version: 1,
+		target: 'team',
+		minimum: 1,
+		maximum: 5,
+		teams: new Map(),
+	};
+	const result = await formColumnsFor([
+		base,
+		{ ...base, id: 'rating-b', questionId: 'q2', questionTitle: 'Intake' },
+		{ ...base, id: 'rating-c', formId: 'form2', formName: 'Pit · Main' },
+	]);
+	expect(result.forms.map((form) => [form.id, form.questions.length])).toEqual([
+		['form1', 2],
+		['form2', 1],
+	]);
+	expect(result.forms[0].questions[0].label).toBe(
+		'Reliability · electrical (v1)',
 	);
+	expect(
+		formColumnHeading(
+			result.forms[0].questions[0].options[0].id,
+			result.columns,
+		),
+	).toEqual({
+		name: 'Pit · Main',
+		question: 'Reliability · electrical (v1)',
+		statistic: 'Avg',
+	});
 });

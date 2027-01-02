@@ -160,10 +160,15 @@ export const picklistMetricColumns: readonly MetricColumn[] = [
 				})),
 	),
 ];
+export type MetricHeading = {
+	name: string;
+	question?: string;
+	statistic?: string;
+};
 /** Header-only display names keep aggregation separate from the metric. */
 export function picklistMetricHeading(
 	columnId: string,
-): { name: string; statistic?: string } | undefined {
+): MetricHeading | undefined {
 	for (const group of [...scoutingGroups, ...officialGroups]) {
 		const option = group.options.find((o) => o.id === columnId);
 		if (!option) continue;

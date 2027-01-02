@@ -375,6 +375,7 @@
 	let placingColumn = $state<{
 		id: string;
 		name: string;
+		question?: string;
 		statistic?: string;
 		x: number;
 		y: number;
@@ -411,6 +412,7 @@
 				heading?.name ??
 				descriptor?.label ??
 				(id === 'pick-score' ? 'Pick score' : 'Record'),
+			question: heading?.question,
 			statistic: heading?.statistic,
 			x: keyboard ? (add?.left ?? 0) : event!.clientX,
 			y: keyboard ? (add?.top ?? 0) : event!.clientY,
@@ -523,7 +525,7 @@
 		}
 		return false;
 	}
-	let formMetrics = $state.raw<FormColumns>({ groups: [], columns: {} });
+	let formMetrics = $state.raw<FormColumns>({ forms: [], columns: {} });
 	let formMetricsLoading = $state(false),
 		formMetricsError = $state('');
 	const needsFormRatings = $derived(
@@ -542,7 +544,7 @@
 		if (!need || !scope || user?.role !== 'admin') return;
 		let alive = true;
 		untrack(() => {
-			formMetrics = { groups: [], columns: {} };
+			formMetrics = { forms: [], columns: {} };
 			formMetricsLoading = true;
 			formMetricsError = '';
 			void (async () => {
@@ -599,11 +601,34 @@
 		};
 	});
 	let addMetricGroup = $state<MetricPickerGroup | null>(null);
+	let addFormId = $state<string | null>(null);
+	const selectedForm = $derived(
+		formMetrics.forms.find((form) => form.id === addFormId),
+	);
+	const availableForms = $derived(
+		formMetrics.forms.filter((form) =>
+			form.questions.some((group) =>
+				group.options.some((option) => !doc.columns.includes(option.id)),
+			),
+		),
+	);
+	function selectForm(event: MouseEvent, id: string) {
+		event.preventDefault();
+		addFormId = id;
+		addMetricGroup = null;
+		void focusAddMenu();
+	}
+	function backToForms(event: MouseEvent) {
+		event.preventDefault();
+		addFormId = null;
+		addMetricGroup = null;
+		void focusAddMenu();
+	}
 	const sourceGroups = $derived(
 		addCategory === 'root'
 			? []
 			: addCategory === 'forms'
-				? formMetrics.groups
+				? (selectedForm?.questions ?? [])
 				: picklistMetricGroups(
 						addCategory === 'lovat' ? 'scouting' : 'official',
 					),
@@ -666,6 +691,7 @@
 	$effect(() => {
 		if (!addColumnOpen) {
 			addCategory = 'root';
+			addFormId = null;
 			addMetricGroup = null;
 		}
 	});
@@ -675,6 +701,7 @@
 	) {
 		event.preventDefault();
 		addCategory = category;
+		addFormId = null;
 		addMetricGroup = null;
 		await tick();
 		document
@@ -2015,11 +2042,14 @@
 				0,
 				Math.min(
 					placingColumn.y - (bounds?.top ?? 0) + 12,
-					(bounds?.height ?? window.innerHeight) - 80,
+					(bounds?.height ?? window.innerHeight) -
+						(placingColumn.question ? 100 : 80),
 				),
 			) + 'px'}
 		>
-			<strong>{placingColumn.name}</strong>{#if placingColumn.statistic}<small
+			<strong>{placingColumn.name}</strong>{#if placingColumn.question}<small
+					>{placingColumn.question}</small
+				>{/if}{#if placingColumn.statistic}<small
 					>{placingColumn.statistic}</small
 				>{/if}
 			<span>Click header to place · Esc to cancel</span>
@@ -2228,6 +2258,9 @@
 				class:heatmapped={performancePalette !== 'off'}
 			>
 				<thead
+					class:three-line-header={tableColumns.some(
+						(c) => !!c.heading?.question,
+					)}
 					class:two-line-header={tableColumns.some(
 						(c) => !!c.heading?.statistic,
 					)}
@@ -2252,7 +2285,7 @@
 							<th
 								scope="col"
 								aria-label={c.heading
-									? [c.heading.name, c.heading.statistic]
+									? [c.heading.name, c.heading.question, c.heading.statistic]
 											.filter(Boolean)
 											.join(' · ')
 									: c.label}
@@ -2299,8 +2332,10 @@
 															size={14}
 														/></span
 													>{/if}</span
-											>{#if c.heading?.statistic}<small class="column-statistic"
-													>{c.heading.statistic}</small
+											>{#if c.heading?.question}<small class="column-question"
+													>{c.heading.question}</small
+												>{/if}{#if c.heading?.statistic}<small
+													class="column-statistic">{c.heading.statistic}</small
 												>{/if}</button
 										>
 									{/if}
@@ -2323,7 +2358,7 @@
 										disabled={!mayEdit}><Icon name="add" size={24} /></button
 									>
 								{/snippet}
-								{#key addMetricGroup?.id ?? addCategory}<div
+								{#key addMetricGroup?.id ?? addFormId ?? addCategory}<div
 										class="metric-menu-level"
 									>
 										{#if addCategory === 'root'}
@@ -2370,7 +2405,15 @@
 													/>{/snippet}
 											</MenuItem>
 										{:else}
-											{#if !addMetricGroup}<MenuItem
+											{#if !addMetricGroup && addCategory === 'forms' && addFormId}<MenuItem
+													label={selectedForm?.label ?? 'Form'}
+													onclick={backToForms}
+													>{#snippet icon()}<Icon
+															name="arrow_back"
+															size={18}
+														/>{/snippet}</MenuItem
+												><MenuSeparator />
+											{:else if !addMetricGroup}<MenuItem
 													label={addCategory === 'lovat'
 														? 'Lovat'
 														: addCategory === 'forms'
@@ -2406,7 +2449,37 @@
 												>
 											{/if}
 
-											{#if addMetricGroup}
+											{#if addCategory === 'forms' && !addFormId}
+												{#each availableForms as form (form.id)}
+													<MenuItem
+														label={form.label}
+														disabled={doc.columns.length >= 14}
+														onclick={(event) => selectForm(event, form.id)}
+														>{#snippet icon()}<Icon
+																name="assignment"
+																size={18}
+															/>{/snippet}</MenuItem
+													>
+												{:else}
+													<MenuItem
+														label={formMetricsLoading
+															? 'Loading form ratings…'
+															: formMetricsError
+																? 'Could not load form ratings'
+																: formMetrics.forms.length
+																	? 'All form ratings added'
+																	: 'No event-scoped rating responses'}
+														disabled
+													/>
+													{#if formMetricsError}<MenuItem
+															label="Try again"
+															onclick={(event) => {
+																event.preventDefault();
+																reload++;
+															}}
+														/>{/if}
+												{/each}
+											{:else if addMetricGroup}
 												<MenuItem
 													label={addMetricGroup.label}
 													onclick={backToMetrics}
@@ -2447,7 +2520,7 @@
 																? 'Loading form ratings…'
 																: formMetricsError
 																	? 'Could not load form ratings'
-																	: formMetrics.groups.length
+																	: formMetrics.forms.length
 																		? 'All form ratings added'
 																		: 'No event-scoped rating responses'
 															: 'All metrics added'}
@@ -3592,6 +3665,15 @@
 		vertical-align: top;
 		padding-top: 9px;
 		padding-bottom: 7px;
+	}
+	.table-wrap .three-line-header th {
+		height: 64px;
+	}
+	.column-question {
+		font-size: 11px;
+		line-height: 13px;
+		font-weight: 400;
+		color: var(--table-muted);
 	}
 	.table-wrap .two-line-header .add-column-cell {
 		padding-top: 8px;

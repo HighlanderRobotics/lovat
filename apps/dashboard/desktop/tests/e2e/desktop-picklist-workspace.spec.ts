@@ -562,8 +562,11 @@ test('compact metric source menus animate, align header tops, and add scoped for
 	await menu
 		.getByRole('menuitem', { name: 'Lovat forms', exact: true })
 		.click();
+	await menu
+		.getByRole('menuitem', { name: 'SF Pit Scouting', exact: true })
+		.click();
 	const choice = menu.getByRole('menuitem', {
-		name: /SF Pit Scouting · Rate their electrical reliability/,
+		name: /Rate their electrical reliability/,
 	});
 	await expect(choice).toBeVisible();
 	await choice.click();
@@ -576,6 +579,21 @@ test('compact metric source menus animate, align header tops, and add scoped for
 		name: /SF Pit Scouting · Rate their electrical reliability.*Median/,
 	});
 	await expect(header).toBeVisible();
+	await expect(table.locator('thead')).toHaveClass(/three-line-header/);
+	await expect(header.locator('.column-title-main')).toHaveText(
+		'SF Pit Scouting',
+	);
+	await expect(header.locator('.column-question')).toContainText(
+		'Rate their electrical reliability',
+	);
+	await expect(header.locator('.column-statistic')).toHaveText('Median');
+	expect((await header.boundingBox())!.height).toBeGreaterThanOrEqual(64);
+	expect(
+		Math.abs(
+			(await header.locator('.column-title-main').evaluate(top)) -
+				(await single.evaluate(top)),
+		),
+	).toBeLessThanOrEqual(1);
 	const id = await header.getAttribute('data-column');
 	const cell = table.locator(
 		'tr[data-team="8033"] td[data-column="' + id + '"]',
