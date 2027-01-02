@@ -661,6 +661,10 @@ test('settings palette dropdown supports all palettes and persists across reload
 	await expect(scoreCells.first()).not.toHaveText('—');
 	const style = (el: HTMLElement) => el.style.backgroundColor;
 	expect(await scoreCells.first().evaluate(style)).toBe('');
+	await expect(scoreCells.first()).not.toHaveCSS(
+		'border-bottom-color',
+		'rgba(0, 0, 0, 0)',
+	);
 	await page.getByRole('button', { name: 'Picklist settings' }).click();
 	const settings = page.getByRole('dialog', { name: 'Picklist settings' });
 	const palette = settings.getByRole('combobox', { name: /Column colors/ });
@@ -690,6 +694,14 @@ test('settings palette dropdown supports all palettes and persists across reload
 	await expect
 		.poll(() => scoreCells.first().evaluate(style))
 		.toBe('rgba(147, 96, 224, 0.64)');
+	await expect(scoreCells.first()).toHaveCSS(
+		'border-bottom-color',
+		'rgba(0, 0, 0, 0)',
+	);
+	await expect(table.locator('tbody td.note').first()).toHaveCSS(
+		'border-bottom-color',
+		'rgba(0, 0, 0, 0)',
+	);
 	await expect
 		.poll(() => scoreCells.last().evaluate(style))
 		.toBe('rgba(147, 96, 224, 0.1)');
@@ -714,4 +726,66 @@ test('settings palette dropdown supports all palettes and persists across reload
 	await settings.getByRole('option', { name: 'None', exact: true }).click();
 	await settings.getByRole('button', { name: 'Done', exact: true }).click();
 	await expect.poll(() => scoreCells.first().evaluate(style)).toBe('');
+	await expect(scoreCells.first()).not.toHaveCSS(
+		'border-bottom-color',
+		'rgba(0, 0, 0, 0)',
+	);
+});
+
+test('add column control stays pinned on horizontal and vertical scroll and appends offscreen', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1060, height: 820 });
+	await page.goto('/dashboard/picklists/view?list=dcmp-first&workspace=1');
+	const workspace = page.getByRole('region', {
+		name: 'Desktop picklist workspace',
+	});
+	const table = workspace.getByRole('table', { name: 'Tournament picklist' });
+	const scroll = workspace.getByLabel('Picklist table scroll area');
+	const plus = table.getByRole('button', { name: 'Add column', exact: true });
+	const addHeader = table.getByRole('columnheader', {
+		name: 'Add column control',
+	});
+	const menu = page.getByRole('menu', { name: 'Add column' });
+	await expect(plus).toBeVisible();
+	await expect
+		.poll(() => scroll.evaluate((el) => el.scrollWidth - el.clientWidth))
+		.toBeGreaterThan(100);
+	const initial = (await plus.boundingBox())!;
+	const checkPinned = async () => {
+		const box = (await plus.boundingBox())!;
+		const bounds = (await scroll.boundingBox())!;
+		expect(Math.abs(box.x - initial.x)).toBeLessThanOrEqual(1);
+		expect(Math.abs(box.y - initial.y)).toBeLessThanOrEqual(1);
+		expect(bounds.x + bounds.width - box.x - box.width).toBeLessThan(15);
+	};
+	await scroll.evaluate((el) => {
+		el.scrollLeft = el.scrollWidth;
+		el.scrollTop = 300;
+	});
+	await checkPinned();
+	await scroll.evaluate((el) => {
+		el.scrollLeft = 0;
+	});
+	await checkPinned();
+	await plus.click();
+	await menu.getByRole('menuitem', { name: 'TBA', exact: true }).click();
+	await menu
+		.getByRole('menuitem', { name: 'Win rate (%)', exact: true })
+		.click();
+	await expect(
+		workspace.getByRole('status', { name: 'Placing metric' }),
+	).toBeVisible();
+	await addHeader.click();
+	await expect(table.locator('thead th[data-column]').last()).toHaveAttribute(
+		'aria-label',
+		'Win rate (%)',
+	);
+	await expect(
+		workspace.getByRole('status', { name: 'Placing metric' }),
+	).toHaveCount(0);
+	await scroll.evaluate((el) => {
+		el.scrollLeft = el.scrollWidth;
+	});
+	await checkPinned();
 });

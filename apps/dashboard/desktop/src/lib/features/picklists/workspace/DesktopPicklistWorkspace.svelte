@@ -422,7 +422,10 @@
 			'table[aria-label="Tournament picklist"] thead',
 		);
 		if (!header) return null;
-		const rect = header.getBoundingClientRect();
+		const add = header
+			.querySelector('.add-column-cell')
+			?.getBoundingClientRect();
+		const rect = add ?? header.getBoundingClientRect();
 		const wrapper = workspaceElement
 			?.querySelector('.table-wrap')
 			?.getBoundingClientRect();
@@ -434,6 +437,9 @@
 			x > wrapper.right
 		)
 			return null;
+		// The pinned add control always means append, even when other
+		// columns extend beyond the visible portion of the scroll area.
+		if (add && x >= add.left && x <= add.right) return tableColumns.length;
 		const fixed = header.querySelector('.team-col')?.getBoundingClientRect();
 		if (fixed && x < fixed.right) return 0;
 		const items = Array.from(
@@ -2217,7 +2223,10 @@
 			aria-label="Picklist table scroll area"
 			tabindex="0"
 		>
-			<table aria-label="Tournament picklist">
+			<table
+				aria-label="Tournament picklist"
+				class:heatmapped={performancePalette !== 'off'}
+			>
 				<thead
 					class:two-line-header={tableColumns.some(
 						(c) => !!c.heading?.statistic,
@@ -3398,6 +3407,9 @@
 	.table-wrap tbody td {
 		vertical-align: top;
 	}
+	.table-wrap table.heatmapped tbody td {
+		border-bottom-color: transparent;
+	}
 	.table-wrap tbody td.numeric,
 	.table-wrap tbody td.rank-col {
 		padding-top: 16px;
@@ -3430,6 +3442,12 @@
 		max-width: 38px;
 		padding: 0 4px;
 		text-align: center;
+	}
+	.table-wrap th.add-column-cell {
+		position: sticky;
+		right: 0;
+		z-index: 6;
+		background: var(--table-base);
 	}
 	.add-column-button {
 		display: inline-flex;
