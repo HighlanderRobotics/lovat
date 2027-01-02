@@ -11,6 +11,8 @@ import {
 	parseDraft,
 	recordDraft,
 	undoDraft,
+	upgradePracticeSetup,
+	orderDraftTeams,
 	type DraftPlan,
 } from './live-draft.ts';
 
@@ -176,4 +178,38 @@ describe('live alliance selection', () => {
 		});
 		expect(acknowledgeWrite(sent, '18')).toBeNull();
 	});
+});
+
+it('upgrades a legacy captain-only practice setup without altering completed picks', () => {
+	const order = [11, 12, 13, 14, 15, 16];
+	const old = {
+		...newDraft([...order].reverse()),
+		format: 'serpentine' as const,
+		allianceCount: 2,
+		actions: [{ team: 16, slot: 'captain' as const, alliance: 1 }],
+	};
+	const upgraded = upgradePracticeSetup(old, order);
+	expect(upgraded.actions).toHaveLength(0);
+	expect(upgraded.baseline).toEqual(old.baseline);
+	expect(draftTurn(prepareDraftTurn(upgraded))).toMatchObject({
+		alliance: 1,
+		captain: 11,
+		slot: 'first',
+	});
+	expect(old.actions).toHaveLength(1);
+	const started = {
+		...old,
+		actions: [
+			...old.actions,
+			{ team: 15, slot: 'first' as const, alliance: 1 },
+		],
+	};
+	expect(upgradePracticeSetup(started, order)).toBe(started);
+	expect(upgradePracticeSetup(old, undefined)).toBe(old);
+	expect(
+		parseDraft(newDraft([16, 15, 14]), [], undefined, order).qualificationOrder,
+	).toEqual(order);
+	expect(orderDraftTeams([16, 99, 13, 11, 88], order)).toEqual([
+		11, 13, 16, 99, 88,
+	]);
 });

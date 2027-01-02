@@ -41,6 +41,8 @@
 		parseDraft,
 		recordDraft,
 		undoDraft,
+		upgradePracticeSetup,
+		orderDraftTeams,
 	} from './live-draft.ts';
 	import { rankDelta, partnerRanks, type Assessments } from './planning.ts';
 
@@ -79,16 +81,26 @@
 			shared ? loadDraft(sharedPartition ?? partition, journalKey, null) : null,
 		),
 	);
+	function initialPracticePlan() {
+		const saved = parseDraft(
+			loadDraft(partition, 'live-draft', null),
+			teams,
+			roster ? [...teams, ...roster.map((row) => row.number)] : undefined,
+			qualificationOrder,
+		);
+		const upgraded = upgradePracticeSetup(saved, qualificationOrder);
+		if (saved !== upgraded) {
+			const archived = saveDraft(partition, 'live-draft-legacy-setup', saved);
+			if (archived) return saved;
+			if (saveDraft(partition, 'live-draft', upgraded)) return saved;
+		}
+		return upgraded;
+	}
 	let plan = $state(
 		untrack(
 			() =>
 				journal?.working ??
-				parseDraft(
-					shared ? null : loadDraft(partition, 'live-draft', null),
-					teams,
-					roster ? [...teams, ...roster.map((row) => row.number)] : undefined,
-					qualificationOrder,
-				),
+				(shared ? newDraft(teams, qualificationOrder) : initialPracticePlan()),
 		),
 	);
 	let revision = $state(untrack(() => journal?.revision ?? 'new'));
@@ -184,6 +196,7 @@
 	});
 	let query = $state('');
 	let availableOnly = $state(false);
+	let orderMode = $state<'qual' | 'picklist'>('qual');
 	let selected = $state<number | null>(null);
 	let settingsOpen = $state(false);
 	let backupsOpen = $state(false);
@@ -217,8 +230,36 @@
 			),
 		]),
 	]);
+	const officialOrder = $derived(
+		plan.qualificationOrder?.length
+			? plan.qualificationOrder
+			: qualificationOrder,
+	);
+	const qualRanks = $derived(partnerRanks(officialOrder ?? []));
+	const qualMode = $derived(orderMode === 'qual' && !!officialOrder?.length);
+	const orderedTeams = $derived(
+		qualMode ? orderDraftTeams(allTeams, officialOrder) : allTeams,
+	);
+	// Standings may load after the draft mounts. Do not rewrite the order of a started draft.
+	$effect(() => {
+		const order = qualificationOrder;
+		if (
+			order?.length &&
+			loaded &&
+			!journal &&
+			!plan.actions.length &&
+			(plan.format !== 'frc-sequential' ||
+				plan.qualificationOrder?.join(',') !== order.join(','))
+		) {
+			plan = {
+				...plan,
+				...newDraft(plan.baseline, order),
+				allianceCount: plan.allianceCount ?? 8,
+			};
+		}
+	});
 	const visible = $derived(
-		allTeams.filter(
+		orderedTeams.filter(
 			(number) =>
 				(!availableOnly ||
 					draftStatus(plan, number) === 'Available' ||
@@ -461,11 +502,15 @@
 		</div>
 	{/if}
 	{#if error}<p class="draft-error" role="alert">{error}</p>{/if}
-	{#if plan.format !== 'frc-sequential' && plan.actions.length}<p
+	{#if (plan.format !== 'frc-sequential' || (!plan.qualificationOrder?.length && qualificationOrder?.length)) && plan.actions.length}<p
 			class="legacy-order"
 		>
-			This saved draft uses the older selection order. Reset in Draft settings
-			to start a new correctly ordered draft.
+			This saved draft uses the older selection order.
+			<Button
+				variant="secondary"
+				disabled={!mayWrite}
+				onclick={() => (confirmReset = true)}>Start fresh</Button
+			>
 		</p>{/if}
 	<section class="clock-bar" aria-label="On the clock">
 		<div class="clock-title">
@@ -547,6 +592,22 @@
 					placeholder="Search teams"
 					bind:value={query}
 				/>
+				{#if officialOrder?.length}<div
+						class="view-toggle"
+						role="group"
+						aria-label="Draft team order"
+					>
+						<button
+							class:chosen={qualMode}
+							aria-pressed={qualMode}
+							onclick={() => (orderMode = 'qual')}>Qual rank</button
+						>
+						<button
+							class:chosen={!qualMode}
+							aria-pressed={!qualMode}
+							onclick={() => (orderMode = 'picklist')}>Picklist</button
+						>
+					</div>{/if}
 				<div class="view-toggle" role="group" aria-label="Team visibility">
 					<button
 						class:chosen={!availableOnly}
@@ -565,13 +626,20 @@
 					<table class="rank-table">
 						<thead
 							><tr
-								><th scope="col" class="rank">Pick</th><th
-									scope="col"
-									class="team-title">Team</th
 								><th
 									scope="col"
+									class="rank"
+									aria-sort={qualMode ? 'ascending' : undefined}
+									>{qualMode ? 'Qual' : 'Pick'}</th
+								><th scope="col" class="team-title">Team</th><th
+									scope="col"
 									class="draft-center"
-									title="Original picklist ranking">Original</th
+									title={qualMode || !officialOrder?.length
+										? 'Original picklist ranking'
+										: 'Qualification ranking'}
+									>{qualMode || !officialOrder?.length
+										? 'List rank'
+										: 'Qual rank'}</th
 								><th scope="col" class="draft-center" title="Picklist score"
 									>Score</th
 								><th scope="col">Status</th>{#if editable}<th
@@ -595,8 +663,9 @@
 									data-team={number}
 								>
 									<td class="rank"
-										><span>{ranks.get(number) ?? '—'}</span
-										>{#if delta !== null && delta !== 0 && status === 'Available'}<small
+										><span
+											>{(qualMode ? qualRanks : ranks).get(number) ?? '—'}</span
+										>{#if !qualMode && delta !== null && delta !== 0 && status === 'Available'}<small
 												class="rank-delta"
 												title="Rank change"
 												>{delta > 0 ? '+' + delta : delta}</small
@@ -633,7 +702,10 @@
 										</button></td
 									>
 									<td class="draft-center secondary"
-										>{baseline.get(number) ?? '—'}</td
+										>{(qualMode || !officialOrder?.length
+											? baseline
+											: qualRanks
+										).get(number) ?? '—'}</td
 									><td class="draft-center"
 										>{scores?.[number]?.toFixed(1) ?? '—'}</td
 									>
@@ -1164,6 +1236,7 @@
 		border-radius: 8px;
 	}
 	.table-toolbar {
+		flex-wrap: wrap;
 		padding: 10px;
 		justify-content: space-between;
 		border-bottom: 1px solid var(--mg-line-subtle, #424242);

@@ -264,10 +264,13 @@ export function parseDraft(
 			: {}),
 		...(allowDeclinedCaptains === true ? { allowDeclinedCaptains } : {}),
 	};
-	if (!actions.length && format !== 'frc-sequential') {
+	if (
+		!actions.length &&
+		(format !== 'frc-sequential' || qualificationOrder?.length)
+	) {
 		plan = {
 			...plan,
-			...newDraft(plan.baseline, qualificationOrder),
+			...newDraft(plan.baseline, qualificationOrder ?? plan.qualificationOrder),
 			allianceCount: plan.allianceCount ?? 8,
 		};
 	}
@@ -308,4 +311,36 @@ export function parseDraft(
 		plan = recordDraft(plan, action);
 	}
 	return plan;
+}
+
+/** A legacy captain-only practice board has not recorded any actual invitations.
+ * Replace provisional assignments with the real rank sequence; callers archive the old board.
+ */
+export function upgradePracticeSetup(
+	plan: DraftPlan,
+	qualificationOrder?: readonly number[],
+): DraftPlan {
+	if (
+		!qualificationOrder?.length ||
+		!plan.actions.length ||
+		(plan.format === 'frc-sequential' && plan.qualificationOrder?.length) ||
+		!plan.actions.every((action) => action.slot === 'captain')
+	)
+		return plan;
+	return {
+		...newDraft(plan.baseline, qualificationOrder),
+		allianceCount: plan.allianceCount ?? 8,
+		...(plan.backups ? { backups: plan.backups } : {}),
+	};
+}
+
+/** Display ordering is independent of draft turn order and saved picklist order. */
+export function orderDraftTeams(
+	teams: readonly number[],
+	qualificationOrder?: readonly number[],
+): number[] {
+	const rank = new Map((qualificationOrder ?? []).map((n, i) => [n, i]));
+	return [...teams].sort(
+		(a, b) => (rank.get(a) ?? Infinity) - (rank.get(b) ?? Infinity) || 0,
+	);
 }

@@ -213,3 +213,71 @@ test('live draft records a complete smaller alliance selection and keeps the act
 	await draft.getByRole('button', { name: 'Undo last action' }).click();
 	await expect(clock.getByRole('heading')).toHaveText('A1 · Second pick');
 });
+
+test('legacy captain-only practice adopts official order and toggles between official and picklist ranks', async ({
+	page,
+}) => {
+	await page.addInitScript(() => {
+		const key = 'lovat-draft:1:demo:2026casnf:dcmp-second:live-draft';
+		if (!localStorage.getItem(key))
+			localStorage.setItem(
+				key,
+				JSON.stringify({
+					version: 1,
+					value: {
+						baseline: [8033, 5940, 3970, 1323, 840, 7667, 5104],
+						actions: [{ team: 8033, slot: 'captain', alliance: 1 }],
+						format: 'serpentine',
+						allianceCount: 8,
+					},
+				}),
+			);
+	});
+	await page.goto('/dashboard/picklists/manual?list=dcmp-second');
+	await page.getByRole('button', { name: 'Live draft', exact: true }).click();
+	const draft = page.getByRole('region', { name: 'Live draft', exact: true });
+	const clock = draft.getByRole('region', { name: 'On the clock' });
+	const rankings = draft.getByRole('region', { name: 'Draft rankings' });
+	const board = draft.getByRole('region', { name: 'Alliance picks' });
+	const rows = rankings.locator('tbody tr[data-team]');
+	await expect(clock.getByRole('heading')).toHaveText('A1 · First pick');
+	await expect(clock).toContainText('Captain 1323');
+	await expect(board.locator('tbody tr').first()).toContainText('1323');
+	await expect(rows.first()).toHaveAttribute('data-team', '1323');
+	await expect(rows.nth(1)).toHaveAttribute('data-team', '5940');
+	await expect(rows.nth(2)).toHaveAttribute('data-team', '840');
+	await draft.getByRole('button', { name: 'Picklist', exact: true }).click();
+	await expect(rows.first()).toHaveAttribute('data-team', '8033');
+	await expect(
+		rankings.getByRole('columnheader', { name: 'Qual rank', exact: true }),
+	).toBeVisible();
+	await draft.getByRole('button', { name: 'Qual rank', exact: true }).click();
+	await expect(rows.first()).toHaveAttribute('data-team', '1323');
+	await expect(
+		rankings.getByRole('columnheader', { name: 'List rank', exact: true }),
+	).toBeVisible();
+	const choose = async (number: number) => {
+		await draft
+			.getByRole('button', { name: 'Select team ' + number, exact: true })
+			.click();
+		await clock
+			.getByRole('button', { name: 'Record pick', exact: true })
+			.click();
+	};
+	await choose(5940);
+	await expect(clock).toContainText('Captain 840');
+	await choose(8033);
+	await expect(clock).toContainText('Captain 7667');
+	await choose(5104);
+	await expect(clock.getByRole('heading')).toHaveText('A4 · First pick');
+	const archive = await page.evaluate(() =>
+		JSON.parse(
+			localStorage.getItem(
+				'lovat-draft:1:demo:2026casnf:dcmp-second:live-draft-legacy-setup',
+			) ?? 'null',
+		),
+	);
+	expect(archive.value.actions).toEqual([
+		{ team: 8033, slot: 'captain', alliance: 1 },
+	]);
+});
