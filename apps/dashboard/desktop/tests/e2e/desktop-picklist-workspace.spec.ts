@@ -1212,3 +1212,55 @@ test('share, duplicate and delete from library replace picklist settings', async
 		library.getByRole('button', { name: /^DCMP 1st Pick Created/ }),
 	).toBeVisible();
 });
+
+test('only notes grow with extra horizontal space', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto('/dashboard/picklists/view?list=dcmp-first');
+	const table = page.getByRole('table', { name: 'Tournament picklist' });
+	const wrapper = page.getByLabel('Picklist table scroll area');
+	const fixed = table.locator('thead th:not(.note-col)');
+	const widths = () =>
+		fixed.evaluateAll((cells) =>
+			cells.map((cell) => Math.round(cell.getBoundingClientRect().width)),
+		);
+	const note = table.getByRole('columnheader', { name: 'Notes', exact: true });
+	await expect(note).toBeVisible();
+	await expect
+		.poll(() =>
+			wrapper.evaluate((el) => el.style.getPropertyValue('--note-width')),
+		)
+		.not.toBe('');
+	const before = await widths();
+	const beforeNote = (await note.boundingBox())!.width;
+	await page.setViewportSize({ width: 2100, height: 900 });
+	await expect
+		.poll(async () => (await note.boundingBox())!.width)
+		.toBeGreaterThan(beforeNote + 300);
+	await expect.poll(widths).toEqual(before);
+	await expect
+		.poll(() =>
+			wrapper.evaluate((el) =>
+				Math.abs(el.clientWidth - el.querySelector('table')!.offsetWidth),
+			),
+		)
+		.toBeLessThanOrEqual(3);
+	await note.click({ button: 'right' });
+	await page
+		.getByRole('menuitem', { name: 'Minimize column', exact: true })
+		.click();
+	await expect.poll(async () => (await note.boundingBox())!.width).toBe(32);
+	await expect.poll(widths).toEqual(before);
+	await expect
+		.poll(() =>
+			wrapper.evaluate(
+				(el) => el.clientWidth - el.querySelector('table')!.offsetWidth,
+			),
+		)
+		.toBeGreaterThan(300);
+	await note.getByRole('button', { name: 'Expand Notes' }).click();
+	await expect
+		.poll(async () => (await note.boundingBox())!.width)
+		.toBeGreaterThan(beforeNote + 300);
+	await expect.poll(widths).toEqual(before);
+});

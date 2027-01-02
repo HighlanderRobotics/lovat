@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fitNoteColumns } from './column-sizing.ts';
 	import { onMount, tick, untrack } from 'svelte';
 	import {
 		Button,
@@ -2357,6 +2358,7 @@
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard-accessible horizontal and vertical scroll.) -->
 		<div
 			class="table-wrap"
+			use:fitNoteColumns
 			role="region"
 			aria-label="Picklist table scroll area"
 			tabindex="0"
@@ -3564,7 +3566,7 @@
 	.table-wrap table {
 		border-collapse: separate;
 		border-spacing: 0;
-		width: 100%;
+		width: max-content;
 		font-size: 14px;
 		font-variant-numeric: tabular-nums;
 		white-space: nowrap;
@@ -3961,6 +3963,10 @@
 	.metric-cell[aria-expanded='true'] {
 		color: var(--mg-primary, #b59aff);
 	}
+	/* A spanning detail row must not drive the widths of the individual columns. */
+	.table-wrap .metric-detail-row td > :global(*) {
+		contain: inline-size;
+	}
 	.table-wrap .metric-detail-row td {
 		padding: 0;
 		white-space: normal;
@@ -4067,15 +4073,15 @@
 
 	.table-wrap .note-col:not(.minimized-column),
 	.table-wrap .note {
-		width: 320px;
-		min-width: 260px;
-		max-width: 440px;
+		width: var(--note-width, 320px);
+		min-width: var(--note-width, 320px);
+		max-width: var(--note-width, 320px);
 	}
 	.inspecting .table-wrap .note-col:not(.minimized-column),
 	.inspecting .table-wrap .note {
-		width: 260px;
-		min-width: 220px;
-		max-width: 340px;
+		width: var(--note-width, 260px);
+		min-width: var(--note-width, 260px);
+		max-width: var(--note-width, 260px);
 	}
 	.inline-note {
 		display: flex;
@@ -4369,6 +4375,7 @@
 			font-size: 9px;
 		}
 		.table-wrap table {
+			width: 100%;
 			white-space: normal;
 		}
 	}
