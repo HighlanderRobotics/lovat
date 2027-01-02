@@ -53,13 +53,15 @@ for (const provider of ["google", "apple"])
             handle: async (request) =>
               request.url.endsWith("/social")
                 ? Response.json({ url: oauth + "/authorize?state=demo" })
-                : new Response(null, {
-                    status: 302,
-                    headers: {
-                      "set-cookie": "session=fixture",
-                      location: base + "/api/auth/confirmed",
-                    },
-                  }),
+                : request.method === "POST"
+                  ? Response.redirect(request.url + "?state=demo", 302)
+                  : new Response(null, {
+                      status: 302,
+                      headers: {
+                        "set-cookie": "session=fixture",
+                        location: base + "/api/auth/confirmed",
+                      },
+                    }),
             sessionId: async (h) =>
               h.get("cookie") === "session=fixture" ? "verified" : undefined,
           },
@@ -78,7 +80,7 @@ for (const provider of ["google", "apple"])
           303,
         );
         const callback = base + "/api/auth/callback/" + provider;
-        const response = await send(
+        let response = await send(
           provider === "apple"
             ? new Request(callback, {
                 method: "POST",
@@ -88,6 +90,14 @@ for (const provider of ["google", "apple"])
             : new Request(callback + "?state=demo"),
         );
         assert.equal(response.status, 303);
+        if (provider === "apple") {
+          assert.equal(
+            response.headers.get("location"),
+            callback + "?state=demo",
+          );
+          response = await send(new Request(response.headers.get("location")));
+          assert.equal(response.status, 303);
+        }
         const url = new URL(response.headers.get("location"));
         assert.equal(url.origin, origin);
         return new URLSearchParams(url.hash.slice(1)).get("lovatCode");

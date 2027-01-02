@@ -107,15 +107,29 @@ export async function loginRoute(
         headers.append("Set-Cookie", cookie);
       return redirect(target.href);
     }
+    // Apple form_post is normalized by Better Auth to a top-level GET.
+    // Consume the one-use launch only on that follow-up, with the state cookie.
+    if (apple && request.method === "POST") {
+      if (origin !== "https://appleid.apple.com" || url.search)
+        return deny(403);
+      const normalized = await auth.handle(request);
+      const location = normalized.headers.get("location");
+      if (!location) return deny();
+      const next = new URL(location);
+      if (
+        next.origin !== base ||
+        next.pathname !== url.pathname ||
+        !next.searchParams.get("state")
+      )
+        return deny();
+      return redirect(next.href);
+    }
     if (
-      (request.method === "GET" &&
-        url.pathname === "/api/auth/callback/google") ||
-      (apple && request.method === "POST")
+      request.method === "GET" &&
+      (apple || url.pathname === "/api/auth/callback/google")
     ) {
-      const state = apple
-        ? (await request.clone().formData()).get("state")
-        : url.searchParams.get("state");
-      if (typeof state !== "string" || state.length > 512) return deny();
+      const state = url.searchParams.get("state");
+      if (!state || state.length > 512) return deny();
       const saved = await store.take("dashboard:" + state);
       if (!saved) return deny();
       const flow = start.parse(JSON.parse(saved));

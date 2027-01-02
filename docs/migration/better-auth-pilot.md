@@ -26,3 +26,15 @@ Use a sandbox Auth0 tenant and a disposable database with synthetic accounts. Do
 ## Automated checks
 
 The API test suite checks the environment, route allowlist, rate limiter, and identity mapping. With LOVAT_DB_TEST=1 and a disposable migrated PostgreSQL database, the integration suite exercises signed fixture tokens, the OAuth redirect, cookies and sign-out. Live tenant checks remain separate.
+
+## Dashboard sign-in on staging
+
+The original rehearsal remains isolated. A separate opt-in enables Dashboard access for synthetic accounts only. Use an isolated staging database, never a production clone with real permissions. Enable the App API, configure CORS_ALLOWED_ORIGINS with the exact HTTPS Dashboard origins, and set LOVAT_AUTH_DASHBOARD=1 alongside LOVAT_AUTH_PILOT=1. The client only accepts https://lovat-server-staging.up.railway.app as its API origin.
+
+- Configure PILOT_GOOGLE_CLIENT_ID and PILOT_GOOGLE_CLIENT_SECRET with the sandbox web OAuth application. Register /api/auth/callback/google on the staging API.
+- Configure PILOT_APPLE_CLIENT_ID with the Services ID and PILOT_APPLE_CLIENT_SECRET with its signed client secret. Register /api/auth/callback/apple on the staging API and rotate the secret before expiry.
+- Start with a staged and verified synthetic account linked to a matching legacy User. Set its verified test email on both records. For Google or Apple, pre-provision the AuthAccount for the verified provider subject on that same AuthUser. For email, provision a Better Auth credential using the library password hasher and AuthUser ID as the credential account ID. Never reuse real passwords. The import tool alone does not add these methods.
+- Build Expo with EXPO_PUBLIC_LOVAT_AUTH_DASHBOARD=1 and EXPO_PUBLIC_LOVAT_API_BASE pointing at staging. Build Svelte with LOVAT_AUTH_DASHBOARD=1 and LOVAT_API_BASE pointing at staging. Do not expose server secrets in client builds.
+- Test each method, cancellation and logout on a fresh build. Verify the same profile, workspace and team permissions. Check that an unknown provider account using the same email cannot sign in. The pilot uses memory-only five-minute sessions. Reloading the app requires fresh authentication. Existing Auth0 builds remain available separately.
+
+Disable both Dashboard client flags and the server Dashboard flag to retire the trial. The original enrollment route has no Dashboard exchange capability. No permanent account cutover is performed.
