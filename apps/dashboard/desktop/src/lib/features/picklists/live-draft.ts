@@ -210,7 +210,20 @@ export function recordDraft(plan: DraftPlan, action: DraftAction): DraftPlan {
 		: plan;
 }
 export function undoDraft(plan: DraftPlan): DraftPlan {
-	return { ...plan, actions: plan.actions.slice(0, -1) };
+	const last = plan.actions.at(-1),
+		previous = plan.actions.at(-2);
+	// In the ranked sequence a captain and their first accepted pick are one user action.
+	const automaticCaptain =
+		plan.format === 'frc-sequential' &&
+		plan.qualificationOrder?.length &&
+		last &&
+		(last.slot === 'first' || last.slot === 'skip-first') &&
+		previous?.slot === 'captain' &&
+		previous.alliance === last.alliance;
+	return {
+		...plan,
+		actions: plan.actions.slice(0, automaticCaptain ? -2 : -1),
+	};
 }
 export function availableRanks(plan: DraftPlan, ranked: readonly number[]) {
 	return new Map(

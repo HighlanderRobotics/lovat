@@ -75,7 +75,7 @@ test('desktop picklists sort, compare and keep local assessments and draft actio
 	await draft.getByRole('button', { name: 'Record pick', exact: true }).click();
 	await expect(clock.getByRole('progressbar')).toHaveAttribute(
 		'aria-valuenow',
-		'2',
+		'1',
 	);
 	const action = page.getByRole('dialog', { name: /Draft action/ });
 	await expect(
@@ -187,7 +187,9 @@ test('live draft records a complete smaller alliance selection and keeps the act
 		await clock.getByRole('button', { name: label, exact: true }).click();
 	};
 	await expect(clock.getByRole('heading')).toHaveText('A1 · First pick');
-	await expect(board.locator('tbody tr').nth(1)).toContainText('5940');
+	await expect(
+		board.locator('tbody tr').nth(1).locator('td').nth(1),
+	).toHaveText('—');
 	await choose(5940, 'Record pick');
 	await expect(clock.getByRole('heading')).toHaveText('A2 · First pick');
 	await expect(board.locator('tbody tr').nth(1)).toContainText('840');
@@ -203,7 +205,7 @@ test('live draft records a complete smaller alliance selection and keeps the act
 	await expect(clock.getByRole('heading')).toHaveText('Draft complete');
 	await expect(clock.getByRole('progressbar')).toHaveAttribute(
 		'aria-valuenow',
-		'6',
+		'4',
 	);
 	await expect(board.locator('tbody tr').first()).toContainText('Skip');
 	await draft
@@ -280,4 +282,90 @@ test('legacy captain-only practice adopts official order and toggles between off
 	expect(archive.value.actions).toEqual([
 		{ team: 8033, slot: 'captain', alliance: 1 },
 	]);
+});
+
+test('replays all 16 accepted selections from the 2026 San Francisco alliance board', async ({
+	page,
+}) => {
+	await page.goto('/dashboard/picklists/manual?list=dcmp-second');
+	await page.getByRole('button', { name: 'Live draft', exact: true }).click();
+	const draft = page.getByRole('region', { name: 'Live draft', exact: true });
+	const clock = draft.getByRole('region', { name: 'On the clock' });
+	const board = draft.getByRole('region', { name: 'Alliance picks' });
+	const rows = board.locator('tbody tr');
+	const expected = [
+		[1323, 5940, 253],
+		[840, 8033, 10281],
+		[7667, 5104, 8016],
+		[3970, 114, 1280],
+		[2551, 841, 4186],
+		[5507, 8852, 4904],
+		[5171, 5700, 8840],
+		[6506, 649, 2035],
+	];
+	// https://www.thebluealliance.com/event/2026casnf — final published alliance board
+	await expect(clock.getByRole('progressbar')).toHaveAttribute(
+		'aria-valuemax',
+		'16',
+	);
+	await expect(rows.first().locator('td').nth(1)).toContainText('1323');
+	await expect(rows.nth(1).locator('td').nth(1)).toHaveText('—');
+	const choose = async (number: number) => {
+		await draft
+			.getByRole('button', { name: 'Select team ' + number, exact: true })
+			.click();
+		await clock
+			.getByRole('button', { name: 'Record pick', exact: true })
+			.click();
+	};
+	for (let i = 0; i < 8; i++) {
+		await expect(clock.getByRole('heading')).toHaveText(
+			'A' + (i + 1) + ' · First pick',
+		);
+		await expect(clock).toContainText('Captain ' + expected[i][0]);
+		await choose(expected[i][1]);
+		await expect(rows.nth(i).locator('td').nth(2)).toContainText(
+			String(expected[i][1]),
+		);
+		await expect(clock.getByRole('progressbar')).toHaveAttribute(
+			'aria-valuenow',
+			String(i + 1),
+		);
+		if (i === 0) {
+			await expect(rows.nth(1).locator('td').nth(1)).toContainText('840');
+			await expect(rows.nth(7).locator('td').nth(1)).not.toHaveText('—');
+			// Undo removes the implicit captain confirmation, not just the first selection.
+			await draft.getByRole('button', { name: 'Undo last action' }).click();
+			await expect(clock.getByRole('heading')).toHaveText('A1 · First pick');
+			await expect(rows.nth(1).locator('td').nth(1)).toHaveText('—');
+			await expect(clock.getByRole('progressbar')).toHaveAttribute(
+				'aria-valuenow',
+				'0',
+			);
+			await choose(expected[i][1]);
+		}
+	}
+	for (let i = 7; i >= 0; i--) {
+		await expect(clock.getByRole('heading')).toHaveText(
+			'A' + (i + 1) + ' · Second pick',
+		);
+		await choose(expected[i][2]);
+		await expect(rows.nth(i).locator('td').nth(3)).toContainText(
+			String(expected[i][2]),
+		);
+	}
+	await expect(clock.getByRole('heading')).toHaveText('Draft complete');
+	await expect(clock.getByRole('progressbar')).toHaveAttribute(
+		'aria-valuenow',
+		'16',
+	);
+	for (let i = 0; i < 8; i++) {
+		for (let j = 0; j < 3; j++)
+			await expect(
+				rows
+					.nth(i)
+					.locator('td')
+					.nth(j + 1),
+			).toContainText(String(expected[i][j]));
+	}
 });

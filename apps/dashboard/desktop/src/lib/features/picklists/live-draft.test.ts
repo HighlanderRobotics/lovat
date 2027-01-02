@@ -213,3 +213,23 @@ it('upgrades a legacy captain-only practice setup without altering completed pic
 		11, 13, 16, 99, 88,
 	]);
 });
+
+it('undoes one accepted ranked first pick and the automatic captain confirmation together', () => {
+	const plan = {
+		...newDraft([11, 12, 13, 14, 15, 16], [11, 12, 13, 14, 15, 16]),
+		allianceCount: 2,
+	};
+	const first = recordDraft(prepareDraftTurn(plan), {
+		team: 12,
+		slot: 'first',
+		alliance: 1,
+	});
+	expect(first.actions).toHaveLength(2);
+	expect(undoDraft(first)).toEqual(plan);
+	const next = recordDraft(prepareDraftTurn(first), {
+		team: 14,
+		slot: 'first',
+		alliance: 2,
+	});
+	expect(undoDraft(next)).toEqual(first);
+});

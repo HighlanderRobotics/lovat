@@ -262,8 +262,9 @@
 		orderedTeams.filter(
 			(number) =>
 				(!availableOnly ||
-					draftStatus(plan, number) === 'Available' ||
-					canCurrentPick(number)) &&
+					(clock
+						? canCurrentPick(number)
+						: draftStatus(plan, number) === 'Available')) &&
 				[number, names.get(number)].some((value) =>
 					String(value ?? '')
 						.toLowerCase()
@@ -274,26 +275,46 @@
 	const preparedPlan = $derived(prepareDraftTurn(plan));
 	const clock = $derived(draftTurn(preparedPlan));
 	const projected = $derived(projectedCaptains(plan));
-	const projectedCurrent = $derived(preparedPlan !== plan);
+	const rankedDraft = $derived(
+		plan.format === 'frc-sequential' && !!plan.qualificationOrder?.length,
+	);
+	const firstPickRecorded = $derived(
+		alliances.some((row) => row.first !== undefined),
+	);
+	// A1 is known at the beginning; after the first selection the remaining provisional
+	// captains fill from standings and shift as higher seeds are selected.
+	const shownCaptains = $derived(
+		rankedDraft && !firstPickRecorded
+			? new Map([...projected].filter(([alliance]) => alliance === 1))
+			: projected,
+	);
+	const historyActions = $derived(
+		rankedDraft
+			? plan.actions.filter((action) => action.slot !== 'captain')
+			: plan.actions,
+	);
 	function planFor(action: DraftAction) {
 		return 'alliance' in action && action.slot !== 'captain'
 			? preparedPlan
 			: plan;
 	}
-	const totalSlots = $derived(alliances.length * 3);
+	const totalSlots = $derived(alliances.length * (rankedDraft ? 2 : 3));
 	const completedSlots = $derived(
 		alliances.reduce(
 			(sum, row) =>
 				sum +
-				Number(row.captain !== undefined) +
+				Number(!rankedDraft && row.captain !== undefined) +
 				Number(row.first !== undefined) +
 				Number(row.second !== undefined),
 			0,
 		),
 	);
 	const remaining = $derived(
-		allTeams.filter((number) => draftStatus(plan, number) === 'Available')
-			.length,
+		allTeams.filter((number) =>
+			clock
+				? canCurrentPick(number)
+				: draftStatus(plan, number) === 'Available',
+		).length,
 	);
 	const phase = $derived(
 		clock?.slot === 'captain'
@@ -521,15 +542,15 @@
 					: 'Draft complete'}
 			</h2>
 			{#if clock?.captain}<span class="clock-captain"
-					>Captain {clock.captain} · {names.get(clock.captain) ??
-						''}{projectedCurrent ? ' · projected' : ''}</span
+					>Captain {clock.captain} · {names.get(clock.captain) ?? ''}</span
 				>{/if}
 		</div>
 		<div class="progress-block">
 			<div class="progress-label">
-				<span>{completedSlots} / {totalSlots} slots</span><span
-					>{remaining} available</span
-				>
+				<span
+					>{completedSlots} / {totalSlots}
+					{rankedDraft ? 'picks' : 'slots'}</span
+				><span>{remaining} available</span>
 			</div>
 			<div
 				class="progress-track"
@@ -713,10 +734,12 @@
 										><span
 											class="team-status"
 											class:taken={status !== 'Available'}
-											>{status === 'Available' &&
-											[...projected.values()].includes(number)
-												? 'Alliance lead'
-												: status}</span
+											>{status === 'Available' && clock?.captain === number
+												? 'Captain · A' + clock.alliance
+												: status === 'Available' &&
+													  [...shownCaptains.values()].includes(number)
+													? 'Alliance lead'
+													: status}</span
 										></td
 									>
 									{#if editable}<td class="row-actions"
@@ -798,7 +821,7 @@
 									{@const pick = key as 'captain' | 'first' | 'second'}
 									{@const projectedLead =
 										pick === 'captain' && row.captain === undefined
-											? projected.get(row.alliance)
+											? shownCaptains.get(row.alliance)
 											: undefined}
 									{@const number = row[pick] ?? projectedLead}
 									{@const active =
@@ -806,7 +829,8 @@
 									<td
 										class="slot"
 										class:active-slot={active}
-										class:projected-lead={projectedLead !== undefined}
+										class:projected-lead={projectedLead !== undefined &&
+											row.alliance !== clock?.alliance}
 										title={projectedLead !== undefined
 											? 'Provisional alliance lead; updates after accepted first picks'
 											: undefined}
@@ -842,15 +866,15 @@
 					aria-expanded={historyOpen}
 					onclick={() => (historyOpen = !historyOpen)}
 					><span><Icon name="schedule" size={19} /> Recent actions</span><span
-						>{plan.actions.length}<Icon
+						>{historyActions.length}<Icon
 							name={historyOpen ? 'keyboard_arrow_up' : 'keyboard_arrow_down'}
 							size={20}
 						/></span
 					></button
 				>
 				{#if historyOpen}
-					{#if plan.actions.length}<ol class="history-list">
-							{#each [...plan.actions].reverse().slice(0, 12) as action}
+					{#if historyActions.length}<ol class="history-list">
+							{#each [...historyActions].reverse().slice(0, 12) as action}
 								<li>
 									<span>{'team' in action ? action.team : '—'}</span><span
 										>{actionLabel(action)}{'alliance' in action
@@ -977,7 +1001,9 @@
 	<Select
 		label="Action"
 		items={[
-			{ value: 'captain', label: 'Alliance captain' },
+			...(!rankedDraft
+				? [{ value: 'captain', label: 'Alliance captain' }]
+				: []),
 			{ value: 'first', label: 'First pick' },
 			{ value: 'second', label: 'Second pick' },
 			{ value: 'declined', label: 'Record declined invitation' },
