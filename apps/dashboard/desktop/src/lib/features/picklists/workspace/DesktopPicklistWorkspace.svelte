@@ -3076,12 +3076,22 @@
 	.column-header {
 		display: flex;
 		align-items: center;
-		gap: 3px;
 		width: 100%;
 		white-space: nowrap;
 	}
+	.table-wrap th[data-column].numeric {
+		/* Symmetrical clearance keeps the label centered over its values. */
+		padding-inline: 19px;
+	}
 	.numeric .column-header {
 		justify-content: center;
+	}
+	.table-wrap th[data-column].note-col {
+		padding-inline-end: 22px;
+	}
+	.note-col .column-grip {
+		inset-inline-start: auto;
+		inset-inline-end: 3px;
 	}
 	.column-title {
 		display: inline-flex;
@@ -3090,6 +3100,13 @@
 		white-space: nowrap;
 	}
 	.column-grip {
+		position: absolute;
+		inset-inline-start: 2px;
+		top: 50%;
+		transform: translateY(-50%);
+		width: 16px;
+		height: 22px;
+		z-index: 1;
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
@@ -3190,16 +3207,13 @@
 		cursor: grab;
 		touch-action: none;
 		padding: 0;
-		width: 20px;
+		width: 16px;
 		height: 20px;
 	}
 	tr:hover .row-grip,
 	tr:has(.row-grip:focus-visible) .row-grip,
 	tr.dragging-row .row-grip {
 		opacity: 1;
-	}
-	tr:has(.row-grip) .rank-number {
-		transform: translateX(5px);
 	}
 	.table-wrap td.numeric,
 	.table-wrap th.numeric {

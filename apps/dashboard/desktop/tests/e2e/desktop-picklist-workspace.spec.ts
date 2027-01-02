@@ -353,8 +353,32 @@ test('header drag reorders metric and note columns and removal persists', async 
 	const grip = notes.getByRole('button', { name: 'Drag Notes column' });
 	await page.mouse.move(40, 40);
 	await expect(grip).toHaveCSS('opacity', '0');
+	const center = (box: { x: number; width: number }) => box.x + box.width / 2;
+	const scoreTitle = score.locator('.column-title');
+	const scoreBefore = (await scoreTitle.boundingBox())!;
+	const notesBefore = (await notes
+		.locator('.column-header > span')
+		.boundingBox())!;
+	expect(
+		Math.abs(
+			center(scoreBefore) -
+				center((await row.locator('td.score').boundingBox())!),
+		),
+	).toBeLessThanOrEqual(1);
+
 	await notes.hover();
 	await expect(grip).toHaveCSS('opacity', '1');
+	expect(await scoreTitle.boundingBox()).toEqual(scoreBefore);
+	expect(await notes.locator('.column-header > span').boundingBox()).toEqual(
+		notesBefore,
+	);
+	expect(
+		Math.abs(
+			center((await scoreTitle.boundingBox())!) -
+				center((await row.locator('td.score').boundingBox())!),
+		),
+	).toBeLessThanOrEqual(1);
+
 	await expect(table.locator('.column-actions,.row-action')).toHaveCount(0);
 	await grip.scrollIntoViewIfNeeded();
 	const from = await grip.boundingBox(),
