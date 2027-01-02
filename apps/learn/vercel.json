@@ -4,7 +4,7 @@
     {
       "source": "/",
       "destination": "/guides/welcome/",
-      "permanent": false
+      "statusCode": 302
     }
   ]
 }

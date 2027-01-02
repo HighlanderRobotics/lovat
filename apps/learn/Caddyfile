@@ -3,7 +3,7 @@
  auto_https off
 }
 :{$PORT:8080} {
- root * /srv
+ root * /dist
  encode zstd gzip
  handle /healthz {
   respond "ok" 200
