@@ -275,3 +275,15 @@ test("restart and discard clear private answers instead of carrying them to anot
   store.getState().reset();
   expect(store.getState().meta).toBeUndefined();
 });
+
+test("no-show survives report export and resets for the next match", () => {
+  const store = useReportStateStore;
+  store.getState().scoutMatch(meta);
+  store.getState().initializeMatchTimestamp(1000);
+  store.getState().setNoShow(true);
+  const report = store.getState().exportScoutReport()!;
+  expect(scoutReportSchema.parse(report).noShow).toBe(true);
+  expect(JSON.parse(JSON.stringify(report)).noShow).toBe(true);
+  store.getState().scoutMatch(meta);
+  expect(store.getState().noShow).toBe(false);
+});

@@ -38,6 +38,7 @@ export function scoutReportShotTotals(raw: unknown): ShotTotals | null {
 export function scoutReportDetail(value: unknown, shots?: ShotTotals | null) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const report = value as Record<string, unknown>;
+  const noShow = report.noShow === true;
   const defense = nonnegative(report.defenseEffectiveness);
   const driver = nonnegative(report.driverAbility);
   const camping = nonnegative(report.campingDefenseTime);
@@ -48,6 +49,7 @@ export function scoutReportDetail(value: unknown, shots?: ShotTotals | null) {
   const throughput = nonnegative(report.totalBallThroughput ?? report.totalFuelOutputted) ?? shots?.throughput ?? null;
   const roleNames = Array.isArray(report.robotRoles) ? [...new Set(report.robotRoles.flatMap(role => labelAt(roles, role) ?? []))] : [];
   const summary = {
+    noShow,
     score: nonnegative(report.totalPoints),
     roles: roleNames.join(', ') || null,
     notes: cleanText(report.note),
@@ -76,7 +78,7 @@ export function scoutReportDetail(value: unknown, shots?: ShotTotals | null) {
       ] },
     ],
   };
-  return summary.score !== null || summary.roles || summary.notes || summary.robotIssue || summary.excluded ||
+  return noShow || summary.score !== null || summary.roles || summary.notes || summary.robotIssue || summary.excluded ||
     summary.sections.some(section => section.rows.some(row => row.value !== null)) ? summary : null;
 }
 

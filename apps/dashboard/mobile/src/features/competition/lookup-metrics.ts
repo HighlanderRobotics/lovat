@@ -38,6 +38,7 @@ function numericValues(value: unknown) {
 export function lookupMetricGroups(data: unknown, season: string, team: number, ranks?: MetricRanks): MetricGroup[] {
   if (typeof data !== 'object' || !data || Array.isArray(data)) return [];
   const rest = numericValues(data);
+  rest.delete("noShows");
   const nested = Object.entries(data).flatMap(([category, value]) => {
     const values = numericValues(value);
     if (!values.size) return [];

@@ -1,4 +1,4 @@
-import { analysisReportFilter } from "../reportReliability.js";
+import { reportReliabilityFilter } from "../reportReliabilityFilter.js";
 import prismaClient from "../../../prismaClient.js";
 import z from "zod";
 import {
@@ -28,7 +28,8 @@ export const matchPageSpecificScouter = createAnalysisHandler({
   calculateAnalysis: async ({ params }, ctx) => {
     const scoutReport = await prismaClient.scoutReport.findFirst({
       where: {
-        ...analysisReportFilter,
+        ...reportReliabilityFilter,
+        training: false,
         uuid: params.uuid,
         ...scoutReportSourceFilter(ctx.user),
       },
@@ -37,6 +38,7 @@ export const matchPageSpecificScouter = createAnalysisHandler({
         teamMatchKey: true,
         startTime: true,
         notes: true,
+        noShow: true,
         robotBrokeDescription: true,
         driverAbility: true,
         defenseEffectiveness: true,
@@ -49,6 +51,21 @@ export const matchPageSpecificScouter = createAnalysisHandler({
     });
 
     if (!scoutReport) return {} as any;
+    if (scoutReport.noShow) {
+      return {
+        noShow: true,
+        note: scoutReport.notes,
+        timeStamp: scoutReport.startTime,
+        robotRoles: [],
+        feederType: [],
+        autoPath: {
+          autoPoints: 0,
+          positions: [],
+          match: scoutReport.teamMatchKey,
+          tournamentName: "",
+        },
+      };
+    }
 
     const metrics = [
       Metric.totalPoints,

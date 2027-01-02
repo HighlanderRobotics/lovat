@@ -158,7 +158,7 @@ describe("analysis cache isolation against disposable services", () => {
         const row = await db.cachedAnalysis.findFirst({
           where: {
             key: {
-              contains: `analysis:v5:handler:${viewerId}:${fixtureId}:handler`,
+              contains: `analysis:v6:handler:${viewerId}:${fixtureId}:handler`,
             },
           },
           select: { key: true },

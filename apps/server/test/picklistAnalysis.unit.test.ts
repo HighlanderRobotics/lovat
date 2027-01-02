@@ -217,6 +217,7 @@ it.each([true, false])(
       _count: { _all: true },
       where: {
         training: false,
+        noShow: false,
         reliability: { in: ["VERIFIED", "UNVERIFIED"] },
         teamMatchData: {
           teamNumber: 254,

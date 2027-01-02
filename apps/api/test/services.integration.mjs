@@ -1046,4 +1046,54 @@ test("rewritten services preserve atomic report lifecycle, idempotency and tenan
       assert.deepEqual(foreignResponses.items, []);
     },
   );
+
+  await t.test(
+    "no-show uploads survive retries and stay out of scoring metrics",
+    async () => {
+      const path =
+        "/v1/analysis/category/team/" + robot + "?tournamentKey=" + eventKey;
+      const before = await (await call("GET", path)).json();
+      assert.equal(before.noShows, 0);
+      const absent = {
+        ...report,
+        uuid: randomUUID(),
+        noShow: true,
+        robotRoles: [],
+        events: [[0, 2, 8]],
+      };
+      assert.equal(
+        (await call("POST", "/collection/scoutreports", absent)).status,
+        200,
+      );
+      assert.equal(
+        (await call("POST", "/collection/scoutreports", absent)).status,
+        200,
+      );
+      assert.equal(
+        (
+          await call("POST", "/collection/scoutreports", {
+            ...absent,
+            uuid: randomUUID(),
+          })
+        ).status,
+        200,
+      );
+      assert.equal(
+        (
+          await db.scoutReport.findUniqueOrThrow({
+            where: { uuid: absent.uuid },
+          })
+        ).noShow,
+        true,
+      );
+      const after = await (await call("GET", path)).json();
+      assert.equal(after.noShows, 1);
+      assert.equal(after.totalPoints, before.totalPoints);
+      const detail = await (
+        await call("GET", "/v1/analysis/metrics/scoutreport/" + absent.uuid)
+      ).json();
+      assert.equal(detail.noShow, true);
+      assert.equal(detail.totalPoints, undefined);
+    },
+  );
 });

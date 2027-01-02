@@ -34,6 +34,7 @@ export type ReportState = {
   gamePhase: GamePhase;
 
   // Post-match fields
+  noShow: boolean;
   robotRole: RobotRole[];
   robotBrokeDescription: string | null;
   fieldTraversal: FieldTraversal;
@@ -57,6 +58,7 @@ export type ReportState = {
 
   setStartPosition: (value: StartingPosition) => void;
   setGamePhase: (value: GamePhase) => void;
+  setNoShow: (value: boolean) => void;
   setRobotRole: (value: RobotRole[]) => void;
   setRobotBrokeDescription: (value: string | null) => void;
   setFieldTraversal: (value: FieldTraversal) => void;

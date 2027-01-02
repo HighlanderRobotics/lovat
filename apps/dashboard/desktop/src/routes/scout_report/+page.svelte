@@ -96,6 +96,8 @@
 	<ErrorView message={error} onRetry={load} />
 {:else if !analysis || !timeline}
 	<div class="center" style="flex: 1"><Spinner /></div>
+{:else if tab === 0 && analysis.noShow}
+    <div class="page-body stack"><h2>No show</h2>{#if analysis.notes}<p>{analysis.notes}</p>{/if}</div>
 {:else if tab === 0}
 	{@const a = analysis}
 	<div class="page-body stack">

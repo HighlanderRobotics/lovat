@@ -104,7 +104,7 @@ describe("analysis result caching", () => {
       score: 1.23,
     });
     const cacheKey =
-      "analysis:v5:function:analysis-user:test:{INCLUDE:[8033]}:{EXCLUDE:[private]}";
+      "analysis:v6:function:analysis-user:test:{INCLUDE:[8033]}:{EXCLUDE:[private]}";
     expect(mocks.get).toHaveBeenCalledWith(cacheKey);
     expect(mocks.set).toHaveBeenCalledWith(cacheKey, '{"score":1.23}');
     expect(mocks.create).toHaveBeenCalledWith({
@@ -127,7 +127,7 @@ describe("analysis result caching", () => {
     );
     expect(mocks.create).toHaveBeenCalledWith({
       data: {
-        key: "analysis:v5:function:analysis-user:test",
+        key: "analysis:v6:function:analysis-user:test",
         teamDependencies: [],
         tournamentDependencies: [],
       },

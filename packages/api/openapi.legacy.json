@@ -365,6 +365,9 @@
           "notes": {
             "type": "string"
           },
+          "noShow": {
+            "type": "boolean"
+          },
           "robotRoles": {
             "type": "array",
             "items": {
@@ -3136,7 +3139,7 @@
         "tags": [
           "Analysis - Team Lookup"
         ],
-        "summary": "Category metrics for team",
+        "summary": "Category metrics for team, including the count of distinct reported no-show matches",
         "parameters": [
           {
             "schema": {
@@ -3145,6 +3148,14 @@
             "required": true,
             "name": "team",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "tournamentKey",
+            "in": "query"
           }
         ],
         "responses": {
@@ -18598,6 +18609,9 @@
                   "notes": {
                     "type": "string"
                   },
+                  "noShow": {
+                    "type": "boolean"
+                  },
                   "robotRoles": {
                     "type": "array",
                     "items": {
@@ -18847,6 +18861,9 @@
                         },
                         "notes": {
                           "type": "string"
+                        },
+                        "noShow": {
+                          "type": "boolean"
                         },
                         "robotRoles": {
                           "type": "array",

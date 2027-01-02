@@ -28,8 +28,12 @@ export function registerTeamLookupPaths(registry: OpenAPIRegistry) {
     path: "/v1/analysis/category/team/{team}",
     security: [{ bearerAuth: [] }],
     tags: ["Analysis - Team Lookup"],
-    summary: "Category metrics for team",
-    request: { params: TeamParam },
+    summary:
+      "Category metrics for team, including the count of distinct reported no-show matches",
+    request: {
+      params: TeamParam,
+      query: z.object({ tournamentKey: z.string().optional() }),
+    },
     responses: {
       200: {
         description: "Categories",

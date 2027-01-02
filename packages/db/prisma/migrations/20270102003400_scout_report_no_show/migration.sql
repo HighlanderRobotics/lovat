@@ -1,0 +1,1 @@
+ALTER TABLE "ScoutReport" ADD COLUMN "noShow" BOOLEAN NOT NULL DEFAULT false;

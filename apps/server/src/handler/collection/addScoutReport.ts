@@ -114,6 +114,7 @@ export const addScoutReport = async (
         matchNumber: z.number(),
         startTime: z.number(),
         notes: z.string(),
+        noShow: z.boolean().optional(),
         robotRoles: z.array(z.nativeEnum(RobotRole)),
         mobility: z.nativeEnum(FieldTraversal),
         climbPosition: z.nativeEnum(ClimbPosition).optional(),
@@ -280,6 +281,7 @@ export const addScoutReport = async (
           teamMatchData: { connect: { key: matchKey } },
           scouter: { connect: { uuid: paramsScoutReport.scouterUuid } },
           notes: paramsScoutReport.notes,
+          noShow: Boolean(paramsScoutReport.noShow),
           robotRoles: paramsScoutReport.robotRoles,
           driverAbility: paramsScoutReport.driverAbility,
           robotBrokeDescription:

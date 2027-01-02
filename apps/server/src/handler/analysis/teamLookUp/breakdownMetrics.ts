@@ -35,6 +35,7 @@ export const breakdownMetrics = createAnalysisHandler({
       where: {
         training: false,
         AND: [reportReliabilityFilter, scoutReportSourceFilter(ctx.user)],
+        noShow: false,
         teamMatchData: {
           teamNumber: params.team,
           matchType: { not: "PRACTICE" },

@@ -32,7 +32,7 @@ function ReportBody({ current, id, team, attribution, matchLabel }: ReportProps)
   const flagMotion = useRef(new Animated.Value(0)).current;
   const detail = useLoad(id || null, signal => scouting.reportMetrics(id, signal));
   const firstReport = scoutReportDetail(detail.data);
-  const needShotCounts = firstReport && firstReport.sections[0].rows.some(row =>
+  const needShotCounts = firstReport && !firstReport.noShow && firstReport.sections[0].rows.some(row =>
     (row.label === 'Hub Shots' || row.label === 'Total Throughput') && row.value === null);
   const shots = useLoad(needShotCounts ? id : null, async signal =>
     scoutReportShotTotals(await scouting.rawReport(id, signal)));
@@ -141,6 +141,7 @@ function ReportBody({ current, id, team, attribution, matchLabel }: ReportProps)
       <Message {...detail} retry={detail.reload} empty={detail.data !== undefined && report === null ? 'Report metrics unavailable for your selected sources' : undefined} />
       {flag.error && <Message error={flag.error} retry={flag.reload} />}
       {report && <>
+        {report.noShow ? <Text accessibilityRole="header" style={reportStyles.sectionTitle}>No show</Text> : <>
         <View style={reportStyles.pair}>
           <ReportValue label="Score" value={report.score} />
           <ReportValue label="Roles" value={report.roles} />
@@ -152,6 +153,7 @@ function ReportBody({ current, id, team, attribution, matchLabel }: ReportProps)
               {section.rows.slice(index * 2, index * 2 + 2).map(row => <ReportValue key={row.label} {...row} />)}
             </View>)}
         </View>)}
+        </>}
         {report.notes && <View style={reportStyles.section}><Text accessibilityRole="header" style={reportStyles.sectionTitle}>Notes</Text>
           <Text selectable style={reportStyles.secondary}>{report.notes}</Text></View>}
         {report.robotIssue && <View style={reportStyles.section}><Text accessibilityRole="header" style={reportStyles.sectionTitle}>Robot reliability</Text>

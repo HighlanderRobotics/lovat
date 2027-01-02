@@ -118,6 +118,7 @@ export const ScoutReportSchema = z.object({
   teamMatchKey: z.string(),
   startTime: z.string().datetime(),
   notes: z.string(),
+  noShow: z.boolean().optional(),
   robotRoles: z.array(RobotRoleSchema),
   driverAbility: z.number().int(),
   scouterUuid: z.string().uuid(),

@@ -57,6 +57,7 @@ export function createLegacy2026Repository(
     async *streamReports(scope, request, requires) {
       const scopedWhere: Prisma.ScoutReportWhereInput = {
         training: false,
+        noShow: false,
         reliability: { in: request.reliability ?? ["VERIFIED", "UNVERIFIED"] },
         scouter: { sourceTeamNumber: filter(scope.sources.teams) },
         teamMatchData: {
@@ -229,6 +230,7 @@ export async function loadDetailedReports(
         where,
         {
           training: false,
+          noShow: false,
           reliability: { in: ["VERIFIED", "UNVERIFIED"] },
           scouter: { sourceTeamNumber: filter(scope.sources.teams) },
           teamMatchData: {

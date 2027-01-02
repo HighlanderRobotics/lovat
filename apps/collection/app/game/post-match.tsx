@@ -129,235 +129,249 @@ export default function PostMatch() {
           edges={["bottom", "left", "right"]}
           style={{ width: "100%", gap: 16, maxWidth: 520 }}
         >
-          <PostMatchSelector
-            title="Robot roles"
-            items={robotRoleDescriptions.map((roleDescription) => ({
-              label: roleDescription.localizedDescription,
-              description: roleDescription.localizedLongDescription,
-              value: roleDescription.role,
-            }))}
-            selected={reportState.robotRole}
-            onChange={reportState.setRobotRole}
-            multiSelect
-          />
-          {reportState.hasEventOfType(MatchEventType.StartScoring) && (
-            <PostMatchSelector
-              title="Accuracy"
-              items={accuracyDescriptions.map((desc) => ({
-                label: desc.localizedDescription,
-                description: desc.localizedLongDescription,
-                value: desc.accuracy,
-              }))}
-              selected={reportState.accuracy}
-              onChange={reportState.setAccuracy}
+          {!pairedTraining && !trainingModeEnabled && (
+            <Checkbox
+              label="No show"
+              checked={reportState.noShow}
+              onChange={reportState.setNoShow}
             />
           )}
-          {reportState.robotRole.includes(RobotRole.Feeding) && (
-            <PostMatchSelector
-              title="Feeder Type"
-              items={feederTypeDescriptions.map((desc) => ({
-                label: desc.localizedDescription,
-                description: desc.localizedLongDescription,
-                value: desc.feederType,
-              }))}
-              selected={reportState.feederType}
-              onChange={reportState.setFeederType}
-              multiSelect
-            />
-          )}
-          {shouldShowDefenseEffectiveness && (
-            <PostMatchSelector
-              title="Defense Effectiveness"
-              items={defenseEffectivenessDescriptions.map((desc) => ({
-                label: desc.localizedDescription,
-                description: desc.localizedLongDescription,
-                value: desc.effectiveness,
-              }))}
-              selected={reportState.defenseEffectiveness}
-              onChange={reportState.setDefenseEffectiveness}
-            />
-          )}
-          <PostMatchSelector<string, IntakeType>
-            title="Intake Type"
-            items={intakeTypeDescriptions
-              .filter(
-                (desc) =>
-                  desc.intakeType === IntakeType.Ground ||
-                  desc.intakeType === IntakeType.Outpost,
-              )
-              .map((desc) => ({
-                label: desc.localizedDescription,
-                description: desc.localizedLongDescription,
-                value:
-                  desc.intakeType === IntakeType.Ground ? "ground" : "outpost",
-                disabled:
-                  desc.intakeType === IntakeType.Outpost &&
-                  hasOutpostIntakeEvent,
-              }))}
-            selected={
-              reportState.intakeType === IntakeType.Both
-                ? ["ground", "outpost"]
-                : reportState.intakeType === IntakeType.Ground
-                  ? ["ground"]
-                  : reportState.intakeType === IntakeType.Outpost
-                    ? ["outpost"]
-                    : []
-            }
-            onChange={reportState.setIntakeType}
-            multiSelect
-            mapSelection={(selected) => {
-              const hasGround = selected.includes("ground");
-              const hasOutpost = selected.includes("outpost");
-              if (hasGround && hasOutpost) return IntakeType.Both;
-              if (hasGround) return IntakeType.Ground;
-              if (hasOutpost) return IntakeType.Outpost;
-              return IntakeType.Neither;
-            }}
-          />
-          <PostMatchSelector<string, FieldTraversal>
-            title="Field Traversal"
-            items={fieldTraversalDescriptions
-              .filter(
-                (desc) =>
-                  desc.traversal === FieldTraversal.Trench ||
-                  desc.traversal === FieldTraversal.Bump,
-              )
-              .map((desc) => ({
-                label: desc.localizedDescription,
-                description: desc.localizedLongDescription,
-                value:
-                  desc.traversal === FieldTraversal.Trench ? "trench" : "bump",
-                disabled:
-                  (desc.traversal === FieldTraversal.Trench &&
-                    autoTraversalTypes.trench) ||
-                  (desc.traversal === FieldTraversal.Bump &&
-                    autoTraversalTypes.bump),
-              }))}
-            selected={
-              reportState.fieldTraversal === FieldTraversal.Both
-                ? ["trench", "bump"]
-                : reportState.fieldTraversal === FieldTraversal.Trench
-                  ? ["trench"]
-                  : reportState.fieldTraversal === FieldTraversal.Bump
-                    ? ["bump"]
-                    : []
-            }
-            onChange={reportState.setFieldTraversal}
-            multiSelect
-            mapSelection={(selected) => {
-              const hasTrench = selected.includes("trench");
-              const hasBump = selected.includes("bump");
-              if (hasTrench && hasBump) return FieldTraversal.Both;
-              if (hasTrench) return FieldTraversal.Trench;
-              if (hasBump) return FieldTraversal.Bump;
-              return FieldTraversal.None;
-            }}
-          />
-          <PostMatchSelector
-            title="Auto Climb"
-            items={autoClimbDescriptions.map((desc) => ({
-              label: desc.localizedDescription,
-              description: desc.localizedLongDescription,
-              value: desc.climb,
-            }))}
-            selected={reportState.autoClimb}
-            onChange={reportState.setAutoClimb}
-          />
-          {hasEndgameClimbEvent && (
-            <PostMatchSelector
-              title="Endgame Climb"
-              items={endgameClimbDescriptions
-                .filter((desc) => desc.climb !== EndgameClimb.NotAttempted)
-                .map((desc) => ({
+          {!reportState.noShow && (
+            <>
+              <PostMatchSelector
+                title="Robot roles"
+                items={robotRoleDescriptions.map((roleDescription) => ({
+                  label: roleDescription.localizedDescription,
+                  description: roleDescription.localizedLongDescription,
+                  value: roleDescription.role,
+                }))}
+                selected={reportState.robotRole}
+                onChange={reportState.setRobotRole}
+                multiSelect
+              />
+              {reportState.hasEventOfType(MatchEventType.StartScoring) && (
+                <PostMatchSelector
+                  title="Accuracy"
+                  items={accuracyDescriptions.map((desc) => ({
+                    label: desc.localizedDescription,
+                    description: desc.localizedLongDescription,
+                    value: desc.accuracy,
+                  }))}
+                  selected={reportState.accuracy}
+                  onChange={reportState.setAccuracy}
+                />
+              )}
+              {reportState.robotRole.includes(RobotRole.Feeding) && (
+                <PostMatchSelector
+                  title="Feeder Type"
+                  items={feederTypeDescriptions.map((desc) => ({
+                    label: desc.localizedDescription,
+                    description: desc.localizedLongDescription,
+                    value: desc.feederType,
+                  }))}
+                  selected={reportState.feederType}
+                  onChange={reportState.setFeederType}
+                  multiSelect
+                />
+              )}
+              {shouldShowDefenseEffectiveness && (
+                <PostMatchSelector
+                  title="Defense Effectiveness"
+                  items={defenseEffectivenessDescriptions.map((desc) => ({
+                    label: desc.localizedDescription,
+                    description: desc.localizedLongDescription,
+                    value: desc.effectiveness,
+                  }))}
+                  selected={reportState.defenseEffectiveness}
+                  onChange={reportState.setDefenseEffectiveness}
+                />
+              )}
+              <PostMatchSelector<string, IntakeType>
+                title="Intake Type"
+                items={intakeTypeDescriptions
+                  .filter(
+                    (desc) =>
+                      desc.intakeType === IntakeType.Ground ||
+                      desc.intakeType === IntakeType.Outpost,
+                  )
+                  .map((desc) => ({
+                    label: desc.localizedDescription,
+                    description: desc.localizedLongDescription,
+                    value:
+                      desc.intakeType === IntakeType.Ground
+                        ? "ground"
+                        : "outpost",
+                    disabled:
+                      desc.intakeType === IntakeType.Outpost &&
+                      hasOutpostIntakeEvent,
+                  }))}
+                selected={
+                  reportState.intakeType === IntakeType.Both
+                    ? ["ground", "outpost"]
+                    : reportState.intakeType === IntakeType.Ground
+                      ? ["ground"]
+                      : reportState.intakeType === IntakeType.Outpost
+                        ? ["outpost"]
+                        : []
+                }
+                onChange={reportState.setIntakeType}
+                multiSelect
+                mapSelection={(selected) => {
+                  const hasGround = selected.includes("ground");
+                  const hasOutpost = selected.includes("outpost");
+                  if (hasGround && hasOutpost) return IntakeType.Both;
+                  if (hasGround) return IntakeType.Ground;
+                  if (hasOutpost) return IntakeType.Outpost;
+                  return IntakeType.Neither;
+                }}
+              />
+              <PostMatchSelector<string, FieldTraversal>
+                title="Field Traversal"
+                items={fieldTraversalDescriptions
+                  .filter(
+                    (desc) =>
+                      desc.traversal === FieldTraversal.Trench ||
+                      desc.traversal === FieldTraversal.Bump,
+                  )
+                  .map((desc) => ({
+                    label: desc.localizedDescription,
+                    description: desc.localizedLongDescription,
+                    value:
+                      desc.traversal === FieldTraversal.Trench
+                        ? "trench"
+                        : "bump",
+                    disabled:
+                      (desc.traversal === FieldTraversal.Trench &&
+                        autoTraversalTypes.trench) ||
+                      (desc.traversal === FieldTraversal.Bump &&
+                        autoTraversalTypes.bump),
+                  }))}
+                selected={
+                  reportState.fieldTraversal === FieldTraversal.Both
+                    ? ["trench", "bump"]
+                    : reportState.fieldTraversal === FieldTraversal.Trench
+                      ? ["trench"]
+                      : reportState.fieldTraversal === FieldTraversal.Bump
+                        ? ["bump"]
+                        : []
+                }
+                onChange={reportState.setFieldTraversal}
+                multiSelect
+                mapSelection={(selected) => {
+                  const hasTrench = selected.includes("trench");
+                  const hasBump = selected.includes("bump");
+                  if (hasTrench && hasBump) return FieldTraversal.Both;
+                  if (hasTrench) return FieldTraversal.Trench;
+                  if (hasBump) return FieldTraversal.Bump;
+                  return FieldTraversal.None;
+                }}
+              />
+              <PostMatchSelector
+                title="Auto Climb"
+                items={autoClimbDescriptions.map((desc) => ({
                   label: desc.localizedDescription,
                   description: desc.localizedLongDescription,
                   value: desc.climb,
                 }))}
-              selected={reportState.climbResult}
-              onChange={reportState.setClimbResult}
-            />
-          )}
-
-          <PostMatchSelector<string, Beached>
-            title="Beached"
-            items={beachedDescriptions
-              .filter(
-                (desc) =>
-                  desc.beached === Beached.OnFuel ||
-                  desc.beached === Beached.OnBump,
-              )
-              .map((desc) => ({
-                label: desc.localizedDescription,
-                description: desc.localizedLongDescription,
-                value: desc.beached === Beached.OnFuel ? "fuel" : "bump",
-              }))}
-            selected={
-              reportState.beached === Beached.Both
-                ? ["fuel", "bump"]
-                : reportState.beached === Beached.OnFuel
-                  ? ["fuel"]
-                  : reportState.beached === Beached.OnBump
-                    ? ["bump"]
-                    : []
-            }
-            onChange={reportState.setBeached}
-            multiSelect
-            mapSelection={(selected) => {
-              const hasFuel = selected.includes("fuel");
-              const hasBump = selected.includes("bump");
-              if (hasFuel && hasBump) return Beached.Both;
-              if (hasFuel) return Beached.OnFuel;
-              if (hasBump) return Beached.OnBump;
-              return Beached.Neither;
-            }}
-          />
-          <PostMatchSelector
-            title="Driver ability"
-            items={driverAbilityDescriptions.map((desc) => ({
-              label: desc.localizedDescription,
-              description: desc.localizedLongDescription,
-              value: desc.ability,
-            }))}
-            selected={reportState.driverAbility}
-            onChange={reportState.setDriverAbility}
-          />
-          {reportState.hasEventOfType(
-            MatchEventType.StartScoring,
-            MatchEventType.StopScoring,
-            MatchEventType.StartFeeding,
-            MatchEventType.StopFeeding,
-          ) && (
-            <PostMatchSelector
-              title="Scores While Moving"
-              items={scoresWhileMovingDescriptions.map((desc) => ({
-                label: desc.localizedDescription,
-                description: desc.localizedLongDescription,
-                value: desc.scoresWhileMoving,
-              }))}
-              selected={reportState.scoresWhileMoving}
-              onChange={reportState.setScoresWhileMoving}
-            />
-          )}
-          <View style={{ marginVertical: 18 }}>
-            <Checkbox
-              label="Robot broke"
-              checked={reportState.robotBrokeDescription != null}
-              onChange={(checked) => {
-                reportState.setRobotBrokeDescription(checked ? "" : null);
-              }}
-            />
-            {reportState.robotBrokeDescription != null && (
-              <View style={{ gap: 8, marginTop: 8 }}>
-                <TextField
-                  value={reportState.robotBrokeDescription}
-                  onChangeText={reportState.setRobotBrokeDescription}
-                  multiline={true}
-                  placeholder="How did it break?"
+                selected={reportState.autoClimb}
+                onChange={reportState.setAutoClimb}
+              />
+              {hasEndgameClimbEvent && (
+                <PostMatchSelector
+                  title="Endgame Climb"
+                  items={endgameClimbDescriptions
+                    .filter((desc) => desc.climb !== EndgameClimb.NotAttempted)
+                    .map((desc) => ({
+                      label: desc.localizedDescription,
+                      description: desc.localizedLongDescription,
+                      value: desc.climb,
+                    }))}
+                  selected={reportState.climbResult}
+                  onChange={reportState.setClimbResult}
                 />
-              </View>
-            )}
-          </View>
+              )}
 
+              <PostMatchSelector<string, Beached>
+                title="Beached"
+                items={beachedDescriptions
+                  .filter(
+                    (desc) =>
+                      desc.beached === Beached.OnFuel ||
+                      desc.beached === Beached.OnBump,
+                  )
+                  .map((desc) => ({
+                    label: desc.localizedDescription,
+                    description: desc.localizedLongDescription,
+                    value: desc.beached === Beached.OnFuel ? "fuel" : "bump",
+                  }))}
+                selected={
+                  reportState.beached === Beached.Both
+                    ? ["fuel", "bump"]
+                    : reportState.beached === Beached.OnFuel
+                      ? ["fuel"]
+                      : reportState.beached === Beached.OnBump
+                        ? ["bump"]
+                        : []
+                }
+                onChange={reportState.setBeached}
+                multiSelect
+                mapSelection={(selected) => {
+                  const hasFuel = selected.includes("fuel");
+                  const hasBump = selected.includes("bump");
+                  if (hasFuel && hasBump) return Beached.Both;
+                  if (hasFuel) return Beached.OnFuel;
+                  if (hasBump) return Beached.OnBump;
+                  return Beached.Neither;
+                }}
+              />
+              <PostMatchSelector
+                title="Driver ability"
+                items={driverAbilityDescriptions.map((desc) => ({
+                  label: desc.localizedDescription,
+                  description: desc.localizedLongDescription,
+                  value: desc.ability,
+                }))}
+                selected={reportState.driverAbility}
+                onChange={reportState.setDriverAbility}
+              />
+              {reportState.hasEventOfType(
+                MatchEventType.StartScoring,
+                MatchEventType.StopScoring,
+                MatchEventType.StartFeeding,
+                MatchEventType.StopFeeding,
+              ) && (
+                <PostMatchSelector
+                  title="Scores While Moving"
+                  items={scoresWhileMovingDescriptions.map((desc) => ({
+                    label: desc.localizedDescription,
+                    description: desc.localizedLongDescription,
+                    value: desc.scoresWhileMoving,
+                  }))}
+                  selected={reportState.scoresWhileMoving}
+                  onChange={reportState.setScoresWhileMoving}
+                />
+              )}
+              <View style={{ marginVertical: 18 }}>
+                <Checkbox
+                  label="Robot broke"
+                  checked={reportState.robotBrokeDescription != null}
+                  onChange={(checked) => {
+                    reportState.setRobotBrokeDescription(checked ? "" : null);
+                  }}
+                />
+                {reportState.robotBrokeDescription != null && (
+                  <View style={{ gap: 8, marginTop: 8 }}>
+                    <TextField
+                      value={reportState.robotBrokeDescription}
+                      onChangeText={reportState.setRobotBrokeDescription}
+                      multiline={true}
+                      placeholder="How did it break?"
+                    />
+                  </View>
+                )}
+              </View>
+            </>
+          )}
           <View style={{ gap: 8, marginBottom: 18 }}>
             <TextField
               label="Notes"
@@ -400,9 +414,10 @@ export default function PostMatch() {
                 (!!definition && !complete(definition, answers)) ||
                 interrupted ||
                 trainingModeEnabled ||
-                endgameClimbIsMismatched ||
-                (reportState.hasEventOfType(MatchEventType.StartScoring) &&
-                  reportState.accuracy === null)
+                (!reportState.noShow &&
+                  (endgameClimbIsMismatched ||
+                    (reportState.hasEventOfType(MatchEventType.StartScoring) &&
+                      reportState.accuracy === null)))
               }
               variant="primary"
               onPress={() => {

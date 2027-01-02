@@ -1,4 +1,4 @@
-import { analysisReportFilter } from "../reportReliability.js";
+import { reportReliabilityFilter } from "../reportReliabilityFilter.js";
 import prismaClient from "../../../prismaClient.js";
 import z from "zod";
 import { createAnalysisHandler } from "../analysisHandler.js";
@@ -14,12 +14,17 @@ export const scoutReportForMatch = createAnalysisHandler({
   shouldCache: false,
   calculateAnalysis: async ({ params }, ctx) => {
     const scoutReports = await prismaClient.scoutReport.findMany({
-      where: { ...analysisReportFilter, teamMatchKey: params.match },
+      where: {
+        ...reportReliabilityFilter,
+        training: false,
+        teamMatchKey: params.match,
+      },
 
       select: {
         uuid: true,
         scouterUuid: true,
         notes: true,
+        noShow: true,
         startTime: true,
         robotBrokeDescription: true,
         scouter: {

@@ -55,6 +55,8 @@ export const reportSchema = z.object({
   startTime: timestampSchema,
 
   notes: z.string(),
+
+  noShow: z.boolean().optional(),
   robotRoles: z.array(z.nativeEnum(RobotRole)),
   mobility: z.nativeEnum(FieldTraversal),
   climbPosition: z.nativeEnum(ClimbPosition).optional(),

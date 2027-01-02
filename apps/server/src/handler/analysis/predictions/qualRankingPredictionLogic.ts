@@ -91,6 +91,7 @@ const config = {
           some: {
             training: false,
             AND: [reportReliabilityFilter, scoutReportSourceFilter(ctx.user)],
+            noShow: false,
           },
         },
       },

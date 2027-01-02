@@ -44,6 +44,7 @@ const syncLifecycle = (state: ReportState) => {
 const initialState = {
   events: [],
   gamePhase: GamePhase.Auto,
+  noShow: false,
   robotRole: [] as RobotRole[],
   robotBrokeDescription: null as string | null,
   fieldTraversal: FieldTraversal.None,
@@ -168,6 +169,7 @@ export const useReportStateStore = create<ReportState>((set, get) => ({
   setStartPosition: (value) => set({ startPosition: value }),
   setGamePhase: (value) => set({ gamePhase: value }),
   setRobotRole: (value) => set({ robotRole: value }),
+  setNoShow: (value) => set({ noShow: value }),
   setRobotBrokeDescription: (value) => set({ robotBrokeDescription: value }),
   setFieldTraversal: (value) => set({ fieldTraversal: value }),
   setAccuracy: (value) => set({ accuracy: value }),
@@ -465,6 +467,7 @@ export const useReportStateStore = create<ReportState>((set, get) => ({
         matchNumber: reportState.meta.matchIdentity.matchNumber,
         startTime: reportState.startTimestamp?.getTime() ?? 0,
         notes: reportState.notes,
+        ...(reportState.noShow ? { noShow: true } : {}),
         robotBrokeDescription: reportState.robotBrokeDescription,
         robotRoles: reportState.robotRole.map(robotRoleToString),
         mobility: fieldTraversalToString(reportState.fieldTraversal),

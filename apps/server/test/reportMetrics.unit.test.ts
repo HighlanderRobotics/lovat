@@ -222,6 +222,7 @@ describe("single-report scoring metrics", () => {
       expect.objectContaining({
         where: {
           training: false,
+          noShow: false,
           reliability: { in: ["VERIFIED", "UNVERIFIED"] },
           uuid: "synthetic-report",
         },

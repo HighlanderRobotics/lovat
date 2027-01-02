@@ -749,6 +749,7 @@ model ScoutReport {
   startTime             DateTime
   submittedAt           DateTime?
   notes                 String
+  noShow                Boolean                @default(false)
   robotRoles            RobotRole[]
   driverAbility         Int
   scouterUuid           String

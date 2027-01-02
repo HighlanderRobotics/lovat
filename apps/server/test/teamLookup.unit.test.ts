@@ -91,6 +91,7 @@ for (const handler of [categoryMetrics, breakdownMetrics, getNotes]) {
 }
 it("maps every category to its named average", async () => {
   expect((await run(categoryMetrics)).body).toEqual({
+    noShows: 0,
     autoPoints: 10,
     feedingRate: 20,
   });
@@ -350,4 +351,48 @@ it("uses zero rank without a tournament and signals unknown metric flags", async
     (await run(multipleFlags, { query: { flags: '["rank","unknown"]' } })).body,
   ).toEqual([0, NaN]);
   expect(db.rank).not.toHaveBeenCalled();
+});
+
+it("counts distinct reported no-show matches without calculating performance for absent robots", async () => {
+  db.scoutReport.count.mockResolvedValue(3);
+  db.scoutReport.findMany.mockResolvedValue([
+    { teamMatchKey: "m1" },
+    { teamMatchKey: "m1" },
+    { teamMatchKey: "m2" },
+  ]);
+  expect((await run(categoryMetrics)).body).toEqual({ noShows: 2 });
+  expect(db.averages).not.toHaveBeenCalled();
+  expect(db.scoutReport.findMany).toHaveBeenCalledWith(
+    expect.objectContaining({
+      where: expect.objectContaining({ noShow: true, training: false }),
+    }),
+  );
+});
+
+it("intersects the selected event with the user's allowed tournament sources", async () => {
+  await run(categoryMetrics, { query: { tournamentKey: "2026test" } });
+  expect(db.scoutReport.findMany).toHaveBeenCalledWith(
+    expect.objectContaining({
+      where: expect.objectContaining({
+        AND: expect.arrayContaining([
+          expect.objectContaining({
+            teamMatchData: { tournamentKey: { in: ["2026test"] } },
+          }),
+        ]),
+      }),
+    }),
+  );
+});
+
+it("preserves performance metrics when some reports indicate a no-show", async () => {
+  db.scoutReport.count.mockResolvedValue(3);
+  db.scoutReport.findMany.mockResolvedValue([
+    { teamMatchKey: "m1" },
+    { teamMatchKey: "m1" },
+  ]);
+  expect((await run(categoryMetrics)).body).toEqual({
+    noShows: 1,
+    autoPoints: 10,
+    feedingRate: 20,
+  });
 });

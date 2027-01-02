@@ -1,4 +1,4 @@
-import { analysisReportFilter } from "../reportReliability.js";
+import { reportReliabilityFilter } from "../reportReliabilityFilter.js";
 import prismaClient from "../../../prismaClient.js";
 import z from "zod";
 import { FlippedActionMap, FlippedPositionMap } from "../analysisConstants.js";
@@ -19,7 +19,8 @@ export const timelineForScoutReport = createAnalysisHandler({
         scoutReportUuid: params.uuid,
         scoutReport: {
           ...scoutReportSourceFilter(ctx.user),
-          ...analysisReportFilter,
+          ...reportReliabilityFilter,
+          training: false,
         },
       },
       orderBy: { time: "asc" },

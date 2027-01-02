@@ -43,6 +43,7 @@ export function persistenceData(
     submittedAt: new Date(),
     training,
     trainingSessionUuid: session,
+    noShow: Boolean(report.noShow),
     notes,
     robotRoles,
     driverAbility,

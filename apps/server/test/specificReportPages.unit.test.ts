@@ -89,6 +89,7 @@ it("returns no autonomous data for a missing or excluded report", async () => {
     where: {
       uuid: "report",
       training: false,
+      noShow: false,
       reliability: { in: ["VERIFIED", "UNVERIFIED"] },
     },
   });
@@ -309,4 +310,14 @@ it("includes every configured aggregate metric on the specific-scouter page", as
   } finally {
     specificMatchPageMetrics.pop();
   }
+});
+
+it("keeps no-show report details visible without calculating score or ratings", async () => {
+  db.scoutReport.findFirst.mockResolvedValue({ ...report, noShow: true });
+  const response = await invoke(
+    (req, res) => matchPageSpecificScouter(req, res, vi.fn()),
+    { params: { uuid: "report" } },
+  );
+  expect(response.body).toMatchObject({ noShow: true, note: "Test" });
+  expect(db.average).not.toHaveBeenCalled();
 });

@@ -36,12 +36,13 @@ const categorical = season2026
   .metadata()
   .filter((m) => m.kind === "distribution")
   .map((m) => m.id);
-const valid = {
+const validReports = {
   reliability: {
     in: ["VERIFIED", "UNVERIFIED"] as ("VERIFIED" | "UNVERIFIED")[],
   },
   training: false,
 };
+const valid = { ...validReports, noShow: false };
 const fields = {
   robotRole: "robotRoles",
   fieldTraversal: "fieldTraversal",
@@ -210,9 +211,33 @@ export function registerAnalysis(
       "session",
       async (ctx) => {
         const team = input(positive, ctx.params.team);
-        const response = await request(readScope(ctx), [team], [...metrics]);
+        const scope = readScope(ctx);
+        const response = await request(scope, [team], [...metrics]);
+        const noShows =
+          suffix === "category"
+            ? (
+                await ctx.db.scoutReport.findMany({
+                  where: {
+                    AND: [
+                      sourceFilter(ctx),
+                      {
+                        ...validReports,
+                        noShow: true,
+                        teamMatchData: {
+                          ...competitionMatches(scope),
+                          teamNumber: team,
+                        },
+                      },
+                    ],
+                  },
+                  distinct: ["teamMatchKey"],
+                  select: { teamMatchKey: true },
+                })
+              ).length
+            : 0;
         const result = response.teams[String(team)].metrics;
         if (!Object.values(result).some((v) => v.samples)) {
+          if (noShows > 0) return { noShows };
           return (await ctx.db.team.findUnique({
             where: { number: team },
             select: { number: true },
@@ -220,9 +245,15 @@ export function registerAnalysis(
             ? "NO_DATA_FOR_TEAM"
             : "TEAM_DOES_NOT_EXIST";
         }
-        return Object.fromEntries(
-          Object.entries(result).map(([key, value]) => [key, value.value ?? 0]),
-        );
+        return {
+          ...Object.fromEntries(
+            Object.entries(result).map(([key, value]) => [
+              key,
+              value.value ?? 0,
+            ]),
+          ),
+          ...(suffix === "category" ? { noShows } : {}),
+        };
       },
     );
   }
@@ -446,13 +477,18 @@ export function registerAnalysis(
     async (ctx) => {
       const rows = await ctx.db.scoutReport.findMany({
         where: {
-          AND: [sourceFilter(ctx), valid, { teamMatchKey: ctx.params.match }],
+          AND: [
+            sourceFilter(ctx),
+            validReports,
+            { teamMatchKey: ctx.params.match },
+          ],
         },
         select: {
           uuid: true,
           scouterUuid: true,
           startTime: true,
           notes: true,
+          noShow: true,
           robotBrokeDescription: true,
           reliability: true,
           scouter: { select: { name: true, sourceTeamNumber: true } },
@@ -501,6 +537,22 @@ export function registerAnalysis(
       });
       if (!report)
         notFound("Report not found or outside your selected sources");
+      if (report.noShow) {
+        return {
+          noShow: true,
+          reliability: report.reliability,
+          note: report.notes,
+          timeStamp: report.startTime,
+          robotRoles: [],
+          feederType: [],
+          autoPath: {
+            autoPoints: 0,
+            positions: [],
+            match: report.teamMatchKey,
+            tournamentName: report.teamMatchData.tournament.name,
+          },
+        };
+      }
       const reportInput: ReportInput = {
         ...report,
         teamNumber: report.teamMatchData.teamNumber,

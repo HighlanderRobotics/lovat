@@ -167,6 +167,7 @@ it("supports unrestricted source rules for many-team analysis", async () => {
         scoutReports: expect.objectContaining({
           where: {
             training: false,
+            noShow: false,
             reliability: { in: ["VERIFIED", "UNVERIFIED"] },
           },
         }),
@@ -453,6 +454,7 @@ it("permits unrestricted timeline tournament selection", async () => {
         scoutReports: expect.objectContaining({
           where: {
             training: false,
+            noShow: false,
             reliability: { in: ["VERIFIED", "UNVERIFIED"] },
             scouter: { sourceTeamNumber: { in: [8033] } },
           },
@@ -862,6 +864,7 @@ it("sorts repeated climbs and aggregates multiple matches per tournament without
         scoutReports: expect.objectContaining({
           where: {
             training: false,
+            noShow: false,
             reliability: { in: ["VERIFIED", "UNVERIFIED"] },
           },
         }),

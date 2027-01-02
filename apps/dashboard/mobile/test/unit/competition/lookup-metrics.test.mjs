@@ -27,3 +27,7 @@ test('breakdowns retain ratios and exclude missing or zero-size segments', () =>
     { id: 'FALSE', label: 'No', percent: 25 },
   ]);
 });
+
+test('no-show count is not a weighted or ranked performance metric', () => {
+  assert.deepEqual(lookupMetricGroups({ noShows: 2 }, '2026', 8033), []);
+});

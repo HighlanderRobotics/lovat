@@ -159,6 +159,7 @@ export const submitReport = async (
           trainingSessionUuid: training ? draft.trainingSessionUuid : null,
 
           notes: report.notes,
+          noShow: Boolean(report.noShow),
           robotRoles: report.robotRoles,
           driverAbility: report.driverAbility,
           robotBrokeDescription: report.robotBrokeDescription ?? null,

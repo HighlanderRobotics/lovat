@@ -156,6 +156,7 @@ export const getTeamCSV = async (
             return {
               training: false,
               ...reportReliabilityFilter,
+              noShow: false,
               ...(filter ? { scouter: { sourceTeamNumber: filter } } : {}),
             };
           })(),
@@ -219,6 +220,7 @@ export const getTeamCSV = async (
             where: {
               training: false,
               ...reportReliabilityFilter,
+              noShow: false,
               teamMatchData: {
                 teamNumber: { in: teams },
                 ...(tournamentFilter
@@ -297,6 +299,7 @@ export const getTeamCSV = async (
                 some: {
                   training: false,
                   ...reportReliabilityFilter,
+                  noShow: false,
                   ...(teamFilter
                     ? { scouter: { sourceTeamNumber: teamFilter } }
                     : {}),

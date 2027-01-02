@@ -35,6 +35,7 @@ export const endgamePicklistTeamFast = async (
       where: {
         training: false,
         ...reportReliabilityFilter,
+        noShow: false,
         teamMatchData: {
           teamNumber: team,
           matchType: { not: "PRACTICE" },

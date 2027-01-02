@@ -70,7 +70,12 @@ export async function write2026Report(
       teamNumber: report.teamNumber,
       payload: canonicalPayload(report),
       startedAt: new Date(report.startTime),
-      endedAt: endTime === undefined ? null : new Date(endTime),
+      // Older QR/file submissions have no explicit end timestamp. The receipt
+      // needs a non-null end watermark; use the last captured event (or start)
+      // rather than manufacturing a full match duration.
+      endedAt: new Date(
+        endTime ?? report.startTime + (report.events.at(-1)?.[0] ?? 0) * 1000,
+      ),
       submittedAt: new Date(),
       expiresAt: new Date(Date.now() + 7 * 86400000),
       finalizedReportUuid: report.uuid,

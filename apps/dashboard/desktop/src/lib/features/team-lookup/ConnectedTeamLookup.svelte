@@ -586,8 +586,17 @@
 										count={3}
 										height={76}
 									/>
-								{:else if tab === 'Metrics'}{#each metricCategories as category}<h2
-										>
+								{:else if tab === 'Metrics'}
+									{#if typeof metrics.noShows === 'number'}
+										<h2>Attendance</h2>
+										<div class="metrics">
+											<div class="stat">
+												<strong>{metrics.noShows}</strong><small>No shows</small
+												>
+											</div>
+										</div>
+									{/if}
+									{#each metricCategories as category}<h2>
 											{category.localizedName === 'Score'
 												? 'Scoring'
 												: category.localizedName === 'Driving & Defense'

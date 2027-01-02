@@ -2779,6 +2779,9 @@
           "notes": {
             "type": "string"
           },
+          "noShow": {
+            "type": "boolean"
+          },
           "robotRoles": {
             "type": "array",
             "items": {

@@ -57,6 +57,7 @@ export const reportSchema = z.object({
   teamNumber: z.number().int().positive(),
   startTime: timestampSchema,
   notes: z.string(),
+  noShow: z.boolean().optional(),
   robotRoles: z.array(z.enum(robotRoles)),
   mobility: z.enum(mobility),
   climbPosition: z.enum(climbPosition).optional(),

@@ -75,6 +75,7 @@ it.each([31, null])(
         scoutReportUuid: "report",
         scoutReport: {
           training: false,
+          noShow: false,
           reliability: { in: ["VERIFIED", "UNVERIFIED"] },
         },
       },

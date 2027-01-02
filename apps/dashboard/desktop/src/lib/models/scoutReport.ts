@@ -30,6 +30,7 @@ export const feederTypeNames = ['Continuous', 'Stop to Shoot', 'Dump'];
 export const accuracyBands = ['<50', '50-60', '60-70', '70-80', '80-90', '90-100'];
 
 export interface SingleScoutReportAnalysis {
+	noShow?: boolean;
 	reliability?: string;
 	totalPoints: number;
 	driverAbility: number;
@@ -74,6 +75,7 @@ export function scoutReportAnalysisFromJson(json: any): SingleScoutReportAnalysi
 	const autoClimbPoints = autoClimb === AutoClimbResult.succeeded ? 15 : 0;
 	return {
 		totalPoints,
+		noShow: json.noShow === true,
 		reliability: json.reliability,
 		driverAbility: json.driverAbility,
 		robotRoles: json.robotRoles,

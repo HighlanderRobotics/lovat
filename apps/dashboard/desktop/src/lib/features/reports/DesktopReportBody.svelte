@@ -110,6 +110,12 @@
 					</table>
 				</section>
 			{:else}<EmptyState title="No timeline available" />{/if}
+		{:else if analysis?.noShow}
+			<section class="panel">
+				<h2>No show</h2>
+				<p>Robot did not appear for this match.</p>
+				{#if analysis.notes}<p>{analysis.notes}</p>{/if}
+			</section>
 		{:else if analysis}
 			<section class="panel" aria-label="Report summary">
 				<h2>

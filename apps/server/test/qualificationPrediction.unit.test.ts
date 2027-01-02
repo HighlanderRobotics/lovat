@@ -76,6 +76,7 @@ it("returns no ranking prediction when no eligible scouted match exists", async 
       scoutReports: {
         some: {
           training: false,
+          noShow: false,
           AND: [
             { reliability: { in: ["VERIFIED", "UNVERIFIED"] } },
             {

@@ -70,6 +70,7 @@ export function registerScoutreportsPaths(registry: OpenAPIRegistry) {
     matchNumber: z.number().int(),
     startTime: z.number().int(),
     notes: z.string(),
+    noShow: z.boolean().optional(),
     robotRoles: z.array(
       z.enum(["CYCLING", "SCORING", "FEEDING", "DEFENDING", "IMMOBILE"]),
     ),

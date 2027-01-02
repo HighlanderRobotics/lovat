@@ -66,6 +66,7 @@ export function TeamPage({ number }: { number: number }) {
   const categories = useLoad(readData && dataTab === 'Metrics' ? number + scope : null, signal => competition.teamCategories(number, analysisEvent, signal));
   const breakdown = useLoad(readData && dataTab === 'Breakdowns' ? number + scope : null, signal => competition.teamBreakdowns(number, analysisEvent, signal));
   const notes = useLoad(readData && dataTab === 'Notes' ? number + scope : null, signal => competition.teamNotes<Note[]>(number, analysisEvent, signal));
+  const noShows = categories.data && typeof categories.data === 'object' && 'noShows' in categories.data && typeof categories.data.noShows === 'number' ? categories.data.noShows : undefined;
   const metricIds = useMemo(() => lookupMetricGroups(categories.data, '2026', number).flatMap(group => group.items.map(item => item.id)), [categories.data, number]);
   const metricRanks = useMetricRanks(event?.key, metricIds);
   const metricGroups = useMemo(() => lookupMetricGroups(categories.data, '2026', number, metricRanks.data), [categories.data, number, metricRanks.data]);
@@ -149,7 +150,8 @@ export function TeamPage({ number }: { number: number }) {
         ? <TeamFormResponses key={selectedForm.id} responses={selectedForm.responses} /> : <TeamLookupEmpty kind="data" /> : !supported ? <Message empty="Analysis is unavailable for this season" /> : <>
       {dataTab === 'Metrics' && <>
         <Message {...categories} loading={loadingMetrics} retry={categories.reload} />
-        {!loadingMetrics && !categories.error && categories.data !== undefined && !metricGroups.length && <TeamLookupEmpty kind="data" />}
+        {!loadingMetrics && !categories.error && categories.data !== undefined && !metricGroups.length && noShows === undefined && <TeamLookupEmpty kind="data" />}
+        {noShows !== undefined && <View style={{ gap: 7 }}><Text style={styles.section}>Attendance</Text><View style={{ flexDirection: "row" }}><StatTile label="No shows" value={noShows} /></View></View>}
         {!metricRanks.loading && metricGroups.map(group => <View key={group.label} style={{ gap: 7 }}>
           <Text style={styles.section}>{group.label}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>

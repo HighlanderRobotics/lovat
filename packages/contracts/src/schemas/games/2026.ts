@@ -34,6 +34,7 @@ export const EventTuple = Type.Union([
 export type EventTuple = Static<typeof EventTuple>;
 
 const fields = {
+  noShow: Type.Optional(Type.Boolean()),
   robotRoles: Type.Array(options(game.robotRoles)),
   mobility: options(game.mobility),
   climbPosition: Type.Optional(options(game.climbPosition)),

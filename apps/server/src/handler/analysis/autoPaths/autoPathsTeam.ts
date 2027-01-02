@@ -86,6 +86,7 @@ const config = {
       where: {
         training: false,
         ...reportReliabilityFilter,
+        noShow: false,
         teamMatchData: {
           teamNumber: teamNumber,
           tournamentKey: sourceTnmtFilter,
