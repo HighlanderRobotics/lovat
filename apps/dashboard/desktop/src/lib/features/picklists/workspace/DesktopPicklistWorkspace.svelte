@@ -58,6 +58,7 @@
 		scorePicklistRows,
 	} from './metrics.ts';
 	import PicklistTeamInspector from './PicklistTeamInspector.svelte';
+	import PicklistNotePreview from './PicklistNotePreview.svelte';
 	import { tiers, type Tier, type Assessments } from '../planning.ts';
 
 	let {
@@ -1414,27 +1415,16 @@
 											{/if}
 										</div>
 									{:else}
-										<button
-											class="note-cell"
-											disabled={!mayEdit || !!(l && l.clientId !== clientId)}
-											title={l ? 'Editing: ' + l.editor : (doc.notes[k] ?? '')}
-											aria-label={doc.notes[k]
-												? 'Edit note: ' + doc.notes[k]
-												: 'Add note'}
-											onclick={() => openNote(n, c.id)}
-										>
-											{l && l.clientId !== clientId
+										<PicklistNotePreview
+											text={l && l.clientId !== clientId
 												? 'Editing · ' + l.editor
 												: doc.notes[k] || ''}
-											{#if !doc.notes[k] && !l}
-												<span class="note-placeholder"
-													><span class="note-empty">—</span><span
-														class="note-edit"
-														><Icon name="edit" size={16} /> Add note</span
-													></span
-												>
-											{/if}
-										</button>
+											note={doc.notes[k] || ''}
+											label={n + ' · ' + noteColumnLabel(c.name)}
+											disabled={!mayEdit || !!(l && l.clientId !== clientId)}
+											editingBy={l?.editor}
+											onedit={() => openNote(n, c.id)}
+										/>
 									{/if}
 								</td>
 							{/each}
@@ -2043,6 +2033,15 @@
 		text-align: left;
 		background: var(--table-base);
 	}
+	.table-wrap tbody td {
+		vertical-align: top;
+	}
+	.table-wrap tbody td.numeric,
+	.table-wrap tbody td.rank-col {
+		padding-top: 16px;
+		line-height: 20px;
+	}
+
 	.table-wrap th {
 		height: 40px;
 		position: sticky;
@@ -2095,8 +2094,7 @@
 		display: flex;
 		position: absolute;
 		left: 1px;
-		top: 50%;
-		transform: translateY(-50%);
+		top: 18px;
 		color: var(--table-muted);
 	}
 	.row-grip {
@@ -2238,35 +2236,6 @@
 		max-width: 210px;
 	}
 
-	.note .note-cell {
-		display: block;
-		max-width: 290px;
-		min-height: 48px;
-		width: 100%;
-		overflow-wrap: anywhere;
-		text-align: left;
-		white-space: pre-wrap;
-		padding: 8px 0;
-		line-height: 18px;
-		font-size: 13px;
-	}
-	.note-placeholder {
-		color: var(--table-muted);
-		opacity: 0.55;
-	}
-	.note-edit {
-		display: none;
-		align-items: center;
-		gap: 5px;
-	}
-	tr:hover .note-empty,
-	.note-cell:focus-visible .note-empty {
-		display: none;
-	}
-	tr:hover .note-edit,
-	.note-cell:focus-visible .note-edit {
-		display: inline-flex;
-	}
 	.editing-note {
 		min-width: 170px !important;
 	}

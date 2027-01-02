@@ -35,13 +35,47 @@ test('collaborative workspace provides editable notes, layouts, selected teams, 
 	await note.press('Enter');
 	const displayNote = row.locator('.note-cell').first();
 	await expect(displayNote).toHaveText(longNote);
-	await expect(displayNote).toHaveCSS('white-space', 'pre-wrap');
+
+	const toggle = row.getByRole('button', {
+		name: 'Expand note for 8033 · Notes',
+	});
+	await expect(toggle).toBeVisible();
+	await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+	const teamBefore = await row.locator('.team').boundingBox();
+	const rankBefore = await row.locator('.rank-number').boundingBox();
+	const scoreBefore = await row.locator('.score').evaluate((el) => {
+		const range = document.createRange();
+		range.selectNodeContents(el);
+		return range.getBoundingClientRect().y;
+	});
+	await toggle.click();
+	await expect(
+		row.getByRole('button', { name: 'Collapse note for 8033 · Notes' }),
+	).toHaveAttribute('aria-expanded', 'true');
+	const content = displayNote.locator('.note-content');
+	await expect(content).toHaveCSS('white-space', 'pre-wrap');
+	await expect
+		.poll(() => content.evaluate((el) => el.scrollHeight - el.clientHeight))
+		.toBeLessThanOrEqual(1);
 	await expect
 		.poll(() => displayNote.evaluate((el) => el.clientHeight))
-		.toBeGreaterThan(48);
-	await expect
-		.poll(() => displayNote.evaluate((el) => el.scrollHeight - el.clientHeight))
-		.toBeLessThanOrEqual(1);
+		.toBeGreaterThan(51);
+	expect((await row.locator('.team').boundingBox())?.y).toBe(teamBefore?.y);
+	expect((await row.locator('.rank-number').boundingBox())?.y).toBe(
+		rankBefore?.y,
+	);
+	expect(
+		await row.locator('.score').evaluate((el) => {
+			const range = document.createRange();
+			range.selectNodeContents(el);
+			return range.getBoundingClientRect().y;
+		}),
+	).toBe(scoreBefore);
+	await row
+		.getByRole('button', { name: 'Collapse note for 8033 · Notes' })
+		.click();
+	await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
 	await workspace
 		.getByRole('button', { name: 'Edit Notes', exact: true })
 		.click();
