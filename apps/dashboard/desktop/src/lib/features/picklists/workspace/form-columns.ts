@@ -60,7 +60,25 @@ export async function formColumnsFor(
 			(v) => v.toString(16).padStart(2, '0'),
 		).join('');
 		const name = rating.formName;
-		const question = rating.questionTitle + ' (v' + rating.version + ')';
+		const question = rating.questionTitle;
+		// Only disambiguate in the picker when multiple historical definitions
+		// would otherwise have identical question names. Keep headers clean.
+		const duplicateTitle = ratings.some(
+			(other) =>
+				other.id !== rating.id &&
+				other.formId === rating.formId &&
+				other.questionTitle === question,
+		);
+		const questionLabel = duplicateTitle
+			? question +
+				' (revision ' +
+				rating.version +
+				', ' +
+				rating.minimum +
+				'–' +
+				rating.maximum +
+				')'
+			: question;
 		let form = forms.get(rating.formId);
 		if (!form) {
 			form = { id: rating.formId, label: name, questions: [] };
@@ -82,7 +100,7 @@ export async function formColumnsFor(
 			columns[id] = {
 				descriptor: {
 					id,
-					label: [name, question, heading.statistic].join(' · '),
+					label: [name, questionLabel, heading.statistic].join(' · '),
 					kind: 'form',
 				},
 				statistic,
@@ -91,7 +109,7 @@ export async function formColumnsFor(
 			};
 			return { id, label: labels[statistic].label };
 		});
-		form.questions.push({ id: digest, label: question, options });
+		form.questions.push({ id: digest, label: questionLabel, options });
 	}
 	return { forms: [...forms.values()], columns };
 }

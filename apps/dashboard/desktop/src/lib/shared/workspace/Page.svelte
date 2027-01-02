@@ -16,6 +16,8 @@
 		profileHeader = false,
 		centeredActions = false,
 		titleRowActions = false,
+		inlineLargeTitle = false,
+		titleIcon,
 	}: {
 		title: string;
 		large?: boolean;
@@ -31,6 +33,8 @@
 		profileHeader?: boolean;
 		centeredActions?: boolean;
 		titleRowActions?: boolean;
+		inlineLargeTitle?: boolean;
+		titleIcon?: Snippet;
 	} = $props();
 </script>
 
@@ -43,6 +47,7 @@
 	class:profileHeader
 	class:centeredActions
 	class:titleRowActions
+	class:inlineLargeTitle
 	style:--content-inset={`${contentInset}px`}
 >
 	<header class:large>
@@ -54,14 +59,15 @@
 							width="20"
 							height="20"
 						/>{/snippet}</IconButton
-				>{:else}<span class="spacer"></span>{/if}{#if !large}<h1>
-					{title}
+				>{:else}<span class="spacer"
+				></span>{/if}{#if !large || inlineLargeTitle}<h1>
+					{#if titleIcon}{@render titleIcon()}{/if}{title}
 				</h1>{:else}<span class="spacer grow"></span>{/if}
 			<div class="page-actions">
 				{#if actions}{@render actions()}{/if}
 			</div>
 		</div>
-		{#if large}<h1>{title}</h1>{/if}
+		{#if large && !inlineLargeTitle}<h1>{title}</h1>{/if}
 	</header>
 	<div class="workspace-body" data-layout-role="body">{@render children()}</div>
 	{#if footer}<div class="workspace-footer">{@render footer()}</div>{/if}
@@ -94,6 +100,18 @@
 		padding-inline-end: 64px;
 	}
 
+	.inlineLargeTitle header.large {
+		padding: 16px 16px 9px 4px;
+	}
+	.inlineLargeTitle .large h1 {
+		display: flex;
+		align-items: center;
+		gap: 9px;
+		padding: 0;
+	}
+	.inlineLargeTitle .page-actions {
+		flex-shrink: 0;
+	}
 	.profileHeader header {
 		padding: 0 4px;
 		height: 44px;

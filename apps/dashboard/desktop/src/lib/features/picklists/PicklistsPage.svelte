@@ -4,6 +4,12 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import DesktopLiveDraft from './DesktopLiveDraft.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import PicklistIconPicker from './PicklistIconPicker.svelte';
+	import {
+		defaultPicklistIcon,
+		normalizePicklistIcon,
+		type PicklistIcon,
+	} from './icons.ts';
 	import DesktopPicklistWorkspace from './workspace/DesktopPicklistWorkspace.svelte';
 	import {
 		mergeDraftOrder,
@@ -67,6 +73,33 @@
 		editing = $derived(route === 'picklists.create'),
 		teamPage = $derived(route === 'picklists.team');
 	let colorMode = $state<PerformancePalette>('off');
+	let picklistIcons = $state<Record<string, PicklistIcon>>({});
+	let draftIcon = $state<PicklistIcon>(defaultPicklistIcon);
+	function iconFor(id: string) {
+		return normalizePicklistIcon(picklistIcons[id]);
+	}
+	function setPicklistIcon(id: string, icon: PicklistIcon) {
+		if (!store.partition) return;
+		picklistIcons = { ...picklistIcons, [id]: icon };
+		saveDraft(store.partition, 'picklist-icons', picklistIcons);
+	}
+	$effect(() => {
+		const partition = store.partition;
+		untrack(() => {
+			const saved = partition
+				? loadDraft<Record<string, PicklistIcon>>(
+						partition,
+						'picklist-icons',
+						{},
+					)
+				: {};
+			picklistIcons =
+				saved && typeof saved === 'object' && !Array.isArray(saved)
+					? saved
+					: {};
+		});
+	});
+
 	$effect(() => {
 		const partition = store.partition;
 		untrack(() => {
@@ -257,6 +290,7 @@
 	}
 	function create() {
 		name = '';
+		draftIcon = defaultPicklistIcon;
 		weights = {};
 		store.editingPicklist = false;
 		onaction({ type: 'navigation.open', route: 'picklists.create' });
@@ -679,11 +713,16 @@
 					? `${current?.name ?? 'Picklist'} - ${store.picklistTeam}`
 					: (current?.name ?? 'Picklist')}
 	large={library || desktop}
-	titleRowActions={desktop}
+	titleRowActions={desktop && library}
+	inlineLargeTitle={desktop && !library}
 	{library}
 	docked={library}
 	back={library ? undefined : back}
 >
+	{#snippet titleIcon()}{#if desktop && !library && !editing && current}<span
+				class="picklist-title-icon"
+				><Icon name={iconFor(current.id)} size={26} /></span
+			>{/if}{/snippet}
 	{#snippet actions()}{#if desktop && library && admin}<Button onclick={create}
 				>Create picklist</Button
 			>
@@ -793,6 +832,9 @@
 					{#if desktop}<h2>Workspace picklists</h2>{/if}
 					{#each rows as item (item.id)}
 						<button class="list-row" onclick={() => choose(item.id)}>
+							{#if desktop}<span class="picklist-row-icon"
+									><Icon name={iconFor(item.id)} size={23} /></span
+								>{/if}
 							<span class="text"
 								><strong>{item.name}</strong><small>{item.byline}</small></span
 							>
@@ -838,6 +880,10 @@
 				/>{:else}<div class="fields picklist-edit">
 					<div class="picklist-name">
 						<TextField label="Name" bind:value={name} />
+						{#if desktop}<PicklistIconPicker
+								value={draftIcon}
+								onchange={(icon) => (draftIcon = icon)}
+							/>{/if}
 					</div>
 					<h2>Metric weights</h2>
 					{#if desktop}<div
@@ -1459,6 +1505,8 @@
 							target.weights = copy(snapshot);
 							store.applyRankings(target, rankings);
 						} else store.addPicklist(title, false, rankings);
+						if (desktop && store.picklist)
+							setPicklistIcon(store.picklist.id, draftIcon);
 						store.persist();
 						onaction({
 							type: 'navigation.open',
@@ -1474,6 +1522,10 @@
 <Dialog bind:open={settings} title="Picklist settings"
 	>{#if current}<div class="fields">
 			{#if desktop}
+				<PicklistIconPicker
+					value={iconFor(current.id)}
+					onchange={(icon) => setPicklistIcon(current!.id, icon)}
+				/>
 				<div class="picklist-color-options">
 					<Select
 						label="Column colors"
@@ -1494,6 +1546,7 @@
 					onclick={() => {
 						if (connectedList) store.addPicklist(current.name + ' copy', true);
 						name = store.picklist!.name;
+						draftIcon = iconFor(current.id);
 						weights = copy(store.picklist!.weights);
 						store.editingPicklist = true;
 						settings = false;
@@ -1633,6 +1686,18 @@
 </Dialog>
 
 <style>
+	.picklist-title-icon,
+	.picklist-row-icon {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		color: var(--mg-fg-secondary, #b7b7b7);
+	}
+	.picklist-name {
+		display: grid;
+		gap: 12px;
+	}
 	.picklist-color-options {
 		display: grid;
 		gap: 6px;

@@ -792,6 +792,41 @@
 			};
 		}),
 	);
+	let minimizedColumns = $state<string[]>(
+		untrack(() => {
+			const stored = loadDraft<unknown>(partition, 'minimized-columns', []);
+			return Array.isArray(stored)
+				? stored.filter((id): id is string => typeof id === 'string')
+				: [];
+		}),
+	);
+	function isMinimized(id: string) {
+		return minimizedColumns.includes(id);
+	}
+	function setMinimized(id: string, minimized: boolean) {
+		minimizedColumns = minimized
+			? [...new Set([...minimizedColumns, id])]
+			: minimizedColumns.filter((c) => c !== id);
+		saveDraft(partition, 'minimized-columns', minimizedColumns);
+	}
+	async function toggleMinimized(id: string) {
+		const next = !isMinimized(id);
+		if (
+			next &&
+			noteOpen &&
+			noteKey.endsWith(':' + id) &&
+			!(await closeNote(true))
+		)
+			return;
+		if (next && metricDetail?.column === id) metricDetail = null;
+		setMinimized(id, next);
+		await tick();
+		workspaceElement
+			?.querySelector<HTMLElement>(
+				'th[data-column="' + CSS.escape(id) + '"] .column-title',
+			)
+			?.focus();
+	}
 	let columnMenu = $state<{ id: string; x: number; y: number } | null>(null);
 	let columnMenuElement: HTMLDivElement | undefined = $state();
 	let columnDragging = $state('');
@@ -1705,6 +1740,7 @@
 		noteInput?.focus();
 	}
 	async function openNote(number: number, column: string) {
+		if (isMinimized(column)) setMinimized(column, false);
 		const key = number + ':' + column;
 		if (noteOpen) {
 			if (noteKey === key) {
@@ -2259,10 +2295,10 @@
 			>
 				<thead
 					class:three-line-header={tableColumns.some(
-						(c) => !!c.heading?.question,
+						(c) => !!c.heading?.question && !isMinimized(c.id),
 					)}
 					class:two-line-header={tableColumns.some(
-						(c) => !!c.heading?.statistic,
+						(c) => !!c.heading?.statistic && !isMinimized(c.id),
 					)}
 					><tr>
 						<th scope="col" class="rank-col">Pick</th>
@@ -2291,6 +2327,8 @@
 									: c.label}
 								data-column={c.id}
 								class:numeric={c.kind !== 'note'}
+								class:form-column={!!c.heading?.question}
+								class:minimized-column={isMinimized(c.id)}
 								class:note-col={c.kind === 'note'}
 								class:score-column={c.kind === 'score'}
 								class:record-column={c.kind === 'record'}
@@ -2316,7 +2354,15 @@
 								}}
 							>
 								<div class="column-header">
-									{#if c.kind === 'note' || c.kind === 'record'}<button
+									{#if isMinimized(c.id)}
+										<button
+											class="column-title minimized-button"
+											aria-label={'Expand ' + c.label}
+											title={'Expand ' + c.label}
+											onclick={() => toggleMinimized(c.id)}
+											><Icon name="chevron_right" size={18} /></button
+										>
+									{:else if c.kind === 'note' || c.kind === 'record'}<button
 											class="column-title static-column-title"
 											><span class="column-title-main">{c.label}</span></button
 										>{:else}
@@ -2324,18 +2370,20 @@
 											class="column-title"
 											title={c.label}
 											onclick={() => changeSort(c.id)}
-											><span class="column-title-main"
-												>{c.heading?.name ?? c.label}{#if sort === c.id}<span
+											>{#if c.heading?.question}<span class="column-form-name"
+													>{c.heading.name}</span
+												>{/if}<span class="column-title-main"
+												>{c.heading?.question ??
+													c.heading?.name ??
+													c.label}{#if sort === c.id}<span
 														class="column-sort-icon"
 														><Icon
 															name={ascending ? 'arrow_up' : 'arrow_down'}
 															size={14}
 														/></span
 													>{/if}</span
-											>{#if c.heading?.question}<small class="column-question"
-													>{c.heading.question}</small
-												>{/if}{#if c.heading?.statistic}<small
-													class="column-statistic">{c.heading.statistic}</small
+											>{#if c.heading?.statistic}<span class="column-statistic"
+													>{c.heading.statistic}</span
 												>{/if}</button
 										>
 									{/if}
@@ -2631,7 +2679,17 @@
 								</button></td
 							>
 							{#each tableColumns as c (c.id)}
-								{#if c.kind === 'score'}
+								{#if isMinimized(c.id)}
+									<td
+										class="minimized-column minimized-cell"
+										data-column={c.id}
+										aria-label={c.label + ' minimized'}
+										class:column-dragging={columnDragging === c.id}
+										style:transform={columnMotion[c.id]
+											? 'translateX(' + columnMotion[c.id] + 'px)'
+											: undefined}
+									></td>
+								{:else if c.kind === 'score'}
 									<td
 										class="numeric score score-column"
 										style:background-color={color('pick-score', scores[n])}
@@ -3041,6 +3099,12 @@
 					><Icon name="arrow_forward" size={18} />Move right</button
 				>
 				<hr />
+				<button role="menuitem" onclick={() => columnAction(toggleMinimized)}
+					><Icon
+						name={isMinimized(c.id) ? 'chevron_right' : 'chevron_left'}
+						size={18}
+					/>{isMinimized(c.id) ? 'Expand column' : 'Minimize column'}</button
+				>
 				<button
 					role="menuitem"
 					class="remove-team"
@@ -3602,6 +3666,29 @@
 	.numeric .column-header {
 		justify-content: center;
 	}
+	.table-wrap th[data-column].minimized-column,
+	.table-wrap td.minimized-column {
+		width: 32px;
+		min-width: 32px;
+		max-width: 32px;
+		padding-inline: 2px;
+	}
+	.table-wrap th.minimized-column .column-header {
+		justify-content: center;
+	}
+	.minimized-button {
+		align-items: center;
+		justify-content: center;
+		width: 28px;
+		height: 24px;
+		border-radius: 4px;
+	}
+	.minimized-button:hover {
+		background: var(--mg-control-selected, #353535);
+	}
+	.table-wrap td.minimized-cell {
+		background: color-mix(in srgb, var(--table-base) 94%, var(--table-muted));
+	}
 	.table-wrap th[data-column] {
 		cursor: grab;
 		touch-action: pan-y;
@@ -3669,16 +3756,23 @@
 	.table-wrap .three-line-header th {
 		height: 64px;
 	}
-	.column-question {
+	.table-wrap .three-line-header th:not(.form-column):not(.add-column-cell) {
+		padding-top: 25px;
+	}
+	.column-form-name {
 		font-size: 11px;
-		line-height: 13px;
+		line-height: 14px;
 		font-weight: 400;
 		color: var(--table-muted);
 	}
 	.table-wrap .two-line-header .add-column-cell {
 		padding-top: 8px;
 	}
+	.table-wrap .three-line-header .add-column-cell {
+		padding-top: 18px;
+	}
 	.column-title-main {
+		line-height: 16px;
 		position: relative;
 		display: inline-flex;
 		align-items: center;

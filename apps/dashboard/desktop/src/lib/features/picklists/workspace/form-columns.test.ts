@@ -67,7 +67,7 @@ it('builds stable form columns with actual observed statistics and unknowns', as
 	expect(normalizePicklistColumns([opts.Median])).toEqual([opts.Median]);
 	expect(formColumnHeading(opts.Median, result.columns)).toEqual({
 		name: 'Pit Scout',
-		question: 'Driver rating (v1)',
+		question: 'Driver rating',
 		statistic: 'Median',
 	});
 	expect(
@@ -98,9 +98,7 @@ it('groups questions by stable form identity, not punctuation in display names',
 		['form1', 2],
 		['form2', 1],
 	]);
-	expect(result.forms[0].questions[0].label).toBe(
-		'Reliability · electrical (v1)',
-	);
+	expect(result.forms[0].questions[0].label).toBe('Reliability · electrical');
 	expect(
 		formColumnHeading(
 			result.forms[0].questions[0].options[0].id,
@@ -108,7 +106,37 @@ it('groups questions by stable form identity, not punctuation in display names',
 		),
 	).toEqual({
 		name: 'Pit · Main',
-		question: 'Reliability · electrical (v1)',
+		question: 'Reliability · electrical',
 		statistic: 'Avg',
 	});
+});
+
+it('keeps revisions distinct in the picker without adding revision labels to headers', async () => {
+	const base: CustomRatingMetric = {
+		id: 'first',
+		label: '',
+		formId: 'pit',
+		formName: 'Pit',
+		questionId: 'q',
+		questionTitle: 'Intake',
+		version: 1,
+		target: 'team',
+		minimum: 1,
+		maximum: 5,
+		teams: new Map(),
+	};
+	const result = await formColumnsFor([
+		base,
+		{ ...base, id: 'second', version: 2 },
+	]);
+	const [first, second] = result.forms[0].questions;
+	expect(first.label).toBe('Intake (revision 1, 1–5)');
+	expect(second.label).toBe('Intake (revision 2, 1–5)');
+	expect(first.options[0].id).not.toBe(second.options[0].id);
+	expect(formColumnHeading(first.options[0].id, result.columns)?.question).toBe(
+		'Intake',
+	);
+	expect(
+		formColumnHeading(second.options[0].id, result.columns)?.question,
+	).toBe('Intake');
 });

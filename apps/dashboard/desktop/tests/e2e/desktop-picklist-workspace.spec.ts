@@ -566,7 +566,8 @@ test('compact metric source menus animate, align header tops, and add scoped for
 		.getByRole('menuitem', { name: 'SF Pit Scouting', exact: true })
 		.click();
 	const choice = menu.getByRole('menuitem', {
-		name: /Rate their electrical reliability/,
+		name: 'Rate their electrical reliability',
+		exact: true,
 	});
 	await expect(choice).toBeVisible();
 	await choice.click();
@@ -576,17 +577,31 @@ test('compact metric source menus animate, align header tops, and add scoped for
 	).toBeVisible();
 	await table.getByRole('columnheader', { name: 'Add column control' }).click();
 	const header = table.getByRole('columnheader', {
-		name: /SF Pit Scouting · Rate their electrical reliability.*Median/,
+		name: 'SF Pit Scouting · Rate their electrical reliability · Median',
+		exact: true,
 	});
 	await expect(header).toBeVisible();
 	await expect(table.locator('thead')).toHaveClass(/three-line-header/);
-	await expect(header.locator('.column-title-main')).toHaveText(
+	await expect(header.locator('.column-form-name')).toHaveText(
 		'SF Pit Scouting',
 	);
-	await expect(header.locator('.column-question')).toContainText(
+	await expect(header.locator('.column-title-main')).toHaveText(
 		'Rate their electrical reliability',
 	);
 	await expect(header.locator('.column-statistic')).toHaveText('Median');
+	await expect(header).not.toContainText('v1');
+	const totalMethod = table
+		.getByRole('columnheader', { name: 'Total · Avg', exact: true })
+		.locator('.column-statistic');
+	expect(
+		Math.abs(
+			(await totalMethod.evaluate(top)) -
+				(await header.locator('.column-statistic').evaluate(top)),
+		),
+	).toBeLessThanOrEqual(1);
+	expect(await header.locator('.column-form-name').evaluate(top)).toBeLessThan(
+		await total.evaluate(top),
+	);
 	expect((await header.boundingBox())!.height).toBeGreaterThanOrEqual(64);
 	expect(
 		Math.abs(
@@ -806,4 +821,59 @@ test('add column control stays pinned on horizontal and vertical scroll and appe
 		el.scrollLeft = el.scrollWidth;
 	});
 	await checkPinned();
+});
+
+test('picklist title has an inline back action and per-list icon; columns minimize and expand without losing data', async ({
+	page,
+}) => {
+	await page.goto('/dashboard/picklists/view?list=dcmp-first&workspace=1');
+	const table = page.getByRole('table', { name: 'Tournament picklist' });
+	const title = page.getByRole('heading', {
+		name: 'DCMP 1st Pick',
+		exact: true,
+	});
+	const back = page.getByRole('button', { name: 'Back', exact: true }).first();
+	await expect(title).toBeVisible();
+	const titleBox = (await title.boundingBox())!,
+		backBox = (await back.boundingBox())!;
+	expect(
+		Math.abs(titleBox.y + titleBox.height / 2 - backBox.y - backBox.height / 2),
+	).toBeLessThanOrEqual(2);
+	expect(titleBox.y).toBeGreaterThanOrEqual(16);
+	const header = table.getByRole('columnheader', {
+		name: 'Pick score',
+		exact: true,
+	});
+	const initialWidth = (await header.boundingBox())!.width;
+	const originalScore = await table.locator('td.score').first().innerText();
+	await header.click({ button: 'right' });
+	await page
+		.getByRole('menuitem', { name: 'Minimize column', exact: true })
+		.click();
+	await expect(header).toHaveClass(/minimized-column/);
+	await expect
+		.poll(async () => (await header.boundingBox())!.width)
+		.toBeLessThan(initialWidth - 10);
+	await expect(table.locator('td.score')).toHaveCount(0);
+	await page.reload();
+	await expect(header).toHaveClass(/minimized-column/);
+	await header.getByRole('button', { name: 'Expand Pick score' }).click();
+	await expect(table.locator('td.score').first()).toHaveText(originalScore);
+	await page.getByRole('button', { name: 'Picklist settings' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Picklist settings' });
+	await dialog
+		.getByRole('group', { name: 'Picklist icon', exact: true })
+		.getByRole('button', { name: 'Shield', exact: true })
+		.click();
+	await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+	await expect(title.locator('[data-app-glyph="shield"]')).toHaveCount(1);
+	await page.reload();
+	await expect(title.locator('[data-app-glyph="shield"]')).toHaveCount(1);
+	await page.goto('/dashboard/picklists');
+	const first = page.getByRole('button', { name: /DCMP 1st Pick/ });
+	const second = page.getByRole('button', { name: /DCMP 2nd Pick/ });
+	await expect(first.locator('[data-app-glyph="shield"]')).toHaveCount(1);
+	await expect(
+		second.locator('[data-app-glyph="format_list_numbered"]'),
+	).toHaveCount(1);
 });
