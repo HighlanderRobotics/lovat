@@ -426,9 +426,9 @@ test('desktop lookup defaults to compact overview with accessible score history 
 	await tabs.getByRole('button', { name: 'Metrics', exact: true }).click();
 	const table = page.getByRole('region', { name: 'Team metrics', exact: true });
 	await expect(table).toBeVisible();
-	await expect(
-		table.getByRole('button', { name: 'Show details' }),
-	).toBeVisible();
+	await expect(table.getByRole('button', { name: 'Show details' })).toHaveCount(
+		0,
+	);
 	await expect(table.getByRole('img', { name: /12 observations/ })).toHaveCount(
 		3,
 	);
@@ -441,15 +441,18 @@ test('desktop lookup defaults to compact overview with accessible score history 
 		table.getByRole('img', { name: /no observations/ }).first(),
 	).toBeVisible();
 
-	const search = table.getByRole('searchbox', { name: 'Search metrics' });
-	await search.fill('opponent');
+	await expect(
+		table.getByRole('searchbox', { name: 'Search metrics' }),
+	).toHaveCount(0);
+	await expect(
+		table.getByRole('heading', { name: 'Team metrics', exact: true }),
+	).toHaveCount(0);
 	await expect(
 		table.getByRole('link', { name: /Opponent score/ }),
 	).toBeVisible();
-	await expect(table.getByRole('link', { name: /Alliance score/ })).toHaveCount(
-		0,
-	);
-	await search.clear();
+	await expect(
+		table.getByRole('link', { name: /Alliance score/ }),
+	).toBeVisible();
 
 	await expect(page.getByRole('img', { name: 'Team 8033 robot' })).toHaveCount(
 		0,

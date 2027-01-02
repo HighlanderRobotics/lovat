@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { SearchField } from '@highlanderrobotics/magnolia-svelte/v2';
 	import Glyph from '#lib/components/Icon.svelte';
 	import Sparkline from './Sparkline.svelte';
 	import type { MetricGroup, MetricRow } from './metric-cards';
@@ -8,25 +7,6 @@
 		onopen,
 	}: { groups: readonly MetricGroup[]; onopen: (id: string) => void } =
 		$props();
-	let query = $state('');
-	let detailed = $state(false);
-	const needle = $derived(query.trim().toLowerCase());
-	const filtered = $derived(
-		groups
-			.map((group) => ({
-				...group,
-				rows: group.rows.filter(
-					(row) =>
-						!needle ||
-						row.label.toLowerCase().includes(needle) ||
-						group.label.toLowerCase().includes(needle),
-				),
-			}))
-			.filter((group) => group.rows.length),
-	);
-	const total = $derived(
-		filtered.reduce((sum, group) => sum + group.rows.length, 0),
-	);
 	function open(event: MouseEvent, row: MetricRow) {
 		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
 			return;
@@ -36,30 +16,8 @@
 </script>
 
 <section class="metric-workspace" aria-label="Team metrics">
-	<div class="title">
-		<div>
-			<h3>Team metrics</h3>
-			<p>{total} {total === 1 ? 'metric' : 'metrics'}</p>
-		</div>
-		<div class="actions">
-			<button
-				class="details"
-				type="button"
-				aria-pressed={detailed}
-				onclick={() => (detailed = !detailed)}
-				>{detailed ? 'Hide details' : 'Show details'}</button
-			>
-			<div class="search">
-				<SearchField
-					label="Search metrics"
-					placeholder="Search metrics"
-					bind:value={query}
-				/>
-			</div>
-		</div>
-	</div>
 	<div class="groups">
-		{#each filtered as group (group.label)}
+		{#each groups.filter((group) => group.rows.length) as group (group.label)}
 			<section class="metric-group" aria-label={group.label}>
 				<h4 class="group-heading">{group.label}</h4>
 				<div class="cards">
@@ -84,12 +42,6 @@
 									unavailable={row.trendUnavailable ?? false}
 								/>
 							</div>
-							{#if detailed && (row.samples != null || row.range)}<div
-									class="extra"
-								>
-									{#if row.samples != null}<span>{row.samples} samples</span
-										>{/if}{#if row.range}<span>{row.range}</span>{/if}
-								</div>{/if}
 						{/snippet}
 						{#if row.href}<a
 								class="metric"
@@ -105,58 +57,11 @@
 					{/each}
 				</div>
 			</section>
-		{:else}<p class="empty">
-				{needle ? 'No matching metrics.' : 'No recorded observations.'}
-			</p>{/each}
+		{:else}<p class="empty">No recorded observations.</p>{/each}
 	</div>
 </section>
 
 <style>
-	.title {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		gap: 12px;
-		flex-wrap: wrap;
-		margin-bottom: 14px;
-	}
-	h3 {
-		font:
-			500 20px/26px Roboto,
-			sans-serif;
-		margin: 0;
-	}
-	p {
-		color: var(--mg-v2-color-fg-secondary, #b7b7b7);
-		font:
-			400 13px/18px Roboto,
-			sans-serif;
-		margin: 3px 0 0;
-	}
-	.actions {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		flex-wrap: wrap;
-	}
-	.details {
-		border: 1px solid var(--mg-line-subtle, #424242);
-		border-radius: 7px;
-		background: none;
-		color: inherit;
-		min-height: 36px;
-		padding: 0 12px;
-		font: inherit;
-		font-size: 13px;
-		cursor: pointer;
-	}
-	.details[aria-pressed='true'] {
-		background: var(--mg-v2-color-bg-control-selected, #363636);
-	}
-	.search {
-		width: 230px;
-		max-width: 100%;
-	}
 	.groups {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(470px, 100%), 1fr));
@@ -248,16 +153,6 @@
 	.rank {
 		font-size: 12px;
 		color: var(--mg-primary, #b59aff);
-	}
-	.extra {
-		font-size: 12px;
-		color: var(--mg-v2-color-fg-secondary, #b7b7b7);
-		display: flex;
-		justify-content: space-between;
-		gap: 8px;
-		flex-wrap: wrap;
-		border-top: 1px solid var(--mg-line-subtle, #424242);
-		padding-top: 8px;
 	}
 	.empty {
 		padding: 14px;
