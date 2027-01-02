@@ -27,6 +27,25 @@ test("production redirect, health and Caddy 404", async ({ request }) => {
   expect(await missing.text()).toContain("404");
 });
 
+for (const colorScheme of ["dark", "light"] as const) {
+  for (const width of [1280, 390]) {
+    test(`header stays opaque at ${width}px in ${colorScheme} mode`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.emulateMedia({ colorScheme });
+      await page.goto("/guides/managing-scouters/");
+      const header = page.locator("body > .page > header");
+      await expect(header).toHaveCSS("background-color", "rgb(31, 31, 31)");
+      await page.evaluate(() => window.scrollTo(0, 600));
+      await expect
+        .poll(() => page.evaluate(() => window.scrollY))
+        .toBeGreaterThan(0);
+      await expect(header).toHaveCSS("background-color", "rgb(31, 31, 31)");
+    });
+  }
+}
+
 for (const slug of slugs) {
   test(`sidebar destination and images: ${slug}`, async ({ page, request }) => {
     const errors: string[] = [];

@@ -67,7 +67,7 @@
 
   --sl-color-hairline: var(--sl-color-gray-5);
 
-  --sl-color-bg-nav: var(--sl-color-black-alpha);
+  --sl-color-bg-nav: var(--background);
 
   --sl-color-text: var(--sl-color-gray-2);
   /* --color-text: var(--sl-color-text); */
@@ -114,7 +114,7 @@
 
   --sl-color-hairline: var(--sl-color-gray-6);
 
-  --sl-color-bg-nav: var(--sl-color-black-alpha);
+  --sl-color-bg-nav: var(--background);
 
   --divider-color: var(--sl-color-gray-6);
   --list-marker-color: var(--sl-color-gray-5);
@@ -180,7 +180,7 @@
 
   --sl-color-hairline: var(--sl-color-gray-5);
 
-  --sl-color-bg-nav: var(--sl-color-black-alpha);
+  --sl-color-bg-nav: var(--background);
 
   --sl-color-text: var(--sl-color-gray-2);
 }
@@ -209,9 +209,7 @@ h6 {
  * Header
  */
 body > .page > header {
-  background-color: var(--sl-color-black-alpha);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background-color: var(--sl-color-bg-nav);
   border-color: var(--sl-color-hairline);
 }
 @media (min-width: 50rem) {
@@ -421,8 +419,7 @@ nav.sidebar a[aria-current="page"]:focus {
 
 /* Mobile nav */
 mobile-starlight-toc nav {
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background-color: var(--sl-color-bg-nav);
   border-top: none;
 }
 mobile-starlight-toc nav summary {
