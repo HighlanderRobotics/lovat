@@ -62,6 +62,9 @@
 </section>
 
 <style>
+	.metric-workspace {
+		padding-top: 16px;
+	}
 	.groups {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(470px, 100%), 1fr));

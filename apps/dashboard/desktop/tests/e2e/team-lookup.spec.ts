@@ -426,6 +426,17 @@ test('desktop lookup defaults to compact overview with accessible score history 
 	await tabs.getByRole('button', { name: 'Metrics', exact: true }).click();
 	const table = page.getByRole('region', { name: 'Team metrics', exact: true });
 	await expect(table).toBeVisible();
+
+	const header = page.locator('.workspace-header');
+	const firstHeading = table.locator('.group-heading').first();
+	await expect(firstHeading).toBeVisible();
+	await expect
+		.poll(async () => {
+			const top = (await firstHeading.boundingBox())!.y;
+			const box = (await header.boundingBox())!;
+			return top - box.y - box.height;
+		})
+		.toBeGreaterThanOrEqual(16);
 	await expect(table.getByRole('button', { name: 'Show details' })).toHaveCount(
 		0,
 	);
