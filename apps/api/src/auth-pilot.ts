@@ -123,6 +123,7 @@ export function createPilot(
             scopes: ["openid", "profile", "email"],
             pkce: true,
             disableSignUp: true,
+            requireIdTokenVerification: true,
             authorizationUrlParams: { prompt: "login", max_age: "0" },
           },
         ],
