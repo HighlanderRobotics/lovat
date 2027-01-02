@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Glyph from '#lib/components/Glyph.svelte';
+	import Glyph from '#lib/components/Icon.svelte';
 	import FavoriteTeamButton from './FavoriteTeamButton.svelte';
 	import { answerPhotos } from './answerPhotos.ts';
 	import TeamLogo from '#lib/shared/components/TeamLogo.svelte';

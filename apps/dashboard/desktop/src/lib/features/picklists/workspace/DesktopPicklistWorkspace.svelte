@@ -11,7 +11,7 @@
 		MenuItem,
 		MenuSeparator,
 	} from '@highlanderrobotics/magnolia-svelte/v2';
-	import Icon from '#lib/components/Glyph.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import type { DashboardSession } from '#lib/app/session.svelte.ts';
 	import type { AppAction } from '#lib/app/actions.ts';
 	import type { Picklist } from '../store.svelte.ts';

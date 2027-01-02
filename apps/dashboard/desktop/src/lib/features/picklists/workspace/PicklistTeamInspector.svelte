@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Icon from '#lib/components/Glyph.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import type { Snippet } from 'svelte';
 	import { IconButton } from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { ComparisonRow } from '#lib/features/strategy/comparison/model.ts';

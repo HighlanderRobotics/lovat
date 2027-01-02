@@ -3,7 +3,7 @@
 	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import DesktopLiveDraft from './DesktopLiveDraft.svelte';
-	import Icon from '#lib/components/Glyph.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import DesktopPicklistWorkspace from './workspace/DesktopPicklistWorkspace.svelte';
 	import type { Workspace } from './workspace/collaboration.ts';
 	import PartnerMerge from './PartnerMerge.svelte';

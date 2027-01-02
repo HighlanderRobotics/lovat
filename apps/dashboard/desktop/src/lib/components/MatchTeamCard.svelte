@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Glyph from '#lib/components/Glyph.svelte';
+	import Glyph from '#lib/components/Icon.svelte';
 	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import { numToStringRounded as fixed } from '#lib/metrics.ts';
 	import type { TeamSummary } from '#lib/data/model.ts';

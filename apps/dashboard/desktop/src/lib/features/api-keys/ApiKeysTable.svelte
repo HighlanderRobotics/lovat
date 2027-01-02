@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Glyph from '#lib/components/Glyph.svelte';
+	import Glyph from '#lib/components/Icon.svelte';
 	import { Checkbox } from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { ApiKeyRecord } from '#lib/features/api-keys/model.ts';
 	import '#lib/features/api-keys/styles.css';

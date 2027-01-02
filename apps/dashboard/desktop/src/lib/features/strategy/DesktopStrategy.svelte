@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Glyph from '#lib/components/Glyph.svelte';
+	import Glyph from '#lib/components/Icon.svelte';
 	import { Button, SearchField } from '@highlanderrobotics/magnolia-svelte/v2';
 	import type { DashboardSession } from '#lib/app/session.svelte.ts';
 	import type { MatchSummary, TeamSummary } from '#lib/data/model.ts';

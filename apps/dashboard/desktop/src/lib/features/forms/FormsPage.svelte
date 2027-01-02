@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '#lib/components/Icon.svelte';
 	import { formResponseInEvent } from '@lovat/forms';
 	import FormAttachment from '#lib/features/team-lookup/FormAttachment.svelte';
 	import { answerPhotos } from '#lib/features/team-lookup/answerPhotos.ts';
@@ -661,10 +662,7 @@
 			variant="tertiary"
 			label="Form settings"
 			onclick={() => open({ type: 'navigation.open', route: 'forms.settings' })}
-			>{#snippet icon()}<span
-					class="material-symbols-outlined"
-					aria-hidden="true">settings</span
-				>{/snippet}</IconButton
+			>{#snippet icon()}<Icon name="settings" />{/snippet}</IconButton
 		>{/if}{/snippet}
 {#snippet formFooter()}{#if route === 'forms.assignments.team' && admin}<Button
 			onclick={() =>
@@ -1395,10 +1393,7 @@
 					onclick={() =>
 						open({ type: 'navigation.open', route: 'forms.settings' })}
 				>
-					{#snippet icon()}<span
-							class="material-symbols-outlined"
-							aria-hidden="true">settings</span
-						>{/snippet}
+					{#snippet icon()}<Icon name="settings" />{/snippet}
 				</IconButton>
 				{#if admin}<Button onclick={() => createQuestion(form)}
 						>Add question</Button

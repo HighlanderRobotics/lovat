@@ -1070,7 +1070,7 @@
 		align-self: stretch;
 		border-radius: 4px;
 	}
-	.shift-assign > :global(.material-symbols-outlined) {
+	.shift-assign > :global(.app-glyph) {
 		flex: none;
 		color: var(--mg-fg-secondary, #b7b7b7);
 	}
@@ -1114,7 +1114,7 @@
 			gap: 4px;
 			padding-inline: 4px;
 		}
-		.shift-assign > :global(.material-symbols-outlined) {
+		.shift-assign > :global(.app-glyph) {
 			display: none;
 		}
 	}

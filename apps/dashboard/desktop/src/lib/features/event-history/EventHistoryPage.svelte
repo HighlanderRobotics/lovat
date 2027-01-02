@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Glyph from '#lib/components/Glyph.svelte';
+	import Glyph from '#lib/components/Icon.svelte';
 	import {
 		Button,
 		SearchField,
@@ -288,7 +288,9 @@
 						{#if publicLinks.length}<div class="links">
 								{#each publicLinks as link (link.url)}<Button
 										variant="secondary"
-										onclick={() => openLink(link.url)}>{link.label} ↗</Button
+										onclick={() => openLink(link.url)}
+										>{link.label}
+										<Glyph name="external_link" size={16} /></Button
 									>{/each}
 							</div>{/if}
 						{#if linkError}<p role="alert">
