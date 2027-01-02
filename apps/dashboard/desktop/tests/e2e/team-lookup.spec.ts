@@ -552,6 +552,22 @@ test('desktop form tabs keep one scoped view for each form without dropdowns', a
 	await expect(metrics.locator('.cards > .metric').first()).toBeVisible();
 	await expect(metrics.getByText('L1 Time', { exact: true })).toBeVisible();
 	await expect(
+		metrics
+			.getByRole('region', { name: 'Overview', exact: true })
+			.getByText('Driver Ability', { exact: true }),
+	).toBeVisible();
+	await expect(
+		metrics
+			.getByRole('region', { name: 'Scoring', exact: true })
+			.getByText('Endgame', { exact: true }),
+	).toBeVisible();
+	await expect(
+		metrics
+			.getByRole('region', { name: 'Hub', exact: true })
+			.getByText('Total Fuel Throughput', { exact: true }),
+	).toBeVisible();
+
+	await expect(
 		metrics.getByText('Total Fuel Fed', { exact: true }),
 	).toBeVisible();
 	await tabs.getByRole('button', { name: 'Breakdowns', exact: true }).click();

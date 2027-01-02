@@ -431,7 +431,7 @@
 			return isAnswered(answer) ? [{ report, answer }] : [];
 		});
 	}
-	const desktopMetricGroups: MetricGroup[] = $derived([
+	const rawDesktopMetricGroups: MetricGroup[] = $derived([
 		...(season?.categories ?? []).map((category) => ({
 			label: category.label,
 			rows: category.metrics.map((item) => {
@@ -505,6 +505,18 @@
 				]
 			: []),
 	]);
+
+	const desktopMetricGroups: MetricGroup[] = $derived.by(() => {
+		const overviewRows = rawDesktopMetricGroups
+			.filter((group) => group.label === 'Overview')
+			.flatMap((group) => group.rows);
+		return [
+			...(overviewRows.length
+				? [{ label: 'Overview', rows: overviewRows }]
+				: []),
+			...rawDesktopMetricGroups.filter((group) => group.label !== 'Overview'),
+		];
+	});
 
 	const desktopBreakdowns = $derived([
 		...(source.eventUrl && season?.label === '2026'
@@ -670,7 +682,9 @@
 						: source.eventUrl
 							? source.label
 							: source.label + ' · Demo'}
-					forms={season?.forms ?? []}
+					forms={(season?.forms ?? []).filter((form) =>
+						reports.some((report) => report.forms?.[form.id]),
+					)}
 					active={section === 'Data'
 						? selectedForm
 							? 'form:' + selectedForm.id

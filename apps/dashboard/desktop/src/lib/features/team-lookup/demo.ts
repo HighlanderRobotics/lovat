@@ -1,3 +1,4 @@
+import { rules2026 } from '@lovat/games/2026';
 import { metricCategories, breakdowns } from '#lib/metrics.ts';
 import type { LookupData, Report } from '#lib/features/team-lookup/model.ts';
 
@@ -80,6 +81,8 @@ function sampleMetric(id: string, teamIndex: number, matchIndex: number) {
 		const options = configuredBreakdowns[i]?.options ?? [];
 		return options[(i + teamIndex + matchIndex) % options.length]?.id;
 	}
+	if (id === 'endgamePoints')
+		return rules2026.endgamePoints[observedBreakdown('climbResult') ?? ''] ?? 0;
 	if (climbLevel && observedBreakdown('climbResult') !== climbLevel)
 		return null;
 	if (

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import TeamLogo from '#lib/shared/components/TeamLogo.svelte';
+	import { dedupeTournamentYear } from '#lib/tournamentLabels.ts';
 	import FavoriteTeamButton from '../FavoriteTeamButton.svelte';
 	import SegmentedChoice from '#lib/shared/components/SegmentedChoice.svelte';
 	let {
@@ -52,7 +53,9 @@
 			</div>
 		</div>
 		<div class="context">
-			{#if event}<div class="event"><strong>{event}</strong></div>{/if}
+			{#if event}<div class="event">
+					<strong>{dedupeTournamentYear(event)}</strong>
+				</div>{/if}
 			{#if rank != null || record}
 				<div class="standing">
 					<span>Rank</span><strong>{rank == null ? '—' : '#' + rank}</strong>

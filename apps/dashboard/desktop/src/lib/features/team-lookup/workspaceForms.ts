@@ -255,7 +255,6 @@ export function workspaceLookup(
 	standing?: TeamStanding,
 	record?: string | null,
 	event?: string,
-	includeEmpty = false,
 ): LookupData {
 	const reports: Report[] = [];
 	const available = forms.flatMap((form) => {
@@ -268,11 +267,7 @@ export function workspaceLookup(
 				response.alliance === null &&
 				!response.voided,
 		);
-		if (
-			(!responses.length && !includeEmpty) ||
-			!form.committed ||
-			form.target === 'alliance'
-		)
+		if (!responses.length || !form.committed || form.target === 'alliance')
 			return [];
 		const questions = new Map(
 			form.questions.map((question) => [question.id, question]),

@@ -107,6 +107,22 @@ test("points apply accuracy once and keep climb points separate", () => {
   });
   assert.equal(values([r], ["totalPoints"]).totalPoints.value, 51.5);
   assert.equal(values([r], ["autoPoints"]).autoPoints.value, 20.5);
+  const scored = values(
+    [r],
+    ["autoPoints", "teleopPoints", "endgamePoints", "totalPoints"],
+  );
+  assert.equal(scored.endgamePoints.value, 20);
+  assert.equal(
+    scored.totalPoints.value,
+    scored.autoPoints.value +
+      scored.teleopPoints.value +
+      scored.endgamePoints.value,
+  );
+  assert.equal(
+    values([report({ endgameClimb: "FAILED" })], ["endgamePoints"])
+      .endgamePoints.value,
+    0,
+  );
 });
 test("climb metrics distinguish missing, failed and successful attempts", () => {
   const a = report({ events: [event("CLIMB", 20), event("CLIMB", 140)] });

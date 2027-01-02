@@ -95,6 +95,8 @@
 		{ label: 'Avg. Total', key: 'averageTotal', metric: 'totalPoints' },
 		{ label: 'Avg. Auto', key: 'averageAuto', metric: 'autoPoints' },
 		{ label: 'Avg. Teleop', key: 'averageTeleop', metric: 'teleopPoints' },
+		{ label: 'Avg. Endgame', key: null, metric: 'endgamePoints' },
+		{ label: 'Driver Ability', key: null, metric: 'driverAbility' },
 	] as const;
 	let brokenPhoto = $state('');
 	const account = $derived(session.user?.email ?? 'demo');
@@ -110,7 +112,9 @@
 	let workspaceForms = $state<{ workspace: number; forms: FormDefinition[] }>();
 	let formsLoading = $state(false);
 	let formsError = $state(false);
-	const demo = $derived(stagingPitPreview(session.user?.team));
+	const demo = $derived(
+		requestedForm === demoPitFormId && stagingPitPreview(session.user?.team),
+	);
 	const activeWorkspaceForms = $derived(
 		workspaceForms?.workspace === session.user?.team
 			? (workspaceForms?.forms ?? [])
@@ -129,7 +133,6 @@
 			standing,
 			record,
 			session.event?.id ?? '',
-			desktop,
 		),
 	);
 	const formOptions = $derived(formsData.seasons[0]?.forms ?? []);
@@ -440,6 +443,24 @@
 			trendUnavailable: !!analysisErrors.Metrics,
 		};
 	}
+	function metricRow(
+		metric: (typeof metricCategories)[number]['metrics'][number],
+	) {
+		const rank = tournamentRanks[metric.path]?.find(
+			(row) => row.team === number,
+		)?.rank;
+		const observedValue = statistics?.metricCards?.[metric.path]?.value;
+		const formatted =
+			observedValue == null ? '—' : formatMetric(metric, observedValue);
+		return {
+			id: metric.path,
+			label: metric.abbreviatedLocalizedName,
+			accessibleLabel: metric.localizedName + ', ' + formatted,
+			value: formatted,
+			rank: rank && observedValue != null ? '#' + rank : undefined,
+			...card(metric.path),
+		};
+	}
 	const desktopMetrics: MetricGroup[] = $derived([
 		{
 			label: 'Overview',
@@ -471,27 +492,17 @@
 					...card('noShows'),
 					detail: false,
 				},
+				...(metricCategories
+					.find((category) => category.localizedName === 'Overview')
+					?.metrics.map(metricRow) ?? []),
 			],
 		},
-		...metricCategories.map((category) => ({
-			label: category.localizedName,
-			rows: category.metrics.map((metric) => {
-				const rank = tournamentRanks[metric.path]?.find(
-					(row) => row.team === number,
-				)?.rank;
-				const observedValue = statistics?.metricCards?.[metric.path]?.value;
-				const formatted =
-					observedValue == null ? '—' : formatMetric(metric, observedValue);
-				return {
-					id: metric.path,
-					label: metric.abbreviatedLocalizedName,
-					accessibleLabel: metric.localizedName + ', ' + formatted,
-					value: formatted,
-					rank: rank && observedValue != null ? '#' + rank : undefined,
-					...card(metric.path),
-				};
-			}),
-		})),
+		...metricCategories
+			.filter((category) => category.localizedName !== 'Overview')
+			.map((category) => ({
+				label: category.localizedName,
+				rows: category.metrics.map(metricRow),
+			})),
 	]);
 	const desktopBreakdowns = $derived(
 		breakdowns.map((definition) => ({
@@ -676,15 +687,21 @@
 										class="overview-stats"
 										aria-busy={loading && !readyPanels.Scoring}
 									>
-										{#each scoringCards as { label, key, metric: metricId } (key)}
-											{@const value = statistics?.[key]}
+										{#each scoringCards.filter((card) => desktop || card.key !== null) as { label, key, metric: metricId } (metricId)}
+											{@const value =
+												key === null
+													? statistics?.metricCards?.[metricId]?.value
+													: statistics?.[key]}
 											<div class="stat">
 												<strong
 													>{#if loading && !readyPanels.Scoring}<span
 															class="skeleton score-placeholder"
 														></span>{:else}{value == null
 															? '—'
-															: value.toFixed(1)}{/if}</strong
+															: value.toFixed(1) +
+																(metricId === 'driverAbility'
+																	? '/5'
+																	: '')}{/if}</strong
 												><small>{label}</small>
 												{#if desktop && readyPanels.Scoring}
 													<Sparkline

@@ -62,6 +62,7 @@ export const metrics = {
   rawTeleopPoints: { unit: "points", aliases: [] },
   autoPoints: { unit: "points", aliases: [] },
   teleopPoints: { unit: "points", aliases: [] },
+  endgamePoints: { unit: "points", aliases: [] },
   totalPoints: { unit: "points", aliases: [] },
   fuelPerSecond: { unit: "balls/second", aliases: ["scoringRate"] },
   feedingRate: { unit: "balls/second", aliases: [] },

@@ -50,7 +50,21 @@ export const metricCategories: MetricCategoryData[] = [
 		metrics: [
 			{ localizedName: 'Total score in a match', abbreviatedLocalizedName: 'Total', path: 'totalPoints' },
 			{ localizedName: 'Total score during autonomous', abbreviatedLocalizedName: 'Auto', path: 'autoPoints' },
-			{ localizedName: 'Total score during teleop', abbreviatedLocalizedName: 'Teleop', path: 'teleopPoints' }
+			{ localizedName: 'Total score during teleop', abbreviatedLocalizedName: 'Teleop', path: 'teleopPoints' },
+			{ localizedName: 'Total score during endgame', abbreviatedLocalizedName: 'Endgame', path: 'endgamePoints' }
+		]
+	},
+	{
+		localizedName: 'Overview',
+		metrics: [
+			{
+				localizedName: 'Manually scored driving rating',
+				abbreviatedLocalizedName: 'Driver Ability',
+				max: 5,
+				units: '1-5',
+				valueToString: outOfFive,
+				path: 'driverAbility'
+			}
 		]
 	},
 	{
@@ -58,7 +72,12 @@ export const metricCategories: MetricCategoryData[] = [
 		metrics: [
 			{ localizedName: 'Fuel scored per second', abbreviatedLocalizedName: 'Scoring Rate', units: ' bps', path: 'fuelPerSecond' },
 			{ localizedName: 'Accuracy when shooting fuel', abbreviatedLocalizedName: 'Accuracy', units: '%', max: 100, path: 'accuracy' },
-			{ localizedName: 'Volleys per match', abbreviatedLocalizedName: 'Volleys/Match', path: 'volleysPerMatch' }
+			{ localizedName: 'Volleys per match', abbreviatedLocalizedName: 'Volleys/Match', path: 'volleysPerMatch' },
+			{
+				localizedName: 'Total fuel outputted between both feeding and scoring',
+				abbreviatedLocalizedName: 'Total Fuel Throughput',
+				path: 'totalFuelOutputted'
+			}
 		]
 	},
 	{
@@ -71,16 +90,8 @@ export const metricCategories: MetricCategoryData[] = [
 		]
 	},
 	{
-		localizedName: 'Driving & Defense',
+		localizedName: 'Defense',
 		metrics: [
-			{
-				localizedName: 'Manually scored driving rating',
-				abbreviatedLocalizedName: 'Driver Ability',
-				max: 5,
-				units: '1-5',
-				valueToString: outOfFive,
-				path: 'driverAbility'
-			},
 			{
 				localizedName: 'Time spent doing contact defense in a match',
 				abbreviatedLocalizedName: 'Contact Defense Time',
@@ -126,11 +137,6 @@ export const metricCategories: MetricCategoryData[] = [
 	{
 		localizedName: 'Other',
 		metrics: [
-			{
-				localizedName: 'Total fuel outputted between both feeding and scoring',
-				abbreviatedLocalizedName: 'Total Fuel Throughput',
-				path: 'totalFuelOutputted'
-			},
 			{
 				localizedName: 'Number of times outpost was used to intake during a match',
 				abbreviatedLocalizedName: 'Outpost Intakes',

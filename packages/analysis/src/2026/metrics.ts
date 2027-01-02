@@ -170,6 +170,11 @@ export const season2026 = new MetricRegistry<Facts>([
   numberMetric("autoPoints", ["events", "accuracy", "autoClimb"], autoPoints),
   numberMetric("teleopPoints", ["events", "accuracy"], teleopPoints),
   numberMetric(
+    "endgamePoints",
+    ["endgameClimb"],
+    (f) => endgamePoints[f.report.endgameClimb] ?? 0,
+  ),
+  numberMetric(
     "totalPoints",
     ["events", "accuracy", "autoClimb", "endgameClimb"],
     (f) =>

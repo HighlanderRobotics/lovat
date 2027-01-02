@@ -99,36 +99,47 @@ describe('workspace form responses in Team Lookup', () => {
 			workspaceLookup([{ ...demo, committed: false }], team).reports,
 		).toEqual([]);
 	});
-	it('keeps desktop tabs for committed forms with no scoped team responses', () => {
-		const demo = samplePitForm();
+	it('hides tabs without nonvoided responses for the selected team and event', () => {
+		const demo = samplePitForm('2026cagle');
 		const empty = {
 			...demo,
 			id: 'empty-form',
 			name: 'Empty form',
 			responses: [],
 		};
-		const draft = { ...empty, id: 'draft', committed: false };
-		const alliance = { ...empty, id: 'alliance', target: 'alliance' as const };
-		const desktop = workspaceLookup(
-			[demo, empty, draft, alliance],
-			team,
-			undefined,
-			undefined,
-			undefined,
-			true,
-		);
-		expect(desktop.seasons[0]?.forms.map((form) => form.id)).toEqual([
-			demo.id,
-			empty.id,
-		]);
+		const draft = { ...demo, committed: false };
+		const alliance = { ...demo, target: 'alliance' as const };
+		const otherEvent = samplePitForm('2026cacg');
 		expect(
-			desktop.reports.every((report) => report.forms?.[empty.id] === undefined),
-		).toBe(true);
-		expect(
-			workspaceLookup([demo, empty], team).seasons[0]?.forms.map(
-				(form) => form.id,
-			),
+			workspaceLookup(
+				[demo, empty, draft, alliance, otherEvent],
+				team,
+				undefined,
+				undefined,
+				'2026cagle',
+			).seasons[0]?.forms.map((form) => form.id),
 		).toEqual([demo.id]);
+		expect(
+			workspaceLookup(
+				[demo],
+				{ ...team, number: 9999 },
+				undefined,
+				undefined,
+				'2026cagle',
+			).seasons[0]?.forms,
+		).toEqual([]);
+		expect(
+			workspaceLookup([demo], team, undefined, undefined, '2026cacg').seasons[0]
+				?.forms,
+		).toEqual([]);
+		const voided = {
+			...demo,
+			responses: demo.responses.map((r) => ({ ...r, voided: true })),
+		};
+		expect(
+			workspaceLookup([voided], team, undefined, undefined, '2026cagle')
+				.seasons[0]?.forms,
+		).toEqual([]);
 	});
 });
 

@@ -1,4 +1,5 @@
 import { prefs } from '#lib/storage.ts';
+import { dedupeTournamentYear, formatTournamentLabel } from './tournamentLabels';
 
 export interface Tournament {
 	key: string;
@@ -12,8 +13,7 @@ export interface Tournament {
 }
 
 export function tournamentLabel(t: Tournament): string {
-	if (!t.date || t.date.getFullYear() === new Date().getFullYear()) return t.name;
-	return `${t.date.getFullYear()} ${t.name}`.trim();
+	return formatTournamentLabel(t.name, t.date?.getFullYear());
 }
 
 function parseDate(value: unknown): Date | null {
@@ -46,7 +46,7 @@ class CurrentTournament {
 		const key = prefs.getString('tournament');
 		const name = prefs.getString('tournament_localized');
 		const week = Number(prefs.getString('tournament_week'));
-		if (key && name) this.value = { key, name, ...(Number.isSafeInteger(week) && week > 0 ? { week } : {}) };
+		if (key && name) this.value = { key, name: dedupeTournamentYear(name), ...(Number.isSafeInteger(week) && week > 0 ? { week } : {}) };
 	}
 
 	set(t: Tournament | null) {

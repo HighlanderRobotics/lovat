@@ -22,3 +22,13 @@ describe('metric formatting', () => {
 		expect(formatMetric(accuracy, null)).toBe('--');
 	});
 });
+
+it('groups driver ability, phase scores and throughput exactly once', () => {
+	const group = (id: string) =>
+		metricCategories
+			.filter((c) => c.metrics.some((m) => m.path === id))
+			.map((c) => c.localizedName);
+	expect(group('driverAbility')).toEqual(['Overview']);
+	expect(group('endgamePoints')).toEqual(['Score']);
+	expect(group('totalFuelOutputted')).toEqual(['Hub']);
+});
