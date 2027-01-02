@@ -29,7 +29,7 @@ const palettes = {
 	blue: shade([67, 116, 218]),
 	purple: shade([147, 96, 224]),
 	pink: shade([215, 99, 166]),
-	warm: gradient([184, 68, 82], [218, 117, 52], [219, 183, 58]),
+	warm: gradient([219, 183, 58], [218, 117, 52], [184, 68, 82]),
 	cool: gradient(
 		[68, 173, 104],
 		[53, 168, 189],

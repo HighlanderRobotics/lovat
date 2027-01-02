@@ -83,3 +83,20 @@ it('supports all palettes, preserves legacy choices and defaults to none', () =>
 		'rgba(68,173,104,0.48)',
 	);
 });
+
+it('uses yellow for the weakest and red for the strongest warm values', () => {
+	const colors = [
+		'rgba(219,183,58,0.48)',
+		'rgba(218,117,52,0.48)',
+		'rgba(184,68,82,0.48)',
+	];
+	expect(
+		colors.map((_, i) => performanceBackground(i, [0, 2], false, 'warm')),
+	).toEqual(colors);
+	expect(
+		colors.map((_, i) => performanceBackground(i, [0, 2], true, 'warm')),
+	).toEqual([...colors].reverse());
+	expect(performanceLegend('warm')).toBe(
+		'linear-gradient(90deg,' + colors.join(',') + ')',
+	);
+});
