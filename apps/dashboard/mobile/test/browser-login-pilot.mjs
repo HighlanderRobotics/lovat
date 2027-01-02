@@ -20,10 +20,14 @@ try {
   browser = await chromium.launch({args: ['--no-sandbox']});
   const page = await browser.newPage({ viewport: { width: 375, height: 667 }, reducedMotion: 'reduce' });
   page.setDefaultTimeout(12000);
+  page.on('pageerror', error => console.error(error.message));
+  page.on('requestfailed', request => console.error(new URL(request.url()).pathname, request.failure()?.errorText));
   let body;
   await page.route('**/*', route => {
     const request = route.request();
     if (new URL(request.url()).origin === origin) return route.continue();
+    if (new URL(request.url()).pathname === '/api/auth/dashboard/start' && new URL(request.url()).origin === api)
+      return route.fulfill({status: 200, contentType: 'text/plain', body: 'Intercepted provider launch'});
     if (request.url() !== api + '/api/auth/dashboard/email') return route.abort();
     if (request.method() === 'POST') body = request.postDataJSON();
     return route.fulfill({status: request.method() === 'OPTIONS' ? 204 : 401, headers: {
@@ -32,17 +36,32 @@ try {
   });
   await page.goto(origin);
   const button = name => page.getByRole('button', {name, exact: true});
-  await button('Continue with Google').waitFor();
+  for (const provider of ['Google', 'Apple']) {
+    await button('Continue with ' + provider).click();
+    await page.waitForURL(api + '/api/auth/dashboard/start?*');
+    const params = new URL(page.url()).searchParams;
+    assert.equal(params.get('provider'), provider.toLowerCase());
+    assert.equal(params.get('origin'), origin);
+    assert.match(params.get('challenge'), /^[a-f0-9]{64}$/);
+    await page.goto(origin);
+  }
   await button('Continue with Apple').waitFor();
   await button('Continue with email').click();
   await page.locator('input[type=email]').fill('lead@example.org');
   await page.locator('input[type=password]').fill('synthetic-only');
+  const submitted = page.waitForResponse(response => response.url() === api + '/api/auth/dashboard/email' && response.request().method() === 'POST');
   await button('Sign in').click();
+  assert.equal((await submitted).status(), 401);
   await page.getByText('Check your email and password and try again.').waitFor();
   assert.deepEqual(body, {email: 'lead@example.org', password: 'synthetic-only', platform: 'web'});
   assert.equal(await page.locator('input[type=password]').inputValue(), '');
   await button('Other sign-in options').click();
   await button('Continue with Apple').waitFor();
+} catch (error) {
+  for (const context of browser?.contexts() ?? []) {
+    for (const tab of context.pages()) console.error((await tab.locator('body').innerText()).slice(0, 500));
+  }
+  throw error;
 } finally {
   await browser?.close();
   server.close();
