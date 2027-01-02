@@ -163,7 +163,7 @@ test('collaborative workspace provides editable notes, layouts, selected teams, 
 
 	await expect(
 		table.getByRole('columnheader', {
-			name: 'Observed immobile role (%)',
+			name: 'Observed immobile role (%) · Avg',
 			exact: true,
 		}),
 	).toBeVisible();
@@ -178,7 +178,7 @@ test('collaborative workspace provides editable notes, layouts, selected teams, 
 		addMenu.getByRole('menuitem', { name: /Median · Defense/ }),
 	).toHaveCount(0);
 	await addMenu
-		.getByRole('menuitem', { name: 'Defense effectiveness (1-5)', exact: true })
+		.getByRole('menuitem', { name: 'Defense effectiveness', exact: true })
 		.click();
 	await expect(
 		addMenu.getByRole('menuitem', { name: 'Maximum', exact: true }),
@@ -186,10 +186,19 @@ test('collaborative workspace provides editable notes, layouts, selected teams, 
 	await addMenu.getByRole('menuitem', { name: 'Median', exact: true }).click();
 	await expect(
 		table.getByRole('columnheader', {
-			name: 'Median · Defense effectiveness (1-5)',
+			name: 'Defense effectiveness · Median',
 			exact: true,
 		}),
 	).toBeVisible();
+	const defense = table.getByRole('columnheader', {
+		name: 'Defense effectiveness · Median',
+		exact: true,
+	});
+	await expect(defense.locator('.column-title-main')).toHaveText(
+		'Defense effectiveness',
+	);
+	await expect(defense.locator('.column-statistic')).toHaveText('Median');
+	await expect(defense).not.toContainText('1-5');
 	await expect(row.locator('td.score')).toHaveCSS('text-align', 'center');
 	await workspace.getByRole('button', { name: 'More actions' }).click();
 	await page.getByRole('menuitem', { name: 'Layouts & weights' }).click();
@@ -368,6 +377,9 @@ test('header drag reorders metric and note columns and removal persists', async 
 
 	await notes.hover();
 	await expect(grip).toHaveCSS('opacity', '1');
+	expect((await grip.boundingBox())!.x).toBeLessThan(
+		(await notes.locator('.column-header > span').boundingBox())!.x,
+	);
 	expect(await scoreTitle.boundingBox()).toEqual(scoreBefore);
 	expect(await notes.locator('.column-header > span').boundingBox()).toEqual(
 		notesBefore,
@@ -410,7 +422,7 @@ test('header drag reorders metric and note columns and removal persists', async 
 		.poll(order)
 		.toEqual([
 			'Notes',
-			...initial.filter((c) => c !== 'Notes' && c !== 'Total'),
+			...initial.filter((c) => c !== 'Notes' && c !== 'Total · Avg'),
 		]);
 	await notes.hover();
 	await page.mouse.down();

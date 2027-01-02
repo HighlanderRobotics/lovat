@@ -8,6 +8,7 @@ import type { RobotSeries } from '#lib/api/comparison-types.ts';
 import {
 	buildPicklistMetricRows,
 	picklistMetricGroups,
+	picklistMetricHeading,
 	normalizePicklistColumns,
 	defaultPicklistColumns,
 	filterPicklistRows,
@@ -50,6 +51,25 @@ const series: RobotSeries = {
 };
 const rows = buildPicklistMetricRows(roster, [], eventId, schedule, series, 3);
 describe('picklist metrics', () => {
+	it('separates metric header name and statistic without trailing rating scale', () => {
+		expect(picklistMetricHeading('median:defenseEffectiveness')).toEqual({
+			name: 'Defense effectiveness',
+			statistic: 'Median',
+		});
+		expect(picklistMetricHeading('recent:defenseEffectiveness')).toEqual({
+			name: 'Defense effectiveness',
+			statistic: 'Recent',
+		});
+		expect(picklistMetricHeading('consistency:defenseEffectiveness')).toEqual({
+			name: 'Defense effectiveness',
+			statistic: 'Std dev',
+		});
+		expect(picklistMetricHeading('official:max:allianceScore')).toEqual({
+			name: 'Alliance score',
+			statistic: 'Max',
+		});
+		expect(picklistMetricHeading('rp')).toBeUndefined();
+	});
 	it('groups metric variants and calculates median, minimum and maximum from actual known observations', () => {
 		const group = picklistMetricGroups('scouting').find(
 			(g) => g.id === 'totalPoints',

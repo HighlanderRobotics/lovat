@@ -58,6 +58,7 @@
 		parsePicklistTeamCsv,
 		picklistMetricColumns,
 		picklistMetricGroups,
+		picklistMetricHeading,
 		type MetricPickerGroup,
 		scorePicklistRows,
 	} from './metrics.ts';
@@ -476,6 +477,7 @@
 							: 'metric',
 				note,
 				metric,
+				heading: metric ? picklistMetricHeading(metric.id) : undefined,
 			};
 		}),
 	);
@@ -1909,7 +1911,11 @@
 						{#each tableColumns as c (c.id)}
 							<th
 								scope="col"
-								aria-label={c.label}
+								aria-label={c.heading
+									? [c.heading.name, c.heading.statistic]
+											.filter(Boolean)
+											.join(' · ')
+									: c.label}
 								data-column={c.id}
 								class:numeric={c.kind !== 'note'}
 								class:note-col={c.kind === 'note'}
@@ -1949,10 +1955,17 @@
 											class="column-title"
 											title={c.label}
 											onclick={() => changeSort(c.id)}
-											>{c.label}{#if sort === c.id}<Icon
-													name={ascending ? 'arrow_up' : 'arrow_down'}
-													size={14}
-												/>{/if}</button
+											><span class="column-title-main"
+												>{c.heading?.name ?? c.label}{#if sort === c.id}<span
+														class="column-sort-icon"
+														><Icon
+															name={ascending ? 'arrow_up' : 'arrow_down'}
+															size={14}
+														/></span
+													>{/if}</span
+											>{#if c.heading?.statistic}<small class="column-statistic"
+													>{c.heading.statistic}</small
+												>{/if}</button
 										>
 									{/if}
 								</div>
@@ -3086,19 +3099,36 @@
 	.numeric .column-header {
 		justify-content: center;
 	}
-	.table-wrap th[data-column].note-col {
-		padding-inline-end: 22px;
-	}
-	.note-col .column-grip {
-		inset-inline-start: auto;
-		inset-inline-end: 3px;
+	.table-wrap th[data-column].note-col,
+	.table-wrap td.note {
+		padding-inline-start: 19px;
 	}
 	.column-title {
 		display: inline-flex;
+		flex-direction: column;
 		align-items: center;
 		gap: 2px;
 		white-space: nowrap;
+		text-align: center;
 	}
+	.column-title-main {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+	}
+	.column-sort-icon {
+		position: absolute;
+		left: calc(100% + 2px);
+		top: 0;
+		display: inline-flex;
+	}
+	.column-statistic {
+		font-size: 10px;
+		line-height: 12px;
+		font-weight: 400;
+		color: var(--table-muted);
+	}
+
 	.column-grip {
 		position: absolute;
 		inset-inline-start: 2px;

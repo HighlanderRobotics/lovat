@@ -65,10 +65,12 @@ export type MetricPickerGroup = {
 	label: string;
 	options: { id: string; label: string }[];
 };
+const withoutRatingScale = (label: string) =>
+	label.replace(/\s*\(1[-–]5\)\s*$/, '');
 const scoutingGroups: MetricPickerGroup[] = scoutingMetrics.map(
 	({ id, label }) => ({
 		id,
-		label,
+		label: withoutRatingScale(label),
 		options:
 			id === ROBOT_COVERAGE
 				? [{ id: 'scout:' + id, label: 'Coverage (%)' }]
@@ -157,6 +159,30 @@ export const picklistMetricColumns: readonly MetricColumn[] = [
 				})),
 	),
 ];
+/** Header-only display names keep aggregation separate from the metric. */
+export function picklistMetricHeading(
+	columnId: string,
+): { name: string; statistic?: string } | undefined {
+	for (const group of [...scoutingGroups, ...officialGroups]) {
+		const option = group.options.find((o) => o.id === columnId);
+		if (!option) continue;
+		if (group.options.length === 1) return undefined;
+		const short: Record<string, string> = {
+			Average: 'Avg',
+			'Recent average': 'Recent',
+			'Standard deviation': 'Std dev',
+			Maximum: 'Max',
+			Minimum: 'Min',
+			'Observed matches': 'Observed',
+			'Coverage (%)': 'Coverage (%)',
+		};
+		return {
+			name: withoutRatingScale(group.label),
+			statistic: short[option.label] ?? option.label,
+		};
+	}
+	return undefined;
+}
 /** Maps all variants of an official match statistic to its originating observation. */
 export function officialObservationKind(
 	columnId: string,
