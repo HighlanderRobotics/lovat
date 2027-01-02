@@ -169,7 +169,11 @@ export const useReportStateStore = create<ReportState>((set, get) => ({
   setStartPosition: (value) => set({ startPosition: value }),
   setGamePhase: (value) => set({ gamePhase: value }),
   setRobotRole: (value) => set({ robotRole: value }),
-  setNoShow: (value) => set({ noShow: value }),
+  setNoShow: (value) =>
+    set((state) => ({
+      noShow: value,
+      startPosition: value ? undefined : state.startPosition,
+    })),
   setRobotBrokeDescription: (value) => set({ robotBrokeDescription: value }),
   setFieldTraversal: (value) => set({ fieldTraversal: value }),
   setAccuracy: (value) => set({ accuracy: value }),

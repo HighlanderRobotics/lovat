@@ -68,6 +68,8 @@ export const PreMatchActions = () => {
     },
   ];
 
+  if (reportState.noShow) return null;
+
   return (
     <>
       {buttonPositions.map(({ position, edgeInsets }) => (

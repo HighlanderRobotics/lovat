@@ -14,6 +14,8 @@ import {
   getAllianceColorDescription,
 } from "../../models/AllianceColor";
 import { IconButton } from "../../components/IconButton";
+import { Checkbox } from "../../components/Checkbox";
+import { useTrainingModeStore } from "../../storage/userStores";
 import * as Haptics from "expo-haptics";
 import { GameTimer } from "./GameTimer";
 import { MatchScoreWidget } from "./MatchScoreWidget";
@@ -36,6 +38,12 @@ export const GameViewTemplate = (props: {
 }) => {
   const reportState = useReportStateStore();
   const { gamePhaseMessage, field, startEnabled } = props;
+  const localPractice = useTrainingModeStore((state) => state.value);
+  const canMarkNoShow =
+    !reportState.startTimestamp &&
+    !reportState.meta?.collection?.trainingAttemptUuid &&
+    !localPractice;
+  const noShow = canMarkNoShow && reportState.noShow;
   if (!reportState.meta) return null;
 
   return (
@@ -85,6 +93,14 @@ export const GameViewTemplate = (props: {
             </View>
           )}
 
+          {canMarkNoShow && (
+            <Checkbox
+              label="No show"
+              checked={reportState.noShow}
+              onChange={reportState.setNoShow}
+            />
+          )}
+
           <View
             style={{ alignItems: "flex-end", gap: 2, flex: 1, marginRight: 13 }}
           >
@@ -126,15 +142,20 @@ export const GameViewTemplate = (props: {
               <TrainingReadyButton />
             ) : (
               <IconButton
-                label="Start match"
-                icon="play_arrow"
+                label={noShow ? "Continue to post match" : "Start match"}
+                icon={noShow ? "arrow_forward_ios" : "play_arrow"}
                 color={colors.onBackground.default}
                 size={30}
-                disabled={!startEnabled}
+                disabled={!startEnabled && !noShow}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
                   reportState.initializeMatchTimestamp();
+                  if (noShow) {
+                    // A confirmed absent robot has no performance to record.
+                    // Use the ordinary lifecycle so offline retries are unchanged.
+                    props.onEnd();
+                  }
                 }}
               />
             ))}

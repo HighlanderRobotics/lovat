@@ -129,13 +129,6 @@ export default function PostMatch() {
           edges={["bottom", "left", "right"]}
           style={{ width: "100%", gap: 16, maxWidth: 520 }}
         >
-          {!pairedTraining && !trainingModeEnabled && (
-            <Checkbox
-              label="No show"
-              checked={reportState.noShow}
-              onChange={reportState.setNoShow}
-            />
-          )}
           {!reportState.noShow && (
             <>
               <PostMatchSelector

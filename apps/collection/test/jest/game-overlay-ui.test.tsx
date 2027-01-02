@@ -4,7 +4,10 @@ import { expect, jest, test } from "@jest/globals";
 import { GameViewTemplate } from "../../lib/collection/ui/GameViewTemplate";
 import { PreMatchActions } from "../../lib/collection/ui/actions/PreMatchActions";
 import { useReportStateStore } from "../../lib/collection/reportStateStore";
-import { useTeamStore } from "../../lib/storage/userStores";
+import {
+  useTeamStore,
+  useTrainingModeStore,
+} from "../../lib/storage/userStores";
 import { meta } from "./fixtures";
 import { MatchEventType } from "../../lib/collection/MatchEventType";
 import { MatchEventPosition } from "../../lib/collection/MatchEventPosition";
@@ -53,4 +56,45 @@ test("closed outpost actions leave no hidden touch controls over the field", asy
   expect(
     screen.queryByLabelText("Close Overlay", { includeHiddenElements: true }),
   ).toBeNull();
+});
+
+test("pre-match no-show skips the field and continues without a start position", async () => {
+  useTeamStore.setState({ number: null, code: "" });
+  useTrainingModeStore.setState({ value: false });
+  useReportStateStore.getState().scoutMatch(meta);
+  const onEnd = jest.fn();
+  await render(
+    <GameViewTemplate
+      field={<PreMatchActions />}
+      gamePhaseMessage="Pre-Match"
+      overlay={false}
+      setOverlay={jest.fn()}
+      onEnd={onEnd}
+      onRestart={jest.fn()}
+      startEnabled={false}
+    />,
+  );
+  const user = userEvent.setup();
+  expect(screen.getByRole("button", { name: "Start match" })).toBeDisabled();
+  await user.press(screen.getByRole("checkbox", { name: "No show" }));
+  expect(useReportStateStore.getState().noShow).toBe(true);
+  expect(
+    screen.queryByRole("button", { name: "Start position Hub" }),
+  ).toBeNull();
+  expect(
+    screen.getByRole("button", { name: "Continue to post match" }),
+  ).toBeEnabled();
+  await user.press(screen.getByRole("checkbox", { name: "No show" }));
+  expect(useReportStateStore.getState().noShow).toBe(false);
+  expect(
+    screen.getByRole("button", { name: "Start position Hub" }),
+  ).toBeTruthy();
+  await user.press(screen.getByRole("checkbox", { name: "No show" }));
+  await user.press(
+    screen.getByRole("button", { name: "Continue to post match" }),
+  );
+  expect(onEnd).toHaveBeenCalledTimes(1);
+  expect(useReportStateStore.getState().exportScoutReport()?.noShow).toBe(true);
+  expect(useReportStateStore.getState().startTimestamp).toBeDefined();
+  expect(screen.queryByRole("checkbox", { name: "No show" })).toBeNull();
 });
