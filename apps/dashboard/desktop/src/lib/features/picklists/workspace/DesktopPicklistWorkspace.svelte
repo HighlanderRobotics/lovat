@@ -33,6 +33,7 @@
 		withFormMetricCells,
 		type FormColumns,
 	} from './form-columns.ts';
+	import type { DraftTeamContext } from '../live-draft.ts';
 	import TeamLogo from '#lib/shared/components/TeamLogo.svelte';
 	import {
 		makePicklistPreview,
@@ -1981,6 +1982,38 @@
 		doc = { ...clone(old), leases: {}, clientId };
 		saveDraft(partition, 'workspace-table', doc);
 		saveDraft(partition, 'workspace-history', localHistory);
+	}
+	export function draftContext(): DraftTeamContext | null {
+		if (!ready || revoked) return null;
+		return Object.fromEntries(
+			doc.teams.map((number) => {
+				const row = rows.find((r) => r.team.number === number);
+				const notes = doc.noteColumns.flatMap((c) => {
+					const note = doc.notes[number + ':' + c.id]?.trim();
+					return note ? [{ title: noteColumnLabel(c.name), text: note }] : [];
+				});
+				const metrics = tableColumns
+					.filter((c) => c.kind === 'metric' && !isMinimized(c.id))
+					.map((c) => ({
+						title: c.heading
+							? [
+									c.heading.question ? c.heading.name : null,
+									c.heading.question ?? c.heading.name,
+									c.heading.statistic,
+								]
+									.filter(Boolean)
+									.join(' · ')
+							: c.label,
+						value:
+							formatCell(c.id, row?.cells[c.id]?.value) +
+							(c.id === 'scout:reportCoverage' &&
+							row?.cells[c.id]?.value != null
+								? '%'
+								: ''),
+					}));
+				return [number, { notes, metrics }];
+			}),
+		);
 	}
 	export function sharingState(): {
 		permissions: PicklistPermissions;

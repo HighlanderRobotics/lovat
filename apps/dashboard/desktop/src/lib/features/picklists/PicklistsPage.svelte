@@ -3,6 +3,7 @@
 	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import DesktopLiveDraft from './DesktopLiveDraft.svelte';
+	import type { DraftTeamContext } from './live-draft.ts';
 	import Icon from '#lib/components/Icon.svelte';
 	import PicklistSharing from './PicklistSharing.svelte';
 	import { lovatAPI, raise } from '#lib/api/client.ts';
@@ -301,6 +302,25 @@
 	);
 	let teamQuery = $state('');
 	let liveDraft = $state(false);
+	let liveContext = $state<DraftTeamContext>({});
+	let draftShared = $state(false);
+	let draftModeOpen = $state(false);
+	function enterDraft(shared: boolean) {
+		const snapshot = workspaceView?.draftContext();
+		if (!snapshot) {
+			error = 'Wait for the picklist to load before opening the draft.';
+			return;
+		}
+		liveContext = snapshot;
+		draftShared = shared;
+		draftModeOpen = false;
+		liveDraft = true;
+	}
+	function openDraft() {
+		if (session.data.kind === 'api') draftModeOpen = true;
+		else enterDraft(false);
+	}
+
 	let workspaceView = $state<ReturnType<typeof DesktopPicklistWorkspace>>();
 	let iconPickerOpen = $state(false);
 	let sharingOpen = $state(false);
@@ -752,6 +772,8 @@
 		untrack(() => {
 			teamQuery = '';
 			liveDraft = false;
+			liveContext = {};
+			draftModeOpen = false;
 			renamingTitle = false;
 			iconPickerOpen = false;
 			sharingOpen = false;
@@ -924,7 +946,7 @@
 					{#snippet icon()}<Icon name="download" size={24} />{/snippet}
 				</IconButton>
 				{#if session.event && store.partition && admin && current.access !== 'none' && (current.source !== 'workspace' || current.canShare)}<Button
-						onclick={() => (liveDraft = true)}>Live draft</Button
+						onclick={openDraft}>Live draft</Button
 					>{/if}
 				{#if admin && session.data.kind === 'api' && session.event && current.access !== 'none' && current.teams.length && session.user?.team && store.canCompare(current, session.event.id)}
 					{#key localPartition}<PartnerMerge
@@ -988,7 +1010,7 @@
 	<div
 		class="picklists-view"
 		class:desktop
-		class:workspaceMode={showWorkspace && !!current && !showLiveDraft}
+		class:workspaceMode={(showWorkspace || showLiveDraft) && !!current}
 	>
 		{#if error}<p role="alert" class="notice danger">
 				{error}
@@ -1318,18 +1340,19 @@
 				</section>
 			</div>
 		{:else if showLiveDraft}
-			{#key localPartition}<DesktopLiveDraft
+			{#key localPartition + ':' + draftShared}<DesktopLiveDraft
 					partition={localPartition}
 					sharedPartition={store.partition +
 						':' +
 						(session.event?.id ?? 'no-event')}
 					ourTeam={session.user?.team ?? undefined}
 					eventId={session.event?.id ?? ''}
-					shared={session.data.kind === 'api'}
+					shared={draftShared}
 					teams={current?.teams ?? []}
 					roster={session.roster}
 					scores={current?.scores}
 					{assessments}
+					context={liveContext}
 					editable={canPlan}
 				/>{/key}
 		{:else if showWorkspace && current}
@@ -1730,6 +1753,19 @@
 				>{store.editingPicklist ? 'Save changes' : 'Create Picklist'}</Button
 			>{/if}{/snippet}
 </Page>
+<Dialog bind:open={draftModeOpen} title="Live draft">
+	<p>
+		Practice privately on this device, or record the tournament's alliance
+		selection with your team. Team draft shares the pick order and recorded
+		selections with team members, not your private notes.
+	</p>
+	{#snippet actions()}
+		<Button variant="secondary" onclick={() => enterDraft(false)}
+			>Practice locally</Button
+		>
+		<Button onclick={() => enterDraft(true)}>Team draft</Button>
+	{/snippet}
+</Dialog>
 <Dialog bind:open={sharingOpen} title="Share picklist">
 	{#if current}
 		<p>Team {session.user?.team} · {current.name}</p>

@@ -1,4 +1,12 @@
 type Pick = 'first' | 'second';
+/** Display-only snapshot of the currently authorized picklist; never synced with a draft. */
+export type DraftTeamContext = Record<
+	number,
+	{
+		notes: { title: string; text: string }[];
+		metrics: { title: string; value: string }[];
+	}
+>;
 export type DraftAction =
 	| { team: number; slot: 'captain' | Pick; alliance: number }
 	| { team: number; slot: 'crossed' | 'declined' }

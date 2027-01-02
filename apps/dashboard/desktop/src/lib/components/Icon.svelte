@@ -49,6 +49,7 @@
 		more_horiz: 'ellipsis',
 		qr_code_scanner: 'scan-qr-code',
 		refresh: 'refresh-cw',
+		undo: 'undo-2',
 		schedule: 'clock',
 		play_arrow: 'play',
 		unfold_more: 'chevrons-up-down',
