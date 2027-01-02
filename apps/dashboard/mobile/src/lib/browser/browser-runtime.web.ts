@@ -1,3 +1,4 @@
+import { stagingLoginOrigin } from '@lovat/dashboard-core';
 import { isVerifiedBrowserSandbox, resolveBrowserAuth } from '../auth/browser-auth-config';
 
 export const isPreviewBuild = process.env.EXPO_PUBLIC_LOVAT_BROWSER_PREVIEW === '1';
@@ -15,3 +16,8 @@ export function browserAuthConfig() {
   }, window.location.origin);
   return config && (!usesVerifiedBrowserSession || isVerifiedBrowserSandbox(config)) ? config : undefined;
 }
+
+export const pilot = process.env.EXPO_PUBLIC_LOVAT_AUTH_DASHBOARD === '1';
+export const pilotReady = pilot && !isPreviewBuild && typeof window !== 'undefined' && window.isSecureContext
+  && process.env.EXPO_PUBLIC_LOVAT_BROWSER_AUTH_ORIGIN === window.location.origin
+  && process.env.EXPO_PUBLIC_LOVAT_API_BASE === stagingLoginOrigin;
