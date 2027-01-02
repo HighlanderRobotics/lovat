@@ -62,3 +62,5 @@ export function readTeamSwitchOptions(input: unknown): TeamSwitchOption[] | unde
     && typeof row.name === "string" && ["SCOUTING_LEAD", "ANALYST"].includes(row.role));
   return options.length === 2 && new Set(options.map(row => row.number)).size === 2 ? options : undefined;
 }
+
+export * from "./login.js";

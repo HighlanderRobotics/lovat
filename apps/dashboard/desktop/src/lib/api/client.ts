@@ -296,7 +296,7 @@ export class LovatAPI {
 }
 
 // Sandbox web builds are pinned to their sandbox API; nothing may override it.
-const sandboxOrigin = isTauri ? undefined : webAuth.sandboxApiOrigin;
+const sandboxOrigin = import.meta.env.LOVAT_AUTH_DASHBOARD === '1' ? defaultApiBase.replace(/\/$/, '') : isTauri ? undefined : webAuth.sandboxApiOrigin;
 
 // `vite dev` only: a fixed token for tool/dev-api.mjs. vite.config.ts defines
 // this as an empty string for every build, so no token can ship.

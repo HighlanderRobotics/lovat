@@ -1,34 +1,99 @@
 <script lang="ts">
-	import { Button } from '@highlanderrobotics/magnolia-svelte/v2';
+	import type { DashboardLogin } from '@lovat/dashboard-core';
+	import { loginPilot } from '#lib/auth/index.ts';
+	import { Button, TextField } from '@highlanderrobotics/magnolia-svelte/v2';
 	let {
 		onlogin,
 		error = null,
 		busy = false,
 	}: {
-		onlogin: (signup?: boolean) => void;
+		onlogin: (signup?: boolean | DashboardLogin) => void;
 		error?: string | null;
 		busy?: boolean;
 	} = $props();
+	let emailMode = $state(false);
+	let email = $state('');
+	let password = $state('');
+	function submit(event: SubmitEvent) {
+		event.preventDefault();
+		if (!busy && email.trim() && password) {
+			onlogin({ provider: 'email', email, password });
+			password = '';
+		}
+	}
 </script>
 
-<section class="welcome-screen">
+<section class="welcome-screen" class:pilot={loginPilot}>
 	<div class="art" aria-hidden="true"></div>
 	<div class="content">
 		<h1>
-			<span class="intro">Welcome to</span><span class="title-text"
-				>Lovat Dashboard</span
+			<span class="intro">{emailMode ? 'Lovat Dashboard' : 'Welcome to'}</span
+			><span class="title-text"
+				>{emailMode ? 'Sign in with email' : 'Lovat Dashboard'}</span
 			>
 		</h1>
 		<div class="actions">
 			{#if error}<p class="error" role="alert">{error}</p>{/if}
-			<Button disabled={busy} onclick={() => onlogin(true)}
-				>Create an account</Button
-			><Button
-				class="sign-in"
-				variant="tertiary"
-				disabled={busy}
-				onclick={() => onlogin(false)}>Sign in</Button
-			>
+			{#if loginPilot}
+				{#if emailMode}
+					<form onsubmit={submit}>
+						<TextField
+							label="Email"
+							type="email"
+							bind:value={email}
+							autocomplete="email"
+							required
+							disabled={busy}
+						/>
+						<TextField
+							label="Password"
+							type="password"
+							bind:value={password}
+							autocomplete="current-password"
+							required
+							disabled={busy}
+						/>
+						<Button type="submit" disabled={busy || !email.trim() || !password}
+							>Sign in</Button
+						>
+						<Button
+							type="button"
+							variant="tertiary"
+							disabled={busy}
+							onclick={() => {
+								password = '';
+								emailMode = false;
+							}}>Other sign-in options</Button
+						>
+					</form>
+				{:else}
+					<Button
+						disabled={busy}
+						onclick={() => onlogin({ provider: 'google' })}
+						>Continue with Google</Button
+					>
+					<Button
+						variant="secondary"
+						disabled={busy}
+						onclick={() => onlogin({ provider: 'apple' })}
+						>Continue with Apple</Button
+					>
+					<Button
+						variant="tertiary"
+						disabled={busy}
+						onclick={() => (emailMode = true)}>Continue with email</Button
+					>
+				{/if}
+			{:else}
+				<Button disabled={busy} onclick={() => onlogin(true)}
+					>Create an account</Button
+				><Button
+					class="sign-in"
+					variant="tertiary"
+					disabled={busy}
+					onclick={() => onlogin(false)}>Sign in</Button
+				>
+			{/if}
 		</div>
 	</div>
 </section>
@@ -159,6 +224,33 @@
 		}
 		.actions {
 			bottom: 18px;
+		}
+	}
+	.pilot .content {
+		justify-content: center;
+		gap: 32px;
+		padding-inline: clamp(24px, 9vw, 132px);
+	}
+	.pilot h1,
+	.pilot .actions {
+		position: static;
+		white-space: normal;
+	}
+	.pilot .actions,
+	.pilot form {
+		display: grid;
+		gap: 12px;
+		width: min(100%, 360px);
+	}
+	@media (max-width: 999px) {
+		.pilot .content {
+			justify-content: flex-end;
+			padding: 26px;
+			align-items: center;
+		}
+		.pilot h1 {
+			width: min(100%, 360px);
+			font-size: 32px;
 		}
 	}
 </style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { DashboardLogin } from '@lovat/dashboard-core';
 	import Welcome from '#lib/features/onboarding/Welcome.svelte';
 	import {
 		Button,
@@ -146,12 +147,14 @@
 		untrack(init);
 	});
 
-	async function login(signup = false) {
+	async function login(signup: boolean | DashboardLogin = false) {
 		if (signingIn) return;
 		signingIn = true;
 		phase = 'loading';
 		try {
-			await auth.login(signup ? { screenHint: 'signup' } : {});
+			if (typeof signup !== 'boolean') {
+				if (!(await auth.signIn(signup))) return;
+			} else await auth.login(signup ? { screenHint: 'signup' } : {});
 			await toRegistrationStatus(null);
 		} catch (e) {
 			go('welcome');

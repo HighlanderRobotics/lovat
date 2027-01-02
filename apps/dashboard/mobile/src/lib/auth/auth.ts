@@ -1,3 +1,6 @@
+import type { DashboardLogin } from '@lovat/dashboard-core';
+import { dashboardLogin, nativeLoginReturn } from '@lovat/dashboard-core';
+import { digestStringAsync, CryptoDigestAlgorithm } from 'expo-crypto';
 import * as AuthSession from 'expo-auth-session';
 import { randomUUID } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
@@ -7,6 +10,17 @@ import { apiOrigin } from '../api-origin';
 import { readAppData } from '../app-api-contract';
 import { expo } from '../../../app.json';
 
+export const loginPilot = process.env.EXPO_PUBLIC_LOVAT_AUTH_DASHBOARD === '1';
+const pilot = dashboardLogin({
+  api: apiOrigin, platform: Platform.OS,
+  random: () => (randomUUID() + randomUUID()).replace(/-/g, ''),
+  hash: value => digestStringAsync(CryptoDigestAlgorithm.SHA256, value),
+  open: async url => {
+    const result = await WebBrowser.openAuthSessionAsync(url, nativeLoginReturn);
+    if (result.type !== 'success') throw new Error('Sign-in cancelled.');
+    return new URL(result.url);
+  },
+});
 const issuer = 'https://lovat.us.auth0.com';
 const clientId = 'PaUUK4Sjmcdy5oueW7geI2rgMfuWd1G4';
 const scheme = 'com.frc8033.lovatdashboard';
@@ -66,7 +80,11 @@ async function authenticate(signup = false, nonce?: string) {
   }, discovery);
 }
 
-export async function signIn(signup = false): Promise<string | null> {
+export async function signIn(signup: boolean | DashboardLogin = false): Promise<string | null> {
+  if (typeof signup !== 'boolean') {
+    if (!loginPilot) throw new Error('Login unavailable.');
+    return (await pilot.login(signup))?.accessToken ?? null;
+  }
   const token = await authenticate(signup);
   return token ? save(token) : null;
 }
@@ -79,6 +97,10 @@ async function getBinding(): Promise<Binding | null> {
 }
 
 export async function readAppSession(profileId: string): Promise<string | null> {
+  if (loginPilot) {
+    const current = await pilot.session();
+    return current?.profileId === profileId ? current.accessToken : null;
+  }
   const value = await getBinding();
   return value?.profileId === profileId ? value.token : null;
 }
@@ -124,11 +146,13 @@ async function establishAppSession(profileId: string): Promise<boolean> {
 }
 
 export function verifyAppSession(profileId: string) {
+  if (loginPilot) return readAppSession(profileId).then(Boolean);
   verifyingAppSession ??= establishAppSession(profileId).finally(() => { verifyingAppSession = undefined; });
   return verifyingAppSession;
 }
 
 export async function accessToken(): Promise<string | null> {
+  if (loginPilot) return (await pilot.session())?.accessToken ?? null;
   const cached = await read();
   if (!cached) return null;
   if (cached.expiresAt > Date.now() / 1000 + 30) return cached.accessToken;
@@ -149,6 +173,10 @@ export async function accessToken(): Promise<string | null> {
 }
 
 export async function expireRejectedToken(rejected: string | null) {
+  if (loginPilot) {
+    if (!rejected || rejected === await accessToken()) { pilot.clear(); sessionExpired?.(); }
+    return;
+  }
   if (!sessionExpired) return;
   const started = generation;
   await refresh?.catch(() => null);
@@ -162,6 +190,7 @@ export async function expireRejectedToken(rejected: string | null) {
 }
 
 export async function signOut() {
+  if (loginPilot) return pilot.clear();
   generation++;
   await refresh?.catch(() => null);
   const [credentials, binding] = await Promise.all([read(), getBinding()]);

@@ -4,6 +4,7 @@ declare global {
 	const __BUILD_NUMBER__: string;
 	const __DEV_TOKEN__: string;
 	interface ImportMetaEnv {
+		readonly LOVAT_AUTH_DASHBOARD?: string;
 		readonly LOVAT_API_BASE?: string;
 		readonly LOVAT_WEBSITE_URL?: string;
 		readonly LOVAT_SANDBOX_AUTH0_DOMAIN?: string;

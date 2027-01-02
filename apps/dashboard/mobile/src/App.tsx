@@ -1,3 +1,4 @@
+import type { DashboardLogin } from '@lovat/dashboard-core';
 import { tabs, type Tab } from './lib/navigation/dashboard-tabs';
 import * as accounts from './lib/api/accounts';
 import * as competition from './lib/api/competition';
@@ -171,7 +172,7 @@ function Session({ reveal }: { reveal: () => void }) {
     });
   }, [authenticated]);
 
-  async function login(create: boolean) {
+  async function login(create: boolean | DashboardLogin) {
     if (busy) return;
     setBusy(true);
     setError(undefined);

@@ -57,7 +57,7 @@ function redirectUri() {
  * Apple platforms: Apple's in-app sign-in sheet returns the redirect directly.
  * Elsewhere: the system browser hands the redirect back through the app's URL scheme.
  */
-async function authorize(authorizeUrl: string, state: string): Promise<URL> {
+export async function authorize(authorizeUrl: string, state: string): Promise<URL> {
 	if (isApple()) {
 		const { invoke } = await import('@tauri-apps/api/core');
 		const url = new URL(
