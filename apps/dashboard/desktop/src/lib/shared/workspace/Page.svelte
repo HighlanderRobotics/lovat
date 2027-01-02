@@ -18,6 +18,7 @@
 		titleRowActions = false,
 		inlineLargeTitle = false,
 		titleIcon,
+		titleText,
 	}: {
 		title: string;
 		large?: boolean;
@@ -35,6 +36,7 @@
 		titleRowActions?: boolean;
 		inlineLargeTitle?: boolean;
 		titleIcon?: Snippet;
+		titleText?: Snippet<[string]>;
 	} = $props();
 </script>
 
@@ -60,8 +62,12 @@
 							height="20"
 						/>{/snippet}</IconButton
 				>{:else}<span class="spacer"
-				></span>{/if}{#if !large || inlineLargeTitle}<h1>
-					{#if titleIcon}{@render titleIcon()}{/if}{title}
+				></span>{/if}{#if !large || inlineLargeTitle}<h1
+					aria-label={titleText ? title : undefined}
+				>
+					{#if titleIcon}{@render titleIcon()}{/if}{#if titleText}{@render titleText(
+							title,
+						)}{:else}{title}{/if}
 				</h1>{:else}<span class="spacer grow"></span>{/if}
 			<div class="page-actions">
 				{#if actions}{@render actions()}{/if}

@@ -40,9 +40,9 @@ export interface MockFixtures {
 	apiKeys: ApiKeySummary[];
 }
 
-/** Clearly fictional identity for the demo session. */
+/** Local fixture session; never used as an authenticated production identity. */
 const DEMO_USER: UserSummary = {
-	name: 'Demo Lead',
+	name: 'Jack Shim',
 	email: 'demo.lead@example.com',
 	team: 8033,
 	teamName: 'Highlander Robotics',

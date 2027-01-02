@@ -49,6 +49,7 @@
 	import { submitMock } from '#lib/shared/forms/submission.svelte.ts';
 	import NavigationDock from '#lib/app/NavigationDock.svelte';
 	import DesktopRail from '#lib/app/DesktopRail.svelte';
+	import { toast } from '#lib/toast.svelte.ts';
 	import { PageMotion } from '#lib/app/routing/pageMotion.ts';
 	import '#lib/design/design.css';
 	import '#lib/shared/motion/motion.css';
@@ -651,6 +652,51 @@
 		} else if (page.state.dashboardHistory?.length) history.back();
 		else void open(parentRoute(id), false, 'back');
 	}
+	let recentOpening = false;
+	async function openRecentPicklist(list: string) {
+		const store = runtime.picklists;
+		if (
+			recentOpening ||
+			!store
+				.visibleRecentPicklists(
+					runtime.data.kind,
+					runtime.user,
+					runtime.event?.id,
+				)
+				.some((item) => item.id === list)
+		)
+			return;
+		const previous = store.picklistId;
+		const partition = store.partition;
+		const navigation = navigationRequest;
+		recentOpening = true;
+		try {
+			store.picklistId = list;
+			await store.loadSelected(runtime.data);
+			if (
+				navigation !== navigationRequest ||
+				partition !== store.partition ||
+				store.picklistId !== list
+			)
+				return;
+			store.persist();
+			await open(
+				store.picklist?.unlocked ? 'picklists.unlocked' : 'picklists.detail',
+				true,
+				'forward',
+				false,
+				{ list },
+			);
+		} catch (error) {
+			if (partition === store.partition && store.picklistId === list)
+				store.picklistId = previous;
+			toast.error(
+				error instanceof Error ? error.message : 'Could not open picklist.',
+			);
+		} finally {
+			recentOpening = false;
+		}
+	}
 	function act(action: AppAction) {
 		dispatch(action, {
 			session: runtime,
@@ -784,6 +830,22 @@
 				route={id}
 				name={runtime.user?.name}
 				team={runtime.user?.team}
+				recentPicklists={runtime.picklists.visibleRecentPicklists(
+					runtime.data.kind,
+					runtime.user,
+					runtime.event?.id,
+				)}
+				activePicklist={runtime.picklists.scopeMatches(
+					runtime.data.kind,
+					runtime.user,
+					runtime.event?.id,
+				) &&
+				(id === 'picklists.detail' ||
+					id === 'picklists.unlocked' ||
+					id === 'picklists.team')
+					? runtime.picklists.picklistId
+					: undefined}
+				onpicklist={openRecentPicklist}
 				canManage={runtime.user?.role === 'admin'}
 				disabled={!!page.state.modalOrigin}
 				onselect={(route, navbar) =>

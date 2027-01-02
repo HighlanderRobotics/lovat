@@ -130,3 +130,54 @@ test('passes selected custom weights to server, retains missing scores and refus
 		'local to this device',
 	);
 });
+
+test('recent titles and icons never render under a different account, team or event', () => {
+	const store = new PicklistsStore();
+	const user = {
+		name: 'Lead',
+		email: 'lead@example.com',
+		team: 8033,
+		teamName: 'Team',
+		role: 'admin' as const,
+	};
+	store.loaded = true;
+	store.partition = '8033:lead@example.com';
+	store.context = 'api:8033:lead@example.com:2026demo';
+	store.activeEventId = '2026demo';
+	store.picklists = [
+		{
+			id: 'private8033',
+			name: '8033 list',
+			source: 'workspace',
+			eventId: '2026demo',
+			byline: '',
+			teams: [],
+			weights: {},
+		},
+	];
+	store.recordOpened('private8033');
+	store.setIcon('private8033', 'shield');
+	expect(store.visibleRecentPicklists('api', user, '2026demo')).toEqual([
+		{ id: 'private8033', name: '8033 list', icon: 'shield' },
+	]);
+	expect(
+		store.visibleRecentPicklists('api', { ...user, team: 8433 }, '2026demo'),
+	).toEqual([]);
+	expect(
+		store.visibleRecentPicklists(
+			'api',
+			{ ...user, email: 'other@example.com' },
+			'2026demo',
+		),
+	).toEqual([]);
+	expect(store.visibleRecentPicklists('api', user, '2026other')).toEqual([]);
+	expect(store.visibleRecentPicklists('api', undefined, '2026demo')).toEqual(
+		[],
+	);
+	store.loaded = false;
+	expect(store.visibleRecentPicklists('api', user, '2026demo')).toEqual([]);
+	store.loaded = true;
+	expect(store.visibleRecentPicklists('api', user, '2026demo')[0].icon).toBe(
+		'shield',
+	);
+});

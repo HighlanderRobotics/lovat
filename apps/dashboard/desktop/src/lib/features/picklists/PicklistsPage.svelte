@@ -1,15 +1,11 @@
 <script lang="ts">
-	import { onDestroy, untrack } from 'svelte';
+	import { onDestroy, untrack, tick } from 'svelte';
 	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import DesktopLiveDraft from './DesktopLiveDraft.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import PicklistIconPicker from './PicklistIconPicker.svelte';
-	import {
-		defaultPicklistIcon,
-		normalizePicklistIcon,
-		type PicklistIcon,
-	} from './icons.ts';
+	import { defaultPicklistIcon, type PicklistIcon } from './icons.ts';
 	import DesktopPicklistWorkspace from './workspace/DesktopPicklistWorkspace.svelte';
 	import {
 		mergeDraftOrder,
@@ -73,31 +69,23 @@
 		editing = $derived(route === 'picklists.create'),
 		teamPage = $derived(route === 'picklists.team');
 	let colorMode = $state<PerformancePalette>('off');
-	let picklistIcons = $state<Record<string, PicklistIcon>>({});
 	let draftIcon = $state<PicklistIcon>(defaultPicklistIcon);
 	function iconFor(id: string) {
-		return normalizePicklistIcon(picklistIcons[id]);
+		return store.iconFor(id);
 	}
 	function setPicklistIcon(id: string, icon: PicklistIcon) {
-		if (!store.partition) return;
-		picklistIcons = { ...picklistIcons, [id]: icon };
-		saveDraft(store.partition, 'picklist-icons', picklistIcons);
+		store.setIcon(id, icon);
 	}
 	$effect(() => {
-		const partition = store.partition;
-		untrack(() => {
-			const saved = partition
-				? loadDraft<Record<string, PicklistIcon>>(
-						partition,
-						'picklist-icons',
-						{},
-					)
-				: {};
-			picklistIcons =
-				saved && typeof saved === 'object' && !Array.isArray(saved)
-					? saved
-					: {};
-		});
+		const selected = current?.id;
+		if (
+			desktop &&
+			store.scopeMatches(session.data.kind, session.user, session.event?.id) &&
+			selected &&
+			(route === 'picklists.detail' || route === 'picklists.unlocked')
+		) {
+			untrack(() => store.recordOpened(selected));
+		}
 	});
 
 	$effect(() => {
@@ -314,7 +302,25 @@
 	);
 	let teamQuery = $state('');
 	let liveDraft = $state(false);
-	let workspaceOpen = $state(false);
+	let workspaceView = $state<ReturnType<typeof DesktopPicklistWorkspace>>();
+	let iconPickerOpen = $state(false);
+	let renamingTitle = $state(false);
+	let titleDraft = $state('');
+	let titleInput = $state<HTMLInputElement>();
+	async function beginRenameTitle() {
+		if (!current || !admin || !workspaceView) return;
+		titleDraft = current.name;
+		renamingTitle = true;
+		await tick();
+		titleInput?.focus();
+		titleInput?.select();
+	}
+	async function finishRenameTitle() {
+		if (!renamingTitle) return;
+		const next = titleDraft.trim();
+		renamingTitle = false;
+		if (next && workspaceView) await workspaceView.renamePicklist(next);
+	}
 	const showWorkspace = $derived(
 		desktop &&
 			!!session.event &&
@@ -322,8 +328,7 @@
 			!library &&
 			!editing &&
 			!teamPage &&
-			!liveDraft &&
-			(workspaceOpen || current.source === 'workspace'),
+			!liveDraft,
 	);
 	function duplicateWorkspace(doc: Workspace, order: number[]) {
 		if (!current || !admin) return;
@@ -344,7 +349,6 @@
 		};
 		delete duplicate.restoreRevision;
 		saveDraft(partition, 'workspace-table', duplicate);
-		saveDraft(partition, 'workspace-open', true);
 		store.persist();
 		onaction({
 			type: 'navigation.open',
@@ -607,11 +611,8 @@
 		untrack(() => {
 			teamQuery = '';
 			liveDraft = false;
-			workspaceOpen =
-				current?.source === 'workspace' ||
-				loadDraft(partition, 'workspace-open', false) ||
-				(typeof window !== 'undefined' &&
-					new URLSearchParams(window.location.search).get('workspace') === '1');
+			renamingTitle = false;
+			iconPickerOpen = false;
 			sort = null;
 			assessments = loadDraft<Assessments>(
 				partition,
@@ -719,10 +720,48 @@
 	docked={library}
 	back={library ? undefined : back}
 >
-	{#snippet titleIcon()}{#if desktop && !library && !editing && current}<span
-				class="picklist-title-icon"
-				><Icon name={iconFor(current.id)} size={26} /></span
-			>{/if}{/snippet}
+	{#snippet titleIcon()}
+		{#if desktop && !library && !editing && current}
+			{#if showWorkspace}<button
+					class="picklist-title-icon title-editable"
+					aria-label="Change picklist icon"
+					title="Change picklist icon"
+					onclick={() => (iconPickerOpen = true)}
+					><Icon name={iconFor(current.id)} size={26} /></button
+				>
+			{:else}<span class="picklist-title-icon"
+					><Icon name={iconFor(current.id)} size={26} /></span
+				>{/if}
+		{/if}
+	{/snippet}
+	{#snippet titleText(text)}
+		{#if showWorkspace && admin && workspaceView}
+			{#if renamingTitle}
+				<input
+					class="picklist-title-input"
+					aria-label="Picklist name"
+					maxlength="100"
+					bind:this={titleInput}
+					bind:value={titleDraft}
+					onblur={finishRenameTitle}
+					onkeydown={(e) => {
+						if (e.key === 'Enter') {
+							e.preventDefault();
+							void finishRenameTitle();
+						} else if (e.key === 'Escape') {
+							e.preventDefault();
+							renamingTitle = false;
+						}
+					}}
+				/>
+			{:else}<button
+					class="picklist-name-button"
+					aria-label="Rename picklist"
+					title="Rename picklist"
+					onclick={beginRenameTitle}>{text}</button
+				>{/if}
+		{:else}{text}{/if}
+	{/snippet}
 	{#snippet actions()}{#if desktop && library && admin}<Button onclick={create}
 				>Create picklist</Button
 			>
@@ -732,35 +771,14 @@
 			>
 		{:else if desktop && !editing && !teamPage && current}
 			<div class="picklist-actions">
-				{#if !showWorkspace && admin && !current.unlocked}<Button
-						variant="secondary"
-						onclick={() => (confirmation = 'unlock')}>Unlock</Button
-					>{/if}
-				{#if !showWorkspace && admin && current.unlocked}<Button
-						disabled={busy}
-						onclick={saveOrder}>Save order</Button
-					>{/if}
-				{#if session.event && current.source !== 'workspace'}
-					{#if showWorkspace}<IconButton
-							label="Weighted breakdown"
-							variant="tertiary"
-							onclick={() => {
-								workspaceOpen = false;
-								saveDraft(localPartition, 'workspace-open', false);
-							}}
-							>{#snippet icon()}<Icon
-									name="bar_chart"
-									size={24}
-								/>{/snippet}</IconButton
-						>
-					{:else}<Button
-							variant="secondary"
-							onclick={() => {
-								workspaceOpen = true;
-								saveDraft(localPartition, 'workspace-open', true);
-							}}>Collaborative workspace</Button
-						>{/if}
-				{/if}
+				<IconButton
+					label="Export CSV"
+					variant="tertiary"
+					disabled={!showWorkspace || !workspaceView}
+					onclick={() => workspaceView?.exportCsv()}
+				>
+					{#snippet icon()}<Icon name="download" size={24} />{/snippet}
+				</IconButton>
 				{#if session.event && store.partition}<Button
 						onclick={() => (liveDraft = true)}>Live draft</Button
 					>{/if}
@@ -778,6 +796,7 @@
 							}}
 						/>{/key}
 				{/if}
+
 				{#if showWorkspace}<IconButton
 						label="Picklist settings"
 						variant="tertiary"
@@ -1129,6 +1148,7 @@
 				/>{/key}
 		{:else if showWorkspace && current}
 			{#key localPartition}<DesktopPicklistWorkspace
+					bind:this={workspaceView}
 					{session}
 					{current}
 					partition={localPartition}
@@ -1138,6 +1158,11 @@
 					onupdated={updateWorkspace}
 					onduplicate={duplicateWorkspace}
 				/>{/key}
+		{:else if desktop && current}
+			<EmptyState
+				title="Select a tournament"
+				body="Picklist metrics require an active tournament."
+			/>
 		{:else if current}
 			{#if desktop}<div class="picklist-results-toolbar">
 					<div class="picklist-search">
@@ -1519,13 +1544,19 @@
 				>{store.editingPicklist ? 'Save changes' : 'Create Picklist'}</Button
 			>{/if}{/snippet}
 </Page>
+<Dialog bind:open={iconPickerOpen} title="Picklist icon">
+	{#if current}<PicklistIconPicker
+			value={iconFor(current.id)}
+			onchange={(icon) => setPicklistIcon(current!.id, icon)}
+		/>{/if}
+	{#snippet actions()}<Button
+			variant="tertiary"
+			onclick={() => (iconPickerOpen = false)}>Done</Button
+		>{/snippet}
+</Dialog>
 <Dialog bind:open={settings} title="Picklist settings"
 	>{#if current}<div class="fields">
 			{#if desktop}
-				<PicklistIconPicker
-					value={iconFor(current.id)}
-					onchange={(icon) => setPicklistIcon(current!.id, icon)}
-				/>
 				<div class="picklist-color-options">
 					<Select
 						label="Column colors"
@@ -1586,9 +1617,9 @@
 						settings = false;
 						confirmation = 'delete';
 					}}>Delete picklist</Button
-				>{/if}<Button variant="secondary" onclick={exportList}
-				>Export CSV</Button
-			>
+				>{/if}{#if !desktop}<Button variant="secondary" onclick={exportList}
+					>Export CSV</Button
+				>{/if}
 		</div>{/if}{#snippet actions()}<Button
 			variant="tertiary"
 			onclick={() => (settings = false)}>Done</Button
@@ -1694,6 +1725,41 @@
 		flex-shrink: 0;
 		color: var(--mg-fg-secondary, #b7b7b7);
 	}
+	.title-editable,
+	.picklist-name-button {
+		cursor: pointer;
+		background: transparent;
+		border: 0;
+		padding: 0;
+		border-radius: 4px;
+		font: inherit;
+		color: inherit;
+		text-align: left;
+	}
+	.title-editable:hover,
+	.picklist-name-button:hover {
+		background: var(--mg-hover, #ffffff0c);
+	}
+	.picklist-name-button {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.picklist-title-input {
+		font: inherit;
+		line-height: inherit;
+		color: inherit;
+		background: var(--mg-surface, #292929);
+		outline: 1px solid var(--mg-primary, #b59aff);
+		border: 0;
+		border-radius: 4px;
+		padding: 0 4px;
+		min-width: 120px;
+		width: 100%;
+		max-width: 420px;
+	}
+
 	.picklist-name {
 		display: grid;
 		gap: 12px;

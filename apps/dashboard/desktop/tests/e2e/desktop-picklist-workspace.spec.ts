@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 test.use({ viewport: { width: 1440, height: 900 } });
 test('collaborative workspace provides editable notes, layouts, selected teams, drafts and export', async ({
 	page,
@@ -6,15 +7,13 @@ test('collaborative workspace provides editable notes, layouts, selected teams, 
 	await page.goto('/dashboard/picklists');
 	const live = page.locator('.design-frame > .design-page');
 	await live.getByRole('button', { name: /DCMP 1st Pick/ }).click();
-	await live.getByRole('button', { name: 'Collaborative workspace' }).click();
 	const workspace = live.getByRole('region', {
 		name: 'Desktop picklist workspace',
 	});
 	const table = workspace.getByRole('table', { name: 'Tournament picklist' });
 	await expect(
 		table
-			.locator('thead th')
-			.last()
+			.getByRole('columnheader', { name: 'Team', exact: true })
 			.getByRole('button', { name: 'Add column', exact: true }),
 	).toBeVisible();
 	const row = table.locator('tbody tr[data-team="8033"]');
@@ -142,7 +141,7 @@ test('collaborative workspace provides editable notes, layouts, selected teams, 
 	await expect(
 		workspace.getByRole('status', { name: 'Placing metric' }),
 	).toBeVisible();
-	await table.getByRole('columnheader', { name: 'Add column control' }).click();
+	await table.getByRole('button', { name: 'Add column', exact: true }).click();
 	await expect(
 		table.getByRole('columnheader', { name: 'Win rate (%)' }),
 	).toBeVisible();
@@ -163,7 +162,7 @@ test('collaborative workspace provides editable notes, layouts, selected teams, 
 	await expect(
 		workspace.getByRole('status', { name: 'Placing metric' }),
 	).toBeVisible();
-	await table.getByRole('columnheader', { name: 'Add column control' }).click();
+	await table.getByRole('button', { name: 'Add column', exact: true }).click();
 
 	await expect(
 		table.getByRole('columnheader', {
@@ -189,7 +188,7 @@ test('collaborative workspace provides editable notes, layouts, selected teams, 
 	await expect(
 		workspace.getByRole('status', { name: 'Placing metric' }),
 	).toBeVisible();
-	await table.getByRole('columnheader', { name: 'Add column control' }).click();
+	await table.getByRole('button', { name: 'Add column', exact: true }).click();
 	await expect(
 		table.getByRole('columnheader', {
 			name: 'Defense effectiveness · Median',
@@ -240,6 +239,19 @@ test('collaborative workspace provides editable notes, layouts, selected teams, 
 		.click();
 	await page.reload();
 	await expect(row).toContainText('Strong auto, investigate climb');
+	const downloadPromise = page.waitForEvent('download');
+	await page.getByRole('button', { name: 'Export CSV', exact: true }).click();
+	const download = await downloadPromise;
+	expect(download.suggestedFilename()).toContain('-sample.csv');
+	const csv = await readFile((await download.path())!, 'utf8');
+	expect(csv).toContain('Drive team');
+	expect(csv).toContain('Strong auto, investigate climb');
+	await page.getByRole('button', { name: 'Picklist settings' }).click();
+	const settings = page.getByRole('dialog', { name: 'Picklist settings' });
+	await expect(
+		settings.getByRole('button', { name: 'Export CSV', exact: true }),
+	).toHaveCount(0);
+	await settings.getByRole('button', { name: 'Done', exact: true }).click();
 	await row.locator('.team').click();
 	await expect(
 		workspace.getByRole('button', { name: 'Pin 8033' }),
@@ -575,7 +587,7 @@ test('compact metric source menus animate, align header tops, and add scoped for
 	await expect(
 		workspace.getByRole('status', { name: 'Placing metric' }),
 	).toBeVisible();
-	await table.getByRole('columnheader', { name: 'Add column control' }).click();
+	await table.getByRole('button', { name: 'Add column', exact: true }).click();
 	const header = table.getByRole('columnheader', {
 		name: 'SF Pit Scouting · Rate their electrical reliability · Median',
 		exact: true,
@@ -776,18 +788,19 @@ test('add column control stays pinned on horizontal and vertical scroll and appe
 	const table = workspace.getByRole('table', { name: 'Tournament picklist' });
 	const scroll = workspace.getByLabel('Picklist table scroll area');
 	const plus = table.getByRole('button', { name: 'Add column', exact: true });
-	const addHeader = table.getByRole('columnheader', {
-		name: 'Add column control',
+	const teamHeader = table.getByRole('columnheader', {
+		name: 'Team',
+		exact: true,
 	});
 	const menu = page.getByRole('menu', { name: 'Add column' });
 	await expect(plus).toBeVisible();
 	await expect
 		.poll(() => scroll.evaluate((el) => el.scrollWidth - el.clientWidth))
-		.toBeGreaterThan(100);
+		.toBeGreaterThan(30);
 	const initial = (await plus.boundingBox())!;
 	const checkPinned = async () => {
 		const box = (await plus.boundingBox())!;
-		const bounds = (await scroll.boundingBox())!;
+		const bounds = (await teamHeader.boundingBox())!;
 		expect(Math.abs(box.x - initial.x)).toBeLessThanOrEqual(1);
 		expect(Math.abs(box.y - initial.y)).toBeLessThanOrEqual(1);
 		expect(bounds.x + bounds.width - box.x - box.width).toBeLessThan(15);
@@ -809,7 +822,7 @@ test('add column control stays pinned on horizontal and vertical scroll and appe
 	await expect(
 		workspace.getByRole('status', { name: 'Placing metric' }),
 	).toBeVisible();
-	await addHeader.click();
+	await plus.click();
 	await expect(table.locator('thead th[data-column]').last()).toHaveAttribute(
 		'aria-label',
 		'Win rate (%)',
@@ -859,21 +872,105 @@ test('picklist title has an inline back action and per-list icon; columns minimi
 	await expect(header).toHaveClass(/minimized-column/);
 	await header.getByRole('button', { name: 'Expand Pick score' }).click();
 	await expect(table.locator('td.score').first()).toHaveText(originalScore);
-	await page.getByRole('button', { name: 'Picklist settings' }).click();
-	const dialog = page.getByRole('dialog', { name: 'Picklist settings' });
-	await dialog
+	await page
+		.getByRole('button', { name: 'Change picklist icon', exact: true })
+		.click();
+	const picker = page.getByRole('dialog', {
+		name: 'Picklist icon',
+		exact: true,
+	});
+	await picker
 		.getByRole('group', { name: 'Picklist icon', exact: true })
 		.getByRole('button', { name: 'Shield', exact: true })
 		.click();
-	await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+	await picker.getByRole('button', { name: 'Done', exact: true }).click();
+
 	await expect(title.locator('[data-app-glyph="shield"]')).toHaveCount(1);
 	await page.reload();
 	await expect(title.locator('[data-app-glyph="shield"]')).toHaveCount(1);
+	await page
+		.getByRole('button', { name: 'Rename picklist', exact: true })
+		.click();
+	const input = page.getByRole('textbox', {
+		name: 'Picklist name',
+		exact: true,
+	});
+	await expect(input).toBeFocused();
+	await input.fill('Discarded');
+	await input.press('Escape');
+	await expect(title).toBeVisible();
+	await page
+		.getByRole('button', { name: 'Rename picklist', exact: true })
+		.click();
+	await input.fill('DCMP custom pick');
+	await input.press('Enter');
+	await expect(
+		page.getByRole('heading', { name: 'DCMP custom pick', exact: true }),
+	).toBeVisible();
+	await page.reload();
+	await expect(
+		page.getByRole('heading', { name: 'DCMP custom pick', exact: true }),
+	).toBeVisible();
 	await page.goto('/dashboard/picklists');
-	const first = page.getByRole('button', { name: /DCMP 1st Pick/ });
-	const second = page.getByRole('button', { name: /DCMP 2nd Pick/ });
+	const first = page
+		.getByRole('region', { name: 'Workspace picklists' })
+		.getByRole('button', { name: /DCMP custom pick/ });
+	const second = page
+		.getByRole('region', { name: 'Workspace picklists' })
+		.getByRole('button', { name: /DCMP 2nd Pick/ });
 	await expect(first.locator('[data-app-glyph="shield"]')).toHaveCount(1);
 	await expect(
 		second.locator('[data-app-glyph="format_list_numbered"]'),
 	).toHaveCount(1);
+});
+
+test('recent picklists show the last three in the sidebar, remember icons and open the new workspace by default', async ({
+	page,
+}) => {
+	await page.goto('/dashboard/picklists');
+	const rail = page.getByRole('complementary', { name: 'Dashboard sidebar' });
+	const nav = rail.locator('.recent-picklist');
+	const list = page.getByRole('region', { name: 'Workspace picklists' });
+	for (const name of [
+		'DCMP 1st Pick',
+		'DCMP 2nd Pick',
+		'Pre-DCMP Practice',
+		'SF 1st Pick',
+	]) {
+		await list.getByRole('button', { name: new RegExp(name) }).click();
+		await expect(
+			page.getByRole('heading', { name, exact: true }),
+		).toBeVisible();
+		await expect(
+			page.getByRole('region', { name: 'Desktop picklist workspace' }),
+		).toBeVisible();
+		await rail
+			.getByRole('button', { name: 'All picklists', exact: true })
+			.click();
+		await expect(list).toBeVisible();
+	}
+	await expect(nav).toHaveText([
+		'SF 1st Pick',
+		'Pre-DCMP Practice',
+		'DCMP 2nd Pick',
+	]);
+	await page.reload();
+	await expect(nav).toHaveText([
+		'SF 1st Pick',
+		'Pre-DCMP Practice',
+		'DCMP 2nd Pick',
+	]);
+	await nav.filter({ hasText: 'DCMP 2nd Pick' }).click();
+	await expect(
+		page.getByRole('heading', { name: 'DCMP 2nd Pick', exact: true }),
+	).toBeVisible();
+	await expect(nav.first()).toHaveText('DCMP 2nd Pick');
+	await expect(nav.first()).toHaveAttribute('aria-current', 'page');
+	await expect(
+		page.getByRole('region', { name: 'Desktop picklist workspace' }),
+	).toBeVisible();
+	await expect(rail).toContainText('Jack Shim');
+	await expect(
+		page.getByText('Sample preview · simulated scouting metrics and notes'),
+	).toHaveCount(0);
 });

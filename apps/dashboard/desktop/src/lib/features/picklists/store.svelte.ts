@@ -15,6 +15,7 @@ import {
 import { picklistWeights, picklistWeightNames } from '#lib/metrics.ts';
 import { listWorkspaces, readWorkspace } from './workspace/collaboration.ts';
 import { selectedCustomWeights } from './custom-form-metrics.ts';
+import { normalizePicklistIcon, type PicklistIcon } from './icons.ts';
 import {
 	picklistScores,
 	rankedPicklistTeams,
@@ -46,6 +47,67 @@ export class PicklistsStore {
 	partition = $state('');
 	context = '';
 	activeEventId = '';
+	recentPicklistIds = $state<string[]>([]);
+	icons = $state<Record<string, PicklistIcon>>({});
+	iconFor(id: string) {
+		return normalizePicklistIcon(this.icons[id]);
+	}
+	setIcon(id: string, icon: PicklistIcon) {
+		if (!this.partition || !this.picklists.some((p) => p.id === id)) return;
+		this.icons = { ...this.icons, [id]: normalizePicklistIcon(icon) };
+		saveDraft(this.partition, 'picklist-icons', this.icons);
+	}
+	recordOpened(id: string) {
+		if (
+			!this.partition ||
+			!this.loaded ||
+			!this.picklists.some(
+				(p) => p.id === id && this.availableAtEvent(p, this.activeEventId),
+			)
+		)
+			return;
+		const next = [
+			id,
+			...this.recentPicklistIds.filter((other) => other !== id),
+		].slice(0, 3);
+		if (next.join(',') === this.recentPicklistIds.join(',')) return;
+		this.recentPicklistIds = next;
+		saveDraft(this.partition, 'recent-picklists', next);
+	}
+	get recentPicklists() {
+		return this.recentPicklistIds
+			.flatMap((id) => {
+				const item = this.picklists.find(
+					(p) => p.id === id && this.availableAtEvent(p, this.activeEventId),
+				);
+				return item ? [{ id, name: item.name, icon: this.iconFor(id) }] : [];
+			})
+			.slice(0, 3);
+	}
+	scopeMatches(
+		kind: DashboardDataSource['kind'],
+		user: UserSummary | undefined,
+		eventId: string | undefined,
+	) {
+		if (!this.loaded || !user || !eventId) return false;
+		const partition =
+			kind === 'mock'
+				? 'demo'
+				: `${user.team ?? 'none'}:${user.email ?? 'anonymous'}`;
+		return (
+			this.partition === partition &&
+			this.activeEventId === eventId &&
+			this.context ===
+				`${kind}:${user.team ?? 'none'}:${user.email ?? 'anonymous'}:${eventId}`
+		);
+	}
+	visibleRecentPicklists(
+		kind: DashboardDataSource['kind'],
+		user: UserSummary | undefined,
+		eventId: string | undefined,
+	) {
+		return this.scopeMatches(kind, user, eventId) ? this.recentPicklists : [];
+	}
 	async load(
 		data: DashboardDataSource,
 		user: UserSummary | undefined,
@@ -53,12 +115,28 @@ export class PicklistsStore {
 	) {
 		const context = `${data.kind}:${user?.team ?? 'none'}:${user?.email ?? 'anonymous'}:${eventId}`;
 		if (this.loaded && context === this.context) return;
+		this.loaded = false;
 		this.context = context;
 		this.activeEventId = eventId;
 		this.partition =
 			data.kind === 'mock'
 				? 'demo'
 				: `${user?.team ?? 'none'}:${user?.email ?? 'anonymous'}`;
+		const recent = loadDraft<unknown>(this.partition, 'recent-picklists', []);
+		this.recentPicklistIds = Array.isArray(recent)
+			? [
+					...new Set(
+						recent.filter((id): id is string => typeof id === 'string'),
+					),
+				].slice(0, 3)
+			: [];
+		const icons = loadDraft<Record<string, PicklistIcon>>(
+			this.partition,
+			'picklist-icons',
+			{},
+		);
+		this.icons =
+			icons && typeof icons === 'object' && !Array.isArray(icons) ? icons : {};
 		const local = loadDraft<Picklist[]>(
 			this.partition,
 			'picklists',
@@ -375,6 +453,7 @@ export class PicklistsStore {
 			contributions: rankings?.contributions,
 		});
 		this.picklistId = id;
+		if (duplicate && current) this.setIcon(id, this.iconFor(current.id));
 		if (!duplicate && !rankings) this.updateWeights(this.weights);
 	}
 

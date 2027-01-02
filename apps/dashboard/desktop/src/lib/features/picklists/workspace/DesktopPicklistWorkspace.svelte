@@ -403,7 +403,7 @@
 		const heading =
 			picklistMetricHeading(id) ?? formColumnHeading(id, formMetrics.columns);
 		const add = workspaceElement
-			?.querySelector('.add-column-cell')
+			?.querySelector('.add-column-button')
 			?.getBoundingClientRect();
 		const keyboard = !event || event.detail === 0;
 		placingColumn = {
@@ -425,9 +425,11 @@
 		);
 		if (!header) return null;
 		const add = header
-			.querySelector('.add-column-cell')
+			.querySelector('.add-column-button')
 			?.getBoundingClientRect();
-		const rect = add ?? header.getBoundingClientRect();
+		const rect =
+			header.querySelector('.team-col')?.getBoundingClientRect() ??
+			header.getBoundingClientRect();
 		const wrapper = workspaceElement
 			?.querySelector('.table-wrap')
 			?.getBoundingClientRect();
@@ -1954,7 +1956,13 @@
 		saveDraft(partition, 'workspace-table', doc);
 		saveDraft(partition, 'workspace-history', localHistory);
 	}
-	function exportCsv() {
+	export async function renamePicklist(name: string) {
+		const next = name.trim();
+		if (!mayEdit || !next || next.length > 100) return false;
+		if (next === doc.name) return true;
+		return commit({ ...clone(doc), name: next });
+	}
+	export function exportCsv() {
 		const header = [
 			'Team',
 			'Name',
@@ -2251,13 +2259,6 @@
 				}}
 			/>
 			<MenuItem
-				label="Export CSV"
-				onclick={() => {
-					menuOpen = false;
-					exportCsv();
-				}}
-			/>
-			<MenuItem
 				label="Print"
 				onclick={() => {
 					menuOpen = false;
@@ -2305,6 +2306,7 @@
 						<th
 							scope="col"
 							class="team-col"
+							aria-label="Team"
 							aria-sort={sort === 'team'
 								? ascending
 									? 'ascending'
@@ -2315,6 +2317,212 @@
 										name={ascending ? 'arrow_up' : 'arrow_down'}
 										size={14}
 									/>{/if}</button
+							><span
+								class="team-add-column"
+								class:append-target={placingColumn?.index ===
+									tableColumns.length}
+								><Menu label="Add column" bind:open={addColumnOpen}>
+									{#snippet trigger(attrs)}
+										<button
+											{...attrs}
+											class="add-column-button"
+											aria-label="Add column"
+											title="Add column"
+											disabled={!mayEdit}><Icon name="add" size={24} /></button
+										>
+									{/snippet}
+									{#key addMetricGroup?.id ?? addFormId ?? addCategory}<div
+											class="metric-menu-level"
+										>
+											{#if addCategory === 'root'}
+												<MenuItem
+													label="Lovat"
+													onclick={(event) => selectAddCategory(event, 'lovat')}
+												>
+													{#snippet icon()}<img
+															class="provider-logo lovat-provider-logo"
+															src="/favicon.png"
+															alt=""
+															width="18"
+															height="18"
+														/>{/snippet}
+												</MenuItem>
+												<MenuItem
+													label="TBA"
+													onclick={(event) => selectAddCategory(event, 'tba')}
+												>
+													{#snippet icon()}<img
+															class="provider-logo"
+															src="/sources/tba.png"
+															alt=""
+															width="18"
+															height="18"
+														/>{/snippet}
+												</MenuItem>
+												<MenuItem
+													label="Lovat forms"
+													onclick={(event) => selectAddCategory(event, 'forms')}
+													>{#snippet icon()}<Icon
+															name="assignment"
+															size={18}
+														/>{/snippet}</MenuItem
+												>
+												<MenuItem
+													label="Notes"
+													disabled={!mayEdit || doc.noteColumns.length >= 8}
+													onclick={openAddNote}
+												>
+													{#snippet icon()}<Icon
+															name="edit"
+															size={18}
+														/>{/snippet}
+												</MenuItem>
+											{:else}
+												{#if !addMetricGroup && addCategory === 'forms' && addFormId}<MenuItem
+														label={selectedForm?.label ?? 'Form'}
+														onclick={backToForms}
+														>{#snippet icon()}<Icon
+																name="arrow_back"
+																size={18}
+															/>{/snippet}</MenuItem
+													><MenuSeparator />
+												{:else if !addMetricGroup}<MenuItem
+														label={addCategory === 'lovat'
+															? 'Lovat'
+															: addCategory === 'forms'
+																? 'Lovat forms'
+																: 'TBA'}
+														onclick={(event) =>
+															selectAddCategory(event, 'root')}
+													>
+														{#snippet icon()}<Icon
+																name="arrow_back"
+																size={18}
+															/>{/snippet}
+													</MenuItem>
+													<MenuSeparator />{/if}
+												{#if !addMetricGroup && addCategory === 'lovat' && !tableColumns.some((c) => c.id === 'pick-score')}
+													<MenuItem
+														label="Pick score"
+														onclick={(event) =>
+															beginColumnPlacement('pick-score', event)}
+														>{#snippet icon()}<Icon
+																name="add"
+																size={18}
+															/>{/snippet}</MenuItem
+													>
+												{:else if !addMetricGroup && addCategory === 'tba' && !tableColumns.some((c) => c.id === 'record')}
+													<MenuItem
+														label="Record"
+														onclick={(event) =>
+															beginColumnPlacement('record', event)}
+														>{#snippet icon()}<Icon
+																name="add"
+																size={18}
+															/>{/snippet}</MenuItem
+													>
+												{/if}
+
+												{#if addCategory === 'forms' && !addFormId}
+													{#each availableForms as form (form.id)}
+														<MenuItem
+															label={form.label}
+															disabled={doc.columns.length >= 14}
+															onclick={(event) => selectForm(event, form.id)}
+															>{#snippet icon()}<Icon
+																	name="assignment"
+																	size={18}
+																/>{/snippet}</MenuItem
+														>
+													{:else}
+														<MenuItem
+															label={formMetricsLoading
+																? 'Loading form ratings…'
+																: formMetricsError
+																	? 'Could not load form ratings'
+																	: formMetrics.forms.length
+																		? 'All form ratings added'
+																		: 'No event-scoped rating responses'}
+															disabled
+														/>
+														{#if formMetricsError}<MenuItem
+																label="Try again"
+																onclick={(event) => {
+																	event.preventDefault();
+																	reload++;
+																}}
+															/>{/if}
+													{/each}
+												{:else if addMetricGroup}
+													<MenuItem
+														label={addMetricGroup.label}
+														onclick={backToMetrics}
+														>{#snippet icon()}<Icon
+																name="arrow_back"
+																size={18}
+															/>{/snippet}</MenuItem
+													>
+													<MenuSeparator />
+													{#each addMetricGroup.options as option (option.id)}
+														<MenuItem
+															label={option.label}
+															disabled={doc.columns.includes(option.id) ||
+																doc.columns.length >= 14}
+															onclick={(event) =>
+																beginColumnPlacement(option.id, event)}
+															>{#snippet icon()}<Icon
+																	name={statisticIcon(option.label)}
+																	size={18}
+																/>{/snippet}</MenuItem
+														>
+													{/each}
+												{:else}
+													{#each availableGroups as group (group.id)}
+														<MenuItem
+															label={group.label}
+															disabled={doc.columns.length >= 14}
+															onclick={(event) =>
+																selectMetricGroup(event, group)}
+															>{#snippet icon()}<Icon
+																	name={groupIcon(group)}
+																	size={18}
+																/>{/snippet}</MenuItem
+														>
+													{:else}
+														<MenuItem
+															label={addCategory === 'forms'
+																? formMetricsLoading
+																	? 'Loading form ratings…'
+																	: formMetricsError
+																		? 'Could not load form ratings'
+																		: formMetrics.forms.length
+																			? 'All form ratings added'
+																			: 'No event-scoped rating responses'
+																: 'All metrics added'}
+															disabled
+														/>
+														{#if addCategory === 'forms' && formMetricsError}<MenuItem
+																label="Try again"
+																onclick={(event) => {
+																	event.preventDefault();
+																	reload++;
+																}}
+															/>{/if}
+													{/each}
+												{/if}
+												{#if addCategory === 'tba'}
+													<MenuSeparator />
+													<a
+														class="source-attribution"
+														href="https://www.thebluealliance.com/"
+														target="_blank"
+														rel="noopener noreferrer"
+														>Powered by The Blue Alliance</a
+													>
+												{/if}
+											{/if}
+										</div>{/key}</Menu
+								></span
 							></th
 						>
 						{#each tableColumns as c (c.id)}
@@ -2333,6 +2541,8 @@
 								class:score-column={c.kind === 'score'}
 								class:record-column={c.kind === 'record'}
 								class:column-dragging={columnDragging === c.id}
+								class:placing-after={placingColumn?.index ===
+									tableColumns.length && tableColumns.at(-1)?.id === c.id}
 								class:placing-before={placingColumn?.index != null &&
 									tableColumns[placingColumn.index]?.id === c.id}
 								aria-sort={c.kind === 'note' || c.kind === 'record'
@@ -2390,213 +2600,6 @@
 								</div>
 							</th>
 						{/each}
-						<th
-							scope="col"
-							class="add-column-cell"
-							class:placing-before={placingColumn?.index ===
-								tableColumns.length}
-							aria-label="Add column control"
-							><Menu label="Add column" bind:open={addColumnOpen}>
-								{#snippet trigger(attrs)}
-									<button
-										{...attrs}
-										class="add-column-button"
-										aria-label="Add column"
-										title="Add column"
-										disabled={!mayEdit}><Icon name="add" size={24} /></button
-									>
-								{/snippet}
-								{#key addMetricGroup?.id ?? addFormId ?? addCategory}<div
-										class="metric-menu-level"
-									>
-										{#if addCategory === 'root'}
-											<MenuItem
-												label="Lovat"
-												onclick={(event) => selectAddCategory(event, 'lovat')}
-											>
-												{#snippet icon()}<img
-														class="provider-logo lovat-provider-logo"
-														src="/favicon.png"
-														alt=""
-														width="18"
-														height="18"
-													/>{/snippet}
-											</MenuItem>
-											<MenuItem
-												label="TBA"
-												onclick={(event) => selectAddCategory(event, 'tba')}
-											>
-												{#snippet icon()}<img
-														class="provider-logo"
-														src="/sources/tba.png"
-														alt=""
-														width="18"
-														height="18"
-													/>{/snippet}
-											</MenuItem>
-											<MenuItem
-												label="Lovat forms"
-												onclick={(event) => selectAddCategory(event, 'forms')}
-												>{#snippet icon()}<Icon
-														name="assignment"
-														size={18}
-													/>{/snippet}</MenuItem
-											>
-											<MenuItem
-												label="Notes"
-												disabled={!mayEdit || doc.noteColumns.length >= 8}
-												onclick={openAddNote}
-											>
-												{#snippet icon()}<Icon
-														name="edit"
-														size={18}
-													/>{/snippet}
-											</MenuItem>
-										{:else}
-											{#if !addMetricGroup && addCategory === 'forms' && addFormId}<MenuItem
-													label={selectedForm?.label ?? 'Form'}
-													onclick={backToForms}
-													>{#snippet icon()}<Icon
-															name="arrow_back"
-															size={18}
-														/>{/snippet}</MenuItem
-												><MenuSeparator />
-											{:else if !addMetricGroup}<MenuItem
-													label={addCategory === 'lovat'
-														? 'Lovat'
-														: addCategory === 'forms'
-															? 'Lovat forms'
-															: 'TBA'}
-													onclick={(event) => selectAddCategory(event, 'root')}
-												>
-													{#snippet icon()}<Icon
-															name="arrow_back"
-															size={18}
-														/>{/snippet}
-												</MenuItem>
-												<MenuSeparator />{/if}
-											{#if !addMetricGroup && addCategory === 'lovat' && !tableColumns.some((c) => c.id === 'pick-score')}
-												<MenuItem
-													label="Pick score"
-													onclick={(event) =>
-														beginColumnPlacement('pick-score', event)}
-													>{#snippet icon()}<Icon
-															name="add"
-															size={18}
-														/>{/snippet}</MenuItem
-												>
-											{:else if !addMetricGroup && addCategory === 'tba' && !tableColumns.some((c) => c.id === 'record')}
-												<MenuItem
-													label="Record"
-													onclick={(event) =>
-														beginColumnPlacement('record', event)}
-													>{#snippet icon()}<Icon
-															name="add"
-															size={18}
-														/>{/snippet}</MenuItem
-												>
-											{/if}
-
-											{#if addCategory === 'forms' && !addFormId}
-												{#each availableForms as form (form.id)}
-													<MenuItem
-														label={form.label}
-														disabled={doc.columns.length >= 14}
-														onclick={(event) => selectForm(event, form.id)}
-														>{#snippet icon()}<Icon
-																name="assignment"
-																size={18}
-															/>{/snippet}</MenuItem
-													>
-												{:else}
-													<MenuItem
-														label={formMetricsLoading
-															? 'Loading form ratings…'
-															: formMetricsError
-																? 'Could not load form ratings'
-																: formMetrics.forms.length
-																	? 'All form ratings added'
-																	: 'No event-scoped rating responses'}
-														disabled
-													/>
-													{#if formMetricsError}<MenuItem
-															label="Try again"
-															onclick={(event) => {
-																event.preventDefault();
-																reload++;
-															}}
-														/>{/if}
-												{/each}
-											{:else if addMetricGroup}
-												<MenuItem
-													label={addMetricGroup.label}
-													onclick={backToMetrics}
-													>{#snippet icon()}<Icon
-															name="arrow_back"
-															size={18}
-														/>{/snippet}</MenuItem
-												>
-												<MenuSeparator />
-												{#each addMetricGroup.options as option (option.id)}
-													<MenuItem
-														label={option.label}
-														disabled={doc.columns.includes(option.id) ||
-															doc.columns.length >= 14}
-														onclick={(event) =>
-															beginColumnPlacement(option.id, event)}
-														>{#snippet icon()}<Icon
-																name={statisticIcon(option.label)}
-																size={18}
-															/>{/snippet}</MenuItem
-													>
-												{/each}
-											{:else}
-												{#each availableGroups as group (group.id)}
-													<MenuItem
-														label={group.label}
-														disabled={doc.columns.length >= 14}
-														onclick={(event) => selectMetricGroup(event, group)}
-														>{#snippet icon()}<Icon
-																name={groupIcon(group)}
-																size={18}
-															/>{/snippet}</MenuItem
-													>
-												{:else}
-													<MenuItem
-														label={addCategory === 'forms'
-															? formMetricsLoading
-																? 'Loading form ratings…'
-																: formMetricsError
-																	? 'Could not load form ratings'
-																	: formMetrics.forms.length
-																		? 'All form ratings added'
-																		: 'No event-scoped rating responses'
-															: 'All metrics added'}
-														disabled
-													/>
-													{#if addCategory === 'forms' && formMetricsError}<MenuItem
-															label="Try again"
-															onclick={(event) => {
-																event.preventDefault();
-																reload++;
-															}}
-														/>{/if}
-												{/each}
-											{/if}
-											{#if addCategory === 'tba'}
-												<MenuSeparator />
-												<a
-													class="source-attribution"
-													href="https://www.thebluealliance.com/"
-													target="_blank"
-													rel="noopener noreferrer"
-													>Powered by The Blue Alliance</a
-												>
-											{/if}
-										{/if}
-									</div>{/key}</Menu
-							></th
-						>
 					</tr></thead
 				>
 				<tbody
@@ -2857,7 +2860,7 @@
 										{/if}
 									</td>
 								{/if}
-							{/each}<td class="add-column-cell" aria-hidden="true"></td>
+							{/each}
 						</tr>
 
 						{#if metricDetail?.team === n}
@@ -2866,7 +2869,7 @@
 							)}
 							{#if metricDetail.column === 'pick-score'}
 								<tr class="metric-detail-row"
-									><td colspan={3 + tableColumns.length}
+									><td colspan={2 + tableColumns.length}
 										><PicklistScoreDetails
 											{row}
 											cohort={dataRows}
@@ -2878,7 +2881,7 @@
 								>
 							{:else if column}
 								<tr class="metric-detail-row"
-									><td colspan={3 + tableColumns.length}
+									><td colspan={2 + tableColumns.length}
 										><PicklistMetricDetails
 											{row}
 											{column}
@@ -2895,7 +2898,7 @@
 							{/if}
 						{/if}
 					{:else}<tr
-							><td colspan={3 + tableColumns.length}
+							><td colspan={2 + tableColumns.length}
 								>No teams match these filters.</td
 							></tr
 						>{/each}</tbody
@@ -3053,14 +3056,13 @@
 			</div>
 		{/if}
 	</div>
-	<small class="footer-info"
-		>{session.data.kind === 'mock'
-			? 'Sample preview · simulated scouting metrics and notes'
-			: 'TBA and Lovat data'}
-		{#if compare.length === 1}<button onclick={() => (compare = [])}
-				>1 selected for comparison <Icon name="close" size={14} /></button
-			>{/if}</small
-	>
+	{#if session.data.kind !== 'mock' || compare.length === 1}<small
+			class="footer-info"
+			>{#if session.data.kind !== 'mock'}TBA and Lovat data{/if}
+			{#if compare.length === 1}<button onclick={() => (compare = [])}
+					>1 selected for comparison <Icon name="close" size={14} /></button
+				>{/if}</small
+		>{/if}
 
 	{#if columnMenu}
 		{@const c = tableColumns.find((c) => c.id === columnMenu?.id)}
@@ -3573,18 +3575,19 @@
 		max-width: min(360px, calc(100vw - 16px));
 		overflow-x: hidden;
 	}
-	.table-wrap .add-column-cell {
-		width: 38px;
-		min-width: 38px;
-		max-width: 38px;
-		padding: 0 4px;
-		text-align: center;
-	}
-	.table-wrap th.add-column-cell {
-		position: sticky;
-		right: 0;
+	.table-wrap th.team-col {
 		z-index: 6;
-		background: var(--table-base);
+	}
+	.team-add-column {
+		position: absolute;
+		right: 6px;
+		top: 50%;
+		transform: translateY(-50%);
+		display: flex;
+		align-items: center;
+	}
+	.team-add-column.append-target .add-column-button {
+		outline: 1px solid var(--mg-primary, #b59aff);
 	}
 	.add-column-button {
 		display: inline-flex;
@@ -3700,7 +3703,8 @@
 	.table-wrap th.column-dragging {
 		cursor: grabbing;
 	}
-	.table-wrap th.placing-before::before {
+	.table-wrap th.placing-before::before,
+	.table-wrap th.placing-after::after {
 		content: '';
 		position: absolute;
 		inset-block: 0;
@@ -3708,6 +3712,10 @@
 		width: 2px;
 		background: var(--mg-primary, #b59aff);
 		z-index: 6;
+	}
+	.table-wrap th.placing-after::after {
+		inset-inline-start: auto;
+		inset-inline-end: 0;
 	}
 	.column-placement-ghost {
 		position: absolute;
@@ -3756,7 +3764,7 @@
 	.table-wrap .three-line-header th {
 		height: 64px;
 	}
-	.table-wrap .three-line-header th:not(.form-column):not(.add-column-cell) {
+	.table-wrap .three-line-header th:not(.form-column) {
 		padding-top: 25px;
 	}
 	.column-form-name {
@@ -3764,12 +3772,6 @@
 		line-height: 14px;
 		font-weight: 400;
 		color: var(--table-muted);
-	}
-	.table-wrap .two-line-header .add-column-cell {
-		padding-top: 8px;
-	}
-	.table-wrap .three-line-header .add-column-cell {
-		padding-top: 18px;
 	}
 	.column-title-main {
 		line-height: 16px;

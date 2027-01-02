@@ -8,7 +8,7 @@ test('desktop picklists sort, compare and keep local assessments and draft actio
 	await page.goto('/dashboard/picklists');
 	const live = page.locator('.design-frame > .design-page');
 	await live.getByRole('button', { name: /DCMP 1st Pick/ }).click();
-	const table = live.getByRole('table');
+	const table = live.getByRole('table', { name: 'Tournament picklist' });
 	await expect(
 		table.getByRole('columnheader', { name: 'Pick score', exact: true }),
 	).toBeVisible();
@@ -20,44 +20,42 @@ test('desktop picklists sort, compare and keep local assessments and draft actio
 		rows.evaluateAll((elements) =>
 			elements.map((element) => Number((element as HTMLElement).dataset.team)),
 		);
-	await expect(rows).toHaveCount(4);
+	await expect(rows).toHaveCount(38);
 	const original = await order();
 	const teamHeader = table.getByRole('columnheader', {
 		name: 'Team',
 		exact: true,
 	});
-	await teamHeader.getByRole('button').click();
+	await teamHeader.getByRole('button', { name: /^Team/ }).click();
 	await expect(teamHeader).toHaveAttribute('aria-sort', 'ascending');
 	await expect.poll(order).toEqual([...original].sort((a, b) => a - b));
-	await teamHeader.getByRole('button').click();
+	await teamHeader.getByRole('button', { name: /^Team/ }).click();
 	await expect(teamHeader).toHaveAttribute('aria-sort', 'descending');
 	await expect.poll(order).toEqual([...original].sort((a, b) => b - a));
-	await teamHeader.getByRole('button').click();
+	await teamHeader.getByRole('button', { name: /^Team/ }).click();
 	await expect(teamHeader).toHaveAttribute('aria-sort', 'none');
 	await expect.poll(order).toEqual(original);
-	await live
-		.getByRole('combobox', { name: /Compare permitted picklist/ })
-		.click();
-	await live
-		.getByRole('option', { name: 'DCMP 2nd Pick', exact: true })
-		.click();
 	await expect(
-		table.getByRole('columnheader', { name: 'Partner rank', exact: true }),
-	).toBeVisible();
+		live.getByRole('button', { name: 'Weighted breakdown' }),
+	).toHaveCount(0);
 	await live.getByRole('searchbox', { name: 'Search teams' }).fill('8033');
 	await expect(rows).toHaveCount(1);
 	await expect(rows).toContainText('8033');
-	await rows
-		.getByRole('button', { name: 'Edit tier and DNP reason for 8033' })
+	await rows.locator('.team').click();
+	await live
+		.getByRole('button', { name: 'Edit tier and DNP for 8033' })
 		.click();
-	const assessment = page.getByRole('dialog', { name: /Team 8033/ });
+	const assessment = page.getByRole('dialog', { name: 'Team 8033 assessment' });
 	await assessment.getByRole('combobox', { name: /Tier/ }).click();
 	await assessment.getByRole('option', { name: 'A', exact: true }).click();
 	await assessment
-		.getByRole('textbox', { name: 'Do not pick reason' })
+		.getByRole('textbox', { name: 'DNP reason' })
 		.fill('Practice observation');
-	await assessment.getByRole('button', { name: 'Save assessment' }).click();
-	await expect(rows).toContainText('Practice observation');
+	await assessment.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(
+		live.getByRole('complementary', { name: 'Selected team details' }),
+	).toContainText('Practice observation');
+	await live.getByRole('searchbox', { name: 'Search teams' }).fill('');
 	await live.getByRole('button', { name: 'Live draft', exact: true }).click();
 	const draft = live.getByRole('region', { name: 'Live draft', exact: true });
 	await expect(draft).toContainText('Local practice draft');

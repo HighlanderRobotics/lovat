@@ -71,7 +71,7 @@ test('personal name changes survive returning to Settings', async ({
 	page,
 }) => {
 	await page.goto('/dashboard/settings');
-	await page.getByRole('button', { name: /Demo Lead.*demo.lead/ }).click();
+	await page.getByRole('button', { name: /Jack Shim.*demo.lead/ }).click();
 	await page.getByRole('button', { name: 'Rename', exact: true }).click();
 	await page
 		.getByRole('dialog')

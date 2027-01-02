@@ -5,6 +5,8 @@
 		desktopNavigationForRoute,
 	} from './desktop-navigation.ts';
 	import type { RouteName } from './routing/routes.ts';
+	import Icon from '#lib/components/Icon.svelte';
+	import type { PicklistIcon } from '#lib/features/picklists/icons.ts';
 
 	let {
 		route,
@@ -14,6 +16,9 @@
 		disabled,
 		onselect,
 		onsettings,
+		recentPicklists = [],
+		activePicklist,
+		onpicklist,
 	}: {
 		route: RouteName;
 		name?: string;
@@ -22,6 +27,9 @@
 		disabled: boolean;
 		onselect: (route: RouteName, tab: boolean) => void;
 		onsettings: () => void;
+		recentPicklists?: { id: string; name: string; icon: PicklistIcon }[];
+		activePicklist?: string;
+		onpicklist?: (id: string) => void;
 	} = $props();
 
 	const active = $derived(desktopNavigationForRoute(route));
@@ -82,13 +90,28 @@
 					{#each entries as child (child.route)}
 						<button
 							type="button"
-							class:chosen={active?.entry === child.route}
+							class:chosen={active?.entry === child.route &&
+								!(child.route === 'picklists.list' && activePicklist)}
 							aria-current={route === child.route && route !== tab.route
 								? 'page'
 								: undefined}
 							onclick={() => navigate(child.route)}>{child.label}</button
 						>
 					{/each}
+					{#if tab.route === 'picklists.list'}
+						{#each recentPicklists as recent (recent.id)}
+							<button
+								type="button"
+								class="recent-picklist"
+								class:chosen={activePicklist === recent.id}
+								aria-current={activePicklist === recent.id ? 'page' : undefined}
+								title={recent.name}
+								onclick={() => onpicklist?.(recent.id)}
+							>
+								<Icon name={recent.icon} size={16} /><span>{recent.name}</span>
+							</button>
+						{/each}
+					{/if}
 				</div>
 			</div>
 		{/each}
@@ -221,6 +244,22 @@
 	.subnav button.chosen {
 		color: var(--mg-fg-primary, #e0e0e0);
 		font-weight: 500;
+	}
+	.subnav .recent-picklist {
+		display: flex;
+		align-items: center;
+		gap: 5px;
+		min-width: 0;
+		padding: 3px 4px;
+	}
+	.recent-picklist span {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.recent-picklist.chosen {
+		background: var(--mg-selected, #ffffff29);
 	}
 	.account-block {
 		margin-block-start: auto;
