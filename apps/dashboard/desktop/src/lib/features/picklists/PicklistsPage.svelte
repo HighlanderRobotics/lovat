@@ -3,6 +3,8 @@
 	import { teamColor } from '#lib/shared/workspace/teamColor.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import DesktopLiveDraft from './DesktopLiveDraft.svelte';
+	import DesktopPicklistWorkspace from './workspace/DesktopPicklistWorkspace.svelte';
+	import type { Workspace } from './workspace/collaboration.ts';
 	import PartnerMerge from './PartnerMerge.svelte';
 	import {
 		Button,
@@ -252,6 +254,71 @@
 	);
 	let teamQuery = $state('');
 	let liveDraft = $state(false);
+	let workspaceOpen = $state(false);
+	const showWorkspace = $derived(
+		desktop &&
+			!!session.event &&
+			!!current &&
+			!library &&
+			!editing &&
+			!teamPage &&
+			!liveDraft &&
+			(workspaceOpen || current.source === 'workspace'),
+	);
+	function duplicateWorkspace(doc: Workspace, order: number[]) {
+		if (!current || !admin) return;
+		store.addPicklist(current.name + ' copy', true);
+		const copy = store.picklist!;
+		copy.teams = [...order];
+		copy.eventId = doc.eventId;
+		copy.unlocked = doc.mode === 'manual';
+		const partition = store.partition + ':' + doc.eventId + ':' + copy.id;
+		const duplicate = {
+			...doc,
+			listId: copy.id,
+			id: doc.eventId + ':' + copy.id,
+			name: copy.name,
+			teams: [...order],
+			leases: {},
+			change: 'edit',
+		};
+		delete duplicate.restoreRevision;
+		saveDraft(partition, 'workspace-table', duplicate);
+		saveDraft(partition, 'workspace-open', true);
+		store.persist();
+		onaction({
+			type: 'navigation.open',
+			route: copy.unlocked ? 'picklists.unlocked' : 'picklists.detail',
+			params: { list: copy.id },
+		});
+	}
+	function updateWorkspace(
+		doc: Workspace,
+		shared: boolean,
+		ranked: number[],
+		scores: Record<number, number | undefined>,
+	) {
+		if (
+			!current ||
+			current.id !== doc.listId ||
+			session.event?.id !== doc.eventId
+		)
+			return;
+		current.name = doc.name;
+		if (doc.criteria.some((c) => c.weight !== 0)) current.scores = scores;
+		if (current.teams.join(',') !== ranked.join(','))
+			current.teams = [...ranked];
+		current.unlocked = doc.mode === 'manual';
+		if (shared) {
+			current.source = 'workspace';
+			current.shared = true;
+			current.eventId = doc.eventId;
+		}
+		assessments = doc.assessments;
+		if (!shared)
+			saveDraft(localPartition, 'picklist-assessments', doc.assessments);
+		store.persist();
+	}
 	let sort = $state<Sort>(null);
 	let assessments = $state<Assessments>({});
 	let assessmentTeam = $state<number | null>(null);
@@ -480,6 +547,11 @@
 		untrack(() => {
 			teamQuery = '';
 			liveDraft = false;
+			workspaceOpen =
+				current?.source === 'workspace' ||
+				loadDraft(partition, 'workspace-open', false) ||
+				(typeof window !== 'undefined' &&
+					new URLSearchParams(window.location.search).get('workspace') === '1');
 			sort = null;
 			assessments = loadDraft<Assessments>(
 				partition,
@@ -595,13 +667,23 @@
 			>
 		{:else if desktop && !editing && !teamPage && current}
 			<div class="picklist-actions">
-				{#if admin && !current.unlocked}<Button
+				{#if !showWorkspace && admin && !current.unlocked}<Button
 						variant="secondary"
 						onclick={() => (confirmation = 'unlock')}>Unlock</Button
 					>{/if}
-				{#if admin && current.unlocked}<Button
+				{#if !showWorkspace && admin && current.unlocked}<Button
 						disabled={busy}
 						onclick={saveOrder}>Save order</Button
+					>{/if}
+				{#if session.event && current.source !== 'workspace'}<Button
+						variant="secondary"
+						onclick={() => {
+							workspaceOpen = !workspaceOpen;
+							saveDraft(localPartition, 'workspace-open', workspaceOpen);
+						}}
+						>{showWorkspace
+							? 'Weighted breakdown'
+							: 'Collaborative workspace'}</Button
 					>{/if}
 				{#if session.event && store.partition}<Button
 						onclick={() => (liveDraft = true)}>Live draft</Button
@@ -938,6 +1020,10 @@
 		{:else if showLiveDraft}
 			{#key localPartition}<DesktopLiveDraft
 					partition={localPartition}
+					sharedPartition={store.partition +
+						':' +
+						(session.event?.id ?? 'no-event')}
+					ourTeam={session.user?.team ?? undefined}
 					eventId={session.event?.id ?? ''}
 					shared={session.data.kind === 'api'}
 					teams={current?.teams ?? []}
@@ -945,6 +1031,15 @@
 					scores={current?.scores}
 					{assessments}
 					editable={canPlan}
+				/>{/key}
+		{:else if showWorkspace && current}
+			{#key localPartition}<DesktopPicklistWorkspace
+					{session}
+					{current}
+					partition={localPartition}
+					{onaction}
+					onupdated={updateWorkspace}
+					onduplicate={duplicateWorkspace}
 				/>{/key}
 		{:else if current}
 			{#if desktop}<div class="picklist-results-toolbar">
@@ -1327,7 +1422,7 @@
 </Page>
 <Dialog bind:open={settings} title="Picklist settings"
 	>{#if current}<div class="fields">
-			{#if admin}<Button
+			{#if admin && current.source !== 'workspace'}<Button
 					variant="secondary"
 					onclick={() => {
 						if (connectedList) store.addPicklist(current.name + ' copy', true);

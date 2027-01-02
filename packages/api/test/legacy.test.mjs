@@ -6,7 +6,7 @@ test("legacy definitions build without database, server imports or environment c
     version: "test",
     baseUrl: "https://api.example",
   });
-  assert.equal(Object.keys(document.paths).length, 86);
+  assert.equal(Object.keys(document.paths).length, 88);
   const strategyPaths = {
     "/v1/manager/forecast-history/{event}": ["get", "post"],
     "/v1/manager/picklist-merges": ["get"],
@@ -16,6 +16,10 @@ test("legacy definitions build without database, server imports or environment c
     "/v1/manager/tournament/{tournament}/districtpoints": ["get"],
     "/v1/manager/workspace/{kind}": ["get"],
     "/v1/manager/workspace/{kind}/{id}": ["get", "put", "delete"],
+    "/v1/manager/workspace/picklist-workspaces/{id}/history": ["get"],
+    "/v1/manager/workspace/picklist-workspaces/{id}/history/{revision}": [
+      "get",
+    ],
   };
   for (const [path, methods] of Object.entries(strategyPaths)) {
     assert.deepEqual(Object.keys(document.paths[path]).sort(), methods.sort());

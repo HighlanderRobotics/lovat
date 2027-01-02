@@ -165,6 +165,161 @@ test("live draft CAS, partner approval, isolation and revocation", async () => {
       400,
     );
 
+    // A separate event/list workspace is discoverable only by the owning
+    // team, and note locks are honored by every conditional update.
+    const listId = randomUUID(),
+      noteId = randomUUID(),
+      clientId = randomUUID(),
+      otherClient = randomUUID();
+    const list = {
+      id: event + ":" + listId,
+      eventId: event,
+      listId,
+      name: "First pick",
+      mode: "manual",
+      teams: [a, b, c],
+      columns: ["rank"],
+      noteColumns: [{ id: noteId, name: "Notes" }],
+      notes: {},
+      pinned: [],
+      assessments: {},
+      criteria: [],
+      layouts: [],
+      leases: {},
+      clientId,
+      change: "edit",
+    };
+    const workspace =
+      "workspace/picklist-workspaces/" + encodeURIComponent(list.id);
+    const cas = (revision) => ({
+      "If-Match": '"' + revision + '"',
+      "Idempotency-Key": randomUUID(),
+    });
+    const initialWorkspace = await call(a, "PUT", workspace, list, cas("new"));
+    assert.equal(
+      initialWorkspace.status,
+      200,
+      await initialWorkspace.clone().text(),
+    );
+    const initialRecord = await initialWorkspace.json();
+    const library = await (
+      await call(a, "GET", "workspace/picklist-workspaces?eventId=" + event)
+    ).json();
+    assert.equal(library.items.length, 1);
+    assert.equal((await call(b, "GET", workspace)).status, 404);
+    assert.equal((await call(d, "GET", workspace)).status, 403);
+    assert.equal((await call(a + "-key", "GET", workspace)).status, 403);
+    assert.equal((await call(a + "-analyst", "GET", workspace)).status, 200);
+    assert.equal(
+      (
+        await call(
+          a + "-analyst",
+          "PUT",
+          workspace,
+          list,
+          cas(initialRecord.revision),
+        )
+      ).status,
+      403,
+    );
+    const cell = b + ":" + noteId;
+    const acquire = {
+      ...list,
+      change: "lease",
+      leases: {
+        [cell]: {
+          clientId,
+          actor: "",
+          editor: "not trusted",
+          expiresAt: Date.now() + 120000,
+        },
+      },
+    };
+    const first = await call(
+      a,
+      "PUT",
+      workspace,
+      acquire,
+      cas(initialRecord.revision),
+    );
+    assert.equal(first.status, 200, await first.clone().text());
+    const grant = await first.json();
+    assert.notEqual(grant.value.leases[cell].editor, "not trusted");
+    assert.equal(
+      (
+        await call(
+          a,
+          "PUT",
+          workspace,
+          {
+            ...grant.value,
+            clientId: otherClient,
+            change: "edit",
+            notes: { [cell]: "racing edit" },
+          },
+          cas(grant.revision),
+        )
+      ).status,
+      409,
+    );
+    assert.equal(
+      (
+        await call(
+          a,
+          "PUT",
+          workspace,
+          {
+            ...grant.value,
+            clientId: otherClient,
+            change: "lease",
+            leases: {},
+          },
+          cas(grant.revision),
+        )
+      ).status,
+      409,
+    );
+    const save = {
+      ...grant.value,
+      notes: { [cell]: "Recommended second pick" },
+      teams: [c, a, b],
+      change: "edit",
+      leases: {},
+    };
+    const committed = await call(
+      a,
+      "PUT",
+      workspace,
+      save,
+      cas(grant.revision),
+    );
+    assert.equal(committed.status, 200, await committed.clone().text());
+    const final = await committed.json();
+    assert.equal(
+      (await call(a, "PUT", workspace, save, cas(grant.revision))).status,
+      412,
+    );
+    const hist = await (await call(a, "GET", workspace + "/history")).json();
+    assert.equal(hist.items.length, 2);
+    assert.equal((await call(b, "GET", workspace + "/history")).status, 404);
+    const historic = await (
+      await call(a, "GET", workspace + "/history/" + initialRecord.revision)
+    ).json();
+    assert.deepEqual(historic.teams, [a, b, c]);
+    const restored = await call(
+      a,
+      "PUT",
+      workspace,
+      {
+        ...historic,
+        change: "restore",
+        restoreRevision: initialRecord.revision,
+      },
+      cas(final.revision),
+    );
+    assert.equal(restored.status, 200, await restored.clone().text());
+    assert.deepEqual((await restored.json()).value.notes, {});
+
     const proposal = {
       id: randomUUID(),
       eventId: event,

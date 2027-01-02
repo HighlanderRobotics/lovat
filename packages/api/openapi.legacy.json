@@ -6950,7 +6950,8 @@
                 "post-match",
                 "live-drafts",
                 "watch-groups",
-                "match-briefs"
+                "match-briefs",
+                "picklist-workspaces"
               ]
             },
             "required": true,
@@ -6964,6 +6965,14 @@
             },
             "required": false,
             "name": "skip",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "eventId",
             "in": "query"
           }
         ],
@@ -8217,13 +8226,36 @@
                                             "slot": {
                                               "type": "string",
                                               "enum": [
-                                                "crossed"
+                                                "crossed",
+                                                "declined"
                                               ]
                                             }
                                           },
                                           "required": [
                                             "team",
                                             "slot"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "slot": {
+                                              "type": "string",
+                                              "enum": [
+                                                "skip-first",
+                                                "skip-second"
+                                              ]
+                                            },
+                                            "alliance": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 8
+                                            }
+                                          },
+                                          "required": [
+                                            "slot",
+                                            "alliance"
                                           ],
                                           "additionalProperties": false
                                         },
@@ -8258,6 +8290,46 @@
                                       ]
                                     },
                                     "maxItems": 300
+                                  },
+                                  "format": {
+                                    "type": "string",
+                                    "enum": [
+                                      "serpentine"
+                                    ]
+                                  },
+                                  "allianceCount": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 8
+                                  },
+                                  "allowDeclinedCaptains": {
+                                    "type": "boolean"
+                                  },
+                                  "backups": {
+                                    "type": "object",
+                                    "properties": {
+                                      "first": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "integer",
+                                          "exclusiveMinimum": 0
+                                        },
+                                        "maxItems": 300
+                                      },
+                                      "second": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "integer",
+                                          "exclusiveMinimum": 0
+                                        },
+                                        "maxItems": 300
+                                      }
+                                    },
+                                    "required": [
+                                      "first",
+                                      "second"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
@@ -8426,6 +8498,239 @@
                                   "brief"
                                 ],
                                 "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 128
+                                  },
+                                  "eventId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 128
+                                  },
+                                  "listId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 128
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  },
+                                  "mode": {
+                                    "type": "string",
+                                    "enum": [
+                                      "manual",
+                                      "weighted"
+                                    ]
+                                  },
+                                  "teams": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0
+                                    },
+                                    "maxItems": 300
+                                  },
+                                  "columns": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 120
+                                    },
+                                    "maxItems": 40
+                                  },
+                                  "noteColumns": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string",
+                                          "format": "uuid"
+                                        },
+                                        "name": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 60
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "name"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "maxItems": 8
+                                  },
+                                  "notes": {
+                                    "type": "object",
+                                    "additionalProperties": {
+                                      "type": "string",
+                                      "maxLength": 500
+                                    }
+                                  },
+                                  "pinned": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0
+                                    },
+                                    "maxItems": 300
+                                  },
+                                  "assessments": {
+                                    "type": "object",
+                                    "additionalProperties": {
+                                      "type": "object",
+                                      "properties": {
+                                        "tier": {
+                                          "type": "string",
+                                          "enum": [
+                                            "",
+                                            "S",
+                                            "A",
+                                            "B",
+                                            "C",
+                                            "D"
+                                          ]
+                                        },
+                                        "dnpReason": {
+                                          "type": "string",
+                                          "maxLength": 500
+                                        }
+                                      },
+                                      "required": [
+                                        "tier",
+                                        "dnpReason"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "criteria": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "metric": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 120
+                                        },
+                                        "weight": {
+                                          "type": "number",
+                                          "minimum": -10,
+                                          "maximum": 10
+                                        }
+                                      },
+                                      "required": [
+                                        "metric",
+                                        "weight"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "maxItems": 12
+                                  },
+                                  "layouts": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "name": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 60
+                                        },
+                                        "columns": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 120
+                                          },
+                                          "maxItems": 40
+                                        }
+                                      },
+                                      "required": [
+                                        "name",
+                                        "columns"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "maxItems": 12
+                                  },
+                                  "leases": {
+                                    "type": "object",
+                                    "additionalProperties": {
+                                      "type": "object",
+                                      "properties": {
+                                        "clientId": {
+                                          "type": "string",
+                                          "format": "uuid"
+                                        },
+                                        "actor": {
+                                          "type": "string",
+                                          "maxLength": 64
+                                        },
+                                        "editor": {
+                                          "type": "string",
+                                          "maxLength": 100
+                                        },
+                                        "expiresAt": {
+                                          "type": "integer",
+                                          "minimum": 0
+                                        }
+                                      },
+                                      "required": [
+                                        "clientId",
+                                        "actor",
+                                        "editor",
+                                        "expiresAt"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "clientId": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "change": {
+                                    "type": "string",
+                                    "enum": [
+                                      "edit",
+                                      "lease",
+                                      "restore"
+                                    ]
+                                  },
+                                  "restoreRevision": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "eventId",
+                                  "listId",
+                                  "name",
+                                  "mode",
+                                  "teams",
+                                  "columns",
+                                  "noteColumns",
+                                  "notes",
+                                  "pinned",
+                                  "assessments",
+                                  "criteria",
+                                  "layouts",
+                                  "leases",
+                                  "clientId",
+                                  "change"
+                                ],
+                                "additionalProperties": false
                               }
                             ]
                           },
@@ -8515,7 +8820,8 @@
                 "post-match",
                 "live-drafts",
                 "watch-groups",
-                "match-briefs"
+                "match-briefs",
+                "picklist-workspaces"
               ]
             },
             "required": true,
@@ -9778,13 +10084,36 @@
                                       "slot": {
                                         "type": "string",
                                         "enum": [
-                                          "crossed"
+                                          "crossed",
+                                          "declined"
                                         ]
                                       }
                                     },
                                     "required": [
                                       "team",
                                       "slot"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "slot": {
+                                        "type": "string",
+                                        "enum": [
+                                          "skip-first",
+                                          "skip-second"
+                                        ]
+                                      },
+                                      "alliance": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 8
+                                      }
+                                    },
+                                    "required": [
+                                      "slot",
+                                      "alliance"
                                     ],
                                     "additionalProperties": false
                                   },
@@ -9819,6 +10148,46 @@
                                 ]
                               },
                               "maxItems": 300
+                            },
+                            "format": {
+                              "type": "string",
+                              "enum": [
+                                "serpentine"
+                              ]
+                            },
+                            "allianceCount": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 8
+                            },
+                            "allowDeclinedCaptains": {
+                              "type": "boolean"
+                            },
+                            "backups": {
+                              "type": "object",
+                              "properties": {
+                                "first": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0
+                                  },
+                                  "maxItems": 300
+                                },
+                                "second": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0
+                                  },
+                                  "maxItems": 300
+                                }
+                              },
+                              "required": [
+                                "first",
+                                "second"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -9987,6 +10356,239 @@
                             "brief"
                           ],
                           "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128
+                            },
+                            "eventId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128
+                            },
+                            "listId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128
+                            },
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "mode": {
+                              "type": "string",
+                              "enum": [
+                                "manual",
+                                "weighted"
+                              ]
+                            },
+                            "teams": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0
+                              },
+                              "maxItems": 300
+                            },
+                            "columns": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 120
+                              },
+                              "maxItems": 40
+                            },
+                            "noteColumns": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 60
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 8
+                            },
+                            "notes": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "string",
+                                "maxLength": 500
+                              }
+                            },
+                            "pinned": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0
+                              },
+                              "maxItems": 300
+                            },
+                            "assessments": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "object",
+                                "properties": {
+                                  "tier": {
+                                    "type": "string",
+                                    "enum": [
+                                      "",
+                                      "S",
+                                      "A",
+                                      "B",
+                                      "C",
+                                      "D"
+                                    ]
+                                  },
+                                  "dnpReason": {
+                                    "type": "string",
+                                    "maxLength": 500
+                                  }
+                                },
+                                "required": [
+                                  "tier",
+                                  "dnpReason"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "criteria": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "metric": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 120
+                                  },
+                                  "weight": {
+                                    "type": "number",
+                                    "minimum": -10,
+                                    "maximum": 10
+                                  }
+                                },
+                                "required": [
+                                  "metric",
+                                  "weight"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 12
+                            },
+                            "layouts": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 60
+                                  },
+                                  "columns": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 120
+                                    },
+                                    "maxItems": 40
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "columns"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 12
+                            },
+                            "leases": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "object",
+                                "properties": {
+                                  "clientId": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "actor": {
+                                    "type": "string",
+                                    "maxLength": 64
+                                  },
+                                  "editor": {
+                                    "type": "string",
+                                    "maxLength": 100
+                                  },
+                                  "expiresAt": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  }
+                                },
+                                "required": [
+                                  "clientId",
+                                  "actor",
+                                  "editor",
+                                  "expiresAt"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "clientId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "change": {
+                              "type": "string",
+                              "enum": [
+                                "edit",
+                                "lease",
+                                "restore"
+                              ]
+                            },
+                            "restoreRevision": {
+                              "type": "string",
+                              "format": "uuid"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "eventId",
+                            "listId",
+                            "name",
+                            "mode",
+                            "teams",
+                            "columns",
+                            "noteColumns",
+                            "notes",
+                            "pinned",
+                            "assessments",
+                            "criteria",
+                            "layouts",
+                            "leases",
+                            "clientId",
+                            "change"
+                          ],
+                          "additionalProperties": false
                         }
                       ]
                     },
@@ -10061,7 +10663,8 @@
                 "post-match",
                 "live-drafts",
                 "watch-groups",
-                "match-briefs"
+                "match-briefs",
+                "picklist-workspaces"
               ]
             },
             "required": true,
@@ -11334,13 +11937,36 @@
                                 "slot": {
                                   "type": "string",
                                   "enum": [
-                                    "crossed"
+                                    "crossed",
+                                    "declined"
                                   ]
                                 }
                               },
                               "required": [
                                 "team",
                                 "slot"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "slot": {
+                                  "type": "string",
+                                  "enum": [
+                                    "skip-first",
+                                    "skip-second"
+                                  ]
+                                },
+                                "alliance": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 8
+                                }
+                              },
+                              "required": [
+                                "slot",
+                                "alliance"
                               ],
                               "additionalProperties": false
                             },
@@ -11375,6 +12001,46 @@
                           ]
                         },
                         "maxItems": 300
+                      },
+                      "format": {
+                        "type": "string",
+                        "enum": [
+                          "serpentine"
+                        ]
+                      },
+                      "allianceCount": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 8
+                      },
+                      "allowDeclinedCaptains": {
+                        "type": "boolean"
+                      },
+                      "backups": {
+                        "type": "object",
+                        "properties": {
+                          "first": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0
+                            },
+                            "maxItems": 300
+                          },
+                          "second": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0
+                            },
+                            "maxItems": 300
+                          }
+                        },
+                        "required": [
+                          "first",
+                          "second"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
@@ -11541,6 +12207,239 @@
                       "eventId",
                       "matchKey",
                       "brief"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "eventId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "listId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "mode": {
+                        "type": "string",
+                        "enum": [
+                          "manual",
+                          "weighted"
+                        ]
+                      },
+                      "teams": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        },
+                        "maxItems": 300
+                      },
+                      "columns": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "maxItems": 40
+                      },
+                      "noteColumns": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 8
+                      },
+                      "notes": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "string",
+                          "maxLength": 500
+                        }
+                      },
+                      "pinned": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        },
+                        "maxItems": 300
+                      },
+                      "assessments": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "properties": {
+                            "tier": {
+                              "type": "string",
+                              "enum": [
+                                "",
+                                "S",
+                                "A",
+                                "B",
+                                "C",
+                                "D"
+                              ]
+                            },
+                            "dnpReason": {
+                              "type": "string",
+                              "maxLength": 500
+                            }
+                          },
+                          "required": [
+                            "tier",
+                            "dnpReason"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "criteria": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "metric": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 120
+                            },
+                            "weight": {
+                              "type": "number",
+                              "minimum": -10,
+                              "maximum": 10
+                            }
+                          },
+                          "required": [
+                            "metric",
+                            "weight"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 12
+                      },
+                      "layouts": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60
+                            },
+                            "columns": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 120
+                              },
+                              "maxItems": 40
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "columns"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 12
+                      },
+                      "leases": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "properties": {
+                            "clientId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "actor": {
+                              "type": "string",
+                              "maxLength": 64
+                            },
+                            "editor": {
+                              "type": "string",
+                              "maxLength": 100
+                            },
+                            "expiresAt": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "clientId",
+                            "actor",
+                            "editor",
+                            "expiresAt"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "clientId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "change": {
+                        "type": "string",
+                        "enum": [
+                          "edit",
+                          "lease",
+                          "restore"
+                        ]
+                      },
+                      "restoreRevision": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "eventId",
+                      "listId",
+                      "name",
+                      "mode",
+                      "teams",
+                      "columns",
+                      "noteColumns",
+                      "notes",
+                      "pinned",
+                      "assessments",
+                      "criteria",
+                      "layouts",
+                      "leases",
+                      "clientId",
+                      "change"
                     ],
                     "additionalProperties": false
                   }
@@ -12794,13 +13693,36 @@
                                       "slot": {
                                         "type": "string",
                                         "enum": [
-                                          "crossed"
+                                          "crossed",
+                                          "declined"
                                         ]
                                       }
                                     },
                                     "required": [
                                       "team",
                                       "slot"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "slot": {
+                                        "type": "string",
+                                        "enum": [
+                                          "skip-first",
+                                          "skip-second"
+                                        ]
+                                      },
+                                      "alliance": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 8
+                                      }
+                                    },
+                                    "required": [
+                                      "slot",
+                                      "alliance"
                                     ],
                                     "additionalProperties": false
                                   },
@@ -12835,6 +13757,46 @@
                                 ]
                               },
                               "maxItems": 300
+                            },
+                            "format": {
+                              "type": "string",
+                              "enum": [
+                                "serpentine"
+                              ]
+                            },
+                            "allianceCount": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 8
+                            },
+                            "allowDeclinedCaptains": {
+                              "type": "boolean"
+                            },
+                            "backups": {
+                              "type": "object",
+                              "properties": {
+                                "first": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0
+                                  },
+                                  "maxItems": 300
+                                },
+                                "second": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0
+                                  },
+                                  "maxItems": 300
+                                }
+                              },
+                              "required": [
+                                "first",
+                                "second"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -13003,6 +13965,239 @@
                             "brief"
                           ],
                           "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128
+                            },
+                            "eventId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128
+                            },
+                            "listId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128
+                            },
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "mode": {
+                              "type": "string",
+                              "enum": [
+                                "manual",
+                                "weighted"
+                              ]
+                            },
+                            "teams": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0
+                              },
+                              "maxItems": 300
+                            },
+                            "columns": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 120
+                              },
+                              "maxItems": 40
+                            },
+                            "noteColumns": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 60
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 8
+                            },
+                            "notes": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "string",
+                                "maxLength": 500
+                              }
+                            },
+                            "pinned": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0
+                              },
+                              "maxItems": 300
+                            },
+                            "assessments": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "object",
+                                "properties": {
+                                  "tier": {
+                                    "type": "string",
+                                    "enum": [
+                                      "",
+                                      "S",
+                                      "A",
+                                      "B",
+                                      "C",
+                                      "D"
+                                    ]
+                                  },
+                                  "dnpReason": {
+                                    "type": "string",
+                                    "maxLength": 500
+                                  }
+                                },
+                                "required": [
+                                  "tier",
+                                  "dnpReason"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "criteria": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "metric": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 120
+                                  },
+                                  "weight": {
+                                    "type": "number",
+                                    "minimum": -10,
+                                    "maximum": 10
+                                  }
+                                },
+                                "required": [
+                                  "metric",
+                                  "weight"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 12
+                            },
+                            "layouts": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 60
+                                  },
+                                  "columns": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 120
+                                    },
+                                    "maxItems": 40
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "columns"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 12
+                            },
+                            "leases": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "object",
+                                "properties": {
+                                  "clientId": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "actor": {
+                                    "type": "string",
+                                    "maxLength": 64
+                                  },
+                                  "editor": {
+                                    "type": "string",
+                                    "maxLength": 100
+                                  },
+                                  "expiresAt": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  }
+                                },
+                                "required": [
+                                  "clientId",
+                                  "actor",
+                                  "editor",
+                                  "expiresAt"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "clientId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "change": {
+                              "type": "string",
+                              "enum": [
+                                "edit",
+                                "lease",
+                                "restore"
+                              ]
+                            },
+                            "restoreRevision": {
+                              "type": "string",
+                              "format": "uuid"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "eventId",
+                            "listId",
+                            "name",
+                            "mode",
+                            "teams",
+                            "columns",
+                            "noteColumns",
+                            "notes",
+                            "pinned",
+                            "assessments",
+                            "criteria",
+                            "layouts",
+                            "leases",
+                            "clientId",
+                            "change"
+                          ],
+                          "additionalProperties": false
                         }
                       ]
                     },
@@ -13117,7 +14312,8 @@
                 "post-match",
                 "live-drafts",
                 "watch-groups",
-                "match-briefs"
+                "match-briefs",
+                "picklist-workspaces"
               ]
             },
             "required": true,
@@ -14401,13 +15597,36 @@
                                       "slot": {
                                         "type": "string",
                                         "enum": [
-                                          "crossed"
+                                          "crossed",
+                                          "declined"
                                         ]
                                       }
                                     },
                                     "required": [
                                       "team",
                                       "slot"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "slot": {
+                                        "type": "string",
+                                        "enum": [
+                                          "skip-first",
+                                          "skip-second"
+                                        ]
+                                      },
+                                      "alliance": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 8
+                                      }
+                                    },
+                                    "required": [
+                                      "slot",
+                                      "alliance"
                                     ],
                                     "additionalProperties": false
                                   },
@@ -14442,6 +15661,46 @@
                                 ]
                               },
                               "maxItems": 300
+                            },
+                            "format": {
+                              "type": "string",
+                              "enum": [
+                                "serpentine"
+                              ]
+                            },
+                            "allianceCount": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 8
+                            },
+                            "allowDeclinedCaptains": {
+                              "type": "boolean"
+                            },
+                            "backups": {
+                              "type": "object",
+                              "properties": {
+                                "first": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0
+                                  },
+                                  "maxItems": 300
+                                },
+                                "second": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0
+                                  },
+                                  "maxItems": 300
+                                }
+                              },
+                              "required": [
+                                "first",
+                                "second"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -14610,6 +15869,239 @@
                             "brief"
                           ],
                           "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128
+                            },
+                            "eventId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128
+                            },
+                            "listId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128
+                            },
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "mode": {
+                              "type": "string",
+                              "enum": [
+                                "manual",
+                                "weighted"
+                              ]
+                            },
+                            "teams": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0
+                              },
+                              "maxItems": 300
+                            },
+                            "columns": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 120
+                              },
+                              "maxItems": 40
+                            },
+                            "noteColumns": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 60
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 8
+                            },
+                            "notes": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "string",
+                                "maxLength": 500
+                              }
+                            },
+                            "pinned": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0
+                              },
+                              "maxItems": 300
+                            },
+                            "assessments": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "object",
+                                "properties": {
+                                  "tier": {
+                                    "type": "string",
+                                    "enum": [
+                                      "",
+                                      "S",
+                                      "A",
+                                      "B",
+                                      "C",
+                                      "D"
+                                    ]
+                                  },
+                                  "dnpReason": {
+                                    "type": "string",
+                                    "maxLength": 500
+                                  }
+                                },
+                                "required": [
+                                  "tier",
+                                  "dnpReason"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "criteria": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "metric": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 120
+                                  },
+                                  "weight": {
+                                    "type": "number",
+                                    "minimum": -10,
+                                    "maximum": 10
+                                  }
+                                },
+                                "required": [
+                                  "metric",
+                                  "weight"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 12
+                            },
+                            "layouts": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 60
+                                  },
+                                  "columns": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 120
+                                    },
+                                    "maxItems": 40
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "columns"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 12
+                            },
+                            "leases": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "object",
+                                "properties": {
+                                  "clientId": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "actor": {
+                                    "type": "string",
+                                    "maxLength": 64
+                                  },
+                                  "editor": {
+                                    "type": "string",
+                                    "maxLength": 100
+                                  },
+                                  "expiresAt": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  }
+                                },
+                                "required": [
+                                  "clientId",
+                                  "actor",
+                                  "editor",
+                                  "expiresAt"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "clientId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "change": {
+                              "type": "string",
+                              "enum": [
+                                "edit",
+                                "lease",
+                                "restore"
+                              ]
+                            },
+                            "restoreRevision": {
+                              "type": "string",
+                              "format": "uuid"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "eventId",
+                            "listId",
+                            "name",
+                            "mode",
+                            "teams",
+                            "columns",
+                            "noteColumns",
+                            "notes",
+                            "pinned",
+                            "assessments",
+                            "criteria",
+                            "layouts",
+                            "leases",
+                            "clientId",
+                            "change"
+                          ],
+                          "additionalProperties": false
                         }
                       ]
                     },
@@ -14689,6 +16181,468 @@
           },
           "428": {
             "description": "Conditional revision required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiErrorResponse"
+          }
+        }
+      }
+    },
+    "/v1/manager/workspace/picklist-workspaces/{id}/history": {
+      "get": {
+        "tags": [
+          "Manager - Workspace"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Read recent picklist workspace revisions",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recent edit revisions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "revision": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "revision",
+                          "createdAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid payload or event association",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Dashboard JWT, verified team, and scouting-lead role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting or previously processed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Revision changed; refresh before retrying",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiErrorResponse"
+          }
+        }
+      }
+    },
+    "/v1/manager/workspace/picklist-workspaces/{id}/history/{revision}": {
+      "get": {
+        "tags": [
+          "Manager - Workspace"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Read an authorized picklist snapshot for restoration",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "revision",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Historical snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "eventId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "listId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "manual",
+                        "weighted"
+                      ]
+                    },
+                    "teams": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0
+                      },
+                      "maxItems": 300
+                    },
+                    "columns": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "maxItems": 40
+                    },
+                    "noteColumns": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 60
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 8
+                    },
+                    "notes": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "maxLength": 500
+                      }
+                    },
+                    "pinned": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0
+                      },
+                      "maxItems": 300
+                    },
+                    "assessments": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "tier": {
+                            "type": "string",
+                            "enum": [
+                              "",
+                              "S",
+                              "A",
+                              "B",
+                              "C",
+                              "D"
+                            ]
+                          },
+                          "dnpReason": {
+                            "type": "string",
+                            "maxLength": 500
+                          }
+                        },
+                        "required": [
+                          "tier",
+                          "dnpReason"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "criteria": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "metric": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 120
+                          },
+                          "weight": {
+                            "type": "number",
+                            "minimum": -10,
+                            "maximum": 10
+                          }
+                        },
+                        "required": [
+                          "metric",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 12
+                    },
+                    "layouts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 60
+                          },
+                          "columns": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 120
+                            },
+                            "maxItems": 40
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "columns"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 12
+                    },
+                    "leases": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "clientId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "actor": {
+                            "type": "string",
+                            "maxLength": 64
+                          },
+                          "editor": {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          "expiresAt": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "clientId",
+                          "actor",
+                          "editor",
+                          "expiresAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "clientId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "change": {
+                      "type": "string",
+                      "enum": [
+                        "edit",
+                        "lease",
+                        "restore"
+                      ]
+                    },
+                    "restoreRevision": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "eventId",
+                    "listId",
+                    "name",
+                    "mode",
+                    "teams",
+                    "columns",
+                    "noteColumns",
+                    "notes",
+                    "pinned",
+                    "assessments",
+                    "criteria",
+                    "layouts",
+                    "leases",
+                    "clientId",
+                    "change"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid payload or event association",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Dashboard JWT, verified team, and scouting-lead role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting or previously processed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Revision changed; refresh before retrying",
             "content": {
               "application/json": {
                 "schema": {

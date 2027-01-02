@@ -61,6 +61,8 @@ test('desktop picklists sort, compare and keep local assessments and draft actio
 	await live.getByRole('button', { name: 'Live draft', exact: true }).click();
 	const draft = live.getByRole('region', { name: 'Live draft', exact: true });
 	await expect(draft).toContainText('Local practice draft');
+	const clock = draft.getByRole('region', { name: 'On the clock' });
+	await expect(clock.getByRole('heading')).toHaveText('A1 · Set captain');
 	const draftRows = draft
 		.getByRole('region', { name: 'Draft rankings' })
 		.locator('tbody tr');
@@ -77,9 +79,12 @@ test('desktop picklists sort, compare and keep local assessments and draft actio
 			.locator('tbody tr')
 			.first(),
 	).toContainText('114');
+	await expect(clock.getByRole('heading')).toHaveText('A2 · Set captain');
 	await draft
 		.getByRole('button', { name: 'Record draft action for 8033', exact: true })
 		.click();
+	await action.getByRole('combobox', { name: /Action/ }).click();
+	await action.getByRole('option', { name: 'Cross off team' }).click();
 	await action.getByRole('button', { name: 'Record action' }).click();
 	await expect(draftRows.filter({ hasText: '8033' })).toContainText(
 		'Crossed off',

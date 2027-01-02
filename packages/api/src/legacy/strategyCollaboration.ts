@@ -15,6 +15,7 @@ const resourceValue = z.union([
   resourceSchemas["live-drafts"],
   resourceSchemas["watch-groups"],
   resourceSchemas["match-briefs"],
+  resourceSchemas["picklist-workspaces"],
 ]);
 const record = z.object({
   id: z.string(),
@@ -63,7 +64,10 @@ export function registerStrategyCollaborationPaths(registry: OpenAPIRegistry) {
       "Lists the authenticated team's resources. Live drafts, watch groups and match briefs must be read by their event-specific identifier instead.",
     request: {
       params: z.object({ kind: kindSchema }),
-      query: z.object({ skip: z.number().int().min(0).optional() }),
+      query: z.object({
+        skip: z.number().int().min(0).optional(),
+        eventId: z.string().optional(),
+      }),
     },
     responses: {
       200: {
@@ -141,6 +145,54 @@ export function registerStrategyCollaborationPaths(registry: OpenAPIRegistry) {
       428: { description: "Conditional revision required" },
     },
     security,
+  });
+  const historyPath = "/v1/manager/workspace/picklist-workspaces/{id}/history";
+  registry.registerPath({
+    method: "get",
+    path: historyPath,
+    tags,
+    security,
+    summary: "Read recent picklist workspace revisions",
+    request: { params: z.object({ id: z.string().min(1).max(128) }) },
+    responses: {
+      200: {
+        description: "Recent edit revisions",
+        content: {
+          "application/json": {
+            schema: z.object({
+              items: z.array(
+                z.object({ revision: z.string(), createdAt: z.string() }),
+              ),
+            }),
+          },
+        },
+      },
+      ...adminErrors,
+    },
+  });
+  registry.registerPath({
+    method: "get",
+    path: historyPath + "/{revision}",
+    tags,
+    security,
+    summary: "Read an authorized picklist snapshot for restoration",
+    request: {
+      params: z.object({
+        id: z.string().min(1).max(128),
+        revision: z.string().uuid(),
+      }),
+    },
+    responses: {
+      200: {
+        description: "Historical snapshot",
+        content: {
+          "application/json": {
+            schema: resourceSchemas["picklist-workspaces"],
+          },
+        },
+      },
+      ...adminErrors,
+    },
   });
   const merge = "/v1/manager/picklist-merges";
   const mergeTags = ["Manager - Picklist merge"];

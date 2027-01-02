@@ -25,7 +25,14 @@ import {
   liveDraftSchema,
   watchGroupsSchema,
   matchBriefSchema,
+  picklistWorkspaceSchema,
 } from "@lovat/api/dashboard";
+
+import {
+  assertPicklistEvent,
+  registerPicklistWorkspaceHistory,
+  validatePicklistWorkspace,
+} from "./picklistWorkspace.js";
 
 const path = "/v1/manager/workspace/:kind";
 function readable(ctx: Context) {
@@ -54,18 +61,27 @@ function record(row: {
   };
 }
 export function registerDashboard(router: ServiceRouter) {
+  registerPicklistWorkspaceHistory(router);
   router.add("GET", path, "verified", async (ctx) => {
     if (
       ["live-drafts", "watch-groups", "match-briefs"].includes(ctx.params.kind)
     )
       notFound("Read shared strategy items by event");
     if (ctx.params.kind === "post-match") writable(ctx);
+    const event =
+      ctx.params.kind === "picklist-workspaces"
+        ? input(z.string().min(1).max(100), ctx.query.eventId)
+        : undefined;
+    if (event) await assertPicklistEvent(ctx, event);
     const skip = input(
       z.coerce.number().int().min(0).max(100000).default(0),
       ctx.query.skip,
     );
     const rows = await ctx.db.dashboardResource.findMany({
-      where: readable(ctx),
+      where: {
+        ...readable(ctx),
+        ...(event ? { id: { startsWith: event + ":" } } : {}),
+      },
       orderBy: { id: "asc" },
       skip,
       take: 21,
@@ -87,6 +103,8 @@ export function registerDashboard(router: ServiceRouter) {
     };
   });
   router.add("GET", path + "/:id", "verified", async (ctx) => {
+    if (ctx.params.kind === "picklist-workspaces")
+      await assertPicklistEvent(ctx, ctx.params.id.split(":")[0]);
     if (
       ["live-drafts", "watch-groups", "match-briefs"].includes(ctx.params.kind)
     ) {
@@ -354,9 +372,14 @@ export function registerDashboard(router: ServiceRouter) {
               "Your team must attend this tournament",
             );
           if (
-            [...draft.baseline, ...draft.actions.map((a) => a.team)].some(
-              (number) => !allowed.has(number),
-            )
+            [
+              ...draft.baseline,
+              ...draft.actions.flatMap((action) =>
+                "team" in action ? [action.team] : [],
+              ),
+              ...(draft.backups?.first ?? []),
+              ...(draft.backups?.second ?? []),
+            ].some((number) => !allowed.has(number))
           )
             throw new HttpError(
               400,
@@ -442,8 +465,26 @@ export function registerDashboard(router: ServiceRouter) {
               );
           }
         }
+        const workspace =
+          kind === "picklist-workspaces"
+            ? await (async () => {
+                if (deleting)
+                  throw new HttpError(
+                    400,
+                    "INVALID_REQUEST",
+                    "Archive this list using a new name instead of deleting shared work",
+                  );
+                return validatePicklistWorkspace(
+                  tx,
+                  ctx,
+                  input(picklistWorkspaceSchema, value),
+                  current?.payload,
+                );
+              })()
+            : null;
         const revision = randomUUID();
-        const payload = (storedValue ??
+        const payload = (workspace ??
+          storedValue ??
           current!.payload) as Prisma.InputJsonValue;
         const privateItem =
           kind === "strategies" && value && "private" in value

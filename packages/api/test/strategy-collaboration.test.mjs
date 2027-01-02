@@ -74,3 +74,44 @@ test("merge contracts reject duplicate teams and any strategy data beyond rank o
     false,
   );
 });
+
+test("serpentine draft validates skips, roster backups, and event-specific captain eligibility", () => {
+  const plan = {
+    id: "2026casnf",
+    eventId: "2026casnf",
+    baseline: [11, 12, 13, 14],
+    format: "serpentine",
+    allianceCount: 2,
+    allowDeclinedCaptains: true,
+    backups: { first: [13], second: [14] },
+    actions: [
+      { slot: "declined", team: 11 },
+      { slot: "captain", team: 11, alliance: 1 },
+      { slot: "captain", team: 12, alliance: 2 },
+      { slot: "skip-first", alliance: 1 },
+      { slot: "first", team: 13, alliance: 2 },
+      { slot: "skip-second", alliance: 2 },
+      { slot: "second", team: 14, alliance: 1 },
+    ],
+  };
+  assert.ok(liveDraftSchema.safeParse(plan).success);
+  assert.equal(
+    liveDraftSchema.safeParse({ ...plan, allowDeclinedCaptains: false })
+      .success,
+    false,
+  );
+  assert.equal(
+    liveDraftSchema.safeParse({
+      ...plan,
+      actions: [...plan.actions.slice(0, 5), plan.actions[6]],
+    }).success,
+    false,
+  );
+  assert.equal(
+    liveDraftSchema.safeParse({
+      ...plan,
+      backups: { first: [13, 13], second: [] },
+    }).success,
+    false,
+  );
+});

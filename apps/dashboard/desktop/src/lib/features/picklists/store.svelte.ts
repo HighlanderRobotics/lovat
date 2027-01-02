@@ -13,6 +13,7 @@ import {
 	type PicklistAnalysisTeam,
 } from '#lib/api/endpoints.ts';
 import { picklistWeights, picklistWeightNames } from '#lib/metrics.ts';
+import { listWorkspaces, readWorkspace } from './workspace/collaboration.ts';
 import { selectedCustomWeights } from './custom-form-metrics.ts';
 import {
 	picklistScores,
@@ -22,7 +23,7 @@ import {
 export const picklistTeams = [114, 5940, 8033, 7426] as const;
 
 export interface Picklist {
-	source?: 'shared' | 'mutable' | 'local';
+	source?: 'shared' | 'mutable' | 'local' | 'workspace';
 	eventId?: string | null;
 	contributions?: PicklistAnalysisTeam[];
 	id: string;
@@ -65,36 +66,58 @@ export class PicklistsStore {
 		);
 		this.picklists = Array.isArray(local) ? local : [];
 		if (data.kind === 'api') {
-			const [shared, mutable] = await Promise.all([
+			const [shared, mutable, workspaces] = await Promise.all([
 				sharedPicklistsQuery().fn(),
 				mutablePicklistsQuery().fn(),
+				listWorkspaces(eventId).catch(() => []),
 			]);
 			if (context !== this.context) return;
 			this.picklists = [
 				...this.picklists.filter(
 					(item) => !item.source || item.source === 'local',
 				),
-				...shared.map((item) => ({
-					id: item.id,
-					name: item.title,
-					byline: item.author ?? 'Shared with team',
-					teams: [],
+				...shared
+					.filter((item) => !workspaces.some((w) => w.value.listId === item.id))
+					.map((item) => ({
+						id: item.id,
+						name: item.title,
+						byline: item.author ?? 'Shared with team',
+						teams: [],
+						weights: {},
+						source: 'shared' as const,
+						shared: true,
+					})),
+				...mutable
+					.filter(
+						(item) => !workspaces.some((w) => w.value.listId === item.uuid),
+					)
+					.map((item) => ({
+						id: item.uuid,
+						eventId: item.tournamentKey,
+						name: item.name,
+						byline: item.author ?? 'Shared with team',
+						teams: [],
+						weights: {},
+						source: 'mutable' as const,
+						shared: true,
+						unlocked: true,
+					})),
+				...workspaces.map(({ value }) => ({
+					id: value.listId,
+					eventId: value.eventId,
+					source: 'workspace' as const,
+					name: value.name,
+					byline: 'Shared workspace',
+					teams: value.teams,
 					weights: {},
-					source: 'shared' as const,
 					shared: true,
-				})),
-				...mutable.map((item) => ({
-					id: item.uuid,
-					eventId: item.tournamentKey,
-					name: item.name,
-					byline: item.author ?? 'Shared with team',
-					teams: [],
-					weights: {},
-					source: 'mutable' as const,
-					shared: true,
-					unlocked: true,
+					unlocked: value.mode === 'manual',
 				})),
 			];
+			const ids = new Set(workspaces.map((w) => w.value.listId));
+			this.picklists = this.picklists.filter(
+				(p) => p.source === 'workspace' || !ids.has(p.id),
+			);
 		}
 		const selected = loadDraft(
 			this.partition,
@@ -154,8 +177,9 @@ export class PicklistsStore {
 	}
 	availableAtEvent(item: Picklist, eventId: string | undefined) {
 		return (
-			!selectedCustomWeights(item.weights).length ||
-			(!!eventId && eventId === item.eventId)
+			(item.source !== 'workspace' || item.eventId === eventId) &&
+			(!selectedCustomWeights(item.weights).length ||
+				(!!eventId && eventId === item.eventId))
 		);
 	}
 	canCompare(item: Picklist, eventId: string | undefined) {
@@ -178,7 +202,11 @@ export class PicklistsStore {
 		const context = this.context;
 		const partition = this.partition;
 		let teams: number[];
-		if (data.kind === 'api' && item.source === 'mutable') {
+		if (data.kind === 'api' && item.source === 'workspace') {
+			const resource = await readWorkspace(eventId + ':' + item.id);
+			if (!resource) throw new Error('Shared workspace unavailable.');
+			teams = resource.value.teams;
+		} else if (data.kind === 'api' && item.source === 'mutable') {
 			const record = await getMutablePicklist(id);
 			if (record.tournamentKey !== eventId)
 				throw new Error('Picklist is not from this event.');

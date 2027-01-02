@@ -265,7 +265,15 @@ const rosterOrder = z
   .max(300)
   .refine((teams) => new Set(teams).size === teams.length, "Duplicate teams");
 const draftActionSchema = z.union([
-  z.object({ team: rosterNumber, slot: z.literal("crossed") }).strict(),
+  z
+    .object({ team: rosterNumber, slot: z.enum(["crossed", "declined"]) })
+    .strict(),
+  z
+    .object({
+      slot: z.enum(["skip-first", "skip-second"]),
+      alliance: z.number().int().min(1).max(8),
+    })
+    .strict(),
   z
     .object({
       team: rosterNumber,
@@ -280,23 +288,51 @@ export const liveDraftSchema = z
     eventId: id,
     baseline: rosterOrder,
     actions: z.array(draftActionSchema).max(300),
+    format: z.literal("serpentine").optional(),
+    allianceCount: z.number().int().min(1).max(8).optional(),
+    allowDeclinedCaptains: z.boolean().optional(),
+    backups: z
+      .object({
+        first: rosterOrder.pipe(z.array(rosterNumber).max(6)),
+        second: rosterOrder.pipe(z.array(rosterNumber).max(6)),
+      })
+      .strict()
+      .optional(),
   })
   .strict()
   .superRefine((plan, ctx) => {
     const used = new Set<number>(),
+      declined = new Set<number>(),
       slots = new Set<string>();
+    const forward = Array.from(
+      { length: plan.allianceCount ?? 8 },
+      (_, i) => i + 1,
+    );
+    const turns = [
+      ...forward.map((n) => n + ":captain"),
+      ...forward.map((n) => n + ":first"),
+      ...[...forward].reverse().map((n) => n + ":second"),
+    ];
     for (const action of plan.actions) {
-      const key =
-        "alliance" in action ? action.alliance + ":" + action.slot : null;
+      const slot =
+        action.slot === "skip-first"
+          ? "first"
+          : action.slot === "skip-second"
+            ? "second"
+            : action.slot;
+      const key = "alliance" in action ? action.alliance + ":" + slot : null;
+      const team = "team" in action ? action.team : null;
       if (
-        used.has(action.team) ||
-        (key && slots.has(key)) ||
+        (team !== null &&
+          (used.has(team) ||
+            (declined.has(team) &&
+              !(action.slot === "captain" && plan.allowDeclinedCaptains)))) ||
         ("alliance" in action &&
-          action.slot !== "captain" &&
-          !slots.has(action.alliance + ":captain")) ||
-        ("alliance" in action &&
-          action.slot === "second" &&
-          !slots.has(action.alliance + ":first"))
+          (!forward.includes(action.alliance) ||
+            (key !== null && slots.has(key)) ||
+            (plan.format === "serpentine" && key !== turns[slots.size]) ||
+            (slot !== "captain" && !slots.has(action.alliance + ":captain")) ||
+            (slot === "second" && !slots.has(action.alliance + ":first"))))
       ) {
         ctx.addIssue({
           code: "custom",
@@ -304,7 +340,10 @@ export const liveDraftSchema = z
         });
         return;
       }
-      used.add(action.team);
+      if (team !== null) {
+        if (action.slot === "declined") declined.add(team);
+        else used.add(team);
+      }
       if (key) slots.add(key);
     }
   });
@@ -381,6 +420,93 @@ export const matchBriefSchema = z
   })
   .strict();
 
+const picklistNoteColumn = z
+  .object({ id: z.string().uuid(), name: z.string().trim().min(1).max(60) })
+  .strict();
+const picklistCell = z.string().regex(/^[1-9]\d{0,9}:[0-9a-f-]{36}$/i);
+const picklistLease = z
+  .object({
+    clientId: z.string().uuid(),
+    actor: z.string().max(64),
+    editor: z.string().max(100),
+    expiresAt: z.number().int().nonnegative(),
+  })
+  .strict();
+export const picklistWorkspaceSchema = z
+  .object({
+    id,
+    eventId: id,
+    listId: id,
+    name: z.string().trim().min(1).max(100),
+    mode: z.enum(["manual", "weighted"]),
+    teams: rosterOrder,
+    columns: z
+      .array(z.string().min(1).max(120))
+      .max(40)
+      .refine((a) => new Set(a).size === a.length),
+    noteColumns: z
+      .array(picklistNoteColumn)
+      .max(8)
+      .refine((a) => new Set(a.map((c) => c.id)).size === a.length),
+    notes: z.record(picklistCell, z.string().max(500)),
+    pinned: rosterOrder,
+    assessments: z.record(
+      z.string().regex(/^[1-9]\d{0,9}$/),
+      z
+        .object({
+          tier: z.enum(["", "S", "A", "B", "C", "D"]),
+          dnpReason: z.string().max(500),
+        })
+        .strict(),
+    ),
+    criteria: z
+      .array(
+        z
+          .object({
+            metric: z.string().min(1).max(120),
+            weight: z.number().min(-10).max(10),
+          })
+          .strict(),
+      )
+      .max(12)
+      .refine((a) => new Set(a.map((c) => c.metric)).size === a.length),
+    layouts: z
+      .array(
+        z
+          .object({
+            name: z.string().trim().min(1).max(60),
+            columns: z.array(z.string().min(1).max(120)).max(40),
+          })
+          .strict(),
+      )
+      .max(12),
+    leases: z.record(picklistCell, picklistLease),
+    clientId: z.string().uuid(),
+    change: z.enum(["edit", "lease", "restore"]),
+    restoreRevision: z.string().uuid().optional(),
+  })
+  .strict()
+  .superRefine((v, ctx) => {
+    const teams = new Set(v.teams),
+      columns = new Set(v.noteColumns.map((c) => c.id));
+    const validCell = (key: string) => {
+      const [team, column] = key.split(":");
+      return teams.has(Number(team)) && columns.has(column);
+    };
+    if (
+      v.id !== v.eventId + ":" + v.listId ||
+      v.pinned.some((n) => !teams.has(n)) ||
+      Object.keys(v.assessments).some((n) => !teams.has(Number(n))) ||
+      [...Object.keys(v.notes), ...Object.keys(v.leases)].some(
+        (k) => !validCell(k),
+      ) ||
+      Object.keys(v.leases).length > 40 ||
+      (v.change === "restore") !== !!v.restoreRevision
+    )
+      ctx.addIssue({ code: "custom", message: "Invalid picklist workspace" });
+  });
+export type PicklistWorkspaceDocument = z.infer<typeof picklistWorkspaceSchema>;
+
 export const resourceSchemas = {
   forms: formSchema,
   templates: templateSchema,
@@ -389,6 +515,7 @@ export const resourceSchemas = {
   "live-drafts": liveDraftSchema,
   "watch-groups": watchGroupsSchema,
   "match-briefs": matchBriefSchema,
+  "picklist-workspaces": picklistWorkspaceSchema,
 };
 export const kindSchema = z.enum([
   "forms",
@@ -398,6 +525,7 @@ export const kindSchema = z.enum([
   "live-drafts",
   "watch-groups",
   "match-briefs",
+  "picklist-workspaces",
 ]);
 
 export type DashboardForm = z.infer<typeof formSchema>;

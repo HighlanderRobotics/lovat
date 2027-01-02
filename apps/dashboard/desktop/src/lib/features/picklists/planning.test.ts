@@ -58,7 +58,7 @@ describe('desktop picklist planning', () => {
 });
 describe('local live draft', () => {
 	test('records valid slots and crosses, forbids duplicate picks, derives deltas, and undoes', () => {
-		const original = newDraft([114, 5940, 8033, 7426]);
+		const original = { ...newDraft([114, 5940, 8033, 7426]), allianceCount: 1 };
 		expect(
 			canRecord(original, { team: 8033, slot: 'first', alliance: 1 }),
 		).toBe(false);

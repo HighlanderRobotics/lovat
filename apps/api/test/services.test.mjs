@@ -50,8 +50,10 @@ test("every inventoried legacy HTTP route has exactly one replacement", () => {
       1,
       route.method + " " + route.path,
     );
-  assert.equal(endpoints.length, routes.length + 41);
+  assert.equal(endpoints.length, routes.length + 43);
   for (const [method, path] of [
+    ["GET", "/v1/manager/workspace/picklist-workspaces/:id/history"],
+    ["GET", "/v1/manager/workspace/picklist-workspaces/:id/history/:revision"],
     ["GET", "/collection/forms"],
     ["POST", "/collection/forms/:id/photos"],
     ["GET", "/v1/manager/form-photos"],
@@ -85,7 +87,7 @@ test("every inventoried legacy HTTP route has exactly one replacement", () => {
     );
   assert.equal(
     router.endpoints.filter((e) => e.module.endsWith("/dashboard.ts")).length,
-    4,
+    6,
   );
 });
 test("Dashboard read routes coexist with legacy routes in the HTTP app", async () => {

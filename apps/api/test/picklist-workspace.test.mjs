@@ -1,0 +1,147 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { test } from "node:test";
+import { picklistWorkspaceSchema } from "@lovat/api/dashboard";
+import { validatePicklistWorkspace } from "../dist/services/picklistWorkspace.js";
+const eventId = "2026test",
+  listId = randomUUID(),
+  noteId = randomUUID(),
+  clientId = randomUUID(),
+  clientB = randomUUID(),
+  cell = "1:" + noteId;
+const doc = () => ({
+  id: eventId + ":" + listId,
+  eventId,
+  listId,
+  name: "First pick",
+  mode: "manual",
+  teams: [1, 2],
+  columns: ["rank"],
+  noteColumns: [{ id: noteId, name: "notes" }],
+  notes: {},
+  pinned: [],
+  assessments: {},
+  criteria: [],
+  layouts: [],
+  leases: {},
+  clientId,
+  change: "edit",
+});
+const ctx = (id) => ({
+  session: { tokenType: "jwt", user: { id, username: id, teamNumber: 1 } },
+});
+const tx = {
+  teamTournament: {
+    findMany: async () => [{ teamNumber: 1 }, { teamNumber: 2 }],
+  },
+  dashboardResourceRevision: {
+    findFirst: async () => ({ payload: doc(), deleted: false }),
+  },
+};
+test("shared workspace validates event order, cells, leases and scope", async () => {
+  assert.equal(picklistWorkspaceSchema.safeParse(doc()).success, true);
+  assert.equal(
+    picklistWorkspaceSchema.safeParse({ ...doc(), teams: [1, 1] }).success,
+    false,
+  );
+  assert.equal(
+    picklistWorkspaceSchema.safeParse({
+      ...doc(),
+      notes: { ["3:" + noteId]: "invalid" },
+    }).success,
+    false,
+  );
+  await assert.rejects(
+    validatePicklistWorkspace(tx, ctx("a"), { ...doc(), teams: [1, 4] }, null),
+    /roster/,
+  );
+  const initial = await validatePicklistWorkspace(
+    tx,
+    ctx("a"),
+    doc(),
+    null,
+    1000,
+  );
+  const locked = await validatePicklistWorkspace(
+    tx,
+    ctx("a"),
+    {
+      ...initial,
+      change: "lease",
+      leases: {
+        [cell]: { clientId, actor: "", editor: "spoofed", expiresAt: 9e12 },
+      },
+    },
+    initial,
+    1000,
+  );
+  assert.equal(locked.leases[cell].editor, "a");
+  assert.equal(locked.leases[cell].expiresAt, 121000);
+  const stale = {
+    ...locked,
+    clientId: clientB,
+    notes: { [cell]: "bad" },
+    change: "edit",
+  };
+  await assert.rejects(
+    validatePicklistWorkspace(tx, ctx("b"), stale, locked, 1200),
+    /Acquire/,
+  );
+  await assert.rejects(
+    validatePicklistWorkspace(
+      tx,
+      ctx("b"),
+      { ...locked, clientId: clientB, leases: {}, change: "lease" },
+      locked,
+      1200,
+    ),
+    /owns/,
+  );
+  const edited = await validatePicklistWorkspace(
+    tx,
+    ctx("a"),
+    { ...locked, notes: { [cell]: "accurate" }, leases: {}, change: "edit" },
+    locked,
+    2000,
+  );
+  assert.equal(edited.notes[cell], "accurate");
+  assert.deepEqual(edited.leases, {});
+  const newer = await validatePicklistWorkspace(
+    tx,
+    ctx("b"),
+    {
+      ...locked,
+      clientId: clientB,
+      change: "lease",
+      leases: {
+        [cell]: { clientId: clientB, actor: "", editor: "", expiresAt: 99 },
+      },
+    },
+    locked,
+    121001,
+  );
+  assert.equal(newer.leases[cell].editor, "b");
+  await assert.rejects(
+    validatePicklistWorkspace(
+      tx,
+      ctx("a"),
+      { ...newer, clientId, change: "restore", restoreRevision: randomUUID() },
+      newer,
+      121002,
+    ),
+    /Another editor/,
+  );
+  const restored = await validatePicklistWorkspace(
+    tx,
+    ctx("b"),
+    {
+      ...newer,
+      clientId: clientB,
+      change: "restore",
+      restoreRevision: randomUUID(),
+    },
+    newer,
+    121002,
+  );
+  assert.deepEqual(restored.notes, {});
+});
