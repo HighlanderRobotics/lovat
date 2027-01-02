@@ -132,7 +132,16 @@ const api = createApi({
   origins,
   log: (event) => console.log(JSON.stringify(event)),
 });
+const pilot =
+  process.env.LOVAT_AUTH_PILOT === "1"
+    ? (await import("./auth-pilot.js")).createPilot(
+        db,
+        process.env,
+        state.limiter,
+      )
+    : undefined;
 export const runtime = startApi(api, {
+  pilot,
   port,
   hostname: process.env.HOST ?? "0.0.0.0",
   db,

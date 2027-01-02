@@ -22,12 +22,13 @@
     "bun": "1.4.4"
   },
   "dependencies": {
+    "@lovat/analysis": "link:../../packages/analysis",
     "@lovat/api": "link:../../packages/api",
     "@lovat/contracts": "link:../../packages/contracts",
-    "@lovat/games": "link:../../packages/games",
     "@lovat/db": "link:../../packages/db",
-    "@lovat/analysis": "link:../../packages/analysis",
+    "@lovat/games": "link:../../packages/games",
     "@sinclair/typebox": "0.34.52",
+    "better-auth": "1.7.32",
     "elysia": "1.4.32",
     "ioredis": "6.1.1",
     "jose": "6.2.12",

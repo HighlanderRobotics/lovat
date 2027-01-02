@@ -10,6 +10,7 @@ export function startApi(
     hostname?: string;
     db?: PrismaClient;
     origins?: readonly string[];
+    pilot?: (request: Request, peer?: string) => Promise<Response>;
     v2?: {
       fetch(request: Request, peer?: string): Response | Promise<Response>;
       stopAccepting(): void;
@@ -34,6 +35,12 @@ export function startApi(
         if (result !== false) return result;
       }
       const peer = server.requestIP(request)?.address;
+      if (
+        options.pilot &&
+        new URL(request.url).pathname.startsWith("/api/auth/")
+      ) {
+        return options.pilot(request, peer);
+      }
       if (options.v2 && new URL(request.url).pathname.startsWith("/v2/app/")) {
         return options.v2.fetch(request, peer);
       }
