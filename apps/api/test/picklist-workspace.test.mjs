@@ -175,3 +175,31 @@ test("removed teams are a reversible roster subset and keep their notes", async 
   assert.deepEqual(restored.removedTeams, []);
   assert.equal(restored.notes[cell], "Keep this note");
 });
+
+test("column ordering accepts existing metric, note and summary columns only", () => {
+  const original = doc();
+  const order = [
+    noteId,
+    "record",
+    ...original.columns.filter((id) => id !== "rank"),
+  ];
+  assert.equal(
+    picklistWorkspaceSchema.safeParse({ ...original, columnOrder: order })
+      .success,
+    true,
+  );
+  assert.equal(
+    picklistWorkspaceSchema.safeParse({
+      ...original,
+      columnOrder: [...order, "unknown"],
+    }).success,
+    false,
+  );
+  assert.equal(
+    picklistWorkspaceSchema.safeParse({
+      ...original,
+      columnOrder: [noteId, noteId],
+    }).success,
+    false,
+  );
+});

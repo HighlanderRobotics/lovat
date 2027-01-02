@@ -8554,6 +8554,15 @@
                                     },
                                     "maxItems": 40
                                   },
+                                  "columnOrder": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 120
+                                    },
+                                    "maxItems": 50
+                                  },
                                   "noteColumns": {
                                     "type": "array",
                                     "items": {
@@ -10420,6 +10429,15 @@
                               },
                               "maxItems": 40
                             },
+                            "columnOrder": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 120
+                              },
+                              "maxItems": 50
+                            },
                             "noteColumns": {
                               "type": "array",
                               "items": {
@@ -12281,6 +12299,15 @@
                         },
                         "maxItems": 40
                       },
+                      "columnOrder": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "maxItems": 50
+                      },
                       "noteColumns": {
                         "type": "array",
                         "items": {
@@ -14044,6 +14071,15 @@
                                 "maxLength": 120
                               },
                               "maxItems": 40
+                            },
+                            "columnOrder": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 120
+                              },
+                              "maxItems": 50
                             },
                             "noteColumns": {
                               "type": "array",
@@ -15957,6 +15993,15 @@
                               },
                               "maxItems": 40
                             },
+                            "columnOrder": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 120
+                              },
+                              "maxItems": 50
+                            },
                             "noteColumns": {
                               "type": "array",
                               "items": {
@@ -16449,6 +16494,15 @@
                         "maxLength": 120
                       },
                       "maxItems": 40
+                    },
+                    "columnOrder": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "maxItems": 50
                     },
                     "noteColumns": {
                       "type": "array",

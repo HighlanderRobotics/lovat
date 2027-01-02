@@ -41,6 +41,7 @@
 		newWorkspace,
 		noteColumnLabel,
 		noteDraftChanged,
+		orderedTableColumns,
 		readWorkspace,
 		workspaceHistory,
 		workspaceRevision,
@@ -210,7 +211,236 @@
 		),
 	);
 	const showEventRank = $derived(columns.some((c) => c.id === 'rank'));
-	const tableColumns = $derived(columns.filter((c) => c.id !== 'rank'));
+	const tableColumns = $derived(
+		orderedTableColumns(
+			doc,
+			columns.map((c) => c.id),
+		).map((id) => {
+			const note = doc.noteColumns.find((c) => c.id === id);
+			const metric = columns.find((c) => c.id === id);
+			return {
+				id,
+				label: note
+					? noteColumnLabel(note.name)
+					: id === 'pick-score'
+						? 'Pick score'
+						: id === 'record'
+							? 'Record'
+							: metric?.id === 'scout:reportCoverage'
+								? 'Coverage'
+								: (metric?.label ?? id),
+				kind: note
+					? 'note'
+					: id === 'pick-score'
+						? 'score'
+						: id === 'record'
+							? 'record'
+							: 'metric',
+				note,
+				metric,
+			};
+		}),
+	);
+	let columnMenu = $state<{ id: string; x: number; y: number } | null>(null);
+	let columnMenuElement: HTMLDivElement | undefined = $state();
+	let columnDragging = $state('');
+	let columnTarget = $state('');
+	let columnPointer: {
+		id: number;
+		column: string;
+		x: number;
+		y: number;
+		moved: boolean;
+	} | null = null;
+	let pendingNoteRemoval = $state('');
+	let noteRemoveOpen = $state(false);
+	const noteRemovalLabel = $derived(
+		noteColumnLabel(
+			doc.noteColumns.find((c) => c.id === pendingNoteRemoval)?.name ?? 'Notes',
+		),
+	);
+	const noteRemovalCount = $derived(
+		Object.keys(doc.notes).filter((k) => k.endsWith(':' + pendingNoteRemoval))
+			.length,
+	);
+	function resizeNote(el: HTMLTextAreaElement) {
+		let width = -1;
+		const resize = () => {
+			el.style.height = 'auto';
+			el.style.height =
+				Math.ceil(el.scrollHeight + el.offsetHeight - el.clientHeight) + 'px';
+		};
+		const observer = new ResizeObserver(() => {
+			if (el.clientWidth !== width) {
+				width = el.clientWidth;
+				resize();
+			}
+		});
+		observer.observe(el);
+		el.addEventListener('input', resize);
+		resize();
+		return {
+			destroy() {
+				observer.disconnect();
+				el.removeEventListener('input', resize);
+			},
+		};
+	}
+	function moveTableColumn(from: string, to: string) {
+		if (!mayEdit || from === to) return;
+		const next = tableColumns.map((c) => c.id);
+		const i = next.indexOf(from),
+			j = next.indexOf(to);
+		if (i < 0 || j < 0) return;
+		next.splice(i, 1);
+		next.splice(j, 0, from);
+		const rank = doc.columns.includes('rank') ? ['rank'] : [];
+		update({
+			columnOrder: next,
+			columns: [
+				...rank,
+				...next.filter((id) => doc.columns.includes(id)),
+				...doc.columns.filter((id) => id !== 'rank' && !next.includes(id)),
+			],
+			noteColumns: next.flatMap(
+				(id) => doc.noteColumns.find((c) => c.id === id) ?? [],
+			),
+		});
+	}
+	function shiftTableColumn(id: string, delta: number) {
+		const index = tableColumns.findIndex((c) => c.id === id);
+		const target = tableColumns[index + delta];
+		if (target) moveTableColumn(id, target.id);
+	}
+	function startColumnDrag(event: PointerEvent, column: string) {
+		if (!mayEdit || event.button !== 0) return;
+		event.preventDefault();
+		event.stopPropagation();
+		columnPointer = {
+			id: event.pointerId,
+			column,
+			x: event.clientX,
+			y: event.clientY,
+			moved: false,
+		};
+		(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+	}
+	function moveColumnDrag(event: PointerEvent) {
+		if (!columnPointer || event.pointerId !== columnPointer.id) return;
+		if (
+			!columnPointer.moved &&
+			Math.hypot(
+				event.clientX - columnPointer.x,
+				event.clientY - columnPointer.y,
+			) < 4
+		)
+			return;
+		columnPointer.moved = true;
+		columnDragging = columnPointer.column;
+		const header = document
+			.elementFromPoint(event.clientX, event.clientY)
+			?.closest<HTMLElement>('th[data-column]');
+		columnTarget = header?.dataset.column ?? '';
+		const scroll = workspaceElement?.querySelector('.table-wrap');
+		if (scroll) {
+			const bounds = scroll.getBoundingClientRect();
+			if (event.clientX > bounds.right - 35) scroll.scrollLeft += 16;
+			else if (event.clientX < bounds.left + 35) scroll.scrollLeft -= 16;
+		}
+	}
+	function finishColumnDrag(event?: PointerEvent, cancel = false) {
+		if (!columnPointer || (event && event.pointerId !== columnPointer.id))
+			return;
+		const { column, moved } = columnPointer,
+			target = columnTarget;
+		columnPointer = null;
+		columnDragging = '';
+		columnTarget = '';
+		if (!cancel && moved && target) moveTableColumn(column, target);
+	}
+	async function openColumnMenu(event: MouseEvent | KeyboardEvent, id: string) {
+		event.preventDefault();
+		rowMenu = null;
+		const rect = (event.currentTarget as HTMLElement).getBoundingClientRect(),
+			bounds = workspaceElement?.getBoundingClientRect();
+		const context = event.type === 'contextmenu';
+		const x =
+			(context && 'clientX' in event ? event.clientX : rect.left) -
+			(bounds?.left ?? 0);
+		const y =
+			(context && 'clientY' in event ? event.clientY : rect.bottom) -
+			(bounds?.top ?? 0);
+		columnMenu = {
+			id,
+			x: Math.max(8, Math.min(x, (bounds?.width ?? window.innerWidth) - 250)),
+			y: Math.max(8, Math.min(y, (bounds?.height ?? window.innerHeight) - 260)),
+		};
+		await tick();
+		columnMenuElement
+			?.querySelector<HTMLElement>('button:not(:disabled)')
+			?.focus();
+	}
+	function dismissColumnMenu(event?: PointerEvent) {
+		if (event && columnMenuElement?.contains(event.target as Node)) return;
+		columnMenu = null;
+	}
+	function columnMenuKeys(event: KeyboardEvent) {
+		if (!columnMenu) return;
+		if (event.key === 'Escape') {
+			const id = columnMenu.id;
+			columnMenu = null;
+			workspaceElement
+				?.querySelector<HTMLElement>(
+					'th[data-column="' + CSS.escape(id) + '"] .column-actions',
+				)
+				?.focus();
+			event.preventDefault();
+		}
+		if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+			const buttons = Array.from(
+				columnMenuElement?.querySelectorAll<HTMLButtonElement>(
+					'button:not(:disabled)',
+				) ?? [],
+			);
+			if (buttons.length)
+				buttons[
+					(buttons.indexOf(document.activeElement as HTMLButtonElement) +
+						(event.key === 'ArrowDown' ? 1 : -1) +
+						buttons.length) %
+						buttons.length
+				]?.focus();
+			event.preventDefault();
+		}
+	}
+	function columnAction(action: (id: string) => void) {
+		const id = columnMenu?.id;
+		columnMenu = null;
+		if (id) action(id);
+	}
+	function removeTableColumn(id: string) {
+		if (!mayEdit) return;
+		if (doc.noteColumns.some((c) => c.id === id)) {
+			if (
+				(noteOpen && noteKey.endsWith(':' + id)) ||
+				activeNotes.some(([key]) => key.endsWith(':' + id))
+			) {
+				error = 'Finish active note edits before removing this column.';
+				return;
+			}
+			pendingNoteRemoval = id;
+			noteRemoveOpen = true;
+			return;
+		}
+		if (sort === id) sort = '';
+		if (metricDetail?.column === id) metricDetail = null;
+		update({
+			columns: doc.columns.filter((c) => c !== id),
+			columnOrder: tableColumns.map((c) => c.id).filter((c) => c !== id),
+		});
+	}
+	function restoreSummaryColumn(id: string) {
+		update({ columnOrder: [...tableColumns.map((c) => c.id), id] });
+	}
 	const enabledMetrics = $derived.by(() => {
 		const requested = [
 			...new Set(
@@ -533,6 +763,14 @@
 		if (!mayEdit) return false;
 		const publishing = forceShare || shared;
 		const value = { ...clone(next), clientId, change: kind };
+		if (value.columnOrder)
+			value.columnOrder = value.columnOrder.filter(
+				(id) =>
+					id === 'pick-score' ||
+					id === 'record' ||
+					value.columns.includes(id) ||
+					value.noteColumns.some((c) => c.id === id),
+			);
 		if (kind !== 'restore') delete value.restoreRevision;
 		pending = true;
 		error = '';
@@ -922,7 +1160,10 @@
 		newColumn = '';
 	}
 	function removeColumn(id: string) {
-		if (noteOpen && noteKey.endsWith(':' + id)) {
+		if (
+			(noteOpen && noteKey.endsWith(':' + id)) ||
+			activeNotes.some(([key]) => key.endsWith(':' + id))
+		) {
 			error = 'Save or cancel the note before removing its column.';
 			return;
 		}
@@ -937,6 +1178,10 @@
 		void commit(next);
 	}
 	function moveColumn(id: string, delta: number) {
+		if (id !== 'rank') {
+			shiftTableColumn(id, delta);
+			return;
+		}
 		const next = [...doc.columns],
 			i = next.indexOf(id),
 			j = i + delta;
@@ -1014,11 +1259,10 @@
 			'Team',
 			'Name',
 			'Pick rank',
-			'Pick score',
 			'Tier',
 			'DNP reason',
-			...columns.map((c) => c.label),
-			...doc.noteColumns.map((c) => noteColumnLabel(c.name)),
+			...(showEventRank ? ['Event rank'] : []),
+			...tableColumns.map((c) => c.label),
 		];
 		const lines = rows.map((r) => {
 			const n = r.team.number;
@@ -1026,11 +1270,20 @@
 				n,
 				r.team.name,
 				rankMap.get(n),
-				scores[n] ?? '',
 				doc.assessments[n]?.tier ?? '',
 				doc.assessments[n]?.dnpReason ?? '',
-				...columns.map((c) => r.cells[c.id]?.value ?? ''),
-				...doc.noteColumns.map((c) => doc.notes[n + ':' + c.id] ?? ''),
+				...(showEventRank ? [r.cells.rank?.value ?? ''] : []),
+				...tableColumns.map((c) =>
+					c.kind === 'score'
+						? (scores[n] ?? '')
+						: c.kind === 'record'
+							? (session.standings.find(
+									(x) => x.eventId === eventId && x.team.number === n,
+								)?.record ?? '')
+							: c.kind === 'note'
+								? (doc.notes[n + ':' + c.id] ?? '')
+								: (r.cells[c.id]?.value ?? ''),
+				),
 			];
 		});
 		downloadText(
@@ -1060,17 +1313,36 @@
 </script>
 
 <svelte:window
-	onpointerdown={dismissRowMenu}
-	onpointermove={movePointerDrag}
-	onpointerup={(event) => finishPointerDrag(event)}
-	onpointercancel={(event) => finishPointerDrag(event, true)}
+	onpointerdown={(event) => {
+		dismissRowMenu(event);
+		dismissColumnMenu(event);
+	}}
+	onpointermove={(event) => {
+		movePointerDrag(event);
+		moveColumnDrag(event);
+	}}
+	onpointerup={(event) => {
+		finishPointerDrag(event);
+		finishColumnDrag(event);
+	}}
+	onpointercancel={(event) => {
+		finishPointerDrag(event, true);
+		finishColumnDrag(event, true);
+	}}
 	onblur={() => {
 		pointerDrag = null;
+		finishColumnDrag(undefined, true);
 		dragging = null;
 		dragOver = null;
 	}}
-	onkeydown={rowMenuKeys}
-	onresize={() => dismissRowMenu()}
+	onkeydown={(event) => {
+		rowMenuKeys(event);
+		columnMenuKeys(event);
+	}}
+	onresize={() => {
+		dismissRowMenu();
+		dismissColumnMenu();
+	}}
 />
 
 <section
@@ -1298,47 +1570,62 @@
 									/>{/if}</button
 							></th
 						>
-						<th
-							scope="col"
-							class="numeric score-column"
-							aria-sort={sort === 'pick-score'
-								? ascending
-									? 'ascending'
-									: 'descending'
-								: 'none'}
-							><button onclick={() => changeSort('pick-score')}
-								>Pick score {#if sort === 'pick-score'}<Icon
-										name={ascending ? 'arrow_up' : 'arrow_down'}
-										size={14}
-									/>{/if}</button
-							></th
-						>
-						<th scope="col" class="numeric record-column">Record</th>
 						{#each tableColumns as c (c.id)}
 							<th
 								scope="col"
-								class="numeric"
-								aria-sort={sort === c.id
-									? ascending
-										? 'ascending'
-										: 'descending'
-									: 'none'}
-								><button title={c.label} onclick={() => changeSort(c.id)}
-									>{c.id === 'rank'
-										? 'Event rank'
-										: c.id === 'scout:reportCoverage'
-											? 'Coverage'
-											: c.label}{#if sort === c.id}
-										<Icon
-											name={ascending ? 'arrow_up' : 'arrow_down'}
-											size={14}
-										/>{/if}</button
-								></th
+								aria-label={c.label}
+								data-column={c.id}
+								class:numeric={c.kind !== 'note'}
+								class:note-col={c.kind === 'note'}
+								class:score-column={c.kind === 'score'}
+								class:record-column={c.kind === 'record'}
+								class:column-target={columnTarget === c.id &&
+									columnDragging !== c.id}
+								class:column-dragging={columnDragging === c.id}
+								aria-sort={c.kind === 'note' || c.kind === 'record'
+									? undefined
+									: sort === c.id
+										? ascending
+											? 'ascending'
+											: 'descending'
+										: 'none'}
+								oncontextmenu={(event) => openColumnMenu(event, c.id)}
 							>
+								<div class="column-header">
+									{#if mayEdit}<button
+											class="column-grip"
+											aria-label={'Drag ' + c.label + ' column'}
+											title="Drag to reorder column"
+											onpointerdown={(event) => startColumnDrag(event, c.id)}
+											><Icon name="drag_indicator" size={15} /></button
+										>{/if}
+									{#if c.kind === 'note' || c.kind === 'record'}<span
+											>{c.label}</span
+										>{:else}
+										<button
+											class="column-title"
+											title={c.label}
+											onclick={() => changeSort(c.id)}
+											>{c.label}{#if sort === c.id}<Icon
+													name={ascending ? 'arrow_up' : 'arrow_down'}
+													size={14}
+												/>{/if}</button
+										>
+									{/if}
+									<button
+										class="column-actions"
+										aria-haspopup="menu"
+										aria-label={c.label + ' column actions'}
+										title="Column actions"
+										onclick={(event) => openColumnMenu(event, c.id)}
+										onkeydown={(event) => {
+											if (event.key === 'F10' && event.shiftKey)
+												void openColumnMenu(event, c.id);
+										}}><Icon name="more_horiz" size={16} /></button
+									>
+								</div>
+							</th>
 						{/each}
-						{#each doc.noteColumns as c (c.id)}<th scope="col" class="note-col"
-								>{noteColumnLabel(c.name)}</th
-							>{/each}
 						<th class="row-action-col" aria-label="Actions"></th>
 					</tr></thead
 				>
@@ -1415,137 +1702,148 @@
 										/>{/if}
 								</button></td
 							>
-							<td class="numeric score score-column"
-								><button
-									class="metric-cell"
-									aria-label={'Details for ' + n + ' · Pick score'}
-									aria-expanded={metricDetail?.team === n &&
-										metricDetail.column === 'pick-score'}
-									onclick={() => toggleMetric(n, 'pick-score')}
-									>{scores[n] == null ? '—' : scores[n]!.toFixed(1)}<span
-										class="metric-chevron"
-										><Icon
-											name={metricDetail?.team === n &&
-											metricDetail.column === 'pick-score'
-												? 'keyboard_arrow_up'
-												: 'keyboard_arrow_down'}
-											size={14}
-										/></span
-									></button
-								></td
-							>
-							<td class="numeric record-column"
-								>{session.standings.find(
-									(x) => x.eventId === eventId && x.team.number === n,
-								)?.record ?? '—'}</td
-							>
 							{#each tableColumns as c (c.id)}
-								{@const v = row.cells[c.id]}
-								<td
-									class="numeric"
-									class:missing={v?.value == null}
-									style={color(c.id, v?.value)}
-								>
-									<button
-										class="metric-cell"
-										aria-label={'Details for ' + n + ' · ' + c.label}
-										aria-expanded={metricDetail?.team === n &&
-											metricDetail.column === c.id}
-										onclick={() => toggleMetric(n, c.id)}
-										title={'View ' + c.label + ' details'}
-										>{formatCell(
-											c.id,
-											v?.value,
-										)}{#if c.id === 'scout:reportCoverage' && v?.value != null}%{/if}<span
-											class="metric-chevron"
-											><Icon
-												name={metricDetail?.team === n &&
-												metricDetail.column === c.id
-													? 'keyboard_arrow_up'
-													: 'keyboard_arrow_down'}
-												size={14}
-											/></span
-										></button
+								{#if c.kind === 'score'}
+									<td class="numeric score score-column"
+										><button
+											class="metric-cell"
+											aria-label={'Details for ' + n + ' · Pick score'}
+											aria-expanded={metricDetail?.team === n &&
+												metricDetail.column === 'pick-score'}
+											onclick={() => toggleMetric(n, 'pick-score')}
+											>{scores[n] == null ? '—' : scores[n]!.toFixed(1)}<span
+												class="metric-chevron"
+												><Icon
+													name={metricDetail?.team === n &&
+													metricDetail.column === 'pick-score'
+														? 'keyboard_arrow_up'
+														: 'keyboard_arrow_down'}
+													size={14}
+												/></span
+											></button
+										></td
 									>
-								</td>
-							{/each}
-							{#each doc.noteColumns as c (c.id)}
-								{@const k = n + ':' + c.id}
-								{@const l = activeLease(doc, k, leaseNow)}
-								<td class="note" class:editing-note={noteOpen && noteKey === k}>
-									{#if noteOpen && noteKey === k}
-										<div class="inline-note">
-											<textarea
-												bind:this={noteInput}
-												bind:value={noteText}
-												maxlength={500}
-												rows="2"
-												aria-label={'Note for ' +
-													n +
-													' · ' +
-													noteColumnLabel(c.name)}
-												placeholder="Add note"
-												disabled={pending}
-												onkeydown={(event) => {
-													if (event.isComposing) return;
-													if (event.key === 'Escape') {
-														event.preventDefault();
-														void closeNote(false);
-													}
-													if (event.key === 'Enter' && !event.shiftKey) {
-														event.preventDefault();
-														void closeNote(true);
-													}
-												}}
-											></textarea>
-											{#if noteConflict}
-												<div class="note-conflict" role="alert">
-													<strong>Newer note</strong>
-													<span>{doc.notes[k] || '(empty)'}</span>
-													<button
-														disabled={pending}
-														onclick={() => closeNote(false)}>Keep newer</button
-													>
-													<button
-														disabled={pending || !ready}
-														onclick={() => closeNote(true, true)}
-														>Replace with mine</button
-													>
-												</div>
-											{:else}
-												<div class="inline-note-actions">
-													<button
-														type="button"
-														title="Cancel (Esc)"
-														aria-label="Cancel note"
-														disabled={pending}
-														onclick={() => closeNote(false)}
-														><Icon name="close" size={18} /></button
-													>
-													<button
-														type="button"
-														title="Save (Enter)"
-														aria-label="Save note"
-														disabled={pending || !ready}
-														onclick={() => closeNote(true)}
-														><Icon name="check" size={18} /></button
-													>
-												</div>
-											{/if}
-										</div>
-									{:else}
-										<PicklistNotePreview
-											text={l && l.clientId !== clientId
-												? 'Editing · ' + l.editor
-												: doc.notes[k] || ''}
-											note={doc.notes[k] || ''}
-											label={n + ' · ' + noteColumnLabel(c.name)}
-											disabled={!mayEdit || !!(l && l.clientId !== clientId)}
-											editingBy={l?.editor}
-											onedit={() => openNote(n, c.id)}
-										/>
-									{/if}
-								</td>
+								{:else if c.kind === 'record'}
+									<td class="numeric record-column"
+										>{session.standings.find(
+											(x) => x.eventId === eventId && x.team.number === n,
+										)?.record ?? '—'}</td
+									>
+								{:else if c.kind === 'metric'}
+									{@const v = row.cells[c.id]}
+									<td
+										class="numeric"
+										class:missing={v?.value == null}
+										style={color(c.id, v?.value)}
+									>
+										<button
+											class="metric-cell"
+											aria-label={'Details for ' +
+												n +
+												' · ' +
+												(c.metric?.label ?? c.label)}
+											aria-expanded={metricDetail?.team === n &&
+												metricDetail.column === c.id}
+											onclick={() => toggleMetric(n, c.id)}
+											title={'View ' +
+												(c.metric?.label ?? c.label) +
+												' details'}
+											>{formatCell(
+												c.id,
+												v?.value,
+											)}{#if c.id === 'scout:reportCoverage' && v?.value != null}%{/if}<span
+												class="metric-chevron"
+												><Icon
+													name={metricDetail?.team === n &&
+													metricDetail.column === c.id
+														? 'keyboard_arrow_up'
+														: 'keyboard_arrow_down'}
+													size={14}
+												/></span
+											></button
+										>
+									</td>
+								{:else}
+									{@const k = n + ':' + c.id}
+									{@const l = activeLease(doc, k, leaseNow)}
+									<td
+										class="note"
+										class:editing-note={noteOpen && noteKey === k}
+									>
+										{#if noteOpen && noteKey === k}
+											<div class="inline-note">
+												<textarea
+													bind:this={noteInput}
+													bind:value={noteText}
+													use:resizeNote
+													spellcheck={false}
+													maxlength={500}
+													rows="2"
+													aria-label={'Note for ' + n + ' · ' + c.label}
+													placeholder="Add note"
+													disabled={pending}
+													onkeydown={(event) => {
+														if (event.isComposing) return;
+														if (event.key === 'Escape') {
+															event.preventDefault();
+															void closeNote(false);
+														}
+														if (event.key === 'Enter' && !event.shiftKey) {
+															event.preventDefault();
+															void closeNote(true);
+														}
+													}}
+												></textarea>
+												{#if noteConflict}
+													<div class="note-conflict" role="alert">
+														<strong>Newer note</strong>
+														<span>{doc.notes[k] || '(empty)'}</span>
+														<button
+															disabled={pending}
+															onclick={() => closeNote(false)}
+															>Keep newer</button
+														>
+														<button
+															disabled={pending || !ready}
+															onclick={() => closeNote(true, true)}
+															>Replace with mine</button
+														>
+													</div>
+												{:else}
+													<div class="inline-note-actions">
+														<button
+															type="button"
+															title="Cancel (Esc)"
+															aria-label="Cancel note"
+															disabled={pending}
+															onclick={() => closeNote(false)}
+															><Icon name="close" size={18} /></button
+														>
+														<button
+															type="button"
+															title="Save (Enter)"
+															aria-label="Save note"
+															disabled={pending || !ready}
+															onclick={() => closeNote(true)}
+															><Icon name="check" size={18} /></button
+														>
+													</div>
+												{/if}
+											</div>
+										{:else}
+											<PicklistNotePreview
+												text={l && l.clientId !== clientId
+													? 'Editing · ' + l.editor
+													: doc.notes[k] || ''}
+												note={doc.notes[k] || ''}
+												label={n + ' · ' + c.label}
+												disabled={!mayEdit || !!(l && l.clientId !== clientId)}
+												editingBy={l?.editor}
+												onedit={() => openNote(n, c.id)}
+											/>
+										{/if}
+									</td>
+								{/if}
 							{/each}
 							<td class="row-action-col"
 								><button
@@ -1565,8 +1863,7 @@
 							)}
 							{#if metricDetail.column === 'pick-score'}
 								<tr class="metric-detail-row"
-									><td
-										colspan={5 + tableColumns.length + doc.noteColumns.length}
+									><td colspan={3 + tableColumns.length}
 										><PicklistScoreDetails
 											{row}
 											cohort={dataRows}
@@ -1578,8 +1875,7 @@
 								>
 							{:else if column}
 								<tr class="metric-detail-row"
-									><td
-										colspan={5 + tableColumns.length + doc.noteColumns.length}
+									><td colspan={3 + tableColumns.length}
 										><PicklistMetricDetails
 											{row}
 											{column}
@@ -1592,7 +1888,7 @@
 							{/if}
 						{/if}
 					{:else}<tr
-							><td colspan={5 + tableColumns.length + doc.noteColumns.length}
+							><td colspan={3 + tableColumns.length}
 								>No teams match these filters.</td
 							></tr
 						>{/each}</tbody
@@ -1759,6 +2055,52 @@
 			>{/if}</small
 	>
 
+	{#if columnMenu}
+		{@const c = tableColumns.find((c) => c.id === columnMenu?.id)}
+		{#if c}<div
+				class="row-menu"
+				role="menu"
+				aria-label={c.label + ' column menu'}
+				bind:this={columnMenuElement}
+				style:left={columnMenu.x + 'px'}
+				style:top={columnMenu.y + 'px'}
+			>
+				<span class="menu-title">{c.label}</span>
+				{#if c.kind === 'metric' || c.kind === 'score'}
+					<button
+						role="menuitem"
+						onclick={() => columnAction((id) => sortBy(id, true))}
+						><Icon name="arrow_up" size={18} />Sort ascending</button
+					>
+					<button
+						role="menuitem"
+						onclick={() => columnAction((id) => sortBy(id, false))}
+						><Icon name="arrow_down" size={18} />Sort descending</button
+					>
+					<hr />
+				{/if}
+				<button
+					role="menuitem"
+					disabled={!mayEdit || tableColumns[0]?.id === c.id}
+					onclick={() => columnAction((id) => shiftTableColumn(id, -1))}
+					><Icon name="arrow_back" size={18} />Move left</button
+				>
+				<button
+					role="menuitem"
+					disabled={!mayEdit || tableColumns.at(-1)?.id === c.id}
+					onclick={() => columnAction((id) => shiftTableColumn(id, 1))}
+					><Icon name="arrow_forward" size={18} />Move right</button
+				>
+				<hr />
+				<button
+					role="menuitem"
+					class="remove-team"
+					disabled={!mayEdit}
+					onclick={() => columnAction(removeTableColumn)}
+					><Icon name="delete" size={18} />Remove column</button
+				>
+			</div>{/if}
+	{/if}
 	{#if rowMenu}
 		<div
 			class="row-menu"
@@ -1879,9 +2221,38 @@
 		><Button onclick={() => (filtersOpen = false)}>Done</Button>{/snippet}
 </Dialog>
 
+<Dialog bind:open={noteRemoveOpen} title="Remove note column">
+	<p>
+		Remove {noteRemovalLabel} and its {noteRemovalCount} saved notes? You can restore
+		a previous revision from History.
+	</p>
+	{#snippet actions()}
+		<Button variant="secondary" onclick={() => (noteRemoveOpen = false)}
+			>Cancel</Button
+		>
+		<Button
+			disabled={!mayEdit}
+			onclick={() => {
+				removeColumn(pendingNoteRemoval);
+				noteRemoveOpen = false;
+			}}>Remove column</Button
+		>
+	{/snippet}
+</Dialog>
 <Dialog bind:open={columnsOpen} title="Columns, layouts and weighted criteria">
 	<div class="config">
 		<h3>Metric columns</h3>
+		{#if !tableColumns.some((c) => c.id === 'pick-score')}<Button
+				variant="secondary"
+				disabled={!mayEdit}
+				onclick={() => restoreSummaryColumn('pick-score')}
+				>Add pick score</Button
+			>{/if}
+		{#if !tableColumns.some((c) => c.id === 'record')}<Button
+				variant="secondary"
+				disabled={!mayEdit}
+				onclick={() => restoreSummaryColumn('record')}>Add record</Button
+			>{/if}
 		<Select
 			label="Add metric"
 			items={[
@@ -1917,8 +2288,11 @@
 		<Button
 			variant="secondary"
 			disabled={!mayEdit}
-			onclick={() => update({ columns: [...defaultPicklistColumns] })}
-			>Reset columns</Button
+			onclick={() =>
+				update({
+					columns: [...defaultPicklistColumns],
+					columnOrder: undefined,
+				})}>Reset columns</Button
 		>
 		<h3>Saved layouts</h3>
 		<TextField label="Layout name" bind:value={layoutName} /><Button
@@ -1929,8 +2303,10 @@
 				<span>{l.name}</span><button
 					disabled={!mayEdit}
 					onclick={() =>
-						update({ columns: normalizePicklistColumns(l.columns) })}
-					>Apply</button
+						update({
+							columns: normalizePicklistColumns(l.columns),
+							columnOrder: undefined,
+						})}>Apply</button
 				><button
 					disabled={!mayEdit}
 					onclick={() =>
@@ -1946,7 +2322,8 @@
 		{#each doc.noteColumns as c (c.id)}<div class="config-row">
 				<span>{noteColumnLabel(c.name)}</span><button
 					disabled={!mayEdit}
-					onclick={() => removeColumn(c.id)}>Remove column &amp; notes</button
+					onclick={() => removeTableColumn(c.id)}
+					>Remove column &amp; notes</button
 				>
 			</div>{/each}
 		<h3>Weighted formula</h3>
@@ -2216,6 +2593,51 @@
 		line-height: 1.2;
 		white-space: nowrap;
 	}
+	.column-header {
+		display: flex;
+		align-items: center;
+		gap: 3px;
+		width: 100%;
+		white-space: nowrap;
+	}
+	.numeric .column-header {
+		justify-content: flex-end;
+	}
+	.column-title {
+		display: inline-flex;
+		align-items: center;
+		gap: 2px;
+		white-space: nowrap;
+	}
+	.column-grip,
+	.column-actions {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex: none;
+		color: var(--table-muted);
+		opacity: 0.55;
+	}
+	.column-grip {
+		touch-action: none;
+		cursor: grab;
+	}
+	.column-actions {
+		cursor: pointer;
+	}
+	th:hover .column-grip,
+	th:hover .column-actions,
+	th:focus-within .column-grip,
+	th:focus-within .column-actions {
+		opacity: 1;
+	}
+	.table-wrap th.column-target {
+		outline: 1px solid var(--mg-primary, #b59aff);
+		outline-offset: -1px;
+	}
+	.table-wrap th.column-dragging {
+		opacity: 0.6;
+	}
 	th button {
 		font-weight: inherit;
 		padding: 0;
@@ -2454,7 +2876,7 @@
 	}
 	.inline-note {
 		display: flex;
-		align-items: center;
+		align-items: flex-start;
 		gap: 5px;
 		padding: 5px 0;
 		flex-wrap: wrap;
@@ -2464,7 +2886,9 @@
 		flex: 1;
 		min-width: 85px;
 		max-width: 100%;
-		resize: vertical;
+		resize: none;
+		overflow: hidden;
+		min-height: 50px;
 		border: 1px solid var(--mg-primary, #b59aff);
 		border-radius: 5px;
 		background: var(--mg-surface, #292929);

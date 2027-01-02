@@ -445,6 +445,11 @@ export const picklistWorkspaceSchema = z
       .array(z.string().min(1).max(120))
       .max(40)
       .refine((a) => new Set(a).size === a.length),
+    columnOrder: z
+      .array(z.string().min(1).max(120))
+      .max(50)
+      .refine((a) => new Set(a).size === a.length)
+      .optional(),
     noteColumns: z
       .array(picklistNoteColumn)
       .max(8)
@@ -498,6 +503,13 @@ export const picklistWorkspaceSchema = z
       v.id !== v.eventId + ":" + v.listId ||
       v.pinned.some((n) => !teams.has(n)) ||
       v.removedTeams?.some((n) => !teams.has(n)) ||
+      v.columnOrder?.some(
+        (id) =>
+          id !== "pick-score" &&
+          id !== "record" &&
+          !v.columns.includes(id) &&
+          !columns.has(id),
+      ) ||
       Object.keys(v.assessments).some((n) => !teams.has(Number(n))) ||
       [...Object.keys(v.notes), ...Object.keys(v.leases)].some(
         (k) => !validCell(k),

@@ -17,6 +17,7 @@ export type Workspace = {
 	teams: number[];
 	removedTeams?: number[];
 	columns: string[];
+	columnOrder?: string[];
 	noteColumns: { id: string; name: string }[];
 	notes: Record<string, string>;
 	pinned: number[];
@@ -162,4 +163,18 @@ export function noteDraftChanged(
 	draft: string,
 ): boolean {
 	return (latest ?? '') !== opening && (latest ?? '') !== draft.trim();
+}
+
+/** Pick and team are pinned identity columns. All other table columns can move. */
+export function orderedTableColumns(
+	doc: Pick<Workspace, 'columns' | 'noteColumns' | 'columnOrder'>,
+	metricIds: readonly string[],
+): string[] {
+	const custom = [
+		...metricIds.filter((id) => id !== 'rank'),
+		...doc.noteColumns.map((c) => c.id),
+	];
+	const ids = doc.columnOrder ?? ['pick-score', 'record', ...custom];
+	const allowed = new Set(['pick-score', 'record', ...custom]);
+	return [...new Set([...ids.filter((id) => allowed.has(id)), ...custom])];
 }

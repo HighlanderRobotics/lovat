@@ -31,6 +31,20 @@ test('collaborative workspace provides editable notes, layouts, selected teams, 
 	await expect(page.getByRole('dialog', { name: /Edit note/ })).toHaveCount(0);
 	const longNote =
 		'Strong auto, investigate climb timing and intake reliability before alliance selection. Check driver consistency and discuss our preferred starting positions.';
+	await expect(note).toHaveAttribute('spellcheck', 'false');
+	await note.fill('Short note');
+	const initialHeight = (await note.boundingBox())!.height;
+	await note.fill(longNote);
+	await expect
+		.poll(async () => (await note.boundingBox())!.height)
+		.toBeGreaterThan(initialHeight);
+	await expect
+		.poll(() => note.evaluate((el) => el.scrollHeight - el.clientHeight))
+		.toBeLessThanOrEqual(1);
+	await note.fill('Short note');
+	await expect
+		.poll(async () => (await note.boundingBox())!.height)
+		.toBe(initialHeight);
 	await note.fill(longNote);
 	await note.press('Enter');
 	const displayNote = row.locator('.note-cell').first();
@@ -224,4 +238,73 @@ test('metric dropdowns reveal complete per-match statistics and pick score contr
 	await expect(
 		workspace.getByRole('region', { name: 'Pick score details for 8033' }),
 	).toContainText('weight 3');
+});
+
+test('header drag reorders metric and note columns and removal persists', async ({
+	page,
+}) => {
+	await page.goto('/dashboard/picklists/view?list=dcmp-first&workspace=1');
+	const workspace = page.getByRole('region', {
+		name: 'Desktop picklist workspace',
+	});
+	const table = workspace.getByRole('table', { name: 'Tournament picklist' });
+	const total = table.locator('th[data-column="scout:totalPoints"]');
+	const notes = table.getByRole('columnheader', { name: 'Notes', exact: true });
+	const score = table.getByRole('columnheader', {
+		name: 'Pick score',
+		exact: true,
+	});
+	await expect(total).toBeVisible();
+	const row = table.locator('tr[data-team="8033"]');
+	await expect(row.locator('.score')).not.toHaveText('—');
+	const order = () =>
+		table
+			.locator('th[data-column]')
+			.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')));
+	const initial = await order();
+	const grip = notes.getByRole('button', { name: 'Drag Notes column' });
+	await grip.scrollIntoViewIfNeeded();
+	const from = await grip.boundingBox(),
+		to = await score.boundingBox();
+	expect(from && to).toBeTruthy();
+	await page.mouse.move(from!.x + from!.width / 2, from!.y + from!.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(to!.x + to!.width / 2, to!.y + to!.height / 2, {
+		steps: 10,
+	});
+	await page.mouse.up();
+	await expect
+		.poll(order)
+		.toEqual(['Notes', ...initial.filter((c) => c !== 'Notes')]);
+	await total.click({ button: 'right' });
+	const menu = workspace.getByRole('menu', { name: 'Total column menu' });
+	await menu.getByRole('menuitem', { name: 'Remove column' }).click();
+	await expect(total).toHaveCount(0);
+	await expect(
+		row.getByRole('button', { name: 'Details for 8033 · Total' }),
+	).toHaveCount(0);
+	await page.reload();
+	await expect
+		.poll(order)
+		.toEqual([
+			'Notes',
+			...initial.filter((c) => c !== 'Notes' && c !== 'Total'),
+		]);
+	await notes.getByRole('button', { name: 'Notes column actions' }).click();
+	await workspace
+		.getByRole('menu', { name: 'Notes column menu' })
+		.getByRole('menuitem', { name: 'Remove column' })
+		.click();
+	const confirmation = page.getByRole('dialog', { name: 'Remove note column' });
+	await expect(confirmation).toBeVisible();
+	await confirmation.getByRole('button', { name: 'Cancel' }).click();
+	await expect(notes).toBeVisible();
+	await notes.getByRole('button', { name: 'Notes column actions' }).click();
+	await workspace
+		.getByRole('menu', { name: 'Notes column menu' })
+		.getByRole('menuitem', { name: 'Remove column' })
+		.click();
+	await confirmation.getByRole('button', { name: 'Remove column' }).click();
+	await expect(notes).toHaveCount(0);
+	await expect(table.locator('tbody tr[data-team]')).toHaveCount(38);
 });
