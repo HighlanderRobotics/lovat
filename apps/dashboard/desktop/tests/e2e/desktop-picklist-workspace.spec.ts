@@ -29,9 +29,19 @@ test('collaborative workspace provides editable notes, layouts, selected teams, 
 	const note = row.getByRole('textbox', { name: 'Note for 8033 · Notes' });
 	await expect(note).toBeFocused();
 	await expect(page.getByRole('dialog', { name: /Edit note/ })).toHaveCount(0);
-	await note.fill('Strong auto, investigate climb');
+	const longNote =
+		'Strong auto, investigate climb timing and intake reliability before alliance selection. Check driver consistency and discuss our preferred starting positions.';
+	await note.fill(longNote);
 	await note.press('Enter');
-	await expect(row).toContainText('Strong auto, investigate climb');
+	const displayNote = row.locator('.note-cell').first();
+	await expect(displayNote).toHaveText(longNote);
+	await expect(displayNote).toHaveCSS('white-space', 'pre-wrap');
+	await expect
+		.poll(() => displayNote.evaluate((el) => el.clientHeight))
+		.toBeGreaterThan(48);
+	await expect
+		.poll(() => displayNote.evaluate((el) => el.scrollHeight - el.clientHeight))
+		.toBeLessThanOrEqual(1);
 	await workspace
 		.getByRole('button', { name: 'Edit Notes', exact: true })
 		.click();

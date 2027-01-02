@@ -2095,7 +2095,8 @@
 		display: flex;
 		position: absolute;
 		left: 1px;
-		top: 18px;
+		top: 50%;
+		transform: translateY(-50%);
 		color: var(--table-muted);
 	}
 	.row-grip {
@@ -2242,11 +2243,11 @@
 		max-width: 290px;
 		min-height: 48px;
 		width: 100%;
-		overflow: hidden;
-		text-overflow: ellipsis;
+		overflow-wrap: anywhere;
 		text-align: left;
-		white-space: nowrap;
-		padding: 0;
+		white-space: pre-wrap;
+		padding: 8px 0;
+		line-height: 18px;
 		font-size: 13px;
 	}
 	.note-placeholder {
