@@ -63,7 +63,7 @@ test('desktop workspace glyphs are visible and use valid artwork', async ({
 		name: 'Desktop picklist workspace',
 	});
 	await expect(workspace).toBeVisible();
-	await workspace.locator('tr[data-team="8033"] button').first().click();
+	await workspace.locator('tr[data-team="8033"] .team').click();
 	await expect(
 		workspace.getByRole('complementary', { name: 'Selected team details' }),
 	).toBeVisible();

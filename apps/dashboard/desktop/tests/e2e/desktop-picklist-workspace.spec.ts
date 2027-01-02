@@ -13,7 +13,7 @@ test('collaborative workspace provides editable notes, layouts, selected teams, 
 	const table = workspace.getByRole('table', { name: 'Tournament picklist' });
 	const row = table.locator('tbody tr[data-team="8033"]');
 	await expect(row).toBeVisible();
-	await row.getByRole('button', { name: /8033/ }).first().click();
+	await row.locator('.team').click();
 	await expect(
 		workspace.getByRole('complementary', { name: 'Selected team details' }),
 	).toContainText('8033');
@@ -123,7 +123,7 @@ test('collaborative workspace provides editable notes, layouts, selected teams, 
 		.click();
 	await page.reload();
 	await expect(row).toContainText('Strong auto, investigate climb');
-	await row.getByRole('button', { name: /8033/ }).first().click();
+	await row.locator('.team').click();
 	await expect(
 		workspace.getByRole('button', { name: 'Pin 8033' }),
 	).toHaveAttribute('aria-pressed', 'true');
@@ -149,7 +149,17 @@ test('rank is inline, drag order is manual, and row removal is reversible', asyn
 		.poll(async () => table.locator('td.score').allTextContents())
 		.not.toContain('—');
 	const first = rows.first();
-	await own.locator('.row-grip').dragTo(first.locator('.rank-col'));
+	const grip = await own.locator('.row-grip').boundingBox();
+	const target = await first.locator('.rank-col').boundingBox();
+	expect(grip && target).toBeTruthy();
+	await page.mouse.move(grip!.x + grip!.width / 2, grip!.y + grip!.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(
+		target!.x + target!.width / 2,
+		target!.y + target!.height / 2,
+		{ steps: 8 },
+	);
+	await page.mouse.up();
 	await expect(rows.first()).toHaveAttribute('data-team', '8033');
 	await expect(
 		workspace.getByRole('status').filter({ hasText: 'Manual' }),
@@ -162,9 +172,15 @@ test('rank is inline, drag order is manual, and row removal is reversible', asyn
 		workspace.getByRole('button', { name: 'Reset sort' }),
 	).toBeVisible();
 	await expect(rows.first().locator('.event-rank')).toHaveText('#1');
-	await workspace.getByRole('button', { name: 'Reset sort' }).click();
-	await own.locator('.team').click({ button: 'right' });
-	const note = await own.locator('.note-cell').innerText();
+	await own.locator('.row-grip').dragTo(rows.first().locator('.rank-col'));
+	await expect(
+		workspace.getByRole('button', { name: 'Reset sort' }),
+	).toHaveCount(0);
+	await expect(rows.first()).toHaveAttribute('data-team', '8033');
+	await own.getByRole('button', { name: /Edit note:/ }).click();
+	const note = 'Preserve my open draft before removal';
+	await own.getByRole('textbox').fill(note);
+	await own.getByRole('button', { name: 'Team 8033 actions' }).click();
 	await menu.getByRole('menuitem', { name: 'Remove from picklist' }).click();
 	await expect(rows).toHaveCount(37);
 	await expect(own).toHaveCount(0);
@@ -178,4 +194,34 @@ test('rank is inline, drag order is manual, and row removal is reversible', asyn
 		.click();
 	await expect(rows).toHaveCount(38);
 	await expect(own.locator('.note-cell')).toHaveText(note);
+});
+
+test('metric dropdowns reveal complete per-match statistics and pick score contributions', async ({
+	page,
+}) => {
+	await page.goto('/dashboard/picklists/view?list=dcmp-first&workspace=1');
+	const workspace = page.getByRole('region', {
+		name: 'Desktop picklist workspace',
+	});
+	const row = workspace.locator('tr[data-team="8033"]');
+	await expect(row).toBeVisible();
+	await expect
+		.poll(async () => row.locator('.score').innerText())
+		.not.toBe('—');
+	await row.getByRole('button', { name: 'Details for 8033 · Total' }).click();
+	const detail = workspace.getByRole('region', {
+		name: 'Metric details for 8033 · Total',
+	});
+	await expect(detail).toContainText('Std. deviation');
+	await expect(detail).toContainText('Auto avg');
+	await expect(detail).toContainText('Teleop avg');
+	await expect(detail.getByLabel('Per-match breakdown')).toBeVisible();
+	await detail.getByRole('button', { name: 'Close metric details' }).click();
+	await expect(detail).toHaveCount(0);
+	await row
+		.getByRole('button', { name: 'Details for 8033 · Pick score' })
+		.click();
+	await expect(
+		workspace.getByRole('region', { name: 'Pick score details for 8033' }),
+	).toContainText('weight 3');
 });

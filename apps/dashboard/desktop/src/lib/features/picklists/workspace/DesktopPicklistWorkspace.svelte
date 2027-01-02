@@ -59,6 +59,8 @@
 	} from './metrics.ts';
 	import PicklistTeamInspector from './PicklistTeamInspector.svelte';
 	import PicklistNotePreview from './PicklistNotePreview.svelte';
+	import PicklistMetricDetails from './PicklistMetricDetails.svelte';
+	import PicklistScoreDetails from './PicklistScoreDetails.svelte';
 	import { tiers, type Tier, type Assessments } from '../planning.ts';
 
 	let {
@@ -162,6 +164,21 @@
 		compare = $state<number[]>([]);
 	let dragging = $state<number | null>(null);
 	let dragOver = $state<number | null>(null);
+	let pointerDrag: {
+		id: number;
+		team: number;
+		x: number;
+		y: number;
+		moved: boolean;
+	} | null = null;
+	let metricDetail = $state<{ team: number; column: string } | null>(null);
+	function toggleMetric(team: number, column: string) {
+		metricDetail =
+			metricDetail?.team === team && metricDetail.column === column
+				? null
+				: { team, column };
+	}
+
 	let rowMenu = $state<{ team: number; x: number; y: number } | null>(null);
 	let rowMenuElement: HTMLDivElement | undefined = $state();
 	let workspaceElement: HTMLElement | undefined = $state();
@@ -194,15 +211,22 @@
 	);
 	const showEventRank = $derived(columns.some((c) => c.id === 'rank'));
 	const tableColumns = $derived(columns.filter((c) => c.id !== 'rank'));
-	const enabledMetrics = $derived(
-		[
+	const enabledMetrics = $derived.by(() => {
+		const requested = [
 			...new Set(
 				[...doc.columns, ...doc.criteria.map((c) => c.metric)].flatMap(
 					(id) => picklistMetricColumns.find((c) => c.id === id)?.metric ?? [],
 				),
 			),
-		].sort(),
-	);
+		];
+		// Total details can show its phase averages without exceeding the API's request limit.
+		if (requested.includes('totalPoints'))
+			for (const metric of ['autoPoints', 'teleopPoints'])
+				if (requested.length < 12 && !requested.includes(metric))
+					requested.push(metric);
+		return requested.sort();
+	});
+
 	const metricKey = $derived(enabledMetrics.join(','));
 	const rosterKey = $derived(
 		roster
@@ -220,16 +244,15 @@
 			Number(recent),
 		),
 	);
-	const computed = $derived(
-		scorePicklistRows(
-			dataRows,
-			doc.criteria.map((c) => ({
-				id: c.metric,
-				weight: Math.abs(c.weight),
-				direction: c.weight < 0 ? 'lower' : 'higher',
-			})),
-		),
+	const scoreCriteria = $derived(
+		doc.criteria.map((c) => ({
+			id: c.metric,
+			weight: Math.abs(c.weight),
+			direction: c.weight < 0 ? ('lower' as const) : ('higher' as const),
+		})),
 	);
+	const computed = $derived(scorePicklistRows(dataRows, scoreCriteria));
+
 	const scores = $derived(
 		doc.criteria.some((c) => c.weight !== 0)
 			? computed
@@ -308,9 +331,7 @@
 	const compared = $derived(
 		compare.flatMap((n) => dataRows.find((r) => r.team.number === n) ?? []),
 	);
-	const reorderable = $derived(
-		mayEdit && !sort && !query && !filterTier && dnpMode === 'all' && !noteOpen,
-	);
+	const reorderable = $derived(mayEdit);
 	const ranges = $derived(
 		Object.fromEntries(
 			columns.map((c) => {
@@ -551,14 +572,86 @@
 	function update(patch: Partial<Workspace>) {
 		void commit({ ...clone(doc), ...patch });
 	}
-	function reorder(team: number, target: number) {
-		if (!reorderable) return;
-		const next = moveOrder(order, team, target);
+	async function reorder(team: number, target: number) {
+		if (!reorderable || team === target) return;
+		if (noteOpen && !(await closeNote(true))) return;
+		if (!mayEdit) return;
+		const shown = visible
+			.map((row) => row.team.number)
+			.filter((n) => ranked.includes(n));
+		if (!shown.includes(team) || !shown.includes(target)) return;
+		if (doc.pinned.includes(team) !== doc.pinned.includes(target)) {
+			error =
+				'Pinned teams stay above other teams. Unpin the team before moving it between groups.';
+			return;
+		}
+		const base = sort
+			? filterPicklistRows(rows, { sort, ascending, pinned: doc.pinned }).map(
+					(row) => row.team.number,
+				)
+			: [...order];
+		const moved = moveOrder(shown, team, target);
+		const visibleSet = new Set(shown);
+		let index = 0;
+		const next = base.map((n) => (visibleSet.has(n) ? moved[index++] : n));
 		if (personal) {
 			personalOrder = next;
 			saveDraft(partition, 'workspace-personal-order', next);
-		} else update({ teams: mergeDraftOrder(next, fullOrder), mode: 'manual' });
+			sort = '';
+		} else if (
+			await commit({
+				...clone(doc),
+				teams: mergeDraftOrder(next, fullOrder),
+				mode: 'manual',
+			})
+		)
+			sort = '';
 	}
+	function startPointerDrag(event: PointerEvent, team: number) {
+		if (!reorderable || event.button !== 0) return;
+		event.preventDefault();
+		event.stopPropagation();
+		pointerDrag = {
+			id: event.pointerId,
+			team,
+			x: event.clientX,
+			y: event.clientY,
+			moved: false,
+		};
+		(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+	}
+	function movePointerDrag(event: PointerEvent) {
+		if (!pointerDrag || event.pointerId !== pointerDrag.id) return;
+		if (
+			!pointerDrag.moved &&
+			Math.hypot(event.clientX - pointerDrag.x, event.clientY - pointerDrag.y) <
+				4
+		)
+			return;
+		pointerDrag.moved = true;
+		dragging = pointerDrag.team;
+		const row = document
+			.elementFromPoint(event.clientX, event.clientY)
+			?.closest('tr[data-team]') as HTMLElement | null;
+		dragOver = row ? Number(row.dataset.team) : null;
+		const scroll = workspaceElement?.querySelector('.table-wrap');
+		if (scroll) {
+			const bounds = scroll.getBoundingClientRect();
+			if (event.clientY > bounds.bottom - 30) scroll.scrollTop += 16;
+			else if (event.clientY < bounds.top + 30) scroll.scrollTop -= 16;
+		}
+	}
+	function finishPointerDrag(event: PointerEvent, cancel = false) {
+		if (!pointerDrag || event.pointerId !== pointerDrag.id) return;
+		const from = pointerDrag.team,
+			to = dragOver,
+			moved = pointerDrag.moved;
+		pointerDrag = null;
+		dragging = null;
+		dragOver = null;
+		if (!cancel && moved && to !== null) void reorder(from, to);
+	}
+
 	function changeMode(mode: 'manual' | 'weighted') {
 		if (mode !== doc.mode)
 			update({ mode, teams: mergeDraftOrder(ranked, fullOrder) });
@@ -651,6 +744,7 @@
 	}
 
 	async function removeTeam(number: number) {
+		if (noteOpen && !(await closeNote(true))) return;
 		if (
 			!mayEdit ||
 			noteOpen ||
@@ -967,6 +1061,14 @@
 
 <svelte:window
 	onpointerdown={dismissRowMenu}
+	onpointermove={movePointerDrag}
+	onpointerup={(event) => finishPointerDrag(event)}
+	onpointercancel={(event) => finishPointerDrag(event, true)}
+	onblur={() => {
+		pointerDrag = null;
+		dragging = null;
+		dragOver = null;
+	}}
 	onkeydown={rowMenuKeys}
 	onresize={() => dismissRowMenu()}
 />
@@ -1237,6 +1339,7 @@
 						{#each doc.noteColumns as c (c.id)}<th scope="col" class="note-col"
 								>{noteColumnLabel(c.name)}</th
 							>{/each}
+						<th class="row-action-col" aria-label="Actions"></th>
 					</tr></thead
 				>
 				<tbody
@@ -1246,36 +1349,18 @@
 							data-team={n}
 							class:chosen={selected === n}
 							class:excluded={!!doc.assessments[n]?.dnpReason}
-							class:own-team={session.user?.team === n}
 							class:drag-target={dragOver === n && dragging !== n}
 							class:dragging-row={dragging === n}
 							oncontextmenu={(event) => openRowMenu(event, n)}
-							draggable={reorderable}
-							ondragstart={(e) => {
-								dragging = n;
-								e.dataTransfer?.setData('text/plain', String(n));
-							}}
-							ondragover={(e) => {
-								if (reorderable) {
-									e.preventDefault();
-									dragOver = n;
-								}
-							}}
-							ondrop={(e) => {
-								e.preventDefault();
-								if (dragging !== null) reorder(dragging, n);
-								dragging = null;
-								dragOver = null;
-							}}
-							ondragend={() => {
-								dragging = null;
-								dragOver = null;
-							}}
 						>
 							<td class="rank-col"
 								><span class="rank-number">{rankMap.get(n)}</span
-								>{#if reorderable}<span class="row-grip" title="Drag to reorder"
-										><Icon name="drag_indicator" size={16} /></span
+								>{#if reorderable}<button
+										class="row-grip"
+										aria-label={'Drag team ' + n + ' to reorder'}
+										title="Drag to reorder"
+										onpointerdown={(event) => startPointerDrag(event, n)}
+										><Icon name="drag_indicator" size={16} /></button
 									>{/if}</td
 							>
 							<td class="team-col"
@@ -1331,25 +1416,59 @@
 								</button></td
 							>
 							<td class="numeric score score-column"
-								>{scores[n] == null ? '—' : scores[n]!.toFixed(1)}</td
+								><button
+									class="metric-cell"
+									aria-label={'Details for ' + n + ' · Pick score'}
+									aria-expanded={metricDetail?.team === n &&
+										metricDetail.column === 'pick-score'}
+									onclick={() => toggleMetric(n, 'pick-score')}
+									>{scores[n] == null ? '—' : scores[n]!.toFixed(1)}<span
+										class="metric-chevron"
+										><Icon
+											name={metricDetail?.team === n &&
+											metricDetail.column === 'pick-score'
+												? 'keyboard_arrow_up'
+												: 'keyboard_arrow_down'}
+											size={14}
+										/></span
+									></button
+								></td
 							>
 							<td class="numeric record-column"
 								>{session.standings.find(
 									(x) => x.eventId === eventId && x.team.number === n,
 								)?.record ?? '—'}</td
 							>
-							{#each tableColumns as c (c.id)}{@const v = row.cells[c.id]}<td
+							{#each tableColumns as c (c.id)}
+								{@const v = row.cells[c.id]}
+								<td
 									class="numeric"
 									class:missing={v?.value == null}
 									style={color(c.id, v?.value)}
-									title={v?.samples === undefined
-										? ''
-										: v.samples + '/' + v.eligible + ' matches'}
-									>{formatCell(
-										c.id,
-										v?.value,
-									)}{#if c.id === 'scout:reportCoverage' && v?.value != null}%{/if}</td
-								>{/each}
+								>
+									<button
+										class="metric-cell"
+										aria-label={'Details for ' + n + ' · ' + c.label}
+										aria-expanded={metricDetail?.team === n &&
+											metricDetail.column === c.id}
+										onclick={() => toggleMetric(n, c.id)}
+										title={'View ' + c.label + ' details'}
+										>{formatCell(
+											c.id,
+											v?.value,
+										)}{#if c.id === 'scout:reportCoverage' && v?.value != null}%{/if}<span
+											class="metric-chevron"
+											><Icon
+												name={metricDetail?.team === n &&
+												metricDetail.column === c.id
+													? 'keyboard_arrow_up'
+													: 'keyboard_arrow_down'}
+												size={14}
+											/></span
+										></button
+									>
+								</td>
+							{/each}
 							{#each doc.noteColumns as c (c.id)}
 								{@const k = n + ':' + c.id}
 								{@const l = activeLease(doc, k, leaseNow)}
@@ -1428,9 +1547,52 @@
 									{/if}
 								</td>
 							{/each}
+							<td class="row-action-col"
+								><button
+									class="row-action"
+									aria-label={'Team ' + n + ' actions'}
+									title="Team actions"
+									aria-haspopup="menu"
+									onclick={(event) => openRowMenu(event, n)}
+									><Icon name="more_horiz" size={18} /></button
+								></td
+							>
 						</tr>
+
+						{#if metricDetail?.team === n}
+							{@const column = columns.find(
+								(c) => c.id === metricDetail?.column,
+							)}
+							{#if metricDetail.column === 'pick-score'}
+								<tr class="metric-detail-row"
+									><td
+										colspan={5 + tableColumns.length + doc.noteColumns.length}
+										><PicklistScoreDetails
+											{row}
+											cohort={dataRows}
+											criteria={scoreCriteria}
+											score={scores[n]}
+											onclose={() => (metricDetail = null)}
+										/></td
+									></tr
+								>
+							{:else if column}
+								<tr class="metric-detail-row"
+									><td
+										colspan={5 + tableColumns.length + doc.noteColumns.length}
+										><PicklistMetricDetails
+											{row}
+											{column}
+											recent={Number(recent)}
+											sample={session.data.kind === 'mock'}
+											onclose={() => (metricDetail = null)}
+										/></td
+									></tr
+								>
+							{/if}
+						{/if}
 					{:else}<tr
-							><td colspan={4 + tableColumns.length + doc.noteColumns.length}
+							><td colspan={5 + tableColumns.length + doc.noteColumns.length}
 								>No teams match these filters.</td
 							></tr
 						>{/each}</tbody
@@ -1649,7 +1811,7 @@
 			<button
 				role="menuitem"
 				class="remove-team"
-				disabled={!mayEdit || noteOpen}
+				disabled={!mayEdit}
 				onclick={() => rowAction((n) => void removeTeam(n))}
 				><Icon name="delete" size={18} />Remove from picklist</button
 			>
@@ -2100,11 +2262,15 @@
 	.row-grip {
 		opacity: 0.55;
 		cursor: grab;
+		touch-action: none;
+		padding: 0;
+		width: 20px;
+		height: 20px;
 	}
 	tr:hover .row-grip {
 		opacity: 1;
 	}
-	tr[draggable='true'] .rank-number {
+	tr:has(.row-grip) .rank-number {
 		transform: translateX(5px);
 	}
 	.table-wrap td.numeric,
@@ -2118,6 +2284,56 @@
 	.table-wrap .score-column {
 		min-width: 80px;
 	}
+	.metric-cell {
+		display: inline-flex;
+		align-items: center;
+		justify-content: flex-end;
+		position: relative;
+		padding: 0;
+		min-height: 20px;
+		line-height: 20px;
+		white-space: nowrap;
+	}
+	.metric-chevron {
+		display: inline-flex;
+		opacity: 0;
+		position: absolute;
+		right: -11px;
+		top: 3px;
+		color: var(--table-muted);
+		pointer-events: none;
+	}
+	.metric-cell:hover .metric-chevron,
+	.metric-cell:focus-visible .metric-chevron,
+	.metric-cell[aria-expanded='true'] .metric-chevron {
+		opacity: 1;
+	}
+	.metric-cell[aria-expanded='true'] {
+		color: var(--mg-primary, #b59aff);
+	}
+	.table-wrap .row-action-col {
+		width: 32px;
+		min-width: 32px;
+		padding: 0 2px;
+		text-align: center;
+	}
+	.row-action {
+		height: 44px;
+		width: 28px;
+		display: grid;
+		place-items: center;
+		color: var(--table-muted);
+		border-radius: 6px;
+	}
+	.row-action:hover {
+		background: var(--mg-control-selected, #353535);
+	}
+	.table-wrap .metric-detail-row td {
+		padding: 0;
+		white-space: normal;
+		position: static;
+	}
+
 	.table-wrap td.score {
 		font-weight: 600;
 		font-size: 15px;
@@ -2197,9 +2413,6 @@
 	}
 	.table-wrap tr.chosen td.rank-col {
 		box-shadow: inset 3px 0 var(--mg-primary, #b59aff);
-	}
-	tr.own-team .team strong {
-		color: var(--mg-primary, #b59aff);
 	}
 	tr.excluded .team strong {
 		text-decoration: line-through;
