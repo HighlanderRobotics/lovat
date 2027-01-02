@@ -2,6 +2,7 @@
 	import { untrack, onMount } from 'svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import TeamLogo from '#lib/shared/components/TeamLogo.svelte';
+	import SegmentedChoice from '#lib/shared/components/SegmentedChoice.svelte';
 	import type { TeamSummary } from '#lib/data/model.ts';
 	import {
 		acknowledgeWrite,
@@ -649,34 +650,30 @@
 					placeholder="Search teams"
 					bind:value={query}
 				/>
-				{#if officialOrder?.length}<div
-						class="view-toggle"
-						role="group"
-						aria-label="Draft team order"
-					>
-						<button
-							class:chosen={qualMode}
-							aria-pressed={qualMode}
-							onclick={() => (orderMode = 'qual')}>Qual rank</button
-						>
-						<button
-							class:chosen={!qualMode}
-							aria-pressed={!qualMode}
-							onclick={() => (orderMode = 'picklist')}>Picklist</button
-						>
-					</div>{/if}
-				<div class="view-toggle" role="group" aria-label="Team visibility">
-					<button
-						class:chosen={!availableOnly}
-						aria-pressed={!availableOnly}
-						onclick={() => (availableOnly = false)}>All</button
-					><button
-						class:chosen={availableOnly}
-						aria-pressed={availableOnly}
-						onclick={() => (availableOnly = true)}
-						>Available <span>{remaining}</span></button
-					>
-				</div>
+				{#if officialOrder?.length}
+					<SegmentedChoice
+						label="Draft team order"
+						items={[
+							{ value: 'qual', label: 'Qual rank' },
+							{ value: 'picklist', label: 'Picklist' },
+						]}
+						bind:value={
+							() => orderMode,
+							(value) => (orderMode = value === 'qual' ? 'qual' : 'picklist')
+						}
+					/>
+				{/if}
+				<SegmentedChoice
+					label="Team visibility"
+					items={[
+						{ value: 'all', label: 'All' },
+						{ value: 'available', label: `Available ${remaining}` },
+					]}
+					bind:value={
+						() => (availableOnly ? 'available' : 'all'),
+						(value) => (availableOnly = value === 'available')
+					}
+				/>
 			</div>
 			<div class="table-scroll">
 				{#if visible.length}
@@ -1340,33 +1337,6 @@
 		max-width: 260px;
 		flex: 1;
 		min-width: 100px;
-	}
-	.view-toggle {
-		display: flex;
-		background: var(--mg-surface, #252525);
-		padding: 3px;
-		gap: 3px;
-		border: 1px solid var(--mg-line-subtle, #424242);
-		border-radius: 6px;
-	}
-	.view-toggle button {
-		background: transparent;
-		border: none;
-		border-radius: 4px;
-		color: var(--mg-fg-secondary, #b7b7b7);
-		font: inherit;
-		font-size: 12px;
-		padding: 6px 9px;
-		cursor: pointer;
-		white-space: nowrap;
-	}
-	.view-toggle button.chosen {
-		background: var(--mg-control-selected, #383838);
-		color: var(--mg-fg-primary, #e6e6e6);
-	}
-	.view-toggle button span {
-		opacity: 0.72;
-		margin-left: 4px;
 	}
 	.table-scroll {
 		flex: 1;

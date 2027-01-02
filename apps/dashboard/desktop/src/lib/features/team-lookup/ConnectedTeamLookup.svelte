@@ -29,6 +29,8 @@
 	import MetricHistoryChart from '#lib/features/team-lookup/MetricHistoryChart.svelte';
 	import FavoriteTeamButton from './FavoriteTeamButton.svelte';
 	import TeamLookupPage from './TeamLookupPage.svelte';
+	import DesktopLookupOverview from './desktop/OverviewLayout.svelte';
+	import SegmentedChoice from '#lib/shared/components/SegmentedChoice.svelte';
 	import {
 		readWorkspaceForms,
 		demoPitFormId,
@@ -53,7 +55,12 @@
 		type MetricDetails,
 		type BreakdownDetailsReport,
 	} from '#lib/api/endpoints.ts';
-	let { session, route, onaction }: FeaturePageProps = $props();
+	let {
+		session,
+		route,
+		onaction,
+		desktop = false,
+	}: FeaturePageProps = $props();
 	const params = $derived((page.shallow?.url ?? page.url).searchParams),
 		number = $derived(Number(params.get('team') ?? session.teamLookup.team)),
 		item = $derived(params.get('item') ?? ''),
@@ -66,7 +73,9 @@
 		);
 	let record = $state<string | null>(null);
 	const standing = $derived(
-		session.standings.find((row) => row.team.number === number),
+		session.standings.find(
+			(row) => row.team.number === number && row.eventId === session.event?.id,
+		),
 	);
 	const overview = $derived(
 		!['lookup.metric', 'lookup.breakdown'].includes(route),
@@ -169,6 +178,22 @@
 		);
 		session.teamLookup.connectedSection = next;
 	}
+	function selectDesktopSection(name: string) {
+		if (name === 'Overview' || name === 'Matches') selectSection(name);
+		else {
+			session.teamLookup.tab = name;
+			selectSection('Data');
+		}
+	}
+	const hasHistory = $derived(
+		history.some((track) =>
+			track.data.array.some(
+				(point) =>
+					typeof point.dataPoint === 'number' &&
+					Number.isFinite(point.dataPoint),
+			),
+		),
+	);
 	let metrics = $state<CategoryMetrics>({}),
 		breakdown = $state<BreakdownMetrics>({}),
 		notes = $state<Note[]>([]),
@@ -378,6 +403,7 @@
 		{session}
 		{route}
 		{onaction}
+		{desktop}
 		workspace={{
 			data: formsData,
 			form: requestedForm,
@@ -427,7 +453,7 @@
 				{/if}
 			{:else}
 				{#if overview && section === 'Overview' && team.branding.photo && brokenPhoto !== team.branding.photo}<div
-						class="robot-photo"
+						class="robot-photo compact-robot-photo"
 						transition:slide={{ duration: motionDuration(180) }}
 					>
 						<img
@@ -474,6 +500,22 @@
 									onclick={() => selectSection(name)}>{name}</button
 								>{/each}
 						</div>
+						<div class="desktop-section-tabs">
+							<SegmentedChoice
+								label="Team Lookup sections"
+								items={[
+									'Overview',
+									'Metrics',
+									'Breakdowns',
+									'Notes',
+									'Matches',
+								].map((name) => ({ value: name, label: name }))}
+								bind:value={
+									() => (section === 'Data' ? tab : section),
+									selectDesktopSection
+								}
+							/>
+						</div>
 					</div>{/if}
 				{#if visibleError}
 					<p class="notice danger" role="alert">{visibleError}</p>
@@ -519,51 +561,112 @@
 									team={number}
 								/>
 							{:else if section === 'Overview'}
-								{#if loading && !readyPanels.Overview}
-									<SkeletonRows
-										label="Loading team overview"
-										count={2}
-										height={100}
-									/>
-								{:else}
-									<div
-										class="overview-stats"
-										aria-busy={loading && !readyPanels.Scoring}
+								<div class="overview-context">
+									<span>{session.event?.name ?? 'No tournament selected'}</span
+									><small
+										>{session.event?.id?.startsWith('2026')
+											? 'Event scouting data'
+											: 'Available scouting data'}</small
 									>
-										{#each scoringCards as { label, key } (key)}
-											{@const value = statistics?.[key]}
-											<div class="stat">
-												<strong
-													>{#if loading && !readyPanels.Scoring}<span
-															class="skeleton score-placeholder"
-														></span>{:else}{value == null
-															? '—'
-															: value.toFixed(1)}{/if}</strong
-												><small>{label}</small>
-											</div>{/each}
-									</div>
-									<MetricHistoryChart series={history} />
-								{/if}
-							{:else}<LookupSourceSelect
-									value="lovat"
-									onchange={(id) => {
-										if (id && id !== 'lovat') openForm(id);
-									}}
-									items={[
-										{ value: 'lovat', label: 'Lovat Match Scouting' },
-										...formOptions.map((form) => {
-											const count = formsData.reports.filter(
-												(row) => row.forms?.[form.id],
-											).length;
-											return {
-												value: form.id,
-												label: `${form.label} (${count} ${count === 1 ? 'report' : 'reports'})`,
-											};
-										}),
-									]}
-								/>
+								</div>
 								<div
-									class="tabs"
+									class="overview-stats"
+									aria-busy={loading && !readyPanels.Scoring}
+								>
+									{#each scoringCards as { label, key } (key)}
+										{@const value = statistics?.[key]}
+										<div class="stat">
+											<strong
+												>{#if loading && !readyPanels.Scoring}<span
+														class="skeleton score-placeholder"
+													></span>{:else}{value == null
+														? '—'
+														: value.toFixed(1)}{/if}</strong
+											><small>{label}</small>
+										</div>{/each}
+								</div>
+								{#if analysisErrors.Scoring}<p class="notice">
+										Some score summaries are unavailable.
+									</p>{/if}
+								{#snippet chart(wide: boolean)}
+									{#if loading && !readyPanels.Overview}
+										<SkeletonRows
+											label="Loading team overview"
+											count={2}
+											height={100}
+										/>
+									{:else if hasHistory}<MetricHistoryChart
+											series={history}
+											{wide}
+										/>
+									{:else}<section class="history-empty">
+											<h2>Scouted match scores</h2>
+											<EmptyState title="No scored scouting reports" />
+										</section>{/if}
+								{/snippet}
+								<div class="compact-history">{@render chart(false)}</div>
+								<div class="desktop-history">
+									<DesktopLookupOverview>
+										{#snippet main()}{@render chart(true)}{/snippet}
+										{#snippet side()}
+											{#if team.branding.photo && brokenPhoto !== team.branding.photo}<div
+													class="robot-photo"
+												>
+													<img
+														src={team.branding.photo}
+														alt={`Team ${number} robot`}
+														onerror={() =>
+															(brokenPhoto = team.branding.photo ?? '')}
+													/>
+												</div>{/if}
+											<section class="event-context-card">
+												<h2>Event summary</h2>
+												<dl>
+													<div>
+														<dt>Tournament</dt>
+														<dd>
+															{session.event?.name ?? 'No event selected'}
+														</dd>
+													</div>
+													<div>
+														<dt>Qualification record</dt>
+														<dd>{standing?.record ?? record ?? '—'}</dd>
+													</div>
+													<div>
+														<dt>Rank</dt>
+														<dd>
+															{standing?.rank == null
+																? '—'
+																: '#' + standing.rank}
+														</dd>
+													</div>
+												</dl>
+											</section>
+										{/snippet}
+									</DesktopLookupOverview>
+								</div>
+							{:else}<div class="analysis-source">
+									<LookupSourceSelect
+										value="lovat"
+										onchange={(id) => {
+											if (id && id !== 'lovat') openForm(id);
+										}}
+										items={[
+											{ value: 'lovat', label: 'Lovat Match Scouting' },
+											...formOptions.map((form) => {
+												const count = formsData.reports.filter(
+													(row) => row.forms?.[form.id],
+												).length;
+												return {
+													value: form.id,
+													label: `${form.label} (${count} ${count === 1 ? 'report' : 'reports'})`,
+												};
+											}),
+										]}
+									/>
+								</div>
+								<div
+									class="tabs analysis-tabs"
 									role="tablist"
 									aria-label="Analysis tabs"
 									use:tabFocus={{
@@ -716,6 +819,117 @@
 >
 
 <style>
+	.desktop-section-tabs,
+	.desktop-history,
+	.overview-context {
+		display: none;
+	}
+	.history-empty,
+	.event-context-card {
+		background: var(--mg-surface, #262626);
+		border: 1px solid var(--mg-line-subtle, #424242);
+		border-radius: 8px;
+		padding: 16px;
+	}
+	.event-context-card h2,
+	.history-empty h2 {
+		margin: 0;
+		font-size: 18px;
+	}
+	.event-context-card dl {
+		margin: 6px 0 0;
+	}
+	.event-context-card dl > div {
+		padding: 8px 0;
+		border-bottom: 1px solid var(--mg-line-subtle, #424242);
+	}
+	.event-context-card dl > div:last-child {
+		border: 0;
+	}
+	.event-context-card dt {
+		color: var(--mg-fg-secondary, #b7b7b7);
+		font-size: 12px;
+	}
+	.event-context-card dd {
+		margin: 3px 0 0;
+	}
+	:global(.desktop-layout) .connected-lookup {
+		background: var(--mg-base, #171717);
+	}
+	:global(.desktop-layout) .connected-lookup header {
+		padding: 22px 6px 14px;
+	}
+	:global(.desktop-layout) .connected-lookup h1 {
+		font-size: 28px;
+		line-height: 36px;
+		text-align: start;
+	}
+	:global(.desktop-layout) .lookup-body {
+		padding: 0 6px 28px;
+	}
+	:global(.desktop-layout) .lookup-sticky {
+		background: var(--mg-base, #171717);
+		border-bottom: 1px solid var(--mg-line-subtle, #424242);
+		padding: 4px 8px 8px;
+	}
+	:global(.desktop-layout) .team-header {
+		margin: 0;
+		padding-bottom: 10px;
+		border-bottom: 1px solid var(--mg-line-subtle, #424242);
+	}
+	:global(.desktop-layout) .compact-robot-photo,
+	:global(.desktop-layout) .team-section-tabs,
+	:global(.desktop-layout) .compact-history,
+	:global(.desktop-layout) .analysis-tabs {
+		display: none;
+	}
+	:global(.desktop-layout) .desktop-section-tabs {
+		display: flex;
+		margin: 8px 0 0;
+		flex-wrap: wrap;
+	}
+	:global(.desktop-layout) .desktop-history {
+		display: grid;
+		margin-top: 16px;
+	}
+	:global(.desktop-layout) .overview-context {
+		display: flex;
+		align-items: baseline;
+		gap: 12px;
+		flex-wrap: wrap;
+		margin: 12px 0;
+	}
+	:global(.desktop-layout) .connected-lookup .overview-stats {
+		grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+	}
+	:global(.desktop-layout) .overview-stats > .stat {
+		grid-column: auto;
+		align-items: flex-start;
+		padding: 12px 14px;
+	}
+	:global(.desktop-layout) .overview-stats .stat strong {
+		font-size: 23px;
+		line-height: 30px;
+	}
+	:global(.desktop-layout) .robot-photo {
+		height: auto;
+		aspect-ratio: 1.6;
+		margin: 0;
+	}
+	:global(.desktop-layout) .analysis-source {
+		max-width: 440px;
+	}
+	:global(.desktop-layout) .metrics,
+	:global(.desktop-layout) .metrics.wide {
+		grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+	}
+	:global(.desktop-layout) .breakdown-card {
+		max-width: 850px;
+	}
+	:global(.desktop-layout) .note-card {
+		max-width: 1050px;
+	}
+
 	.metric-rank {
 		color: #b59aff;
 		font:

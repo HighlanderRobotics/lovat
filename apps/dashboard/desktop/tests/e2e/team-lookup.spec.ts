@@ -363,3 +363,52 @@ test('all San Francisco teams are searchable and lookup shows published match da
 		page.getByRole('img', { name: 'Team 7426 robot' }),
 	).toBeVisible();
 });
+
+test('desktop lookup defaults to compact overview with accessible score history and consistent selectors', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.goto('/dashboard/team-lookup?team=8033&source=2026casnf');
+	const tabs = page.getByRole('group', { name: 'Team Lookup sections' });
+	await expect(
+		tabs.getByRole('button', { name: 'Overview', exact: true }),
+	).toHaveAttribute('aria-pressed', 'true');
+	await expect(tabs).toHaveClass(/mg-tab-list/);
+	const chart = page.getByRole('slider', {
+		name: 'Qualification scores by match',
+	});
+	await expect(chart).toHaveAttribute('aria-valuemax', '12');
+	await chart.press('Home');
+	await expect(chart).toHaveAttribute(
+		'aria-valuetext',
+		/Qualification 3, Alliance: 107, Opponent: 211/,
+	);
+	await expect(
+		page.getByRole('img', { name: 'Team 8033 robot' }),
+	).toBeVisible();
+	await expect(
+		page.getByRole('combobox', { name: 'Data source' }),
+	).toContainText('Official match results');
+	await tabs.getByRole('button', { name: 'Metrics', exact: true }).click();
+	await expect(page.getByRole('img', { name: 'Team 8033 robot' })).toHaveCount(
+		0,
+	);
+	await expect(
+		page.getByRole('link', { name: /Alliance score, 170.1 pts/ }),
+	).toBeVisible();
+	await tabs.getByRole('button', { name: 'Matches', exact: true }).click();
+	await expect(page.getByLabel('Team match schedule')).toBeVisible();
+	await page.goto('/dashboard/team-lookup?team=7426&source=2026nvlv');
+	await expect(
+		tabs.getByRole('button', { name: 'Overview', exact: true }),
+	).toHaveAttribute('aria-pressed', 'true');
+	await tabs.getByRole('button', { name: 'Matches', exact: true }).click();
+	const historic = page.getByLabel('Historical team match results');
+	await expect(historic).toContainText('Las Vegas Regional');
+	await expect(historic.locator('tbody tr')).toHaveCount(10);
+	await expect(historic.getByRole('link').first()).toHaveAttribute(
+		'href',
+		/2026nvlv_qm/,
+	);
+});

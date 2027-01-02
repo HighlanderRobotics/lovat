@@ -4,8 +4,11 @@
 
 	let {
 		series,
-	}: { series: { label: string; color: string; data: MetricDetails }[] } =
-		$props();
+		wide = false,
+	}: {
+		series: { label: string; color: string; data: MetricDetails }[];
+		wide?: boolean;
+	} = $props();
 	const samples = $derived(
 		series
 			.map((item) => ({
@@ -60,9 +63,14 @@
 			),
 		),
 	);
-	const yFor = (value: number) => 220 - (value / maximum) * 180;
+	const width = $derived(wide ? 700 : 310);
+	const left = $derived(wide ? 48 : 38);
+	const right = $derived(wide ? width - 18 : 265);
+	const bottom = $derived(wide ? 218 : 220);
+	const height = $derived(wide ? 246 : 255);
+	const yFor = (value: number) => bottom - (value / maximum) * (bottom - 40);
 	const xFor = (index: number) =>
-		38 + (index * 227) / Math.max(1, matches.length - 1);
+		left + (index * (right - left)) / Math.max(1, matches.length - 1);
 	const traces = $derived(
 		samples.map((item) => ({
 			...item,
@@ -75,20 +83,20 @@
 </script>
 
 {#if matches.length}
-	<figure>
-		<figcaption>Match Scores</figcaption>
+	<figure class:wide>
+		<figcaption>{wide ? 'Scouted match scores' : 'Match Scores'}</figcaption>
 		<ChartScrubber
 			label="Scouted scores by match"
 			points={readings}
-			start={38 / 310}
-			end={265 / 310}
+			start={left / width}
+			end={right / width}
 		>
 			{#snippet children(active)}
-				<svg viewBox="0 0 310 255" aria-hidden="true">
+				<svg viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
 					{#each [1, 0.75, 0.5, 0.25, 0] as part}
 						{@const y = yFor(maximum * part)}
-						<path d={`M38 ${y}H265`} stroke="#424242" />
-						<text x="33" {y} text-anchor="end" dominant-baseline="middle"
+						<path d={`M${left} ${y}H${right}`} stroke="#424242" />
+						<text x={left - 5} {y} text-anchor="end" dominant-baseline="middle"
 							>{(maximum * part).toFixed(1)}</text
 						>
 					{/each}
@@ -96,7 +104,7 @@
 						x1={xFor(active)}
 						x2={xFor(active)}
 						y1="38"
-						y2="220"
+						y2={bottom}
 						stroke="#8b8398"
 						stroke-dasharray="3 3"
 					/>
@@ -126,7 +134,7 @@
 					{/each}
 					{#each matches as match, index (match.toMediumKey())}
 						{#if index === 0 || index === matches.length - 1 || index % 2 === 0}
-							<text x={xFor(index)} y="245" text-anchor="middle"
+							<text x={xFor(index)} y={height - 10} text-anchor="middle"
 								>{match.getShortLocalizedDescription()}</text
 							>
 						{/if}
@@ -144,6 +152,15 @@
 		border: 1px solid #424242;
 		border-radius: 7px;
 		background: #262626;
+	}
+	figure.wide {
+		padding: 16px;
+		margin: 0;
+	}
+	.wide figcaption {
+		font-size: 18px;
+		line-height: 24px;
+		margin-bottom: 10px;
 	}
 	figcaption {
 		font:

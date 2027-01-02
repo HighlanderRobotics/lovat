@@ -94,9 +94,14 @@ test('desktop picklists sort, compare and keep local assessments and draft actio
 	await expect(draftRows.filter({ hasText: '8033' })).toContainText(
 		'Crossed off',
 	);
-	await draft.getByRole('button', { name: /^Available/ }).click();
+	const visibility = draft.getByRole('group', { name: 'Team visibility' });
+	await expect(visibility).toHaveClass(/mg-tab-list/);
+	const available = visibility.getByRole('button', { name: /^Available/ });
+	await available.click();
+	await expect(available).toHaveAttribute('aria-pressed', 'true');
 	await expect(draftRows.filter({ hasText: '8033' })).toHaveCount(0);
-	await draft.getByRole('button', { name: 'All', exact: true }).click();
+	await visibility.getByRole('button', { name: 'All', exact: true }).click();
+	await expect(available).toHaveAttribute('aria-pressed', 'false');
 	await draft.getByRole('button', { name: /Recent actions/ }).click();
 	await expect(
 		draft.getByRole('region', { name: 'Recent actions' }),
@@ -248,7 +253,12 @@ test('legacy captain-only practice adopts official order and toggles between off
 	await expect(rows.first()).toHaveAttribute('data-team', '1323');
 	await expect(rows.nth(1)).toHaveAttribute('data-team', '5940');
 	await expect(rows.nth(2)).toHaveAttribute('data-team', '840');
-	await draft.getByRole('button', { name: 'Picklist', exact: true }).click();
+	const ordering = draft.getByRole('group', { name: 'Draft team order' });
+	await expect(ordering).toHaveClass(/mg-tab-list/);
+	await ordering.getByRole('button', { name: 'Picklist', exact: true }).click();
+	await expect(
+		ordering.getByRole('button', { name: 'Picklist', exact: true }),
+	).toHaveAttribute('aria-pressed', 'true');
 	await expect(rows.first()).toHaveAttribute('data-team', '8033');
 	await expect(
 		rankings.getByRole('columnheader', { name: 'Qual rank', exact: true }),

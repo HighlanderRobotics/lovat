@@ -7,6 +7,7 @@ export class TeamLookupStore {
 	source = $state<string>();
 	tab = $state('Metrics');
 	section = $state('Data');
+	desktopOverviewTeam: number | undefined;
 	connectedSection = $state('Overview');
 	form = $state<string>();
 	scrolls: Record<string, number> = {};
