@@ -379,6 +379,23 @@ test('desktop lookup defaults to compact overview with accessible score history 
 		name: 'Qualification scores by match',
 	});
 	await expect(chart).toHaveAttribute('aria-valuemax', '12');
+	const distribution = page.getByRole('region', { name: 'Score distribution' });
+	await expect(
+		distribution.getByRole('row', { name: /Alliance 12 170.1/ }),
+	).toBeVisible();
+	const results = page.getByRole('region', {
+		name: 'Recent qualification results',
+	});
+	await expect(results.locator('tbody tr')).toHaveCount(4);
+	await expect(results.locator('tbody tr').first()).toContainText('Q75');
+	await expect(results.locator('tbody tr').first()).toContainText('185');
+	const height = (await chart.boundingBox())!.height;
+	await page.setViewportSize({ width: 1920, height: 1080 });
+	await expect
+		.poll(async () => Math.abs((await chart.boundingBox())!.height - height))
+		.toBeLessThan(3);
+	await page.setViewportSize({ width: 1440, height: 900 });
+
 	await chart.press('Home');
 	await expect(chart).toHaveAttribute(
 		'aria-valuetext',

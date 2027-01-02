@@ -30,6 +30,7 @@
 	import FavoriteTeamButton from './FavoriteTeamButton.svelte';
 	import TeamLookupPage from './TeamLookupPage.svelte';
 	import DesktopLookupOverview from './desktop/OverviewLayout.svelte';
+	import ScoreDistribution from './desktop/ScoreDistribution.svelte';
 	import SegmentedChoice from '#lib/shared/components/SegmentedChoice.svelte';
 	import {
 		readWorkspaceForms,
@@ -607,7 +608,22 @@
 								<div class="compact-history">{@render chart(false)}</div>
 								<div class="desktop-history">
 									<DesktopLookupOverview>
-										{#snippet main()}{@render chart(true)}{/snippet}
+										{#snippet main()}
+											{@render chart(true)}
+											{#if readyPanels.Overview && hasHistory}
+												<ScoreDistribution
+													series={history.map((track) => ({
+														label: track.label,
+														values: track.data.array.map((point) =>
+															typeof point.dataPoint === 'number'
+																? point.dataPoint
+																: null,
+														),
+													}))}
+													description="Scouted scoring observations in the selected tournament"
+												/>
+											{/if}
+										{/snippet}
 										{#snippet side()}
 											{#if team.branding.photo && brokenPhoto !== team.branding.photo}<div
 													class="robot-photo"
@@ -865,7 +881,7 @@
 		text-align: start;
 	}
 	:global(.desktop-layout) .lookup-body {
-		padding: 0 6px 28px;
+		padding: 0 18px 28px;
 	}
 	:global(.desktop-layout) .lookup-sticky {
 		background: var(--mg-base, #171717);
@@ -890,7 +906,7 @@
 	}
 	:global(.desktop-layout) .desktop-history {
 		display: grid;
-		margin-top: 16px;
+		margin-top: 12px;
 	}
 	:global(.desktop-layout) .overview-context {
 		display: flex;
@@ -905,11 +921,11 @@
 	:global(.desktop-layout) .overview-stats > .stat {
 		grid-column: auto;
 		align-items: flex-start;
-		padding: 12px 14px;
+		padding: 10px 12px;
 	}
 	:global(.desktop-layout) .overview-stats .stat strong {
-		font-size: 23px;
-		line-height: 30px;
+		font-size: 21px;
+		line-height: 26px;
 	}
 	:global(.desktop-layout) .robot-photo {
 		height: auto;

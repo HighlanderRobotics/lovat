@@ -11,8 +11,8 @@
 <style>
 	.overview-layout {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(240px, 30%);
-		gap: 18px;
+		grid-template-columns: minmax(0, 1fr) minmax(240px, min(28%, 340px));
+		gap: 14px;
 		align-items: start;
 	}
 	.primary,
@@ -23,7 +23,7 @@
 	}
 	@media (max-width: 1040px) {
 		.overview-layout {
-			grid-template-columns: minmax(0, 1fr) minmax(200px, 32%);
+			grid-template-columns: minmax(0, 1fr) minmax(210px, 30%);
 			gap: 12px;
 		}
 	}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SegmentedChoice from '#lib/shared/components/SegmentedChoice.svelte';
 	import { formResponseInEvent } from '@lovat/forms';
 	import CoverageLegend from '#lib/features/scouting/CoverageLegend.svelte';
 	import CoverageMarkers from '#lib/features/scouting/CoverageMarkers.svelte';
@@ -188,14 +189,28 @@
 	</details>
 	<details open class:desktop-coverage={desktop}>
 		<summary>Schedule</summary>
-		<div class="schedule-filters" aria-label="Schedule filter">
-			{#each filters as option (option)}
-				<button
-					aria-pressed={filter === option}
-					onclick={() => (filter = option)}>{option}</button
-				>
-			{/each}
-		</div>
+		{#if desktop}
+			<div class="schedule-filters">
+				<SegmentedChoice
+					label="Schedule filter"
+					items={filters.map((value) => ({ value, label: value }))}
+					bind:value={
+						() => filter,
+						(value) =>
+							(filter = filters.find((choice) => choice === value) ?? 'All')
+					}
+				/>
+			</div>
+		{:else}
+			<div class="schedule-filters" aria-label="Schedule filter">
+				{#each filters as option (option)}
+					<button
+						aria-pressed={filter === option}
+						onclick={() => (filter = option)}>{option}</button
+					>
+				{/each}
+			</div>
+		{/if}
 		{#each shifts.filter( (group) => group.matches.some( (match) => visible(match, group.shift) ) ) as group (group.shift.id)}
 			<div class="matrix">
 				<div class="heading">

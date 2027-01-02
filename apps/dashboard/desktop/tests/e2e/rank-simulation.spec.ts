@@ -73,7 +73,14 @@ test('RankSim edits several matches and immediately updates the right-hand ranki
 		.not.toBe(baseline);
 	const second = matches.filter({ hasText: 'Predicted ·' }).first();
 	await second.getByRole('button', { name: / tie$/ }).click();
-	await outcomes.getByRole('button', { name: 'Changed', exact: true }).click();
+	const matchFilter = outcomes.getByRole('group', { name: 'Match filter' });
+	await expect(matchFilter).toHaveClass(/mg-tab-list/);
+	await matchFilter
+		.getByRole('button', { name: 'Changed', exact: true })
+		.click();
+	await expect(
+		matchFilter.getByRole('button', { name: 'Changed', exact: true }),
+	).toHaveAttribute('aria-pressed', 'true');
 	await expect(matches).toHaveCount(2);
 	const reset = modeled.getByRole('button', { name: /reset to prediction$/ });
 	await expect(reset).toBeEnabled();

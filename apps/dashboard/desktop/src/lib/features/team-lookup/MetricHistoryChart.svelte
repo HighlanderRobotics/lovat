@@ -63,11 +63,12 @@
 			),
 		),
 	);
-	const width = $derived(wide ? 700 : 310);
+	let plotWidth = $state(700);
+	const width = $derived(wide ? Math.max(280, plotWidth) : 310);
 	const left = $derived(wide ? 48 : 38);
 	const right = $derived(wide ? width - 18 : 265);
-	const bottom = $derived(wide ? 218 : 220);
-	const height = $derived(wide ? 246 : 255);
+	const bottom = $derived(wide ? 186 : 220);
+	const height = $derived(wide ? 214 : 255);
 	const yFor = (value: number) => bottom - (value / maximum) * (bottom - 40);
 	const xFor = (index: number) =>
 		left + (index * (right - left)) / Math.max(1, matches.length - 1);
@@ -85,63 +86,68 @@
 {#if matches.length}
 	<figure class:wide>
 		<figcaption>{wide ? 'Scouted match scores' : 'Match Scores'}</figcaption>
-		<ChartScrubber
-			label="Scouted scores by match"
-			points={readings}
-			start={left / width}
-			end={right / width}
-		>
-			{#snippet children(active)}
-				<svg viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
-					{#each [1, 0.75, 0.5, 0.25, 0] as part}
-						{@const y = yFor(maximum * part)}
-						<path d={`M${left} ${y}H${right}`} stroke="#424242" />
-						<text x={left - 5} {y} text-anchor="end" dominant-baseline="middle"
-							>{(maximum * part).toFixed(1)}</text
-						>
-					{/each}
-					<line
-						x1={xFor(active)}
-						x2={xFor(active)}
-						y1="38"
-						y2={bottom}
-						stroke="#8b8398"
-						stroke-dasharray="3 3"
-					/>
-					{#each traces as item, index (item.label)}
-						{@const value = readings[active]?.readings[index].value}
-						<polyline
-							points={item.points.map(({ x, y }) => `${x},${y}`).join(' ')}
-							fill="none"
-							stroke={item.color}
-							stroke-width="2"
-							stroke-dasharray={index ? '5 3' : undefined}
-						/>
-						{#if item.points.length === 1}<circle
-								cx={item.points[0].x}
-								cy={item.points[0].y}
-								r="3"
-								fill={item.color}
-							/>{/if}
-						{#if value != null}<circle
-								cx={xFor(active)}
-								cy={yFor(value)}
-								r="4"
-								fill={item.color}
-								stroke="#262626"
-								stroke-width="1.25"
-							/>{/if}
-					{/each}
-					{#each matches as match, index (match.toMediumKey())}
-						{#if index === 0 || index === matches.length - 1 || index % 2 === 0}
-							<text x={xFor(index)} y={height - 10} text-anchor="middle"
-								>{match.getShortLocalizedDescription()}</text
+		<div class="plot" bind:clientWidth={plotWidth}>
+			<ChartScrubber
+				label="Scouted scores by match"
+				points={readings}
+				start={left / width}
+				end={right / width}
+			>
+				{#snippet children(active)}
+					<svg viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+						{#each [1, 0.75, 0.5, 0.25, 0] as part}
+							{@const y = yFor(maximum * part)}
+							<path d={`M${left} ${y}H${right}`} stroke="#424242" />
+							<text
+								x={left - 5}
+								{y}
+								text-anchor="end"
+								dominant-baseline="middle">{(maximum * part).toFixed(1)}</text
 							>
-						{/if}
-					{/each}
-				</svg>
-			{/snippet}
-		</ChartScrubber>
+						{/each}
+						<line
+							x1={xFor(active)}
+							x2={xFor(active)}
+							y1="38"
+							y2={bottom}
+							stroke="#8b8398"
+							stroke-dasharray="3 3"
+						/>
+						{#each traces as item, index (item.label)}
+							{@const value = readings[active]?.readings[index].value}
+							<polyline
+								points={item.points.map(({ x, y }) => `${x},${y}`).join(' ')}
+								fill="none"
+								stroke={item.color}
+								stroke-width="2"
+								stroke-dasharray={index ? '5 3' : undefined}
+							/>
+							{#if item.points.length === 1}<circle
+									cx={item.points[0].x}
+									cy={item.points[0].y}
+									r="3"
+									fill={item.color}
+								/>{/if}
+							{#if value != null}<circle
+									cx={xFor(active)}
+									cy={yFor(value)}
+									r="4"
+									fill={item.color}
+									stroke="#262626"
+									stroke-width="1.25"
+								/>{/if}
+						{/each}
+						{#each matches as match, index (match.toMediumKey())}
+							{#if index === 0 || index === matches.length - 1 || index % 2 === 0}
+								<text x={xFor(index)} y={height - 10} text-anchor="middle"
+									>{match.getShortLocalizedDescription()}</text
+								>
+							{/if}
+						{/each}
+					</svg>
+				{/snippet}
+			</ChartScrubber>
+		</div>
 	</figure>
 {/if}
 
@@ -154,18 +160,21 @@
 		background: #262626;
 	}
 	figure.wide {
-		padding: 16px;
+		padding: 12px 14px;
 		margin: 0;
 	}
 	.wide figcaption {
-		font-size: 18px;
-		line-height: 24px;
+		font-size: 16px;
+		line-height: 22px;
 		margin-bottom: 10px;
 	}
 	figcaption {
 		font:
 			500 14px/20px Roboto,
 			sans-serif;
+	}
+	.plot {
+		min-width: 0;
 	}
 	svg {
 		display: block;

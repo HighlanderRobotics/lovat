@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SegmentedChoice from '#lib/shared/components/SegmentedChoice.svelte';
 	import { Button, SearchField } from '@highlanderrobotics/magnolia-svelte/v2';
 	import { untrack } from 'svelte';
 	import type {
@@ -306,15 +307,28 @@
 					placeholder="Search match or team"
 					bind:value={matchSearch}
 				/>
-				<div class="filters" role="group" aria-label="Match filter">
-					{#each filters as choice}
-						<button
-							type="button"
-							aria-pressed={filter === choice}
-							onclick={() => (filter = choice)}>{choice}</button
-						>
-					{/each}
-				</div>
+				{#if desktop}
+					<SegmentedChoice
+						label="Match filter"
+						items={filters.map((value) => ({ value, label: value }))}
+						bind:value={
+							() => filter,
+							(value) =>
+								(filter =
+									filters.find((choice) => choice === value) ?? 'Upcoming')
+						}
+					/>
+				{:else}
+					<div class="filters" role="group" aria-label="Match filter">
+						{#each filters as choice}
+							<button
+								type="button"
+								aria-pressed={filter === choice}
+								onclick={() => (filter = choice)}>{choice}</button
+							>
+						{/each}
+					</div>
+				{/if}
 				{#if desktop}
 					<div class="impact-controls">
 						<Button

@@ -41,6 +41,8 @@
 	import NotePager from '#lib/features/team-lookup/NotePager.svelte';
 	import Segments from '#lib/features/team-lookup/Segments.svelte';
 	import DesktopLookupOverview from './desktop/OverviewLayout.svelte';
+	import ScoreDistribution from './desktop/ScoreDistribution.svelte';
+	import RecentResults from './desktop/RecentResults.svelte';
 	import SegmentedChoice from '#lib/shared/components/SegmentedChoice.svelte';
 
 	let {
@@ -659,6 +661,35 @@
 								{#snippet main()}
 									{#if officialMatches.length}
 										<MatchScoreChart {reports} wide />
+										<ScoreDistribution
+											series={[
+												{
+													label: 'Alliance',
+													values: officialMatches.map(
+														(r) => r.metrics?.scoreFor,
+													),
+												},
+												{
+													label: 'Opponent',
+													values: officialMatches.map(
+														(r) => r.metrics?.scoreAgainst,
+													),
+												},
+												{
+													label: 'Margin',
+													values: officialMatches.map((r) => {
+														const a = r.metrics?.scoreFor,
+															b = r.metrics?.scoreAgainst;
+														return a == null || b == null ? null : a - b;
+													}),
+												},
+											]}
+											description="Official alliance scores · not individual robot contribution"
+										/>
+										<RecentResults
+											reports={officialMatches}
+											onview={() => selectDesktopSection('Matches')}
+										/>
 									{:else}<section class="desktop-blank">
 											<h3>Match history</h3>
 											<p>No official match scores for this source.</p>
@@ -1250,7 +1281,7 @@
 			sans-serif;
 	}
 	:global(.desktop-layout) .lookup-body {
-		padding: 0 6px 28px;
+		padding: 0 18px 28px;
 	}
 	:global(.desktop-layout) .lookup-hero {
 		display: block;
@@ -1292,11 +1323,11 @@
 	:global(.desktop-layout) .desktop-metrics .metric-tile {
 		min-width: 0;
 		text-align: left;
-		padding: 12px 14px;
+		padding: 10px 12px;
 	}
 	:global(.desktop-layout) .desktop-metrics .metric-tile span:first-child {
-		font-size: 23px;
-		line-height: 30px;
+		font-size: 21px;
+		line-height: 26px;
 	}
 	:global(.desktop-layout) .desktop-sections {
 		position: sticky;
@@ -1380,7 +1411,7 @@
 	}
 	:global(.desktop-layout) .desktop-overview {
 		display: grid;
-		gap: 16px;
+		gap: 12px;
 	}
 	.desktop-context {
 		display: flex;
@@ -1395,7 +1426,7 @@
 		color: var(--mg-fg-secondary, #b7b7b7);
 	}
 	.desktop-team-info {
-		padding: 14px 16px;
+		padding: 12px 14px;
 	}
 	.desktop-team-info dl {
 		margin: 6px 0 0;
