@@ -88,7 +88,7 @@ test(
           LOVAT_AUTH_PILOT: "1",
           RAILWAY_ENVIRONMENT_NAME: "staging",
           BETTER_AUTH_URL: origin,
-          AUTH0_ISSUER: issuer,
+          AUTH0_PILOT_ISSUER: issuer,
           BETTER_AUTH_SECRET: randomUUID() + randomUUID(),
           AUTH0_PILOT_CLIENT_ID: "sandbox",
           AUTH0_PILOT_CLIENT_SECRET: "fixture",

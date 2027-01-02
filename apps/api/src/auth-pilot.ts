@@ -17,16 +17,16 @@ export function pilotConfig(env: NodeJS.ProcessEnv) {
   )
     throw new Error("Auth pilot requires staging");
   const baseURL = required(env, "BETTER_AUTH_URL");
-  const issuer = required(env, "AUTH0_ISSUER");
+  const issuer = required(env, "AUTH0_PILOT_ISSUER");
   const secret = required(env, "BETTER_AUTH_SECRET");
   if (
     secret.length < 32 ||
     new URL(baseURL).origin !== baseURL ||
     !baseURL.startsWith("https://") ||
-    baseURL === "https://api.lovat.app" ||
     new URL(issuer).origin + "/" !== issuer ||
     !issuer.startsWith("https://") ||
-    issuer === "https://lovat.us.auth0.com/"
+    new URL(issuer).hostname.replace(/\.$/, "") === "lovat.us.auth0.com" ||
+    new URL(baseURL).hostname.replace(/\.$/, "") === "api.lovat.app"
   )
     throw new Error("Invalid sandbox auth settings");
   return {

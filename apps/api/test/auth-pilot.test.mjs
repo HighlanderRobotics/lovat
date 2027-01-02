@@ -9,7 +9,7 @@ const env = {
   LOVAT_AUTH_PILOT: "1",
   RAILWAY_ENVIRONMENT_NAME: "staging",
   BETTER_AUTH_URL: "https://sandbox.invalid",
-  AUTH0_ISSUER: "https://tenant.invalid/",
+  AUTH0_PILOT_ISSUER: "https://tenant.invalid/",
   BETTER_AUTH_SECRET: "test-only-1559d43c-d8e4-4d61-91f9-7e8485431310",
   AUTH0_PILOT_CLIENT_ID: "sandbox",
   AUTH0_PILOT_CLIENT_SECRET: "fixture",
@@ -19,7 +19,7 @@ test("enrollment pilot rejects live or incomplete settings", () => {
     { LOVAT_AUTH_PILOT: "0" },
     { RAILWAY_ENVIRONMENT_NAME: "production" },
     { BETTER_AUTH_URL: "https://api.lovat.app" },
-    { AUTH0_ISSUER: "https://lovat.us.auth0.com/" },
+    { AUTH0_PILOT_ISSUER: "https://lovat.us.auth0.com/" },
     { BETTER_AUTH_SECRET: "short" },
     { AUTH0_PILOT_CLIENT_SECRET: "" },
   ])
@@ -29,7 +29,7 @@ test("mapping requires the staged user, exact issuer, subject and unswitched ide
   const fixture = {
     id: "app",
     subject: "auth0|a",
-    issuer: env.AUTH0_ISSUER,
+    issuer: env.AUTH0_PILOT_ISSUER,
     authSwitchedAt: null,
     legacyUserId: "auth0|a",
   };
@@ -47,7 +47,7 @@ test("mapping requires the staged user, exact issuer, subject and unswitched ide
           },
         },
       },
-      env.AUTH0_ISSUER,
+      env.AUTH0_PILOT_ISSUER,
       "user",
     );
   assert.equal(await resolve(fixture), "app");
