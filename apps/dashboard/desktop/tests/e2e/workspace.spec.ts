@@ -213,6 +213,12 @@ test('a local picklist can be weighted, unlocked, reordered and reopened', async
 	await page
 		.getByRole('textbox', { name: 'Name', exact: true })
 		.fill('Finals partners');
+	const weight = page.getByRole('slider', {
+		name: 'Total Points',
+		exact: true,
+	});
+	await expect(weight).toHaveValue('0');
+	await weight.press('End');
 	await page
 		.getByRole('button', { name: 'Create Picklist', exact: true })
 		.click();

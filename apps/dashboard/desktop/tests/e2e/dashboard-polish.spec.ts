@@ -58,6 +58,12 @@ test('picklist teams reorder by touch drag and the saved order survives reload',
 	await page
 		.getByRole('textbox', { name: 'Name', exact: true })
 		.fill('Touch reorder');
+	const weight = page.getByRole('slider', {
+		name: 'Total Points',
+		exact: true,
+	});
+	await expect(weight).toHaveValue('0');
+	await weight.press('End');
 	await page
 		.getByRole('button', { name: 'Create Picklist', exact: true })
 		.click();

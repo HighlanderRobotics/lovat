@@ -215,7 +215,7 @@ test('8033-008: Picklist sliders hide tick marks and give feedback only on a cha
 	const row = slider.locator('xpath=ancestor::label[1]');
 	const rail = row.locator('.weight-rail');
 	const thumb = rail.locator('.weight-thumb');
-	await expect(slider).toHaveValue('3');
+	await expect(slider).toHaveValue('0');
 	await expect(
 		row.locator('.weight-ticks, .weight-native-ticks, datalist'),
 	).toHaveCount(0);
@@ -253,7 +253,7 @@ test('8033-008: Picklist sliders hide tick marks and give feedback only on a cha
 		expect(Math.abs(centerX(thumb) - expectedX)).toBeLessThan(1);
 		expect(Math.abs(fill.x + fill.width - centerX(thumb))).toBeLessThan(1);
 	}
-	await expectThumbAt(3);
+	await expectThumbAt(0);
 
 	await expect(page.locator('body')).not.toHaveAttribute(
 		'data-selection-pulses',
@@ -263,9 +263,9 @@ test('8033-008: Picklist sliders hide tick marks and give feedback only on a cha
 	await expect(slider).toBeFocused();
 	await expect(thumb).toHaveCSS('outline-style', 'solid');
 	await page.keyboard.press('ArrowRight');
-	await expect(slider).toHaveValue('4');
-	await expect(row.locator('output')).toHaveText('4');
-	await expectThumbAt(4);
+	await expect(slider).toHaveValue('1');
+	await expect(row.locator('output')).toHaveText('1');
+	await expectThumbAt(1);
 	await expect(page.locator('body')).toHaveAttribute(
 		'data-selection-pulses',
 		'1',
